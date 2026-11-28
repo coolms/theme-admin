@@ -1,6 +1,7 @@
 import {
     ChangeDetectionStrategy, Component, inject, computed, input, model,
 } from '@angular/core';
+import { variableLabel } from '../variable-label';
 
 import { DocumentPersonFieldComponent } from '../../document-person-field.component';
 import { type ContextSchemaVariable, type FormVariableInput } from '../../shared/document-explorer.types';
@@ -35,7 +36,7 @@ import { callerFillablePaths } from '../caller-fillable.helpers';
         <div class="cms-audience-step">
             @if (entityRefs().length > 0) {
                 <section class="cms-audience-step__section">
-                    <h3 class="cms-audience-step__title">Entity references</h3>
+                    <h3 class="cms-audience-step__title">Who and what it is about</h3>
                     @if (mode() === 'filter') {
                         <p class="cms-audience-step__help">
                             Same value applied to all generated documents.
@@ -60,7 +61,7 @@ import { callerFillablePaths } from '../caller-fillable.helpers';
 
             @if (plainVariableInputs().length > 0) {
                 <section class="cms-audience-step__section">
-                    <h3 class="cms-audience-step__title">Variables</h3>
+                    <h3 class="cms-audience-step__title">Details to fill in</h3>
                     <cms-context-input-form
                         [variables]="plainVariableInputs()"
                         [initialValue]="plainVariables()"
@@ -70,8 +71,7 @@ import { callerFillablePaths } from '../caller-fillable.helpers';
 
             @if (entityRefs().length === 0 && plainVariableInputs().length === 0) {
                 <p class="cms-audience-step__empty">
-                    This template asks the caller for nothing: it has no entity references, and none of its
-                    variables is switched on as "Filled by the caller".
+                    This template needs nothing more from you.
                 </p>
             }
         </div>
@@ -196,6 +196,9 @@ export class CmsWizardAudienceStepComponent {
     }
 
     protected onPlainChange(value: ContextFormValue): void {
+        // The form re-emits its seed when it is given one: the same values held again are no change, or the step would
+        // give the form a new seed of what it just said and never settle.
+        if (JSON.stringify(value) === JSON.stringify(this.plainVariables())) return;
         this.plainVariables.set(value);
     }
 
@@ -204,8 +207,6 @@ export class CmsWizardAudienceStepComponent {
     }
 
     protected displayLabel(path: string): string {
-        // Strip the leading `@` so the entity alias reads as a name
-        // (e.g., `@invoice` -> "invoice") in the picker label.
-        return path.startsWith('@') ? path.slice(1) : path;
+        return variableLabel(path);
     }
 }

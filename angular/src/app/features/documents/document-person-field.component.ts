@@ -21,7 +21,9 @@ import { FilterAudienceEntity } from './generation-wizard/filter-audience-entity
         @if (forSelf()) {
             <div class="cms-person-field__self" [id]="inputId()" data-test="for-self">
                 <span>This document is for you.</span>
-                <span class="cms-person-field__name">{{ myName() }}</span>
+                @if (myName()) {
+                    <span class="cms-person-field__name">{{ myName() }}</span>
+                }
             </div>
         } @else if (waiting()) {
             <cms-loader label="Loading" />
@@ -57,8 +59,8 @@ export class DocumentPersonFieldComponent {
     /** A person field before the server has said who may be chosen: nothing is offered yet. */
     protected readonly waiting = computed(() => this.isPerson() && this.access.choice() === 'unknown');
     private readonly me = computed(() => this.store.selectSnapshot(AuthState.currentUser));
-    /** Their name, or "No name": a login or an email is never shown as a name. */
-    protected readonly myName = computed(() => (this.me()?.fullName ?? '').trim() || 'No name');
+    /** Their name, or nothing: a login or an email is never shown as a name, and "for you" needs no label. */
+    protected readonly myName = computed(() => (this.me()?.fullName ?? '').trim());
 
     constructor() {
         this.access.load();

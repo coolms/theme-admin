@@ -10,6 +10,8 @@ import { FilterAudienceEntity } from './filter-audience-entity';
 import { WizardDraftService, type WizardDraft } from './wizard-draft.service';
 import type { CreateDocumentGenerationPayload } from '../documents.types';
 import type { DocumentTemplate } from '../shared/document-explorer.types';
+import { Store } from '@ngxs/store';
+import { AuthState } from '@coolms/core-angular';
 
 /**
  * A generation sends only the values at a path the template's author switched on as "Filled by the caller". The
@@ -73,6 +75,7 @@ describe('CmsDocumentGenerationWizardComponent -- what a generation sends', () =
                         clear: () => undefined,
                     },
                 },
+                { provide: Store, useValue: { selectSnapshot: (sel: unknown) => (sel === AuthState.currentUser ? { id: 'u-me' } : null) } },
                 { provide: FilterAudienceEntity, useValue: { matches: () => false, value: () => '' } },
             ],
         });
@@ -98,6 +101,7 @@ describe('CmsDocumentGenerationWizardComponent -- the template it names', () => 
                 { provide: DocumentsApiService, useValue: { createDocumentGeneration: () => of({ id: 'g1' }), searchDocumentRecipients: () => of([]) } },
                 { provide: ToastService, useValue: { success: () => undefined, error: () => undefined } },
                 { provide: WizardDraftService, useValue: { maybeRestore: () => undefined, save: () => undefined, clear: () => undefined } },
+                { provide: Store, useValue: { selectSnapshot: (sel: unknown) => (sel === AuthState.currentUser ? { id: 'u-me' } : null) } },
                 { provide: FilterAudienceEntity, useValue: { matches: () => false, value: () => '' } },
             ],
         });
@@ -113,5 +117,54 @@ describe('CmsDocumentGenerationWizardComponent -- the template it names', () => 
 
     it('shows the id when the template was never named (its name is its id)', () => {
         expect(subtitle('table-verify-1800', 'table-verify-1800')).toBe('Template table-verify-1800 [code]');
+    });
+});
+
+/** Only what a person can do is shown: a step with one choice, or nothing to choose, does not exist. */
+describe('CmsDocumentGenerationWizardComponent -- the steps a person sees', () => {
+    const PERSON = 'Acme\\Entity\\Person';
+    function open(choice: 'self' | 'others', variables: unknown[]) {
+        TestBed.configureTestingModule({
+            providers: [
+                { provide: DIALOG_DATA, useValue: { template: { id: 't1', name: 'Welcome letter', slug: 'welcome-letter', contextSchema: { variables } } as unknown as DocumentTemplate } },
+                { provide: DialogRef, useValue: { close: () => undefined } },
+                { provide: DocumentRecipientAccess, useValue: { choice: () => choice, load: (): void => undefined } },
+                { provide: DocumentsApiService, useValue: { createDocumentGeneration: () => of({ id: 'g1' }), searchDocumentRecipients: () => of([]) } },
+                { provide: ToastService, useValue: { success: () => undefined, error: () => undefined } },
+                { provide: WizardDraftService, useValue: { maybeRestore: () => undefined, save: () => undefined, clear: () => undefined } },
+                { provide: Store, useValue: { selectSnapshot: (sel: unknown) => (sel === AuthState.currentUser ? { id: 'u-me' } : null) } },
+                { provide: FilterAudienceEntity, useValue: { matches: (t: string | null | undefined) => t === PERSON, value: () => PERSON } },
+            ],
+        });
+        const fixture = TestBed.createComponent(CmsDocumentGenerationWizardComponent);
+        fixture.detectChanges();
+        TestBed.tick();
+        fixture.detectChanges();
+        const wizard = fixture.componentInstance as unknown as {
+            steps: () => readonly { id: string; hidden?: boolean }[];
+            currentStepId: () => string;
+            audience: () => Record<string, string>;
+        };
+        const shown = wizard.steps().filter((step) => !step.hidden).map((step) => step.id);
+        return { fixture, wizard, shown };
+    }
+    const person = { path: 'recipient', filters: [], loopAlias: null, entityType: PERSON };
+
+    it('for one who may not choose others: no Mode step, no Audience step with nothing else to choose, the document theirs', () => {
+        const { wizard, shown } = open('self', [person]);
+        expect(shown).toEqual(['output', 'review']);
+        expect(wizard.currentStepId()).withContext('opens on the first step there is').toBe('output');
+        expect(wizard.audience()).toEqual({ recipient: 'u-me' });
+    });
+
+    it('for one who may not choose others: the Audience step stays while something else is theirs to fill', () => {
+        const { shown } = open('self', [person, { path: 'note', filters: [], loopAlias: null, callerFillable: true }]);
+        expect(shown).toEqual(['audience', 'output', 'review']);
+    });
+
+    it('for one who may choose: Mode where the template has a person, none where it has not', () => {
+        expect(open('others', [person]).shown).toEqual(['mode', 'audience', 'output', 'review']);
+        TestBed.resetTestingModule();
+        expect(open('others', [{ path: 'order.total', filters: [], loopAlias: null }]).shown).toEqual(['output', 'review']);
     });
 });

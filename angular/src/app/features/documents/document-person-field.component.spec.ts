@@ -14,6 +14,8 @@ import { DocumentRecipientSearchService } from './document-recipient-search.serv
 /** The person entity as the server's boot data names it (a made-up name: the theme never spells the real one). */
 const PERSON = 'Acme\\Entity\\Person';
 const ME = { id: 'u-me', fullName: 'Ada Lovelace', roles: [], email: '' };
+/** The person signed in, as the store gives it: Ada unless a test says otherwise. */
+let me: { id: string; fullName: string | null; roles: never[]; email: string } = ME;
 
 /** Only what a person can do is shown: someone who may not choose others generates for themselves. */
 describe('DocumentPersonFieldComponent', () => {
@@ -23,6 +25,7 @@ describe('DocumentPersonFieldComponent', () => {
 
     beforeEach(() => {
         elevated = signal(false);
+        me = ME;
         TestBed.configureTestingModule({
             providers: [
                 provideHttpClient(),
@@ -31,7 +34,7 @@ describe('DocumentPersonFieldComponent', () => {
                 {
                     provide: Store,
                     useValue: {
-                        selectSnapshot: (sel: unknown) => (sel === AuthState.currentUser ? ME : { apiBase: '/api/v1', document: { filterAudienceEntity: PERSON } }),
+                        selectSnapshot: (sel: unknown) => (sel === AuthState.currentUser ? me : { apiBase: '/api/v1', document: { filterAudienceEntity: PERSON } }),
                     },
                 },
             ],
@@ -65,6 +68,16 @@ describe('DocumentPersonFieldComponent', () => {
         expect(el.textContent).toContain('Ada Lovelace');
         expect(el.querySelector('input')).withContext('no search field').toBeNull();
         expect(fixture.debugElement.query(By.directive(CmsEntityPickerComponent))).toBeNull();
+        expect(emitted).toEqual(['u-me']);
+    });
+
+    it('for someone with no name: "This document is for you." and no label in place of a name', () => {
+        me = { ...ME, fullName: '  ' };
+        const { fixture, emitted } = render();
+        answer(403);
+        fixture.detectChanges();
+        const self = (fixture.nativeElement as HTMLElement).querySelector('[data-test="for-self"]')!;
+        expect(self.textContent!.replace(/\s+/g, ' ').trim()).toBe('This document is for you.');
         expect(emitted).toEqual(['u-me']);
     });
 
