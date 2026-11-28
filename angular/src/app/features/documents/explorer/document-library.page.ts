@@ -27,7 +27,7 @@ import {
 import { HttpClient } from '@angular/common/http';
 import { Store } from '@ngxs/store';
 import { AppConfigState } from '@coolms/core-angular';
-import { CmsPageHeaderComponent, ConfirmDialogService, EscCoordinatorService, ExplorerLayoutComponent, ExplorerViewMode, ExplorerViewSwitcherComponent, FileEditorRegistry, NativeDialogService, PageFooterService, PageToolbarComponent, ToastService, ToolbarAction, type VfsNodeDto } from '@coolms/ui-angular';
+import { capabilityContext, CmsPageHeaderComponent, ConfirmDialogService, EscCoordinatorService, ExplorerLayoutComponent, ExplorerViewMode, ExplorerViewSwitcherComponent, FileEditorRegistry, NativeDialogService, PageFooterService, PageToolbarComponent, ToastService, ToolbarAction, type VfsNodeDto } from '@coolms/ui-angular';
 import { type DocumentTemplate } from '../shared/document-explorer.types';
 import { VfsApiService } from '../../vfs/vfs-api.service';
 import { WordTemplateService } from '../word/word-template.service';
@@ -363,6 +363,7 @@ export class DocumentLibraryPage implements OnInit {
         const kind = inInstancesMode
             ? (selectedInst ? 'instance' : 'background')
             : (selectedTpl ? 'template' : 'background');
+        const folder = this.state.currentFolderNode();
         return {
             _surface: 'toolbar',
             _kind: kind,
@@ -383,6 +384,10 @@ export class DocumentLibraryPage implements OnInit {
             // hotfix #4: drives the mode-properties button's
             // pressed/active styling -- it's now a true visibility toggle.
             _propertiesPanelOpen: this.state.propertiesPanelOpen(),
+            // With nothing selected the folder's buttons (New folder, Upload) act on the open folder: its own
+            // capabilities say whether this person may use them (a node naming a `capability` is disabled on
+            // `denied`, locked on `elevate`). A selection's buttons are the selection's.
+            ...(kind === 'background' ? capabilityContext(folder === null ? [] : [folder]) : {}),
         };
     });
 
