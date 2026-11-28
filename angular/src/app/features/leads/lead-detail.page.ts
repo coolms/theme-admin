@@ -63,6 +63,8 @@ const CHANNEL_LABELS: Record<LeadChannel, string> = {
                 [title]="headerTitle()"
                 icon="inbox"
                 [actions]="headerActions()"
+                backLabel="Back to leads"
+                (back)="onAction('back')"
                 (actionClick)="onAction($event)">
                 <div header-meta class="detail-chips">
                     <!-- A chip marked data-said-elsewhere is said in the page too: it gives way before the title is cut. -->
@@ -83,7 +85,7 @@ const CHANNEL_LABELS: Record<LeadChannel, string> = {
             <app-page-toolbar
                 [treeSlug]="toolbarTree"
                 [context]="toolbarContext()"
-                (headerActionsChanged)="headerActions.set($event)"
+                (headerActionsChanged)="headerActions.set(withoutBack($event))"
                 (actionClick)="onAction($event)" />
 
             <div class="detail-page">
@@ -225,10 +227,16 @@ export class LeadDetailComponent implements OnInit {
     /** Blocks double-submit while a transition is in flight. */
     private readonly busy = signal(false);
 
+    /** The person's name, or "No name": the breadcrumb already says Lead, and an address is never shown as a name. */
     readonly headerTitle = computed(() => {
         const l = this.lead();
-        return l ? `Lead — ${l.name || l.email || l.id}` : 'Lead';
+        return l ? (l.name ?? '').trim() || 'No name' : 'Lead';
     });
+
+    /** Back is navigation, drawn before the title: never one of the row's actions, whatever the tree declares. */
+    protected withoutBack(actions: ToolbarAction[]): ToolbarAction[] {
+        return actions.filter((a) => a.id !== 'back');
+    }
 
     /** E.164 + human display, or null when the lead has no phone. */
     readonly phone = computed((): { e164: string; display: string } | null => {
