@@ -123,7 +123,7 @@ describe('CmsDocumentGenerationWizardComponent -- the template it names', () => 
 /** Only what a person can do is shown: a step with one choice, or nothing to choose, does not exist. */
 describe('CmsDocumentGenerationWizardComponent -- the steps a person sees', () => {
     const PERSON = 'Acme\\Entity\\Person';
-    function open(choice: 'self' | 'others', variables: unknown[]) {
+    function open(choice: 'self' | 'others' | 'unknown', variables: unknown[]) {
         TestBed.configureTestingModule({
             providers: [
                 { provide: DIALOG_DATA, useValue: { template: { id: 't1', name: 'Welcome letter', slug: 'welcome-letter', contextSchema: { variables } } as unknown as DocumentTemplate } },
@@ -160,6 +160,15 @@ describe('CmsDocumentGenerationWizardComponent -- the steps a person sees', () =
     it('for one who may not choose others: the Audience step stays while something else is theirs to fill', () => {
         const { shown } = open('self', [person, { path: 'note', filters: [], loopAlias: null, callerFillable: true }]);
         expect(shown).toEqual(['audience', 'output', 'review']);
+    });
+
+    it('before the server says who may be chosen: Mode holds the first place, waiting, and no one is moved past it', () => {
+        const { wizard, shown, fixture } = open('unknown', [person]);
+        expect(shown[0]).toBe('mode');
+        expect(wizard.currentStepId()).toBe('mode');
+        expect((fixture.nativeElement as HTMLElement).querySelector('cms-loader')).withContext('the step says it is loading').not.toBeNull();
+        const mode = wizard.steps().find((step) => step.id === 'mode') as unknown as { canProceed: () => boolean };
+        expect(mode.canProceed()).withContext('Next waits for the answer').toBeFalse();
     });
 
     it('for one who may choose: Mode where the template has a person, none where it has not', () => {

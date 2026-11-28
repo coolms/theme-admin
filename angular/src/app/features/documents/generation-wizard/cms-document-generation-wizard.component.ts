@@ -29,7 +29,7 @@ import { FilterAudienceEntity } from './filter-audience-entity';
 import { callerFillablePaths, onlyCallerFillable } from './caller-fillable.helpers';
 import { DocumentRecipientAccess } from '../document-recipient-access.service';
 import { Store } from '@ngxs/store';
-import { AuthState } from '@coolms/core-angular';
+import { AuthState, CmsLoaderComponent } from '@coolms/core-angular';
 
 /** Data the CDK dialog opener passes through `DIALOG_DATA`. */
 export interface CmsDocumentGenerationWizardData {
@@ -58,6 +58,7 @@ export interface CmsDocumentGenerationWizardResult {
     selector: 'cms-document-generation-wizard',
     standalone: true,
     imports: [
+    CmsLoaderComponent,
     CmsWizardComponent,
     CmsWizardStepDirective,
     CmsWizardModeStepComponent,
@@ -88,10 +89,14 @@ export interface CmsDocumentGenerationWizardResult {
                 (completed)="onSubmit()"
             >
                 <ng-container *cmsWizardStep="'mode'">
+                    @if (modeWaits()) {
+                        <cms-loader label="Loading" />
+                    } @else {
                     <cms-wizard-mode-step
                         [variables]="schemaVariables()"
                         [canChooseOthers]="recipientAccess.choice() === 'others'"
                         [(mode)]="mode" />
+                    }
                 </ng-container>
 
                 <ng-container *cmsWizardStep="'recipients'">
@@ -238,6 +243,12 @@ export class CmsDocumentGenerationWizardComponent implements OnInit {
     /** A Mode step with a single option does not exist: one document, unless this person may filter and the template has a person. */
     protected readonly modeHasChoice = computed(() => this.recipientAccess.choice() === 'others' && this.hasPersonRef());
 
+    /**
+     * The server has not said yet whether this person may choose others, and the template has a person: the Mode step
+     * holds the first place with a loader until it answers, so no one is moved past a step that then appears behind them.
+     */
+    protected readonly modeWaits = computed(() => this.recipientAccess.choice() === 'unknown' && this.hasPersonRef());
+
     /** The person variables this person fills with themselves: they may not choose others. */
     protected readonly selfPaths = computed<readonly string[]>(() => this.recipientAccess.choice() !== 'self'
         ? []
@@ -268,7 +279,7 @@ export class CmsDocumentGenerationWizardComponent implements OnInit {
     protected readonly steps = computed<readonly WizardStepConfig[]>(() => {
         const isFilter = this.mode() === 'filter';
         return [
-            { id: 'mode',       label: 'Mode',       hidden: !this.modeHasChoice(), canProceed: () => true },
+            { id: 'mode',       label: 'Mode',       hidden: !this.modeHasChoice() && !this.modeWaits(), canProceed: () => !this.modeWaits() },
             {
                 id: 'recipients',
                 label: 'Recipients',
