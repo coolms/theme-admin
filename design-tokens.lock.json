@@ -1,11 +1,15 @@
 {
   "repository": "coolms/design-tokens",
-  "tag": "v0.33.0",
-  "commit": "41629e080b631db323dcda1832ad895d8aba596c",
+  "tag": "v0.36.0",
+  "commit": "f6c0293f514a51a6adc1d98cc4c56273a99eafab",
   "files": {
     "dist/coolms-tokens.scss": {
       "to": "angular/src/tokens.generated.scss",
       "sha256": "650a577b486b56770e349f855ef43be4cef903fd9d159dba5a142d9e28f1611b"
+    },
+    "contract/fixtures/header-give-way.json": {
+      "to": "angular/src/app/features/ui-kit/header-give-way.fixture.json",
+      "sha256": "b43ddaf8cff636ce3d06a7cee8bfa5e3142f62021eba8af4573ddb24cd5d7b19"
     }
   }
 }

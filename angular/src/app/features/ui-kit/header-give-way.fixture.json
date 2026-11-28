@@ -1,0 +1,768 @@
+{
+ "$comment": "How a header's actions give way, one case per row of actions, the expected row at each width. Every kit runs it against its own section header: give each part the width stated (an action its width with its label, its iconWidth as its icon; the primary the same; More moreWidth; the title its width, or min(titleFloor, width) once cut; no gaps, no padding), set the row's room, and assert what is drawn. `row`: the ids drawn in the row, left to right ('more' for More). `labelled`: the ids drawn with their label. `titleCut`: whether the title is held at its floor. `menu`, where given: More's items in order. An action's `overflow` is meta.overflow as the server declares it; absent, it gives way after every numbered one, the last declared first; 0, menu only. Cases named after a served tree carry that tree's declarations as served.",
+ "version": 1,
+ "cases": [
+  {
+   "name": "Mail's head as served (navi.toolbar.email.mailbox): no overflow declared, so Import, then Mail settings, then Add mailbox give way",
+   "title": {
+    "width": 200
+   },
+   "titleFloor": 64,
+   "moreWidth": 36,
+   "actions": [
+    {
+     "id": "add-mailbox",
+     "icon": true,
+     "width": 100,
+     "iconWidth": 36
+    },
+    {
+     "id": "mail-settings",
+     "icon": true,
+     "width": 100,
+     "iconWidth": 36
+    },
+    {
+     "id": "import",
+     "icon": true,
+     "width": 100,
+     "iconWidth": 36
+    }
+   ],
+   "primary": {
+    "id": "compose",
+    "icon": true,
+    "width": 110,
+    "iconWidth": 44
+   },
+   "expect": [
+    {
+     "room": 610,
+     "row": [
+      "add-mailbox",
+      "mail-settings",
+      "import",
+      "compose"
+     ],
+     "labelled": [
+      "add-mailbox",
+      "mail-settings",
+      "import",
+      "compose"
+     ],
+     "titleCut": false
+    },
+    {
+     "room": 560,
+     "row": [
+      "add-mailbox",
+      "mail-settings",
+      "import",
+      "compose"
+     ],
+     "labelled": [
+      "add-mailbox",
+      "mail-settings",
+      "compose"
+     ],
+     "titleCut": false
+    },
+    {
+     "room": 500,
+     "row": [
+      "add-mailbox",
+      "mail-settings",
+      "import",
+      "compose"
+     ],
+     "labelled": [
+      "add-mailbox",
+      "compose"
+     ],
+     "titleCut": false
+    },
+    {
+     "room": 440,
+     "row": [
+      "add-mailbox",
+      "mail-settings",
+      "import",
+      "compose"
+     ],
+     "labelled": [
+      "compose"
+     ],
+     "titleCut": false
+    },
+    {
+     "room": 400,
+     "row": [
+      "add-mailbox",
+      "mail-settings",
+      "import",
+      "compose"
+     ],
+     "labelled": [],
+     "titleCut": false
+    },
+    {
+     "room": 340,
+     "row": [
+      "add-mailbox",
+      "compose",
+      "more"
+     ],
+     "labelled": [],
+     "titleCut": false,
+     "menu": [
+      "import",
+      "mail-settings"
+     ]
+    },
+    {
+     "room": 300,
+     "row": [
+      "compose",
+      "more"
+     ],
+     "labelled": [],
+     "titleCut": false,
+     "menu": [
+      "import",
+      "mail-settings",
+      "add-mailbox"
+     ]
+    },
+    {
+     "room": 250,
+     "row": [
+      "more"
+     ],
+     "labelled": [],
+     "titleCut": false,
+     "menu": [
+      "compose",
+      "import",
+      "mail-settings",
+      "add-mailbox"
+     ]
+    },
+    {
+     "room": 120,
+     "row": [
+      "more"
+     ],
+     "labelled": [],
+     "titleCut": true
+    }
+   ]
+  },
+  {
+   "name": "Chat's head as served (navi.toolbar.chat.list): one secondary action, before the primary; More never holds one, so it goes with the primary",
+   "title": {
+    "width": 60
+   },
+   "titleFloor": 64,
+   "moreWidth": 36,
+   "actions": [
+    {
+     "id": "browse-channels",
+     "icon": true,
+     "width": 100,
+     "iconWidth": 36
+    }
+   ],
+   "primary": {
+    "id": "new-chat",
+    "icon": true,
+    "width": 110,
+    "iconWidth": 44
+   },
+   "expect": [
+    {
+     "room": 300,
+     "row": [
+      "browse-channels",
+      "new-chat"
+     ],
+     "labelled": [
+      "browse-channels",
+      "new-chat"
+     ],
+     "titleCut": false
+    },
+    {
+     "room": 220,
+     "row": [
+      "browse-channels",
+      "new-chat"
+     ],
+     "labelled": [
+      "new-chat"
+     ],
+     "titleCut": false
+    },
+    {
+     "room": 160,
+     "row": [
+      "browse-channels",
+      "new-chat"
+     ],
+     "labelled": [],
+     "titleCut": false
+    },
+    {
+     "room": 120,
+     "row": [
+      "more"
+     ],
+     "labelled": [],
+     "titleCut": false,
+     "menu": [
+      "new-chat",
+      "browse-channels"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Declared priorities and a single menu-only action: the numbered lowest first, then the unnumbered; the menu-only one is a button among the secondary actions, before the primary, until another goes to More",
+   "title": {
+    "width": 200
+   },
+   "titleFloor": 64,
+   "moreWidth": 36,
+   "actions": [
+    {
+     "id": "a",
+     "icon": true,
+     "width": 100,
+     "iconWidth": 36,
+     "overflow": 2
+    },
+    {
+     "id": "b",
+     "icon": true,
+     "width": 100,
+     "iconWidth": 36,
+     "overflow": 1
+    },
+    {
+     "id": "c",
+     "icon": true,
+     "width": 100,
+     "iconWidth": 36
+    },
+    {
+     "id": "d",
+     "icon": true,
+     "width": 100,
+     "iconWidth": 36,
+     "overflow": 0
+    }
+   ],
+   "primary": {
+    "id": "p",
+    "icon": true,
+    "width": 110,
+    "iconWidth": 44
+   },
+   "expect": [
+    {
+     "room": 710,
+     "row": [
+      "a",
+      "b",
+      "c",
+      "d",
+      "p"
+     ],
+     "labelled": [
+      "a",
+      "b",
+      "c",
+      "d",
+      "p"
+     ],
+     "titleCut": false
+    },
+    {
+     "room": 650,
+     "row": [
+      "a",
+      "b",
+      "c",
+      "d",
+      "p"
+     ],
+     "labelled": [
+      "a",
+      "b",
+      "c",
+      "p"
+     ],
+     "titleCut": false
+    },
+    {
+     "room": 590,
+     "row": [
+      "a",
+      "b",
+      "c",
+      "d",
+      "p"
+     ],
+     "labelled": [
+      "a",
+      "c",
+      "p"
+     ],
+     "titleCut": false
+    },
+    {
+     "room": 520,
+     "row": [
+      "a",
+      "b",
+      "c",
+      "d",
+      "p"
+     ],
+     "labelled": [
+      "c",
+      "p"
+     ],
+     "titleCut": false
+    },
+    {
+     "room": 460,
+     "row": [
+      "a",
+      "b",
+      "c",
+      "d",
+      "p"
+     ],
+     "labelled": [
+      "p"
+     ],
+     "titleCut": false
+    },
+    {
+     "room": 400,
+     "row": [
+      "a",
+      "b",
+      "c",
+      "d",
+      "p"
+     ],
+     "labelled": [],
+     "titleCut": false
+    },
+    {
+     "room": 360,
+     "row": [
+      "a",
+      "c",
+      "p",
+      "more"
+     ],
+     "labelled": [],
+     "titleCut": false,
+     "menu": [
+      "b",
+      "d"
+     ]
+    },
+    {
+     "room": 320,
+     "row": [
+      "c",
+      "p",
+      "more"
+     ],
+     "labelled": [],
+     "titleCut": false,
+     "menu": [
+      "b",
+      "a",
+      "d"
+     ]
+    },
+    {
+     "room": 290,
+     "row": [
+      "p",
+      "more"
+     ],
+     "labelled": [],
+     "titleCut": false,
+     "menu": [
+      "b",
+      "a",
+      "c",
+      "d"
+     ]
+    },
+    {
+     "room": 250,
+     "row": [
+      "more"
+     ],
+     "labelled": [],
+     "titleCut": false,
+     "menu": [
+      "p",
+      "b",
+      "a",
+      "c",
+      "d"
+     ]
+    },
+    {
+     "room": 120,
+     "row": [
+      "more"
+     ],
+     "labelled": [],
+     "titleCut": true
+    }
+   ]
+  },
+  {
+   "name": "A shared number: actions declaring the same overflow give way together, as one unit, then the unnumbered",
+   "title": {
+    "width": 200
+   },
+   "titleFloor": 64,
+   "moreWidth": 36,
+   "actions": [
+    {
+     "id": "a",
+     "icon": true,
+     "width": 100,
+     "iconWidth": 36,
+     "overflow": 1
+    },
+    {
+     "id": "b",
+     "icon": true,
+     "width": 100,
+     "iconWidth": 36
+    },
+    {
+     "id": "c",
+     "icon": true,
+     "width": 100,
+     "iconWidth": 36,
+     "overflow": 1
+    }
+   ],
+   "primary": {
+    "id": "new",
+    "icon": true,
+    "width": 110,
+    "iconWidth": 44
+   },
+   "expect": [
+    {
+     "room": 610,
+     "row": [
+      "a",
+      "b",
+      "c",
+      "new"
+     ],
+     "labelled": [
+      "a",
+      "b",
+      "c",
+      "new"
+     ],
+     "titleCut": false
+    },
+    {
+     "room": 560,
+     "row": [
+      "a",
+      "b",
+      "c",
+      "new"
+     ],
+     "labelled": [
+      "b",
+      "new"
+     ],
+     "titleCut": false
+    },
+    {
+     "room": 440,
+     "row": [
+      "a",
+      "b",
+      "c",
+      "new"
+     ],
+     "labelled": [
+      "new"
+     ],
+     "titleCut": false
+    },
+    {
+     "room": 400,
+     "row": [
+      "a",
+      "b",
+      "c",
+      "new"
+     ],
+     "labelled": [],
+     "titleCut": false
+    },
+    {
+     "room": 340,
+     "row": [
+      "b",
+      "new",
+      "more"
+     ],
+     "labelled": [],
+     "titleCut": false,
+     "menu": [
+      "a",
+      "c"
+     ]
+    },
+    {
+     "room": 300,
+     "row": [
+      "new",
+      "more"
+     ],
+     "labelled": [],
+     "titleCut": false,
+     "menu": [
+      "a",
+      "c",
+      "b"
+     ]
+    },
+    {
+     "room": 250,
+     "row": [
+      "more"
+     ],
+     "labelled": [],
+     "titleCut": false,
+     "menu": [
+      "new",
+      "a",
+      "c",
+      "b"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "An action with no icon keeps its label while the others drop theirs, and moves in its turn; More never holds one, so the two go together",
+   "title": {
+    "width": 200
+   },
+   "titleFloor": 64,
+   "moreWidth": 36,
+   "actions": [
+    {
+     "id": "export",
+     "icon": false,
+     "width": 100,
+     "iconWidth": 100
+    },
+    {
+     "id": "share",
+     "icon": true,
+     "width": 100,
+     "iconWidth": 36
+    }
+   ],
+   "primary": {
+    "id": "p",
+    "icon": true,
+    "width": 110,
+    "iconWidth": 44
+   },
+   "expect": [
+    {
+     "room": 510,
+     "row": [
+      "export",
+      "share",
+      "p"
+     ],
+     "labelled": [
+      "export",
+      "share",
+      "p"
+     ],
+     "titleCut": false
+    },
+    {
+     "room": 460,
+     "row": [
+      "export",
+      "share",
+      "p"
+     ],
+     "labelled": [
+      "export",
+      "p"
+     ],
+     "titleCut": false
+    },
+    {
+     "room": 400,
+     "row": [
+      "export",
+      "share",
+      "p"
+     ],
+     "labelled": [
+      "export"
+     ],
+     "titleCut": false
+    },
+    {
+     "room": 360,
+     "row": [
+      "p",
+      "more"
+     ],
+     "labelled": [],
+     "titleCut": false,
+     "menu": [
+      "share",
+      "export"
+     ]
+    },
+    {
+     "room": 250,
+     "row": [
+      "more"
+     ],
+     "labelled": [],
+     "titleCut": false,
+     "menu": [
+      "p",
+      "share",
+      "export"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Two menu-only actions: never drawn in the row, last in More; one secondary may go beside them alone",
+   "title": {
+    "width": 200
+   },
+   "titleFloor": 64,
+   "moreWidth": 36,
+   "actions": [
+    {
+     "id": "archive",
+     "icon": true,
+     "width": 100,
+     "iconWidth": 36
+    },
+    {
+     "id": "delete",
+     "icon": true,
+     "width": 100,
+     "iconWidth": 36,
+     "overflow": 0
+    },
+    {
+     "id": "print",
+     "icon": true,
+     "width": 100,
+     "iconWidth": 36,
+     "overflow": 0
+    }
+   ],
+   "primary": {
+    "id": "compose",
+    "icon": true,
+    "width": 110,
+    "iconWidth": 44
+   },
+   "expect": [
+    {
+     "room": 450,
+     "row": [
+      "archive",
+      "compose",
+      "more"
+     ],
+     "labelled": [
+      "archive",
+      "compose"
+     ],
+     "titleCut": false,
+     "menu": [
+      "delete",
+      "print"
+     ]
+    },
+    {
+     "room": 420,
+     "row": [
+      "archive",
+      "compose",
+      "more"
+     ],
+     "labelled": [
+      "compose"
+     ],
+     "titleCut": false
+    },
+    {
+     "room": 370,
+     "row": [
+      "archive",
+      "compose",
+      "more"
+     ],
+     "labelled": [],
+     "titleCut": false
+    },
+    {
+     "room": 300,
+     "row": [
+      "compose",
+      "more"
+     ],
+     "labelled": [],
+     "titleCut": false,
+     "menu": [
+      "archive",
+      "delete",
+      "print"
+     ]
+    },
+    {
+     "room": 260,
+     "row": [
+      "more"
+     ],
+     "labelled": [],
+     "titleCut": false,
+     "menu": [
+      "compose",
+      "archive",
+      "delete",
+      "print"
+     ]
+    }
+   ]
+  }
+ ]
+}
