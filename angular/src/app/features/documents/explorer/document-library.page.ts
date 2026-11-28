@@ -27,7 +27,7 @@ import {
 import { HttpClient } from '@angular/common/http';
 import { Store } from '@ngxs/store';
 import { AppConfigState } from '@coolms/core-angular';
-import { CmsPageHeaderComponent, ConfirmDialogService, EscCoordinatorService, ExplorerLayoutComponent, ExplorerViewMode, ExplorerViewSwitcherComponent, FileEditorRegistry, NativeDialogService, PageFooterService, PageToolbarComponent, ToastService, ToolbarAction, type VfsNodeDto } from '@coolms/ui-angular';
+import { CmsPageHeaderComponent, ConfirmDialogService, ContextMenuService, EscCoordinatorService, ExplorerLayoutComponent, ExplorerViewMode, ExplorerViewSwitcherComponent, FileEditorRegistry, NativeDialogService, PageFooterService, PageToolbarComponent, ToastService, ToolbarAction, type VfsNodeDto } from '@coolms/ui-angular';
 import { type DocumentTemplate } from '../shared/document-explorer.types';
 import { VfsApiService } from '../../vfs/vfs-api.service';
 import { WordTemplateService } from '../word/word-template.service';
@@ -200,6 +200,7 @@ export class DocumentLibraryPage implements OnInit {
     private readonly formatInfo = inject(FormatInfoService);
     private readonly instances = inject(DocumentInstanceService);
     private readonly dialog = inject(Dialog);
+    private readonly contextMenu = inject(ContextMenuService);
     private readonly destroyRef = inject(DestroyRef);
     private readonly toast = inject(ToastService);
     private readonly http = inject(HttpClient);
@@ -900,6 +901,8 @@ export class DocumentLibraryPage implements OnInit {
     }
 
     private runGenerate(template: DocumentTemplate): void {
+        // The menu Generate was chosen from closes as the wizard opens: it is never left over the wizard.
+        this.contextMenu.close();
         const ref = this.dialog.open<
             CmsDocumentGenerationWizardResult | null,
             CmsDocumentGenerationWizardData

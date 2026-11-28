@@ -8,6 +8,7 @@ import {
     effect,
     inject,
     signal,
+    untracked,
 } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
@@ -26,6 +27,9 @@ import { CmsWizardOutputStepComponent } from './steps/output-step.component';
 import { CmsWizardReviewStepComponent } from './steps/review-step.component';
 import { FilterAudienceEntity } from './filter-audience-entity';
 import { callerFillablePaths, onlyCallerFillable } from './caller-fillable.helpers';
+import { DocumentRecipientAccess } from '../document-recipient-access.service';
+import { Store } from '@ngxs/store';
+import { AuthState, CmsLoaderComponent } from '@coolms/core-angular';
 
 /** Data the CDK dialog opener passes through `DIALOG_DATA`. */
 export interface CmsDocumentGenerationWizardData {
@@ -54,6 +58,7 @@ export interface CmsDocumentGenerationWizardResult {
     selector: 'cms-document-generation-wizard',
     standalone: true,
     imports: [
+    CmsLoaderComponent,
     CmsWizardComponent,
     CmsWizardStepDirective,
     CmsWizardModeStepComponent,
@@ -84,9 +89,14 @@ export interface CmsDocumentGenerationWizardResult {
                 (completed)="onSubmit()"
             >
                 <ng-container *cmsWizardStep="'mode'">
+                    @if (modeWaits()) {
+                        <cms-loader label="Loading" />
+                    } @else {
                     <cms-wizard-mode-step
                         [variables]="schemaVariables()"
+                        [canChooseOthers]="recipientAccess.choice() === 'others'"
                         [(mode)]="mode" />
+                    }
                 </ng-container>
 
                 <ng-container *cmsWizardStep="'recipients'">
@@ -119,6 +129,7 @@ export interface CmsDocumentGenerationWizardResult {
                         [recipientsCount]="recipientsCount()"
                         [audience]="audience()"
                         [plainVariables]="submittedPlainVariables()"
+                        [selfPaths]="selfPaths()"
                         [outputBasePath]="outputBasePath()"
                         [filenamePattern]="filenamePattern()" />
                     @if (submitError()) {
@@ -171,6 +182,8 @@ export interface CmsDocumentGenerationWizardResult {
 })
 export class CmsDocumentGenerationWizardComponent implements OnInit {
     private readonly recipientEntity = inject(FilterAudienceEntity);
+    /** Whether the person may choose who documents go to; one who may not generates for themselves. */
+    protected readonly recipientAccess = inject(DocumentRecipientAccess);
     private readonly draft = inject(WizardDraftService);
     private readonly documentsApi = inject(DocumentsApiService);
     private readonly toast = inject(ToastService);
@@ -222,6 +235,39 @@ export class CmsDocumentGenerationWizardComponent implements OnInit {
         return 'string' === typeof fmt && '' !== fmt ? fmt : 'docx';
     });
 
+    private readonly store = inject(Store);
+
+    /** The template refers to a person: the one variable a recipient can be. */
+    private readonly hasPersonRef = computed(() => this.schemaVariables().some((v) => this.recipientEntity.matches(v.entityType)));
+
+    /** A Mode step with a single option does not exist: one document, unless this person may filter and the template has a person. */
+    protected readonly modeHasChoice = computed(() => this.recipientAccess.choice() === 'others' && this.hasPersonRef());
+
+    /**
+     * The server has not said yet whether this person may choose others, and the template has a person: the Mode step
+     * holds the first place with a loader until it answers, so no one is moved past a step that then appears behind them.
+     */
+    protected readonly modeWaits = computed(() => this.recipientAccess.choice() === 'unknown' && this.hasPersonRef());
+
+    /** The person variables this person fills with themselves: they may not choose others. */
+    protected readonly selfPaths = computed<readonly string[]>(() => this.recipientAccess.choice() !== 'self'
+        ? []
+        : this.schemaVariables().filter((v) => this.recipientEntity.matches(v.entityType)).map((v) => v.path));
+
+    /**
+     * What the Audience step asks: an entity reference to pick (not the recipient in Filter mode, not the person
+     * filled for themselves) or a value the author left to the caller. With none, the step does not exist.
+     */
+    private readonly audienceHasChoice = computed(() => {
+        const isFilter = this.mode() === 'filter';
+        const self = this.selfPaths();
+        const refs = this.schemaVariables().filter((v) => !!v.entityType
+            && !(isFilter && this.recipientEntity.matches(v.entityType))
+            && !self.includes(v.path));
+
+        return refs.length > 0 || this.fillablePaths().length > 0;
+    });
+
     protected readonly submitting = signal<boolean>(false);
     protected readonly submitError = signal<string | null>(null);
 
@@ -233,7 +279,7 @@ export class CmsDocumentGenerationWizardComponent implements OnInit {
     protected readonly steps = computed<readonly WizardStepConfig[]>(() => {
         const isFilter = this.mode() === 'filter';
         return [
-            { id: 'mode',       label: 'Mode',       canProceed: () => true },
+            { id: 'mode',       label: 'Mode',       hidden: !this.modeHasChoice() && !this.modeWaits(), canProceed: () => !this.modeWaits() },
             {
                 id: 'recipients',
                 label: 'Recipients',
@@ -255,7 +301,7 @@ export class CmsDocumentGenerationWizardComponent implements OnInit {
                     return null !== count && count > 0;
                 },
             },
-            { id: 'audience', label: 'Audience',  canProceed: () => true },
+            { id: 'audience', label: 'Audience',  hidden: !this.audienceHasChoice(), canProceed: () => true },
             {
                 id: 'output',
                 label: 'Output',
@@ -267,6 +313,30 @@ export class CmsDocumentGenerationWizardComponent implements OnInit {
     });
 
     constructor() {
+        this.recipientAccess.load();
+        // One who may not choose others generates for themselves: a restored draft in filter mode goes back to one document.
+        effect(() => {
+            if (this.recipientAccess.choice() === 'self' && this.mode() === 'filter') this.mode.set('single');
+        });
+        // Who it is for, when it can only be them: their own id, whether or not the Audience step is drawn.
+        effect(() => {
+            const paths = this.selfPaths();
+            const id = this.store.selectSnapshot(AuthState.currentUser)?.id;
+            if (paths.length === 0 || !id) return;
+            const now = untracked(() => this.audience());
+            if (paths.every((path) => now[path] === id)) return;
+            const next = { ...now };
+            for (const path of paths) next[path] = id;
+            untracked(() => this.audience.set(next));
+        });
+        // A step that is not there is never the one shown: the next one there is.
+        effect(() => {
+            const steps = this.steps();
+            const at = steps.findIndex((step) => step.id === this.currentStepId());
+            if (at < 0 || !steps[at].hidden) return;
+            const next = steps.slice(at).find((step) => !step.hidden) ?? steps.find((step) => !step.hidden);
+            if (next) untracked(() => this.currentStepId.set(next.id));
+        });
         // Persist a draft on any state mutation. Reading every signal
         // inside the effect lets Angular track them all.
         effect(() => {
