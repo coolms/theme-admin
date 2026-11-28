@@ -1,6 +1,7 @@
 import {
     ChangeDetectionStrategy, Component, computed, input,
 } from '@angular/core';
+import { variableLabel } from '../variable-label';
 
 import { type DocumentTemplate } from '../../shared/document-explorer.types';
 import type { WizardMode } from './mode-step.component';
@@ -24,8 +25,13 @@ import type { WizardMode } from './mode-step.component';
             <dt>Output format</dt>
             <dd>{{ outputFormat() }}</dd>
 
-            <dt>Mode</dt>
-            <dd>{{ modeLabel() }}</dd>
+            @if (forYou()) {
+                <dt>For</dt>
+                <dd>You</dd>
+            } @else {
+                <dt>Mode</dt>
+                <dd>{{ modeLabel() }}</dd>
+            }
 
             @if (mode() === 'filter') {
                 <dt>Recipients</dt>
@@ -35,20 +41,21 @@ import type { WizardMode } from './mode-step.component';
                 </dd>
             }
 
-            @if (audienceEntries().length > 0) {
-                <dt>Entity references</dt>
+            <!-- For oneself alone, "For: You" above says it all. -->
+            @if (audienceEntries().length > 0 && !forYou()) {
+                <dt>Who and what it is about</dt>
                 <dd>
                     @for (entry of audienceEntries(); track entry.alias) {
-                        <div>{{ entry.alias }} = {{ entry.uuid }}</div>
+                        <div>{{ entry.label }}: {{ entry.value }}</div>
                     }
                 </dd>
             }
 
             @if (plainVariableEntries().length > 0) {
-                <dt>Variables</dt>
+                <dt>Details</dt>
                 <dd>
                     @for (entry of plainVariableEntries(); track entry.path) {
-                        <div>{{ entry.path }} = {{ entry.display }}</div>
+                        <div>{{ entry.label }}: {{ entry.display }}</div>
                     }
                 </dd>
             }
@@ -97,6 +104,9 @@ export class CmsWizardReviewStepComponent {
     readonly plainVariables = input<Record<string, unknown>>({});
     readonly outputBasePath = input<string>('');
     readonly filenamePattern = input<string>('');
+    /** The paths filled with the person's own id: they read "You", and with nothing else chosen the summary says "For: You". */
+    readonly selfPaths = input<readonly string[]>([]);
+    protected readonly forYou = computed(() => this.selfPaths().length > 0 && this.audienceEntries().every((e) => e.self));
 
     protected readonly modeLabel = computed<string>(() => {
         const m = this.mode();
@@ -141,20 +151,22 @@ export class CmsWizardReviewStepComponent {
         return c === 1 ? '1 user matches' : c + ' users match';
     });
 
-    protected readonly audienceEntries = computed<readonly { alias: string; uuid: string }[]>(() => {
-        const out: { alias: string; uuid: string }[] = [];
+    protected readonly audienceEntries = computed<readonly { alias: string; label: string; value: string; self: boolean }[]>(() => {
+        const out: { alias: string; label: string; value: string; self: boolean }[] = [];
+        const self = this.selfPaths();
         for (const [alias, uuid] of Object.entries(this.audience())) {
-            out.push({ alias, uuid });
+            const mine = self.includes(alias);
+            out.push({ alias, label: variableLabel(alias), value: mine ? 'You' : uuid, self: mine });
         }
 
         return out;
     });
 
-    protected readonly plainVariableEntries = computed<readonly { path: string; display: string }[]>(() => {
+    protected readonly plainVariableEntries = computed<readonly { path: string; label: string; display: string }[]>(() => {
         const out: { path: string; display: string }[] = [];
         this.collect('', this.plainVariables(), out);
 
-        return out;
+        return out.map((entry) => ({ ...entry, label: variableLabel(entry.path) }));
     });
 
     /**
