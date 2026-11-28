@@ -41,7 +41,8 @@ import type { WizardMode } from './mode-step.component';
                 </dd>
             }
 
-            @if (audienceEntries().length > 0) {
+            <!-- For oneself alone, "For: You" above says it all. -->
+            @if (audienceEntries().length > 0 && !forYou()) {
                 <dt>Who and what it is about</dt>
                 <dd>
                     @for (entry of audienceEntries(); track entry.alias) {
