@@ -4769,10 +4769,6 @@ export class EmailMailboxPageComponent implements OnInit {
             return;
         }
         const target = event.target instanceof Element ? event.target : null;
-        // A recipient field's suggestions close on this Esc (they are still drawn while it passes).
-        if (target?.closest('app-tag-input')?.querySelector('.tagin-menu') != null) {
-            return;
-        }
         if (target?.closest('[role="menu"], [role="listbox"]') != null) {
             return;
         }

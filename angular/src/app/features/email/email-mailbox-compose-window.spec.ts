@@ -439,11 +439,12 @@ describe('EmailMailboxPageComponent -- the compose window', () => {
         field.value = 'Li';
         field.dispatchEvent(new Event('input'));
         await settle();
-        expect(win()!.querySelector('.tagin-menu')).withContext('the list is open').not.toBeNull();
+        // The suggestions float in the overlay layer, outside the window.
+        expect(document.querySelector('.tagin-menu')).withContext('the list is open').not.toBeNull();
 
         key(field, { key: 'Escape' });
         await settle();
-        expect(win()!.querySelector('.tagin-menu')).withContext('the first Esc closed the list').toBeNull();
+        expect(document.querySelector('.tagin-menu')).withContext('the first Esc closed the list').toBeNull();
         expect(page().composeMinimized()).withContext('and did not minimize').toBeFalse();
 
         key(field, { key: 'Escape' });
