@@ -33,6 +33,8 @@ export interface WizardDraft {
      *  recipient alias (`user` in Filter mode) is excluded; it
      *  auto-binds per iteration. */
     readonly audience: Record<string, string>;
+    /** What each chosen record is called, by id; absent in a draft saved before it was kept. */
+    readonly audienceLabels?: Record<string, string>;
     readonly plainVariables: Record<string, unknown>;
     readonly outputBasePath: string;
     readonly filenamePattern: string;
