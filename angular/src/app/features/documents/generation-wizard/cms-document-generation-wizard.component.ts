@@ -110,6 +110,7 @@ export interface CmsDocumentGenerationWizardResult {
                         [variables]="schemaVariables()"
                         [mode]="mode()"
                         [(audience)]="audience"
+                        [(audienceLabels)]="audienceLabels"
                         [(plainVariables)]="plainVariables" />
                 </ng-container>
 
@@ -130,6 +131,7 @@ export interface CmsDocumentGenerationWizardResult {
                         [audience]="audience()"
                         [plainVariables]="submittedPlainVariables()"
                         [selfPaths]="selfPaths()"
+                        [audienceLabels]="audienceLabels()"
                         [outputBasePath]="outputBasePath()"
                         [filenamePattern]="filenamePattern()" />
                     @if (submitError()) {
@@ -209,6 +211,8 @@ export class CmsDocumentGenerationWizardComponent implements OnInit {
     protected readonly recipientsCount = signal<number | null>(null);
 
     protected readonly audience = signal<Record<string, string>>({});
+    /** What each chosen record is called, by id, kept with the draft so a restored choice still reads as a name. */
+    protected readonly audienceLabels = signal<Record<string, string>>({});
     protected readonly plainVariables = signal<Record<string, unknown>>({});
     /**
      * What is reviewed and sent: only the values at a fillable path. A draft from before the author switched a
@@ -346,6 +350,7 @@ export class CmsDocumentGenerationWizardComponent implements OnInit {
                 recipientsRql: this.recipientsRql(),
                 recipientsCount: this.recipientsCount(),
                 audience: this.audience(),
+                audienceLabels: this.audienceLabels(),
                 plainVariables: this.plainVariables(),
                 outputBasePath: this.outputBasePath(),
                 filenamePattern: this.filenamePattern(),
@@ -392,6 +397,7 @@ export class CmsDocumentGenerationWizardComponent implements OnInit {
             this.recipientsRql.set(d.recipientsRql);
             this.recipientsCount.set(d.recipientsCount);
             this.audience.set(d.audience);
+            this.audienceLabels.set(d.audienceLabels ?? {});
             this.plainVariables.set(d.plainVariables);
             this.outputBasePath.set(d.outputBasePath);
             this.filenamePattern.set(d.filenamePattern);

@@ -106,6 +106,8 @@ export class CmsWizardReviewStepComponent {
     readonly filenamePattern = input<string>('');
     /** The paths filled with the person's own id: they read "You", and with nothing else chosen the summary says "For: You". */
     readonly selfPaths = input<readonly string[]>([]);
+    /** The labels of chosen records, by id: a chosen record reads as its name, and with none known as "Chosen", never its id. */
+    readonly audienceLabels = input<Readonly<Record<string, string>>>({});
     protected readonly forYou = computed(() => this.selfPaths().length > 0 && this.audienceEntries().every((e) => e.self));
 
     protected readonly modeLabel = computed<string>(() => {
@@ -156,7 +158,8 @@ export class CmsWizardReviewStepComponent {
         const self = this.selfPaths();
         for (const [alias, uuid] of Object.entries(this.audience())) {
             const mine = self.includes(alias);
-            out.push({ alias, label: variableLabel(alias), value: mine ? 'You' : uuid, self: mine });
+            const names = uuid.split(',').filter((id) => id !== '').map((id) => this.audienceLabels()[id] ?? 'Chosen');
+            out.push({ alias, label: variableLabel(alias), value: mine ? 'You' : names.join(', '), self: mine });
         }
 
         return out;

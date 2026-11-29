@@ -1,4 +1,6 @@
 import { TestBed } from '@angular/core/testing';
+import { Store } from '@ngxs/store';
+import { AuthState } from '@coolms/core-angular';
 
 import {
     WizardDraft,
@@ -20,6 +22,8 @@ import {
  */
 
 const TEMPLATE_ID = 'abc-123';
+/** The draft is the signed-in person's: its key names them as well as the template. */
+const KEY = `wizard-draft-u-ada-${TEMPLATE_ID}`;
 const sampleInput = (): WizardDraftInput => ({
     currentStepId: 'audience',
     mode: 'filter',
@@ -33,9 +37,17 @@ const sampleInput = (): WizardDraftInput => ({
 
 describe('WizardDraftService', () => {
     let service: WizardDraftService;
+    /** Who is signed in, as the store says. */
+    let me: { id: string } | null = { id: 'u-ada' };
 
     beforeEach(() => {
-        TestBed.configureTestingModule({ providers: [WizardDraftService] });
+        me = { id: 'u-ada' };
+        TestBed.configureTestingModule({
+            providers: [
+                WizardDraftService,
+                { provide: Store, useValue: { selectSnapshot: (sel: unknown) => (sel === AuthState.currentUser ? me : null) } },
+            ],
+        });
         service = TestBed.inject(WizardDraftService);
         localStorage.clear();
     });
@@ -44,7 +56,7 @@ describe('WizardDraftService', () => {
 
  it('round-trips a saved draft through localStorage', () => {
         service.save(TEMPLATE_ID, sampleInput());
-        const raw = localStorage.getItem(`wizard-draft-${TEMPLATE_ID}`);
+        const raw = localStorage.getItem(KEY);
         expect(raw).not.toBeNull();
         const parsed = JSON.parse(raw!) as WizardDraft;
  // Asserted as a literal on purpose: when the draft shape changes and
@@ -72,24 +84,24 @@ describe('WizardDraftService', () => {
         let called = false;
         service.maybeRestore(TEMPLATE_ID, () => (called = true), () => false);
         expect(called).toBe(false);
-        expect(localStorage.getItem(`wizard-draft-${TEMPLATE_ID}`)).toBeNull();
+        expect(localStorage.getItem(KEY)).toBeNull();
     });
 
  it('discards a draft whose version does not match', () => {
         localStorage.setItem(
-            `wizard-draft-${TEMPLATE_ID}`,
+            KEY,
             JSON.stringify({ ...sampleInput(), version: 99, timestamp: Date.now(), templateId: TEMPLATE_ID }),
         );
         let called = false;
         service.maybeRestore(TEMPLATE_ID, () => (called = true), () => true);
         expect(called).toBe(false);
-        expect(localStorage.getItem(`wizard-draft-${TEMPLATE_ID}`)).toBeNull();
+        expect(localStorage.getItem(KEY)).toBeNull();
     });
 
  it('discards a draft whose timestamp is older than TTL', () => {
         const ancient = Date.now() - 48 * 60 * 60 * 1000; // 48h ago
         localStorage.setItem(
-            `wizard-draft-${TEMPLATE_ID}`,
+            KEY,
  // `version` MUST be the current one. `maybeRestore` checks the
  // version before the timestamp, so seeding a stale version here
  // (this line said `1` until the suite was first actually run)
@@ -100,22 +112,45 @@ describe('WizardDraftService', () => {
         let called = false;
         service.maybeRestore(TEMPLATE_ID, () => (called = true), () => true);
         expect(called).toBe(false);
-        expect(localStorage.getItem(`wizard-draft-${TEMPLATE_ID}`)).toBeNull();
+        expect(localStorage.getItem(KEY)).toBeNull();
     });
 
  it('discards corrupt JSON without throwing', () => {
-        localStorage.setItem(`wizard-draft-${TEMPLATE_ID}`, '{not json');
+        localStorage.setItem(KEY, '{not json');
         let called = false;
         expect(() =>
             service.maybeRestore(TEMPLATE_ID, () => (called = true), () => true),
         ).not.toThrow();
         expect(called).toBe(false);
-        expect(localStorage.getItem(`wizard-draft-${TEMPLATE_ID}`)).toBeNull();
+        expect(localStorage.getItem(KEY)).toBeNull();
     });
 
  it('clear() removes the entry', () => {
         service.save(TEMPLATE_ID, sampleInput());
         service.clear(TEMPLATE_ID);
+        expect(localStorage.getItem(KEY)).toBeNull();
+    });
+
+    it("never offers one person's draft to another: a draft holds the names of what was chosen", () => {
+        service.save(TEMPLATE_ID, { ...sampleInput(), audienceLabels: { 'org-uuid-1': 'Larkwell Meridian Ltd' } });
+        me = { id: 'u-grace' };
+        const apply = jasmine.createSpy('apply');
+        service.maybeRestore(TEMPLATE_ID, apply, () => true);
+        expect(apply).not.toHaveBeenCalled();
+        expect(localStorage.getItem(KEY)).withContext('the first person\'s draft is still theirs').not.toBeNull();
+    });
+
+    it('removes a draft saved before drafts were kept per person, and never offers it', () => {
+        localStorage.setItem(`wizard-draft-${TEMPLATE_ID}`, JSON.stringify({ version: 2, timestamp: Date.now(), templateId: TEMPLATE_ID, ...sampleInput() }));
+        const apply = jasmine.createSpy('apply');
+        service.maybeRestore(TEMPLATE_ID, apply, () => true);
+        expect(apply).not.toHaveBeenCalled();
         expect(localStorage.getItem(`wizard-draft-${TEMPLATE_ID}`)).toBeNull();
+    });
+
+    it('keeps no draft while no one is signed in', () => {
+        me = null;
+        service.save(TEMPLATE_ID, sampleInput());
+        expect(localStorage.length).toBe(0);
     });
 });

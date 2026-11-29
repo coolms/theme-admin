@@ -1,4 +1,6 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
+import { Store } from '@ngxs/store';
+import { AuthState } from '@coolms/core-angular';
 
 /**
  *-2.6a -- localStorage draft persistence for the document-
@@ -33,6 +35,8 @@ export interface WizardDraft {
      *  recipient alias (`user` in Filter mode) is excluded; it
      *  auto-binds per iteration. */
     readonly audience: Record<string, string>;
+    /** What each chosen record is called, by id; absent in a draft saved before it was kept. */
+    readonly audienceLabels?: Record<string, string>;
     readonly plainVariables: Record<string, unknown>;
     readonly outputBasePath: string;
     readonly filenamePattern: string;
@@ -43,6 +47,7 @@ export type WizardDraftInput = Omit<WizardDraft, 'version' | 'timestamp' | 'temp
 
 @Injectable({ providedIn: 'root' })
 export class WizardDraftService {
+    private readonly store = inject(Store);
     private readonly VERSION = 2;
     private readonly TTL_MS = 24 * 60 * 60 * 1000;
 
@@ -59,9 +64,14 @@ export class WizardDraftService {
         apply: (draft: WizardDraft) => void,
         confirmFn: (msg: string) => boolean = (msg) => globalThis.confirm?.(msg) ?? false,
     ): void {
-        const key = this.key(templateId);
         const storage = this.tryStorage();
         if (!storage) {
+            return;
+        }
+        // A draft saved before drafts were kept per person names no one: it is never offered, only removed.
+        storage.removeItem(`wizard-draft-${templateId}`);
+        const key = this.key(templateId);
+        if (key === null) {
             return;
         }
         try {
@@ -107,8 +117,12 @@ export class WizardDraftService {
             templateId,
             ...input,
         };
+        const key = this.key(templateId);
+        if (key === null) {
+            return;
+        }
         try {
-            storage.setItem(this.key(templateId), JSON.stringify(draft));
+            storage.setItem(key, JSON.stringify(draft));
         } catch {
             // Quota / serialisation errors are non-fatal -- the wizard
             // keeps working without persistence.
@@ -118,11 +132,18 @@ export class WizardDraftService {
     /** Forget the draft for `templateId`. Called on Cancel and on
      *  Submit success so the next wizard launch starts blank. */
     clear(templateId: string): void {
-        this.tryStorage()?.removeItem(this.key(templateId));
+        const key = this.key(templateId);
+        if (key !== null) this.tryStorage()?.removeItem(key);
     }
 
-    private key(templateId: string): string {
-        return `wizard-draft-${templateId}`;
+    /**
+     * The draft's key: the signed-in person's and the template's. A draft holds the names of the people and records chosen,
+     * so on a shared browser it is never offered to someone else; with no one signed in there is no draft.
+     */
+    private key(templateId: string): string | null {
+        const person = this.store.selectSnapshot(AuthState.currentUser)?.id;
+
+        return person ? `wizard-draft-${person}-${templateId}` : null;
     }
 
     /** Localised storage access -- returns null when the environment

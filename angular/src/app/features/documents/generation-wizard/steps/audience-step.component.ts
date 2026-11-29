@@ -53,7 +53,9 @@ import { callerFillablePaths } from '../caller-fillable.helpers';
                                 [collection]="ref.collection ?? false"
                                 [inputId]="fieldId(ref.path)"
                                 [value]="readAudience(ref.path)"
-                                (valueChange)="onPickerChange(ref.path, $event)" />
+                                [labels]="audienceLabels()"
+                                (valueChange)="onPickerChange(ref.path, $event)"
+                                (chosen)="onChosen($event)" />
                         </div>
                     }
                 </section>
@@ -127,6 +129,9 @@ export class CmsWizardAudienceStepComponent {
     /** Two-way bound entity-alias -> uuid map. */
     readonly audience = model<Record<string, string>>({});
 
+    /** The labels of the chosen records, by id: Review says what was chosen by its name. Two-way bound. */
+    readonly audienceLabels = model<Record<string, string>>({});
+
     /** Two-way bound nested record for plain variables. */
     readonly plainVariables = model<Record<string, unknown>>({});
 
@@ -193,6 +198,13 @@ export class CmsWizardAudienceStepComponent {
             next[path] = value;
         }
         this.audience.set(next);
+    }
+
+    protected onChosen(chosen: readonly { id: string | number; label: string }[]): void {
+        if (chosen.length === 0) return;
+        const next = { ...this.audienceLabels() };
+        for (const c of chosen) next[String(c.id)] = c.label;
+        this.audienceLabels.set(next);
     }
 
     protected onPlainChange(value: ContextFormValue): void {

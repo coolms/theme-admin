@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, untracked } from '@angular/core';
 import { Store } from '@ngxs/store';
-import { AuthState, CmsLoaderComponent, EntitySearchService } from '@coolms/core-angular';
+import { AuthState, CmsLoaderComponent, EntitySearchService, type EntitySearchResult } from '@coolms/core-angular';
 import { CmsEntityPickerComponent } from '@coolms/ui-angular';
 import { DocumentRecipientAccess } from './document-recipient-access.service';
 import { DocumentRecipientSearchService } from './document-recipient-search.service';
@@ -33,7 +33,10 @@ import { FilterAudienceEntity } from './generation-wizard/filter-audience-entity
                 [collection]="collection()"
                 [inputId]="inputId()"
                 [value]="value()"
-                (valueChange)="valueChange.emit($event)" />
+                [labels]="labels()"
+                unknownLabel="Chosen"
+                (valueChange)="valueChange.emit($event)"
+                (chosen)="chosen.emit($event)" />
         }
     `,
     styles: [`
@@ -48,6 +51,10 @@ export class DocumentPersonFieldComponent {
     readonly inputId = input<string>('');
     readonly value = input<string | string[] | null>(null);
     readonly valueChange = output<string | string[] | null>();
+    /** The labels the wizard kept of chosen records, by id: a chosen record reads as its name, never its id. */
+    readonly labels = input<Readonly<Record<string, string>>>({});
+    /** What was chosen, with each record's label. */
+    readonly chosen = output<readonly EntitySearchResult[]>();
 
     private readonly access = inject(DocumentRecipientAccess);
     private readonly person = inject(FilterAudienceEntity);
