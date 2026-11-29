@@ -38,6 +38,7 @@ import '../../../ui-angular/src/ui/dialog/native-dialog.service.spec';
 import '../../../ui-angular/src/ui/directory-picker/cms-directory-picker.component.spec';
 import '../../../ui-angular/src/ui/dropzone/cms-dropzone.directive.spec';
 import '../../../ui-angular/src/ui/dtmpl-token-input/cms-dtmpl-token-input.component.spec';
+import '../../../ui-angular/src/ui/entity-picker/cms-entity-picker.component.spec';
 import '../../../ui-angular/src/ui/esc-coordinator/esc-coordinator.service.spec';
 import '../../../ui-angular/src/ui/keyboard-scope/keyboard-scope.service.spec';
 import '../../../ui-angular/src/ui/explorer-accordion/space-selection.store.spec';
