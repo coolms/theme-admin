@@ -22,6 +22,7 @@
     "lint:styles": "node scripts/check-inline-styles.mjs",
     "lint:ui-text": "node scripts/check-ui-text.mjs",
     "lint:specs": "node scripts/check-package-specs.mjs",
+    "lint:floating": "node scripts/check-floating.mjs",
     "lint:redraw": "node scripts/check-redraw.mjs",
     "lint:focus": "node scripts/check-focus-indicators.mjs",
     "lint:bundled-pdfjs": "node scripts/check-bundled-pdfjs-eval.mjs"

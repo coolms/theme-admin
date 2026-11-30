@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, inject, input, model, output, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, inject, input, model, output, viewChild } from '@angular/core';
 import { HttpErrorResponse, HttpEventType } from '@angular/common/http';
 import { Store } from '@ngxs/store';
 import { Observable, catchError, map, throwError, type Subscription } from 'rxjs';
@@ -36,7 +36,7 @@ const OVER_LIMIT = 'It would take the message over the mailbox’s size limit.';
 const TOO_LARGE = 'Larger than 25 MB, the most a file can be.';
 
 /**
- * The composer's attachments: "Attach files" offers From device (an upload) and From files (the files picker over the
+ * The composer's attachments: its "Attach files" button (app-compose-attach-button, drawn by the composer) offers From device (an upload) and From files (the files picker over the
  * person's spaces, which attaches by node id), a chip for each file with its size, its upload's progress, why it was
  * refused, and Remove, and the size used and left against the mailbox's limit. The size is the composer's estimate
  * (each file encoded, its part headers, and the body); the server measures the message at send, and its 413 is shown
@@ -47,32 +47,9 @@ const TOO_LARGE = 'Larger than 25 MB, the most a file can be.';
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
-        <div class="cma" [class.cma--compact]="!button()">
+        <div class="cma cma--compact">
             <input #fileInput type="file" multiple hidden data-test="attach-input" (change)="onFilesChosen($event)" />
-            @if (button()) {
-                <div class="cma__bar">
-                    <div class="cma__menu-wrap" (focusout)="onMenuFocusOut($event)" (keydown.escape)="closeMenu($event)">
-                        <button type="button" class="mbx__btn mbx__btn--sm" data-test="attach-menu" aria-haspopup="menu"
-                                [attr.aria-expanded]="menuOpen()" (click)="menuOpen.set(!menuOpen())">
-                            <i class="bi bi-paperclip" aria-hidden="true"></i> Attach files
-                            <i class="bi bi-chevron-down" aria-hidden="true"></i>
-                        </button>
-                        @if (menuOpen()) {
-                            <div class="cma__menu" role="menu" data-test="attach-menu-list">
-                                <button type="button" role="menuitem" class="cma__menu-item" data-test="attach-device"
-                                        (click)="chooseFromDevice()">
-                                    <i class="bi bi-upload" aria-hidden="true"></i> From device
-                                </button>
-                                <button type="button" role="menuitem" class="cma__menu-item" data-test="attach-files"
-                                        (click)="chooseFromFiles()">
-                                    <i class="bi bi-folder2-open" aria-hidden="true"></i> From files
-                                </button>
-                            </div>
-                        }
-                    </div>
-                    <span class="cma__size" data-test="attachment-size" [class.cma__size--over]="over()">{{ sizeLine() }}</span>
-                </div>
-            } @else if (attachments().length > 0 || over()) {
+            @if (attachments().length > 0 || over()) {
                 <!-- Compact: the files and the size meter show only once there are files; the attach button is elsewhere. -->
                 <div class="cma__meter-row" data-test="attachment-meter">
                     <span class="cma__size" data-test="attachment-size" [class.cma__size--over]="over()">{{ sizeLine() }}</span>
@@ -127,35 +104,6 @@ const TOO_LARGE = 'Larger than 25 MB, the most a file can be.';
         /* Its full height in the composer's column: the body scrolls as one, the files never shrink under the bar. */
         :host { display: block; flex-shrink: 0; }
         .cma { display: flex; flex-direction: column; gap: 6px; }
-        .cma__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
-        .cma__menu-wrap { position: relative; }
-        .cma__menu {
-            position: absolute;
-            left: 0;
-            bottom: calc(100% + 4px);
-            z-index: 5;
-            display: flex;
-            flex-direction: column;
-            min-width: 12rem;
-            padding: 4px;
-            background: var(--cms-surface);
-            border: 1px solid var(--cms-border);
-            border-radius: var(--cms-radius);
-            box-shadow: var(--cms-shadow-md);
-        }
-        .cma__menu-item {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            min-height: 2.25rem;
-            padding: 4px 10px;
-            border: 0;
-            border-radius: var(--cms-radius-sm);
-            background: none;
-            color: var(--cms-text);
-            text-align: start;
-        }
-        .cma__menu-item:hover, .cma__menu-item:focus-visible { background: var(--cms-bg-hover); }
         .cma__size { font-size: var(--cms-font-size-meta, 13px); color: var(--cms-text-muted); }
         .cma__size--over { color: var(--cms-danger-text); font-weight: 600; }
         /* Compact: the chips first, then the size and its meter at the end of the row. */
@@ -201,7 +149,7 @@ const TOO_LARGE = 'Larger than 25 MB, the most a file can be.';
         .cma__remove:hover { background: var(--cms-bg-hover); color: var(--cms-text); }
         @media (max-width: 767.98px) {
             .cma__chip { width: 100%; }
-            .cma__remove, .cma__menu-item, .cma__bar .mbx__btn { min-width: var(--cms-touch-target-min, 44px); min-height: var(--cms-touch-target-min, 44px); }
+            .cma__remove { min-width: var(--cms-touch-target-min, 44px); min-height: var(--cms-touch-target-min, 44px); }
         }
     `],
 })
@@ -214,11 +162,6 @@ export class ComposeAttachmentsComponent {
     /** A send refused as too large: the server's measure and the limit. */
     readonly sendRefused = input<{ readonly limitBytes: number; readonly sizeBytes: number } | null>(null);
     readonly attachments = model<ComposeAttachment[]>([]);
-    /**
-     * Draws its own "Attach files" button and the size line always. Without it (compact), an attach button elsewhere
-     * opens the choice, and the files and the size meter show only once there are files.
-     */
-    readonly button = input(true);
     /** A file was attached or taken out: the draft is saved again. */
     readonly changed = output<void>();
 
@@ -232,8 +175,6 @@ export class ComposeAttachmentsComponent {
     private readonly removedInFlight = new Set<string>();
     /** Why a listed file cannot be chosen, by node id, from the listing that showed it. */
     private readonly reasons = new Map<string, string>();
-
-    readonly menuOpen = signal(false);
 
     readonly used = computed(() => messageBytes(this.attachments(), this.bodyBytes()));
     readonly over = computed(() => {
@@ -263,19 +204,7 @@ export class ComposeAttachmentsComponent {
         inject(DestroyRef).onDestroy(() => this.running.forEach((s) => s.unsubscribe()));
     }
 
-    onMenuFocusOut(event: FocusEvent): void {
-        const next = event.relatedTarget as Node | null;
-        if (!next || !(event.currentTarget as HTMLElement).contains(next)) this.menuOpen.set(false);
-    }
-
-    closeMenu(event: Event): void {
-        if (!this.menuOpen()) return;
-        event.stopPropagation();
-        this.menuOpen.set(false);
-    }
-
     chooseFromDevice(): void {
-        this.menuOpen.set(false);
         this.fileInput()?.nativeElement.click();
     }
 
@@ -328,7 +257,6 @@ export class ComposeAttachmentsComponent {
     }
 
     async chooseFromFiles(): Promise<void> {
-        this.menuOpen.set(false);
         const limit = this.limitBytes();
         const options: FilesPickerOptions = {
             title: 'Attach from files',

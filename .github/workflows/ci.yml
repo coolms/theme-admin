@@ -236,6 +236,13 @@ jobs:
         working-directory: sources/theme-admin/angular
         run: npm run lint:specs
 
+      # One floating menu open in the whole app at a time (2026-11-30): every file that opens an overlay or draws a
+      # menu or listbox claims the kit's FloatingMenus, or is listed with its reason. Read from every package the admin
+      # compiles, so it runs here, where they are all checked out.
+      - name: Every floating element goes through FloatingMenus
+        working-directory: sources/theme-admin/angular
+        run: npm run lint:floating
+
       # A value a view shows is drawn when it changes (2026-09-28): an OnPush view's
       # plain field written asynchronously, or a computed over a plain field that changes, stays
       # stale until something else touches the page. Read from every package the admin compiles,
