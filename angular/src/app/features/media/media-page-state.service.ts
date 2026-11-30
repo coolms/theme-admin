@@ -56,6 +56,8 @@ export class MediaPageStateService {
     readonly listError    = signal<{ kind: 'elevation' | 'denied' | 'error'; message: string } | null>(null);
     /** The list is to be read again from its first page, e.g. after the person elevated. */
     readonly reloadRequested$ = new Subject<void>();
+    /** An image of the list failed to load; carries its src (a signed display URL may have expired). */
+    readonly displayUrlFailed$ = new Subject<string>();
     readonly collections  = signal<CollectionNode[]>([]);
     readonly toolbarNodes = signal<NaviGraphNode[]>([]);
 
