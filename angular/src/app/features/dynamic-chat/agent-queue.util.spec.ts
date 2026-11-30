@@ -1,4 +1,4 @@
-import { QueueEntry, countNewConversations, isNewInQueue, sortQueue } from './agent-queue.util';
+import { QueueEntry, afterOpening, countNewConversations, isNewInQueue, lastActivityOf, markTakenByMe, sortQueue, tabAfterTaking } from './agent-queue.util';
 
 /**
  * The agent queue's count and order -- the first specs the DynamicChat
@@ -95,5 +95,70 @@ describe('agent queue', () => {
 
             expect(sorted.map(e => e.id)).toEqual(['n2', 'n1', 'a2', 'a1']);
         });
+    });
+});
+
+/** A queue row says when the conversation last moved: its last message, as team Chat's list does. */
+describe('a queue row\'s time', () => {
+    it('is the last message\'s time, not the conversation\'s last change', () => {
+        expect(lastActivityOf({ lastMessageAt: '2026-11-30T13:51:00Z', updatedAt: '2026-11-30T12:49:00Z' })).toBe('2026-11-30T13:51:00Z');
+    });
+
+    it('falls back to the last change on a server that sends no message time, and is null with neither', () => {
+        expect(lastActivityOf({ updatedAt: '2026-11-30T12:49:00Z' })).toBe('2026-11-30T12:49:00Z');
+        expect(lastActivityOf({ lastMessageAt: null, updatedAt: '2026-11-30T12:49:00Z' })).toBe('2026-11-30T12:49:00Z');
+        expect(lastActivityOf({})).toBeNull();
+    });
+
+    it('orders the queue by it, within each status', () => {
+        const older: QueueEntry & { id: string } = { id: 'a', agentStatus: 'new', lastMessageAt: '2026-11-30T10:00:00Z', updatedAt: '2026-11-30T13:00:00Z' };
+        const newer: QueueEntry & { id: string } = { id: 'b', agentStatus: 'new', lastMessageAt: '2026-11-30T12:00:00Z', updatedAt: '2026-11-30T11:00:00Z' };
+        expect(sortQueue([older, newer]).map((e) => e.id)).toEqual(['b', 'a']);
+    });
+});
+
+/** A conversation that has just become the person's is never missing from the list they look at. */
+describe('taking a conversation', () => {
+    it('moves the list from Unassigned to Mine, keeps Mine, and leaves All as it is', () => {
+        expect(tabAfterTaking('unassigned')).toBe('mine');
+        expect(tabAfterTaking('mine')).toBe('mine');
+        expect(tabAfterTaking('all')).toBe('all');
+    });
+
+    it("marks only that conversation as the person's, the others as they were", () => {
+        const list = [{ id: 'a', assignedToMe: false }, { id: 'b' }, { id: 'c', assignedToMe: true }];
+        const after = markTakenByMe(list, 'b');
+        expect(after.map((e) => e.assignedToMe)).toEqual([false, true, true]);
+        expect(after[0]).toBe(list[0]);
+        expect(after[2]).toBe(list[2]);
+    });
+
+    it("opening one the server says is the person's: marked and shown in Mine", () => {
+        const list: Array<{ id: string; assignedToMe?: boolean }> = [{ id: 'a' }, { id: 'b' }];
+        const next = afterOpening(list, 'unassigned', 'b', { assignedToMe: true });
+        expect(next.taken).toBeTrue();
+        expect(next.tab).toBe('mine');
+        expect(next.entries.map((e) => e.assignedToMe)).toEqual([undefined, true]);
+    });
+
+    it('the agents the answer names are on the row at once: it leaves Unassigned now, not at the next poll', () => {
+        const me = { userId: 'u-me', displayName: 'Sam Taylor' };
+        const list: Array<{ id: string; assignedToMe?: boolean; agents?: readonly unknown[] }> = [{ id: 'a', agents: [] }, { id: 'b', agents: [] }];
+        const next = afterOpening(list, 'unassigned', 'b', { assignedToMe: true, agents: [me] });
+        expect(next.entries[1].agents).toEqual([me]);
+        expect(next.entries[0]).toBe(list[0]);
+        const kept = afterOpening(list, 'unassigned', 'b', { assignedToMe: true });
+        expect(kept.entries[1].agents).withContext('an answer naming no agents keeps the row\'s').toEqual([]);
+    });
+
+    it('opening one the server does not say is theirs leaves the tab and the list as they were', () => {
+        const list: Array<{ id: string; assignedToMe?: boolean }> = [{ id: 'a' }, { id: 'b', assignedToMe: false }];
+        for (const answer of [{ assignedToMe: false }, {}]) {
+            const next = afterOpening(list, 'all', 'b', answer);
+            expect(next.taken).toBeFalse();
+            expect(next.tab).toBe('all');
+            expect(next.entries).toBe(list);
+        }
+        expect(afterOpening(list, 'unassigned', 'b', { assignedToMe: false }).tab).toBe('unassigned');
     });
 });

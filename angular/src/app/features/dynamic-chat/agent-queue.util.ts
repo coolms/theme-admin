@@ -12,6 +12,7 @@ export interface QueueEntry {
     readonly agentStatus?: string;
     /** ISO-8601 timestamp of the last activity; null when unknown. */
     readonly updatedAt?: string | null;
+    readonly lastMessageAt?: string | null;
 }
 
 /** A conversation still waiting for an agent -- what the badge counts. */
@@ -50,6 +51,47 @@ export function sortQueue<T extends QueueEntry>(entries: readonly T[]): T[] {
     return [...entries].sort((a, b) => {
         const byStatus = rank(a) - rank(b);
 
-        return byStatus !== 0 ? byStatus : (b.updatedAt ?? '').localeCompare(a.updatedAt ?? '');
+        return byStatus !== 0 ? byStatus : (lastActivityOf(b) ?? '').localeCompare(lastActivityOf(a) ?? '');
     });
+}
+
+/**
+ * When a conversation last moved, as a chat list row says it: its last message's time, as team Chat shows; a server
+ * that sends no last message time gives the conversation's last change.
+ */
+export function lastActivityOf(entry: { readonly lastMessageAt?: string | null; readonly updatedAt?: string | null }): string | null {
+    return entry.lastMessageAt ?? entry.updatedAt ?? null;
+}
+
+/** The queue's triage tabs. */
+export type QueueTab = 'unassigned' | 'mine' | 'all';
+
+/**
+ * The tab that shows a conversation just taken: All already shows it; from Unassigned (where it no longer belongs) or
+ * Mine, the list moves to Mine, so an open conversation is never missing from the list.
+ */
+export function tabAfterTaking(current: QueueTab): QueueTab {
+    return current === 'all' ? 'all' : 'mine';
+}
+
+/** The list with one conversation marked as taken by the person, as the next poll will say; the others unchanged. */
+export function markTakenByMe<T extends { readonly id: string; readonly assignedToMe?: boolean }>(entries: readonly T[], id: string): T[] {
+    return entries.map((e) => (e.id === id && e.assignedToMe !== true ? { ...e, assignedToMe: true } : e));
+}
+
+/**
+ * The list and tab after opening a conversation: only when the server's answer says it is the person's
+ * (`assignedToMe`) is it marked so, with the agents the answer names (so the counts and the row's avatars are right at
+ * once, not at the next poll), and the list moved to show it; any other answer leaves both as they were.
+ */
+export function afterOpening<T extends { readonly id: string; readonly assignedToMe?: boolean; readonly agents?: readonly unknown[] }>(
+    entries: readonly T[], tab: QueueTab, id: string, answer: { readonly assignedToMe?: boolean; readonly agents?: T['agents'] },
+): { readonly entries: readonly T[]; readonly tab: QueueTab; readonly taken: boolean } {
+    if (answer.assignedToMe !== true) {
+        return { entries, tab, taken: false };
+    }
+    const marked = markTakenByMe(entries, id)
+        .map((e) => (e.id === id && answer.agents !== undefined ? { ...e, agents: answer.agents } : e));
+
+    return { entries: marked, tab: tabAfterTaking(tab), taken: true };
 }

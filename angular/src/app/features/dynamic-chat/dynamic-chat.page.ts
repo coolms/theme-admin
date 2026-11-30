@@ -27,6 +27,7 @@ import {
 import { avatarUserFor, ChatAvatarUser } from '../messages/chat-avatar.util';
 import { ErrorHandlerService } from '@coolms/core-angular';
 
+import { afterOpening, lastActivityOf } from './agent-queue.util';
 import { DynamicChatLiveEventsService } from './dynamic-chat-live-events.service';
 import { DynamicChatService } from './dynamic-chat.service';
 import { AgentConversationDto, ChatAttachmentDto, ChatMessageDto, QueueAgentDto, RoomNudge } from './dynamic-chat.types';
@@ -128,11 +129,12 @@ const QUEUE_POLL_MS = 12_000;
                                 <button
                                     type="button"
                                     class="lc-queue-item"
+                                    [attr.data-conversation]="conv.id"
                                     [class.lc-queue-item--active]="conv.id === selectedId()"
                                     (click)="select(conv)">
                                     <div class="lc-queue-item__row">
                                         <span class="lc-queue-item__title">{{ conv.title || 'Visitor' }}</span>
-                                        <span class="lc-queue-item__time">{{ formatTime(conv.updatedAt) }}</span>
+                                        <span class="lc-queue-item__time">{{ formatTime(lastActivity(conv)) }}</span>
                                     </div>
                                     <div class="lc-queue-item__row lc-queue-item__row--meta">
                                         @if (conv.agentStatus === 'answered') {
@@ -719,6 +721,7 @@ export class DynamicChatPageComponent implements OnInit {
     private readonly router     = inject(Router);
     private readonly dtf        = inject(DateTimeFormatService);
     private readonly destroyRef = inject(DestroyRef);
+    private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
     /**
      * Conversation id to auto-select once the queue has loaded it, from a
@@ -934,6 +937,23 @@ export class DynamicChatPageComponent implements OnInit {
         }
     }
 
+    /**
+     * A conversation the join's answer says is the person's: Mine shows it (it left Unassigned), marked as theirs
+     * before the next poll says so, selected and scrolled into view in the list. Any other answer changes nothing.
+     */
+    private showTaken(id: string, answer: AgentConversationDto): void {
+        const next = afterOpening(this.conversations(), this.tab(), id, answer);
+        if (!next.taken) {
+            return;
+        }
+        this.conversations.set([...next.entries]);
+        this.tab.set(next.tab);
+        setTimeout(() => {
+            const row = this.host.nativeElement.querySelector(`[data-conversation="${CSS.escape(id)}"]`);
+            row?.scrollIntoView({ block: 'nearest' });
+        });
+    }
+
     /** Open a conversation: join (-> participant + agentParticipantId), then load history. */
     select(conv: AgentConversationDto): void {
         if (this.selectedId() === conv.id) {
@@ -956,6 +976,7 @@ export class DynamicChatPageComponent implements OnInit {
                         return; // user switched away mid-join
                     }
                     this.agentParticipantId.set(res.agentParticipantId ?? null);
+                    this.showTaken(conv.id, res);
                     this.loadThread(conv.id);
                 },
                 error: err => {
@@ -1092,6 +1113,11 @@ export class DynamicChatPageComponent implements OnInit {
      */
     formatTime(iso: string | null): string {
         return this.dtf.auto(iso);
+    }
+
+    /** The row's time: the last message's, as team Chat's list shows. */
+    lastActivity(conv: AgentConversationDto): string | null {
+        return lastActivityOf(conv);
     }
 
     /** A conversation event's centred line: its words and the time it happened ("📞 Call cancelled · 10:12"). */
