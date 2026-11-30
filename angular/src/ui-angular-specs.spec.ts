@@ -52,6 +52,7 @@ import '../../../ui-angular/src/ui/layout-tree-editor/layout-tree-editor.compone
 import '../../../ui-angular/src/ui/lazy-select/lazy-select.component.spec';
 import '../../../ui-angular/src/ui/multi-option-select/multi-option-select.component.spec';
 import '../../../ui-angular/src/ui/overlay/floating-menus.spec';
+import '../../../ui-angular/src/ui/overlay/floating-scroll.spec';
 import '../../../ui-angular/src/ui/page-toolbar.component.spec';
 import '../../../ui-angular/src/ui/pane-splitter/cms-pane-splitter.component.spec';
 import '../../../ui-angular/src/ui/pane-toolbar/cms-pane-toolbar.component.spec';
