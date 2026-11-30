@@ -735,6 +735,8 @@ export class MediaLibraryPage implements OnInit {
         this.state.assets.set([]);
         this.state.totalItems.set(0);
         this.state.loading.set(false);
+        // A quiet refresh in flight is dropped (its answer fails the loadId check): the reset loads now.
+        this.refreshing = false;
         this.loadNextPage();
     }
 
