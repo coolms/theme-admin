@@ -1,5 +1,6 @@
 import { HttpClient, HttpErrorResponse, HttpHeaders } from '@angular/common/http';
-import { effect, inject, Injectable, signal, untracked } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
+import { DestroyRef, effect, inject, Injectable, signal, untracked } from '@angular/core';
 import { AppConfigState, SidebarStateService } from '@coolms/core-angular';
 import { type ExplorerViewMode, UserCalendarPreferencesService, type VfsViewMode } from '@coolms/ui-angular';
 import { Store } from '@ngxs/store';
@@ -27,6 +28,11 @@ interface DeclaredSection {
     readonly keys: ReadonlyArray<ConsoleKey>;
 }
 
+/** The zone this device is set to now. */
+function deviceZone(): string {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone;
+}
+
 function versionOf(etag: string | null): string | null {
     const v = (etag ?? '').replace(/^W\//, '').replace(/"/g, '').trim();
     return v === '' ? null : v;
@@ -43,7 +49,10 @@ function versionOf(etag: string | null): string | null {
  * device's; with none held, the device's differing state is saved once as the first value. A locked key is applied
  * and never written.
  *
- * A person whose time zone is automatic has this device's: the server is told it, and the dates here are shown in it.
+ * The time zone: an installation's lock wins, then the person's own choice of a zone; with neither (no choice, or
+ * "automatic") the dates here are shown in this device's zone and the server is told it, on entering the console and
+ * again when the device's zone has changed by the time the page is shown again. The installation's zone never
+ * applies here: it is the server's answer for a person it knows nothing about.
  */
 @Injectable({ providedIn: 'root' })
 export class ConsoleSettingsService {
@@ -55,8 +64,18 @@ export class ConsoleSettingsService {
     private readonly keys = signal<ReadonlyArray<ConsoleKey>>([]);
     private readonly saving = signal(false);
     private version: string | null = null;
+    /** The zone last reported for a person who follows the device; null while they do not. */
+    private reportedZone: string | null = null;
 
     constructor() {
+        const doc = inject(DOCUMENT);
+        const shown = (): void => {
+            if ('visible' === doc.visibilityState && null !== this.reportedZone && this.reportedZone !== deviceZone()) {
+                this.reportDeviceZone();
+            }
+        };
+        doc.addEventListener('visibilitychange', shown);
+        inject(DestroyRef).onDestroy(() => doc.removeEventListener('visibilitychange', shown));
         effect(() => {
             const collapsed = this.sidebar.collapsed();
             const key = this.keys().find(k => 'sidebarCollapsed' === k.key);
@@ -123,11 +142,21 @@ export class ConsoleSettingsService {
     }
 
     private followDeviceZone(region: DeclaredSection | undefined): void {
-        if (AUTOMATIC_ZONE !== region?.keys.find(k => 'timezone' === k.key)?.value) {
+        const key = region?.keys.find(k => 'timezone' === k.key);
+        const follows = undefined !== key && (key.locked
+            ? AUTOMATIC_ZONE === key.value
+            : null === key.own || AUTOMATIC_ZONE === key.own);
+        if (!follows) {
+            this.reportedZone = null;
             this.calendarPrefs.followDeviceZone(null);
             return;
         }
-        const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+        this.reportDeviceZone();
+    }
+
+    private reportDeviceZone(): void {
+        const zone = deviceZone();
+        this.reportedZone = zone;
         this.calendarPrefs.followDeviceZone(zone);
         this.http.put<void>(`${this.base.replace(/\/settings$/, '')}/device-timezone`, { timezone: zone }, {
             headers: new HttpHeaders({ Accept: 'application/json' }),
