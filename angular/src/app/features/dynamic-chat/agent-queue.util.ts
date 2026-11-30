@@ -12,6 +12,7 @@ export interface QueueEntry {
     readonly agentStatus?: string;
     /** ISO-8601 timestamp of the last activity; null when unknown. */
     readonly updatedAt?: string | null;
+    readonly lastMessageAt?: string | null;
 }
 
 /** A conversation still waiting for an agent -- what the badge counts. */
@@ -50,8 +51,16 @@ export function sortQueue<T extends QueueEntry>(entries: readonly T[]): T[] {
     return [...entries].sort((a, b) => {
         const byStatus = rank(a) - rank(b);
 
-        return byStatus !== 0 ? byStatus : (b.updatedAt ?? '').localeCompare(a.updatedAt ?? '');
+        return byStatus !== 0 ? byStatus : (lastActivityOf(b) ?? '').localeCompare(lastActivityOf(a) ?? '');
     });
+}
+
+/**
+ * When a conversation last moved, as a chat list row says it: its last message's time, as team Chat shows; a server
+ * that sends no last message time gives the conversation's last change.
+ */
+export function lastActivityOf(entry: { readonly lastMessageAt?: string | null; readonly updatedAt?: string | null }): string | null {
+    return entry.lastMessageAt ?? entry.updatedAt ?? null;
 }
 
 /** The queue's triage tabs. */

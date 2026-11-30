@@ -1,4 +1,4 @@
-import { QueueEntry, afterOpening, countNewConversations, isNewInQueue, markTakenByMe, sortQueue, tabAfterTaking } from './agent-queue.util';
+import { QueueEntry, afterOpening, countNewConversations, isNewInQueue, lastActivityOf, markTakenByMe, sortQueue, tabAfterTaking } from './agent-queue.util';
 
 /**
  * The agent queue's count and order -- the first specs the DynamicChat
@@ -95,6 +95,25 @@ describe('agent queue', () => {
 
             expect(sorted.map(e => e.id)).toEqual(['n2', 'n1', 'a2', 'a1']);
         });
+    });
+});
+
+/** A queue row says when the conversation last moved: its last message, as team Chat's list does. */
+describe('a queue row\'s time', () => {
+    it('is the last message\'s time, not the conversation\'s last change', () => {
+        expect(lastActivityOf({ lastMessageAt: '2026-11-30T13:51:00Z', updatedAt: '2026-11-30T12:49:00Z' })).toBe('2026-11-30T13:51:00Z');
+    });
+
+    it('falls back to the last change on a server that sends no message time, and is null with neither', () => {
+        expect(lastActivityOf({ updatedAt: '2026-11-30T12:49:00Z' })).toBe('2026-11-30T12:49:00Z');
+        expect(lastActivityOf({ lastMessageAt: null, updatedAt: '2026-11-30T12:49:00Z' })).toBe('2026-11-30T12:49:00Z');
+        expect(lastActivityOf({})).toBeNull();
+    });
+
+    it('orders the queue by it, within each status', () => {
+        const older: QueueEntry & { id: string } = { id: 'a', agentStatus: 'new', lastMessageAt: '2026-11-30T10:00:00Z', updatedAt: '2026-11-30T13:00:00Z' };
+        const newer: QueueEntry & { id: string } = { id: 'b', agentStatus: 'new', lastMessageAt: '2026-11-30T12:00:00Z', updatedAt: '2026-11-30T11:00:00Z' };
+        expect(sortQueue([older, newer]).map((e) => e.id)).toEqual(['b', 'a']);
     });
 });
 

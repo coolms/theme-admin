@@ -27,7 +27,7 @@ import {
 import { avatarUserFor, ChatAvatarUser } from '../messages/chat-avatar.util';
 import { ErrorHandlerService } from '@coolms/core-angular';
 
-import { afterOpening } from './agent-queue.util';
+import { afterOpening, lastActivityOf } from './agent-queue.util';
 import { DynamicChatLiveEventsService } from './dynamic-chat-live-events.service';
 import { DynamicChatService } from './dynamic-chat.service';
 import { AgentConversationDto, ChatAttachmentDto, ChatMessageDto, QueueAgentDto, RoomNudge } from './dynamic-chat.types';
@@ -133,7 +133,7 @@ const QUEUE_POLL_MS = 12_000;
                                     (click)="select(conv)">
                                     <div class="lc-queue-item__row">
                                         <span class="lc-queue-item__title">{{ conv.title || 'Visitor' }}</span>
-                                        <span class="lc-queue-item__time">{{ formatTime(conv.updatedAt) }}</span>
+                                        <span class="lc-queue-item__time">{{ formatTime(lastActivity(conv)) }}</span>
                                     </div>
                                     <div class="lc-queue-item__row lc-queue-item__row--meta">
                                         @if (conv.agentStatus === 'answered') {
@@ -1110,6 +1110,11 @@ export class DynamicChatPageComponent implements OnInit {
      * thread bubbles match the Calendar (was a raw `toLocaleTimeString` that
      * ignored the saved pref -> always the browser locale's 12h).
      */
+    /** The row's time: the last message's, as team Chat's list shows. */
+    lastActivity(conv: AgentConversationDto): string | null {
+        return lastActivityOf(conv);
+    }
+
     formatTime(iso: string | null): string {
         return this.dtf.auto(iso);
     }

@@ -37,6 +37,8 @@ export interface AgentConversationDto {
     readonly contextId: string | null;
     readonly createdAt: string | null;
     readonly updatedAt: string | null;
+    /** When the conversation's last message was posted; null before the first one, absent on an older server. */
+    readonly lastMessageAt?: string | null;
     /** The agent's participant id -- populated only by the join response. */
     readonly agentParticipantId?: string | null;
     /**
