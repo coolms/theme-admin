@@ -11,15 +11,35 @@ export type DisplayUrlMap = Readonly<Record<string, string>>;
  *
  * - map present with an entry: that entry;
  * - no map at all (a server that sends none): the stored URL itself, as before;
- * - map present without an entry: null, so the caller draws its placeholder.
+ * - map present without an entry: null for a private file URL (the file routes under /api/v1/vfs/files/: the
+ *   viewer may not read it, or it is gone; the caller draws its placeholder), the stored value as is for anything
+ *   else (an outside image URL, a public path: the map need not name those).
+ *
+ * `displayUrls` in a field widget's config is a runtime entry from the read, never declared or saved.
  */
 export function displayUrlFor(stored: string | null | undefined, displayUrls: unknown): string | null {
     if (typeof stored !== 'string' || stored === '') return null;
     const map = displayUrlMapOf(displayUrls);
     if (map === null) return stored;
     const display = Object.prototype.hasOwnProperty.call(map, stored) ? map[stored] : undefined;
+    if (typeof display === 'string' && display !== '') return display;
 
-    return typeof display === 'string' && display !== '' ? display : null;
+    return isPrivateFileUrl(stored) ? null : stored;
+}
+
+/**
+ * A private file URL: one of the file routes under /api/v1/vfs/files/ (a preview or a signed URL), here or as an
+ * absolute URL on this origin. A public path, an outside URL or a data/blob URL is not.
+ */
+export function isPrivateFileUrl(url: string): boolean {
+    if (url.startsWith('/api/v1/vfs/files/')) return true;
+    if (!/^https?:/i.test(url)) return false;
+    try {
+        const parsed = new URL(url, window.location.origin);
+        return parsed.origin === window.location.origin && parsed.pathname.startsWith('/api/v1/vfs/files/');
+    } catch {
+        return false;
+    }
 }
 
 /**

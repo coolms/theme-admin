@@ -103,6 +103,22 @@ describe('MediaFieldWidgetComponent', () => {
             expect(widget.previewSrc()).toBeNull();
         });
 
+        it('draws an outside image URL as stored: it is no file of ours, so the map need not name it', () => {
+            mount();
+            fixture.componentRef.setInput('config', { displayUrls: { '/media/other.png': '/media/other.png' } });
+            fixture.componentRef.setInput('value', 'https://cdn.example.test/cover.jpg');
+
+            expect(widget.previewSrc()).toBe('https://cdn.example.test/cover.jpg');
+        });
+
+        it('draws a public path as stored when the map has no entry for it (the map names only some public kinds)', () => {
+            mount();
+            fixture.componentRef.setInput('config', { displayUrls: { '/media/other.png': '/media/other.png' } });
+            fixture.componentRef.setInput('value', '/media/scans/plan.tiff');
+
+            expect(widget.previewSrc()).toBe('/media/scans/plan.tiff');
+        });
+
         it('the just-picked display URL wins over a map that does not know the pick yet', () => {
             mount();
             fixture.componentRef.setInput('config', { displayUrls: {} });
