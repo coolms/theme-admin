@@ -82,7 +82,7 @@ type HistoryTab = 'revisions' | 'diff' | 'blame';
                                             <code class="fh__hash">{{ r.shortHash }}</code>
                                             @if (r.isCurrent) { <span class="cms-badge cms-badge--success">current</span> }
                                             <span class="fh__author">{{ authorOf(r) }}</span>
-                                            <span class="fh__date">{{ r.createdAt | appDateTime:'row' }}</span>
+                                            <span class="fh__date" [title]="r.createdAt | appDateTime:'datetime'">{{ r.createdAt | appDateTime:'row' }}</span>
                                         </div>
                                         @if (r.message) { <div class="fh__rev-note">{{ r.message }}</div> }
                                         <div class="fh__rev-actions">
