@@ -1090,13 +1090,13 @@ export class DynamicChatPageComponent implements OnInit {
      * thread bubbles match the Calendar (was a raw `toLocaleTimeString` that
      * ignored the saved pref -> always the browser locale's 12h).
      */
+    formatTime(iso: string | null): string {
+        return this.dtf.auto(iso);
+    }
+
     /** A conversation event's centred line: its words and the time it happened ("📞 Call cancelled · 10:12"). */
     eventLineOf(m: { readonly body?: string | null; readonly createdAt?: string | null }): string {
         return eventLine(m.body, this.dtf.time(m.createdAt));
-    }
-
-    formatTime(iso: string | null): string {
-        return this.dtf.auto(iso);
     }
 
     /** Per-bubble thread timestamp = TIME only -- the date lives on the per-day separator chip. */
