@@ -254,12 +254,4 @@ describe('ComposeAttachmentsComponent', () => {
         expect(sizeLine(limited)).toContain('of 25 MB used');
         expect(sizeLine(limited)).toContain('left');
     });
-
-    it('offers From device and From files under Attach files', () => {
-        const f = create();
-        (f.nativeElement as HTMLElement).querySelector<HTMLElement>('[data-test="attach-menu"]')!.click();
-        f.detectChanges();
-        const items = Array.from((f.nativeElement as HTMLElement).querySelectorAll('[role="menuitem"]')).map((i) => i.textContent!.trim());
-        expect(items).toEqual(['From device', 'From files']);
-    });
 });

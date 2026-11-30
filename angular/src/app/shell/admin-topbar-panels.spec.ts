@@ -1,3 +1,4 @@
+import { CdkConnectedOverlay, CdkOverlayOrigin } from '@angular/cdk/overlay';
 import { NO_ERRORS_SCHEMA, signal } from '@angular/core';
 import { NgComponentOutlet } from '@angular/common';
 import { TestBed } from '@angular/core/testing';
@@ -51,7 +52,7 @@ describe('AdminTopbarComponent, a console panel\'s toggle', () => {
             ],
         });
         TestBed.overrideComponent(AdminTopbarComponent, {
-            set: { imports: [NgComponentOutlet, RouterLink], schemas: [NO_ERRORS_SCHEMA] },
+            set: { imports: [NgComponentOutlet, RouterLink, CdkConnectedOverlay, CdkOverlayOrigin], schemas: [NO_ERRORS_SCHEMA] },
         });
     });
 
@@ -117,7 +118,7 @@ describe('AdminTopbarComponent, the More panels menu', () => {
             ],
         });
         TestBed.overrideComponent(AdminTopbarComponent, {
-            set: { imports: [NgComponentOutlet, RouterLink], schemas: [NO_ERRORS_SCHEMA] },
+            set: { imports: [NgComponentOutlet, RouterLink, CdkConnectedOverlay, CdkOverlayOrigin], schemas: [NO_ERRORS_SCHEMA] },
         });
     });
 
@@ -128,7 +129,7 @@ describe('AdminTopbarComponent, the More panels menu', () => {
         expect(host.classList).toContain('cms-topbar--panels-menu');
         (el.querySelector('[data-test="topbar-more"]') as HTMLButtonElement).click();
         detect();
-        const items = [...el.querySelectorAll('[role="menu"] [role="menuitem"]')] as HTMLButtonElement[];
+        const items = [...document.querySelectorAll('[role="menu"][aria-label="More panels"] [role="menuitem"]')] as HTMLButtonElement[];
         expect(items.map(b => b.getAttribute('data-panel'))).toEqual(['terminal', 'logs']);
         expect(items[0].textContent).toContain('Toggle Terminal');
         expect(items[1].textContent).toContain('needs an elevated session');
@@ -136,7 +137,7 @@ describe('AdminTopbarComponent, the More panels menu', () => {
         items[1].click();
         detect();
         expect(emitted).toEqual(['logs']);
-        expect(el.querySelector('[role="menu"]')).toBeNull();
+        expect(document.querySelector('[role="menu"][aria-label="More panels"]')).toBeNull();
     });
 
     it('is never a menu of one: a single offered toggle stays on the bar', () => {
@@ -152,10 +153,10 @@ describe('AdminTopbarComponent, the More panels menu', () => {
         const { el, detect } = render();
         (el.querySelector('[data-test="topbar-more"]') as HTMLButtonElement).click();
         detect();
-        expect(el.querySelector('[role="menu"]')).not.toBeNull();
+        expect(document.querySelector('[role="menu"][aria-label="More panels"]')).not.toBeNull();
 
         document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
         detect();
-        expect(el.querySelector('[role="menu"]')).toBeNull();
+        expect(document.querySelector('[role="menu"][aria-label="More panels"]')).toBeNull();
     });
 });
