@@ -57,6 +57,8 @@ import {
     ToolbarAction,
 } from '@coolms/ui-angular';
 import { MediaPageStateService } from './media-page-state.service';
+import { downloadMediaAsset } from './media-download';
+import { VfsDownloadService } from '../vfs/vfs-download.service';
 import { VfsLiveEventsService } from '../vfs/vfs-live-events.service';
 
 export type ToolbarContext =
@@ -173,6 +175,7 @@ export class MediaLibraryPage implements OnInit {
     private readonly store      = inject(Store);
     private readonly confirmSvc = inject(ConfirmDialogService);
     private readonly toast      = inject(ToastService);
+    private readonly downloads  = inject(VfsDownloadService);
     private readonly errors     = inject(ErrorHandlerService);
     private readonly destroyRef = inject(DestroyRef);
     private readonly http       = inject(HttpClient);
@@ -483,7 +486,7 @@ export class MediaLibraryPage implements OnInit {
                 break;
 
             case 'download':
-                window.open(this.selectedAssets()[0]?.originalUrl ?? '', '_blank');
+                downloadMediaAsset(this.selectedAssets()[0], this.downloads, this.toast);
                 break;
 
             case 'delete':

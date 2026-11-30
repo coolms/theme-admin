@@ -326,11 +326,13 @@ describe('ProfilePageComponent — save handlers over a real render', () => {
             region: { ...SETTINGS_ON_LOAD.region, timezone: 'automatic' },
         });
         flushDeclaredRegion({ ...SETTINGS_ON_LOAD.region, timezone: 'automatic' });
- // The console's declared read is where the device zone would come from;
- // answered with nothing, the platform default is what is left.
+ // The console's declared read answered with no time zone setting: nothing is known about the person, so the
+ // device's zone, told to the server.
         http.expectOne(`${SETTINGS_URL}/declared?host=console`).flush([]);
+        const device = Intl.DateTimeFormat().resolvedOptions().timeZone;
+        http.expectOne('/api/v1/auth/me/device-timezone').flush(null, { status: 204, statusText: 'No Content' });
 
-        expect(calPrefs.tz()).toBe('UTC');
+        expect(calPrefs.tz()).toBe(device);
     });
 
  it('saveCalendarPrefs moves the default calendar, and leaves the zone and formats to region', () => {

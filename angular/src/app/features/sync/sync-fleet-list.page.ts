@@ -7,12 +7,12 @@ import {
     inject,
     signal,
 } from '@angular/core';
-import { DatePipe } from '@angular/common';
 import { Dialog } from '@angular/cdk/dialog';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { filter } from 'rxjs';
 import {
     CmsListPageComponent,
+    DateTimePipe,
     LayoutActionsService,
     PageTitleService,
     ToastService,
@@ -36,7 +36,7 @@ import { EdgeRegisterDialogComponent } from './edge-register-dialog.component';
     selector: 'coolms-admin-sync-fleet',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [CmsListPageComponent, DatePipe],
+    imports: [DateTimePipe, CmsListPageComponent],
     template: `
         <cms-list-page
             title="Sync Fleet"
@@ -108,7 +108,7 @@ import { EdgeRegisterDialogComponent } from './edge-register-dialog.component';
                                     }
                                 </td>
                                 <td class="num mono">{{ e.cursor }}</td>
-                                <td>{{ e.lastSeenAt ? (e.lastSeenAt | date: 'short') : '—' }}</td>
+                                <td>{{ e.lastSeenAt ? (e.lastSeenAt | appDateTime:'row') : '—' }}</td>
                                 <td class="act">
                                     <button type="button" class="cms-btn cms-btn-sm" title="Edit this edge"
                                             (click)="openEdit(e)">

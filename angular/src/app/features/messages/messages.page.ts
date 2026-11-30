@@ -44,6 +44,7 @@ import { ChatAttachmentDto, ChatChannelDto, ChatConversationDto, ChatMessageDto,
 import { RtcCallService } from '../rtc/rtc-call.service';
 import { RtcMediaKind } from '../rtc/rtc.types';
 import { personInSentence, personLabel } from '../identity/person-label';
+import { eventLine } from './event-line.util';
 
 /** The header node id that opens the public channels list (the Chat tree's /browse-channels). */
 const BROWSE_CHANNELS = 'browse-channels';
@@ -773,7 +774,7 @@ const BROWSE_CHANNELS = 'browse-channels';
                 </div>
             } @else {
                 <div class="msg__sys">
-                    <span>{{ m.body }}</span>
+                    <span>{{ eventLineOf(m) }}</span>
                     @if (rtcRecordingCallId(m); as rcid) {
                         <button type="button" class="msg__sys-dl" (click)="downloadRtcRecording(rcid)" title="Download the call recording">
                             <i class="bi bi-download"></i> Download recording
@@ -3768,6 +3769,11 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
             },
             error: () => this.toast.error(`Couldn't download "${att.filename}".`),
         });
+    }
+
+    /** A conversation event's centred line: its words and the time it happened ("📞 Call cancelled · 10:12"). */
+    eventLineOf(m: { readonly body?: string | null; readonly createdAt?: string | null }): string {
+        return eventLine(m.body, this.dtf.time(m.createdAt));
     }
 
     /**

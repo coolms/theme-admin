@@ -1,9 +1,8 @@
-import { DatePipe } from '@angular/common';
 import { NO_ERRORS_SCHEMA, type WritableSignal, computed, signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { Subject, of } from 'rxjs';
-import { ConfirmDialogService, ContextMenuService, DrawerService, ToastService } from '@coolms/ui-angular';
+import { ConfirmDialogService, ContextMenuService, DrawerService, ToastService, DateTimeFormatService, DateTimePipe } from '@coolms/ui-angular';
 
 import { notificationActionTarget } from './notification-action';
 import { NotificationApiService, type NotificationAction, type NotificationDto } from './notification-api.service';
@@ -122,6 +121,7 @@ describe('NotificationDrawerContentComponent -- a notification\'s action', () =>
             TestBed.configureTestingModule({
                 imports: [NotificationDrawerContentComponent],
                 providers: [
+                { provide: DateTimeFormatService, useValue: { row: () => 'WHEN', dateTime: () => 'WHEN' } },
                     { provide: NotificationStore, useValue: store },
                     { provide: NotificationSoundService, useValue: { enabled: signal(true), toggle: () => {} } },
                     { provide: NotificationApiService, useValue: { markRead } },
@@ -134,7 +134,7 @@ describe('NotificationDrawerContentComponent -- a notification\'s action', () =>
                 ],
             });
             TestBed.overrideComponent(NotificationDrawerContentComponent, {
-                set: { imports: [DatePipe], schemas: [NO_ERRORS_SCHEMA] },
+                set: { imports: [DateTimePipe], schemas: [NO_ERRORS_SCHEMA] },
             });
             fixture = TestBed.createComponent(NotificationDrawerContentComponent);
             fixture.detectChanges();

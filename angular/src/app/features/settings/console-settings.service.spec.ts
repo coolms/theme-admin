@@ -49,7 +49,13 @@ describe('ConsoleSettingsService', () => {
         service = TestBed.inject(ConsoleSettingsService);
     });
 
-    afterEach(() => http.verify());
+    afterEach(() => {
+        // An answer with no time zone setting follows the device, so a load also reports its zone: answered here
+        // unless the test looked at it.
+        http.match('/api/v1/auth/me/device-timezone').filter(r => !r.cancelled)
+            .forEach(r => r.flush(null, { status: 204, statusText: 'No Content' }));
+        http.verify();
+    });
 
     it('leaves the pages as they were when nothing could be read, and writes nothing', () => {
         service.load().subscribe();
@@ -127,12 +133,26 @@ describe('ConsoleSettingsService', () => {
         expect(service.explorerView()).toBeNull();
     });
 
-    function region(timezone: string): void {
+    function region(timezone: string, own: string | null = timezone, locked = false): void {
         service.load().subscribe();
         http.expectOne(READ).flush([
-            { section: 'region', version: 'r', keys: [key('timezone', timezone, timezone)] },
+            { section: 'region', version: 'r', keys: [key('timezone', timezone, own, locked)] },
         ]);
         TestBed.flushEffects();
+    }
+
+    function told(zone: string): void {
+        const put = http.expectOne('/api/v1/auth/me/device-timezone');
+        expect(put.request.method).toBe('PUT');
+        expect(put.request.body).toEqual({ timezone: zone });
+        put.flush(null, { status: 204, statusText: 'No Content' });
+    }
+
+    function deviceMovesTo(zone: string): void {
+        spyOn(Intl, 'DateTimeFormat').and.returnValue({
+            resolvedOptions: () => ({ timeZone: zone }),
+        } as unknown as Intl.DateTimeFormat);
+        document.dispatchEvent(new Event('visibilitychange'));
     }
 
     it('a person on automatic: the server is told this device\'s zone, and the dates here use it', () => {
@@ -149,6 +169,85 @@ describe('ConsoleSettingsService', () => {
 
     it('a person who chose a zone: the device is not reported, and nothing overrides their zone', () => {
         region('Europe/Berlin');
+
+        http.expectNone('/api/v1/auth/me/device-timezone');
+        expect(zones).toEqual([null]);
+    });
+
+    it('no time zone setting at all: the device\'s, reported', () => {
+        const here = Intl.DateTimeFormat().resolvedOptions().timeZone;
+        service.load().subscribe();
+        http.expectOne(READ).flush([{ section: 'region', version: 'r', keys: [] }]);
+        TestBed.flushEffects();
+
+        told(here);
+        expect(zones).toEqual([here]);
+    });
+
+    it('a report that failed is sent again when the page is shown', () => {
+        const here = Intl.DateTimeFormat().resolvedOptions().timeZone;
+        region('automatic');
+        http.expectOne('/api/v1/auth/me/device-timezone').flush('no', { status: 503, statusText: 'Unavailable' });
+
+        document.dispatchEvent(new Event('visibilitychange'));
+
+        told(here);
+        document.dispatchEvent(new Event('visibilitychange'));
+        http.expectNone('/api/v1/auth/me/device-timezone');
+    });
+
+    it('a person with no choice follows the device, not the installation\'s zone', () => {
+        const here = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+        region('Europe/Berlin', null);
+
+        told(here);
+        expect(zones).toEqual([here]);
+    });
+
+    it('a zone the installation locks wins over automatic: nothing is reported or followed', () => {
+        region('Europe/Moscow', 'automatic', true);
+
+        http.expectNone('/api/v1/auth/me/device-timezone');
+        expect(zones).toEqual([null]);
+    });
+
+    it('an installation locked to automatic follows the device', () => {
+        const here = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+        region('automatic', 'Europe/Berlin', true);
+
+        told(here);
+        expect(zones).toEqual([here]);
+    });
+
+    it('the device moved to another zone: reported again when the page is shown', () => {
+        const here = Intl.DateTimeFormat().resolvedOptions().timeZone;
+        region('automatic');
+        told(here);
+        const other = 'Asia/Tokyo' === here ? 'America/Lima' : 'Asia/Tokyo';
+
+        deviceMovesTo(other);
+
+        told(other);
+        expect(zones).toEqual([here, other]);
+    });
+
+    it('the same zone when shown again: nothing more is reported', () => {
+        const here = Intl.DateTimeFormat().resolvedOptions().timeZone;
+        region('automatic');
+        told(here);
+
+        document.dispatchEvent(new Event('visibilitychange'));
+
+        http.expectNone('/api/v1/auth/me/device-timezone');
+        expect(zones).toEqual([here]);
+    });
+
+    it('a person who chose a zone: a device that moves is not reported', () => {
+        region('Europe/Berlin');
+
+        deviceMovesTo('Asia/Tokyo');
 
         http.expectNone('/api/v1/auth/me/device-timezone');
         expect(zones).toEqual([null]);

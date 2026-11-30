@@ -32,6 +32,7 @@ import { DynamicChatLiveEventsService } from './dynamic-chat-live-events.service
 import { DynamicChatService } from './dynamic-chat.service';
 import { AgentConversationDto, ChatAttachmentDto, ChatMessageDto, QueueAgentDto, RoomNudge } from './dynamic-chat.types';
 import { personLabel } from '../identity/person-label';
+import { eventLine } from '../messages/event-line.util';
 
 /** Queue auto-refresh cadence -- there is no queue-level realtime channel, so
  *  the queue is polled (per-conversation nudges keep the OPEN thread live). */
@@ -207,7 +208,7 @@ const QUEUE_POLL_MS = 12_000;
                                     <div class="lc-daysep">{{ g.label }}</div>
                                     @for (msg of g.items; track msg.id) {
                                     @if (msg.type === 'system' || msg.type === 'event') {
-                                        <div class="lc-system">{{ msg.body }}</div>
+                                        <div class="lc-system">{{ eventLineOf(msg) }}</div>
                                     } @else {
                                         <div class="lc-msg"
                                              [class.lc-msg--mine]="isMine(msg)"
@@ -1117,6 +1118,11 @@ export class DynamicChatPageComponent implements OnInit {
 
     formatTime(iso: string | null): string {
         return this.dtf.auto(iso);
+    }
+
+    /** A conversation event's centred line: its words and the time it happened ("📞 Call cancelled · 10:12"). */
+    eventLineOf(m: { readonly body?: string | null; readonly createdAt?: string | null }): string {
+        return eventLine(m.body, this.dtf.time(m.createdAt));
     }
 
     /** Per-bubble thread timestamp = TIME only -- the date lives on the per-day separator chip. */

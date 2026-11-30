@@ -1,10 +1,11 @@
-import { CommonModule, DatePipe } from '@angular/common';
+import { CommonModule } from '@angular/common';
 import {
     ChangeDetectionStrategy,
     Component,
     computed,
     input,
 } from '@angular/core';
+import { DateTimePipe } from '@coolms/ui-angular';
 
 import { DocumentInstance } from '@coolms/document-angular';
 
@@ -27,7 +28,7 @@ import { filenameOf, formatLocation, formatSize } from './vfs-location.helpers';
     selector: 'cms-instance-detail',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [CommonModule, DatePipe],
+    imports: [DateTimePipe, CommonModule],
     template: `
         <article class="cms-instance-detail" [attr.data-selectable]="''">
             <header class="cms-instance-detail__header">
@@ -60,7 +61,7 @@ import { filenameOf, formatLocation, formatSize } from './vfs-location.helpers';
                 <dt>Generated at</dt>
                 <dd>
                     @if (instance().generatedAt) {
-                        {{ instance().generatedAt | date:'medium' }}
+                        {{ instance().generatedAt | appDateTime:'datetime' }}
                     } @else {
                         —
                     }

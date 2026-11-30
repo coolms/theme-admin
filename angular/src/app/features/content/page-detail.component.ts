@@ -1,9 +1,9 @@
-import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 
-import { CmsRightPanelComponent } from '@coolms/ui-angular';
+import { CmsRightPanelComponent, DateTimePipe } from '@coolms/ui-angular';
 import { PageSpaceStateService } from './page-space-state.service';
 import { PagePlacementDto, PageVariantSummaryDto } from './page.types';
+import { displayUrlFor } from '../media/display-urls';
 
 /**
  * Properties panel for the Pages explorer.
@@ -26,7 +26,7 @@ import { PagePlacementDto, PageVariantSummaryDto } from './page.types';
     selector: 'app-page-detail',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [CmsRightPanelComponent, DatePipe],
+    imports: [DateTimePipe, CmsRightPanelComponent],
     template: `
         <cms-right-panel
             defaultIcon="file-earmark-text"
@@ -42,11 +42,11 @@ import { PagePlacementDto, PageVariantSummaryDto } from './page.types';
                      problem, which it was; restyling the type was solving the
                      wrong thing. -->
                 <div class="pd">
-                    @if (p.ogImage) {
+                    @if (coverUrl(); as cover) {
                         <!-- The share image, at the aspect it was authored for.
                              Decorative: the slug is in the panel header. -->
                         <div class="pd__cover">
-                            <img [src]="p.ogImage" alt="" loading="lazy" (error)="onImageError($event)" />
+                            <img [src]="cover" alt="" loading="lazy" (error)="onImageError($event)" />
                         </div>
                     }
 
@@ -89,7 +89,7 @@ import { PagePlacementDto, PageVariantSummaryDto } from './page.types';
                         }
 
                         <dt>Created</dt>
-                        <dd>{{ p.createdAt | date:'medium' }}</dd>
+                        <dd>{{ p.createdAt | appDateTime:'datetime' }}</dd>
                     </dl>
 
                     @if (p.slugLocked) {
@@ -365,6 +365,16 @@ export class PageDetailComponent {
     protected statusLabel(v: PageVariantSummaryDto): string {
         return v.status.replace(/_/g, ' ');
     }
+
+    /**
+     * The share image to draw: the display URL the server sent for the stored `ogImage` (a signed one for a
+     * private file), the stored value itself on a server that sends no map, and none when the map has no
+     * entry (a file this viewer may not read), so the panel reads as though the page has none.
+     */
+    protected readonly coverUrl = computed<string | null>(() => {
+        const p = this.page();
+        return p ? displayUrlFor(p.ogImage, p.displayUrls) : null;
+    });
 
     /**
      * A stored `ogImage` can 404 -- the media behind it may be gone, or the

@@ -1,4 +1,3 @@
-import { DatePipe } from '@angular/common';
 import {
     ChangeDetectionStrategy,
     Component,
@@ -14,13 +13,14 @@ import { Observable } from 'rxjs';
 
 import {
     CmsItemInteractionsDirective,
+    type CmsRangeSelectionRequest,
+    type CmsSelectionChange,
     ConfirmDialogService,
     ContextMenuService,
+    DateTimePipe,
     DrawerService,
     PageToolbarComponent,
     ToastService,
-    type CmsRangeSelectionRequest,
-    type CmsSelectionChange,
 } from '@coolms/ui-angular';
 import {
     NotificationApiService,
@@ -69,7 +69,7 @@ import { NotificationStore } from './notification-store.service';
     selector: 'app-notification-drawer-content',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [DatePipe, CmsItemInteractionsDirective, PageToolbarComponent],
+    imports: [DateTimePipe, CmsItemInteractionsDirective, PageToolbarComponent],
     template: `
         <div class="cms-notification-drawer">
 
@@ -128,7 +128,7 @@ import { NotificationStore } from './notification-store.service';
                                         {{ displayTitle(n) }}
                                     </div>
                                     <div class="text-muted" style="font-size: .7rem">
-                                        {{ n.createdAt | date:'short' }}
+                                        {{ n.createdAt | appDateTime:'row' }}
                                     </div>
                                     @if (extrasName(n); as name) {
                                         <div class="text-truncate"

@@ -5,6 +5,7 @@ import { Store } from '@ngxs/store';
 import { MediaGridComponent } from './media-grid.component';
 import { MediaService } from './media.service';
 import { MediaAssetDto } from './media.types';
+import { VfsDownloadService } from '../vfs/vfs-download.service';
 
 /**
  * A tile's thumbnail is its display URL. The server leaves it null for a
@@ -54,6 +55,7 @@ describe('MediaGridComponent thumbnails', () => {
                 { provide: ContextMenuService, useValue: { open: () => undefined } },
                 { provide: ToastService,       useValue: { success: () => undefined, error: () => undefined } },
                 { provide: Store,              useValue: { selectSnapshot: () => null } },
+                { provide: VfsDownloadService, useValue: { download: () => undefined } },
             ],
         });
     });

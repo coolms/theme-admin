@@ -11,6 +11,7 @@ import {
     type CmsSelectionChange,
 } from '@coolms/ui-angular';
 import { PageDto, PageTypeDto, PageVariantSummaryDto } from './page.types';
+import { displayUrlFor } from '../media/display-urls';
 
 /**
  * Tile view of one folder in the Pages explorer.
@@ -61,12 +62,12 @@ import { PageDto, PageTypeDto, PageVariantSummaryDto } from './page.types';
                         <div class="page-tile__cover">
                             @if (isFolder(item)) {
                                 <i class="bi bi-folder-fill page-tile__glyph"></i>
-                            } @else if (item.ogImage) {
+                            } @else if (coverUrl(item); as cover) {
                                 <!-- Decorative: the tile's accessible name is the
                                      slug rendered right below it, so alt="" keeps
                                      a screen reader from reading the page twice. -->
                                 <img class="page-tile__img"
-                                     [src]="item.ogImage"
+                                     [src]="cover"
                                      alt=""
                                      loading="lazy"
                                      (error)="onImageError($event)" />
@@ -348,6 +349,15 @@ export class PageTilesComponent {
 
     protected onSelectionChanged(event: CmsSelectionChange<PageDto>): void {
         this.selectionChange.emit(event.selection[0] ?? null);
+    }
+
+    /**
+     * The share image to draw on a tile: the display URL the server sent for the stored `ogImage`, the
+     * stored value itself on a server that sends no map, and null (the placeholder glyph) when the map has
+     * no entry for it.
+     */
+    protected coverUrl(item: PageDto): string | null {
+        return displayUrlFor(item.ogImage, item.displayUrls);
     }
 
     /**

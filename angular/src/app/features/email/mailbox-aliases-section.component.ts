@@ -1,12 +1,11 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
-import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Store } from '@ngxs/store';
 import { catchError, filter, forkJoin, of } from 'rxjs';
 import { AuthState, ErrorHandlerService, isElevationRefusal } from '@coolms/core-angular';
-import { ConfirmDialogService, ToastService } from '@coolms/ui-angular';
+import { ConfirmDialogService, DateTimePipe, ToastService } from '@coolms/ui-angular';
 
 import { EmailLiveEventsService } from './email-live-events.service';
 import { EmailService } from './email.service';
@@ -39,7 +38,7 @@ interface Notice {
     selector: 'app-mailbox-aliases-section',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [DatePipe, FormsModule],
+    imports: [DateTimePipe, FormsModule],
     template: `
         @if (!unoffered()) {
             <p class="cms-field-hint">
@@ -88,16 +87,16 @@ interface Notice {
                                 <span class="sfa__meta">
                                     @switch (row.alias.status) {
                                         @case ('confirmed') {
-                                            @if (row.alias.confirmedAt) { Confirmed {{ row.alias.confirmedAt | date: 'medium' }} }
+                                            @if (row.alias.confirmedAt) { Confirmed {{ row.alias.confirmedAt | appDateTime:'datetime' }} }
                                         }
                                         @case ('pending') {
-                                            @if (row.alias.expiresAt) { Expires at {{ row.alias.expiresAt | date: 'medium' }} }
+                                            @if (row.alias.expiresAt) { Expires at {{ row.alias.expiresAt | appDateTime:'datetime' }} }
                                         }
                                         @case ('expired') { Its owner did not answer within 24 hours. }
                                     }
                                     @if (isDeclined(row.alias)) {
                                         Declined by the address's owner.
-                                        @if (askAgainAt(row.alias); as when) { It can be asked for again after {{ when | date: 'medium' }}. }
+                                        @if (askAgainAt(row.alias); as when) { It can be asked for again after {{ when | appDateTime:'datetime' }}. }
                                     }
                                 </span>
                             } @else if (row.kind === 'own') {
