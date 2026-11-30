@@ -92,12 +92,12 @@ describe('PageEditorComponent: files visitors will not see', () => {
                 { reference: 'm-1', name: 'photo.jpg' },
                 { reference: '/api/v1/vfs/files/preview?path=%2Fplan.png', name: 'plan.png' },
                 { reference: 'm-1', name: 'photo.jpg' },
-            ])).toBe('Visitors will not see 2 files on this page: photo.jpg, plan.png');
+            ])).toBe("2 files on this page are private, so visitors won't see them: photo.jpg, plan.png.");
         });
 
         it('says "1 file" for one, and falls back to the reference for a file with no name', () => {
             expect(hiddenFromVisitorsMessage([{ reference: '/media/private/x.png', name: '' }]))
-                .toBe('Visitors will not see 1 file on this page: /media/private/x.png');
+                .toBe("1 file on this page is private, so visitors won't see it: /media/private/x.png.");
         });
 
         it('is null when there are none, or the server sends no list', () => {
@@ -116,7 +116,7 @@ describe('PageEditorComponent: files visitors will not see', () => {
         editor.saveAll();
 
         expect(toast.warning).toHaveBeenCalledOnceWith(
-            'Saved. Visitors will not see 2 files on this page: photo.jpg, plan.png', 'EN');
+            "Saved. 2 files on this page are private, so visitors won't see them: photo.jpg, plan.png.", 'EN');
         expect(toast.success).not.toHaveBeenCalled();
     });
 
@@ -148,7 +148,7 @@ describe('PageEditorComponent: files visitors will not see', () => {
         editor.publish();
 
         expect(toast.warning).toHaveBeenCalledOnceWith(
-            'Published. Visitors will not see 1 file on this page: photo.jpg', 'EN');
+            "Published. 1 file on this page is private, so visitors won't see it: photo.jpg.", 'EN');
     });
 
     it('hands the Meta panel image widget the variant display URL map', () => {

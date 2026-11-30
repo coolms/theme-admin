@@ -19,7 +19,8 @@ export function hiddenFromVisitorsOf(answer: unknown): HiddenFromVisitorsFile[] 
 
 /**
  * The warning shown after a save whose body shows files visitors may not read, naming them, e.g.
- * "Visitors will not see 2 files on this page: photo.jpg, plan.png". Null when there are none.
+ * "2 files on this page are private, so visitors won't see them: photo.jpg, plan.png." or "1 file on this page is
+ * private, so visitors won't see it: photo.jpg.". Null when there are none.
  */
 export function hiddenFromVisitorsMessage(files: readonly HiddenFromVisitorsFile[] | null | undefined): string | null {
     const seen = new Set<string>();
@@ -30,7 +31,7 @@ export function hiddenFromVisitorsMessage(files: readonly HiddenFromVisitorsFile
         names.push(typeof f.name === 'string' && f.name !== '' ? f.name : f.reference);
     }
     if (names.length === 0) return null;
-    const count = names.length === 1 ? '1 file' : `${names.length} files`;
-
-    return `Visitors will not see ${count} on this page: ${names.join(', ')}`;
+    return names.length === 1
+        ? `1 file on this page is private, so visitors won't see it: ${names[0]}.`
+        : `${names.length} files on this page are private, so visitors won't see them: ${names.join(', ')}.`;
 }

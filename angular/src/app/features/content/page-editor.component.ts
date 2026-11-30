@@ -1692,7 +1692,7 @@ export class PageEditorComponent implements OnInit {
 
     /**
      * The toast after a body save: a success, or, when the saved body shows files a visitor with no account
-     * may not read, a warning naming them ("Saved. Visitors will not see 2 files on this page: a.jpg, b.png"),
+     * may not read, a warning naming them ("Saved. 2 files on this page are private, so visitors won't see them: a.jpg, b.png."),
      * so a page never goes out with an image its visitors silently cannot load.
      */
     private reportSaved(what: string, detail: string | undefined, hidden: readonly HiddenFromVisitorsFile[]): void {

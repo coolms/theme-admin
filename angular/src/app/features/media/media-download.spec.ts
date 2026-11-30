@@ -45,7 +45,7 @@ describe('downloadMediaAsset', () => {
 
         downloadMediaAsset(asset('/media/private/photo.jpg'), downloads, toast);
 
-        expect(toast.error).toHaveBeenCalledOnceWith('This file cannot be downloaded', 'photo.jpg');
+        expect(toast.error).toHaveBeenCalledOnceWith("You don't have access to this file.", 'photo.jpg');
         expect(windowOpen).not.toHaveBeenCalled();
     });
 

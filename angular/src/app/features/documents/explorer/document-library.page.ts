@@ -30,6 +30,7 @@ import { AppConfigState } from '@coolms/core-angular';
 import { CmsPageHeaderComponent, ConfirmDialogService, ContextMenuService, EscCoordinatorService, ExplorerLayoutComponent, ExplorerViewMode, ExplorerViewSwitcherComponent, FileEditorRegistry, NativeDialogService, PageFooterService, PageToolbarComponent, ToastService, ToolbarAction, type VfsNodeDto } from '@coolms/ui-angular';
 import { type DocumentTemplate } from '../shared/document-explorer.types';
 import { VfsApiService } from '../../vfs/vfs-api.service';
+import { downloadRefusal } from '../../vfs/download-refusal';
 import { VfsDownloadService } from '../../vfs/vfs-download.service';
 import { WordTemplateService } from '../word/word-template.service';
 import { NativeDocumentService } from '../word/native-document.service';
@@ -1384,7 +1385,7 @@ export class DocumentLibraryPage implements OnInit {
             return;
         }
         this.downloads.download(path).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-            error: () => this.toast.error('This file cannot be downloaded', filename),
+            error: (err: unknown) => this.toast.error(downloadRefusal(err), filename),
         });
     }
 

@@ -47,7 +47,7 @@ import { displayUrlFor } from './display-urls';
                     } @else {
                         <div class="media-field-widget__placeholder">
                             <i class="bi bi-image" aria-hidden="true"></i>
-                            <span>This image cannot be shown</span>
+                            <span>Image not available.</span>
                         </div>
                     }
                     <button type="button"
