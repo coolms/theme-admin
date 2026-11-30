@@ -88,7 +88,8 @@ import { MediaGridComponent } from './media-grid.component';
                     (deleteClick)="state.assetDeleteRequested$.next([$event])"
                     (moveClick)="state.moveRequested$.next($event)"
                     (editImageClick)="state.editImageRequested$.next($event)"
-                    (propertiesClick)="state.propertiesToggleRequested$.next($event)" />
+                    (propertiesClick)="state.propertiesToggleRequested$.next($event)"
+                    (imageFailed)="state.displayUrlFailed$.next($event)" />
                 }
 
                 @if (state.loading()) {

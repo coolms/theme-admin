@@ -58,7 +58,13 @@ export interface MediaPickerOptions {
     readonly hoverPreview?: boolean;
 }
 
-/** Internal selection record carried between dropdown and modal modes. */
+/**
+ * Internal selection record carried between dropdown and modal modes.
+ *
+ * thumbUrl / origUrl / presetUrls are DISPLAY URLs (chip previews only): for a
+ * non-public file they are signed and stop working after a while, so nothing
+ * saves them. The picker's emit carries only a uuid or a path.
+ */
 export interface MediaPickerSelection {
     readonly kind:        'asset' | 'collection';
     readonly uuid:        string;     // empty string for 'collection' kind

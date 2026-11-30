@@ -26,6 +26,9 @@ import {
     htmlToDtmpl as imageMapHtmlToDtmpl,
 } from '../image-map-widget/dtmpl/image-map-widget-transform';
 
+/** How long a cached asset's display URLs are used before the asset is read again. */
+const CACHE_TTL_MS = 10 * 60_000;
+
 /**
  * Bridges the storage form (`{widget:media:UUID ...}` dtmpl) to the editor
  * HTML the bridge consumes. Lives in the Content module because dtmpl is a
@@ -47,8 +50,11 @@ import {
 export class DtmplContentAdapter implements ContentAdapter {
     private readonly mediaSvc = inject(MediaService);
 
-    /** uuid -> { mime, presetUrls } cache shared across adapter calls. */
-    private readonly cache = new Map<string, { mime: string; urls: Record<string, string> }>();
+    /** uuid -> { mime, presetUrls } cache shared across adapter calls. The URLs
+     *  are display URLs (editor preview only, never stored): signed ones stop
+     *  working 15 to 30 minutes after the read, so an entry is read again once
+     *  older than {@link CACHE_TTL_MS}. */
+    private readonly cache = new Map<string, { mime: string; urls: Record<string, string>; at: number }>();
 
     /**
      * Defense-in-depth: drop every `{widget:NAMESPACE:...}` reference whose
@@ -73,7 +79,11 @@ export class DtmplContentAdapter implements ContentAdapter {
 
     async toEditor(stored: string): Promise<string> {
         const uuids = extractMediaUuids(stored);
-        const missing = uuids.filter(id => !this.cache.has(id));
+        const now = Date.now();
+        const missing = uuids.filter(id => {
+            const entry = this.cache.get(id);
+            return !entry || now - entry.at >= CACHE_TTL_MS;
+        });
         if (missing.length > 0) {
             const fetches = missing.map(id => firstValueFrom(this.mediaSvc.get(id)).catch(() => null));
             const assets = await Promise.all(fetches);
@@ -83,7 +93,7 @@ export class DtmplContentAdapter implements ContentAdapter {
                 if (a.thumbnailUrl) urls['__thumb']    = a.thumbnailUrl;
                 if (a.originalUrl)  urls['__original'] = a.originalUrl;
                 if (a.presetUrls)   Object.assign(urls, a.presetUrls);
-                this.cache.set(a.id, { mime: a.mimeType, urls });
+                this.cache.set(a.id, { mime: a.mimeType, urls, at: now });
             }
         }
 

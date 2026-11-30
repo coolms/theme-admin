@@ -11,6 +11,7 @@ import { Store } from '@ngxs/store';
 import { debounceTime, distinctUntilChanged, Subject } from 'rxjs';
 import { MediaService } from './media.service';
 import { MediaAssetDto } from './media.types';
+import { DisplayUrlRefetchGate } from './display-url-refresh';
 import {
     MediaPickerEmit, MediaPickerMode, MediaPickerOptions, MediaPickerSelection, MediaPickerZone,
 } from './media-picker.types';
@@ -263,7 +264,8 @@ type InsertMode = 'widget' | 'plain';
                                                 (click)="onAssetClick(a)">
                                             @if (gridUrl(a)) {
                                                 <img [src]="gridUrl(a)!" alt=""
-                                                     class="media-picker-card__img" />
+                                                     class="media-picker-card__img"
+                                                     (error)="onThumbError($event)" />
                                             } @else {
                                                 <div class="media-picker-card__placeholder">
                                                     <i class="bi bi-file-earmark"></i>
@@ -320,7 +322,8 @@ type InsertMode = 'widget' | 'plain';
                                             (click)="onAssetClick(a)">
                                         @if (gridUrl(a)) {
                                             <img [src]="gridUrl(a)!" alt=""
-                                                 class="media-picker-card__img" />
+                                                 class="media-picker-card__img"
+                                                 (error)="onThumbError($event)" />
                                         } @else {
                                             <div class="media-picker-card__placeholder">
                                                 <i class="bi bi-file-earmark"></i>
@@ -977,6 +980,11 @@ export class MediaPickerComponent implements OnDestroy {
     readonly subfolders   = signal<CollectionEntry[]>([]);
     readonly loading      = signal(false);
     readonly error        = signal<string | null>(null);
+    /** Reads the listing again when its signed display URLs may have expired. */
+    private readonly displayUrls = new DisplayUrlRefetchGate(() => {
+        this.loadCurrentLevel();
+        if (this.options().recentlyUsed ?? false) this.hydrateRecent();
+    });
 
     /** Picks made during the open session; promoted on Confirm. */
     readonly pending  = signal<PendingPick[]>([]);
@@ -1128,6 +1136,8 @@ export class MediaPickerComponent implements OnDestroy {
             if (!this.panelOpen() || this.activeTab() !== 'library') return;
             untracked(() => {
                 if (this.assets().length === 0 && this.subfolders().length === 0) this.loadCurrentLevel();
+                // A list kept from an earlier open may hold expired signed display URLs.
+                else this.displayUrls.refetchIfStale();
                 if ((this.options().recentlyUsed ?? false) && this.recentList().length === 0) this.hydrateRecent();
             });
         });
@@ -1477,6 +1487,11 @@ export class MediaPickerComponent implements OnDestroy {
         return this.resolveUrl(s.thumbUrl, s.origUrl, s.presetUrls);
     }
 
+    /** A thumbnail failed to load: a signed display URL may have expired, so read the list again (at most once a minute). */
+    onThumbError(event: Event): void {
+        this.displayUrls.imageFailed((event.target as HTMLImageElement).getAttribute('src'));
+    }
+
     gridUrl(a: MediaAssetDto): string | null {
         return this.resolveUrl(a.thumbnailUrl, a.originalUrl, a.presetUrls);
     }
@@ -1620,6 +1635,7 @@ export class MediaPickerComponent implements OnDestroy {
                     }
                     this.assets.set(items);
                     this.loading.set(false);
+                    this.displayUrls.markFetched();
                 },
                 error: () => {
                     this.assets.set([]);

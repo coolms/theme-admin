@@ -22,6 +22,13 @@ export interface MediaThumbnailVariant {
     error?:    string;
 }
 
+/** Never-expiring URLs of an asset's variants, for saving into content. */
+export interface MediaStableUrls {
+    original:  string | null;
+    thumbnail: string | null;
+    presets?:  Record<string, string>;
+}
+
 export interface MediaAssetDto {
     id:               string;
     mimeType:         string;
@@ -54,6 +61,11 @@ export interface MediaAssetDto {
     /** Resolved per-preset URLs (small/medium/large/print etc) populated from the
      *  asset's variants. Only presets whose variant has been generated appear. */
     presetUrls?:       Record<string, string>;
+    /** Never-expiring references to the same variants: the strings saved content
+     *  stores. The display fields above may be signed URLs that stop working
+     *  after a while; these never do. Null or left out exactly where the display
+     *  URL is. Absent on servers that predate it. */
+    stableUrls?:       MediaStableUrls | null;
     permissionPreset:  string | null;
     createdAt:         string;
     updatedAt:         string;
@@ -117,4 +129,24 @@ export interface CollectionNode {
  */
 export function mediaAssetSourceUrl(apiBase: string, path: string | null | undefined): string | undefined {
     return path ? `${apiBase}/vfs/files/preview?path=${encodeURIComponent(path)}` : undefined;
+}
+
+/**
+ * The URL to SAVE for an asset's original (falling back to its thumbnail): the
+ * stable reference when the server sends one, else the display URL (an older
+ * server, whose display URLs never expire). Never a signed display URL.
+ */
+export function mediaStoredOriginalUrl(asset: MediaAssetDto): string | null {
+    if (asset.stableUrls) {
+        return asset.stableUrls.original ?? asset.stableUrls.thumbnail ?? null;
+    }
+    return asset.originalUrl ?? asset.thumbnailUrl ?? null;
+}
+
+/** The URL to SAVE for an asset's thumbnail (falling back to its original); see {@link mediaStoredOriginalUrl}. */
+export function mediaStoredThumbnailUrl(asset: MediaAssetDto): string | null {
+    if (asset.stableUrls) {
+        return asset.stableUrls.thumbnail ?? asset.stableUrls.original ?? null;
+    }
+    return asset.thumbnailUrl ?? asset.originalUrl ?? null;
 }

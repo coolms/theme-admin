@@ -7,7 +7,7 @@ import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { Store } from '@ngxs/store';
 import { MediaPickerComponent } from './media-picker.component';
 import { MediaPickerEmit, MediaPickerOptions, MediaPickerSelection } from './media-picker.types';
-import { MediaAssetDto } from './media.types';
+import { MediaAssetDto, mediaStoredOriginalUrl } from './media.types';
 import { MediaService } from './media.service';
 import { kindForMime, MediaAlign, MediaKind } from './dtmpl/dtmpl-media-node';
 import { GalleryType } from './dtmpl/dtmpl-media-gallery-node';
@@ -620,8 +620,9 @@ export class MediaPickerHostComponent {
         });
     }
 
+    /** Plain HTML is saved into content as is, so its src is the asset's stable URL, never a signed display URL. */
     private buildPlainHtml(a: MediaAssetDto, kind: MediaKind, cfg: SingleConfig): string {
-        const src      = a.originalUrl ?? a.thumbnailUrl ?? '';
+        const src      = mediaStoredOriginalUrl(a) ?? '';
         const filename = this.escapeAttr(a.originalFilename);
         const safeSrc  = this.escapeAttr(src);
         const widthAttr  = cfg.width  ? ` width="${cfg.width}"`   : '';
