@@ -1,4 +1,5 @@
 import { Dialog } from '@angular/cdk/dialog';
+import { CdkConnectedOverlay, CdkOverlayOrigin, type ConnectedPosition, Overlay } from '@angular/cdk/overlay';
 import { CdkVirtualScrollViewport, ScrollingModule } from '@angular/cdk/scrolling';
 import {
     ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, OnInit, afterNextRender, computed,
@@ -14,27 +15,11 @@ import {
     switchMap, take,
 } from 'rxjs';
 import { Store } from '@ngxs/store';
-import { AppConfigState, AuthState, NaviGraphService, type NaviGraphNode } from '@coolms/core-angular';
+import { AppConfigState, AuthState, FloatingMenus, NaviGraphService, type NaviGraphNode } from '@coolms/core-angular';
 import { CoolmsEditorComponent } from '@coolms/editor-angular';
 
 import { ContactDto, ContactsService } from '../contacts/contacts.service';
-import {
-    CmsFilterMenuComponent,
-    CmsPageHeaderComponent,
-    CmsPaneSplitterComponent,
-    CmsPaneToolbarComponent,
-    ContextMenuItem,
-    ConfirmDialogService,
-    ContextMenuService,
-    DateTimePipe,
-    EmptyStateComponent,
-    PageToolbarComponent,
-    StateComponent,
-    TagInputComponent,
-    TagOption,
-    ToastService,
-    ToolbarAction,
-} from '@coolms/ui-angular';
+import { CmsFilterMenuComponent, CmsPageHeaderComponent, CmsPaneSplitterComponent, CmsPaneToolbarComponent, ContextMenuItem, ConfirmDialogService, ContextMenuService, DateTimePipe, EmptyStateComponent, FLOATING_BELOW_THEN_ABOVE_END, PageToolbarComponent, StateComponent, TagInputComponent, TagOption, ToastService, ToolbarAction } from '@coolms/ui-angular';
 import { EmailLiveEvent, EmailLiveEventsService } from './email-live-events.service';
 import { MailLiveFollower, type MailMessagesChangedEvent } from './mail-messages-changed';
 import { type MailPreferences, MailPreferencesService, preferencesUnread } from './mail-preferences.service';
@@ -213,6 +198,7 @@ type PhonePane = 'folders' | 'message';
         MailQuickReplyComponent, CdkTrapFocus, ComposeAttachButtonComponent, InnerLabelDirective,
         NgTemplateOutlet,
         ScrollingModule,
+        CdkConnectedOverlay, CdkOverlayOrigin,
     ],
     template: `
         <div class="mbx">
@@ -922,7 +908,7 @@ type PhonePane = 'folders' | 'message';
                         }
                     }
                     <!-- The files and the size meter, once there are files; the foot's attach button adds them. -->
-                    <app-compose-attachments #composeFiles class="mbx__compose-files" [button]="false"
+                    <app-compose-attachments #composeFiles class="mbx__compose-files"
                                              [mailboxId]="selectedMailboxId() ?? ''"
                                              [limitBytes]="composeLimit()"
                                              [bodyBytes]="composeBodyBytes()"
@@ -947,20 +933,30 @@ type PhonePane = 'folders' | 'message';
                     </span>
                     <div class="mbx__opts" (focusout)="onMoreFocusOut($event)" (keydown.escape)="closeMore($event)">
                         <button type="button" class="cms-btn cms-btn-ghost mbx__foot-icon" data-testid="compose-more"
+                                cdkOverlayOrigin #moreAnchor="cdkOverlayOrigin"
                                 aria-label="More options" title="More options" aria-haspopup="menu"
                                 [attr.aria-expanded]="composeMoreOpen() ? 'true' : 'false'"
                                 (click)="composeMoreOpen.set(!composeMoreOpen())">
                             <i class="bi bi-three-dots" aria-hidden="true"></i>
                         </button>
-                        @if (composeMoreOpen()) {
-                            <div class="mbx__opts-menu" role="menu" aria-label="More options" data-testid="compose-more-menu">
+                        <!-- The menu floats in the overlay layer against its button, above it first (the button sits at
+                             the foot of the compose window), never cut off by the window's box. -->
+                        <ng-template cdkConnectedOverlay (detach)="composeMoreOpen.set(false)"
+                                     (overlayOutsideClick)="onMoreOutside($event)"
+                                     [cdkConnectedOverlayOrigin]="moreAnchor"
+                                     [cdkConnectedOverlayOpen]="composeMoreOpen()"
+                                     [cdkConnectedOverlayPositions]="morePositions"
+                                     [cdkConnectedOverlayScrollStrategy]="reposition"
+                                     [cdkConnectedOverlayPush]="true">
+                            <div class="mbx__opts-menu" role="menu" aria-label="More options" data-testid="compose-more-menu"
+                                 (focusout)="onMoreFocusOut($event)" (keydown.escape)="closeMoreToButton($event)">
                                 <button type="button" role="menuitemcheckbox" class="mbx__opts-item" data-testid="compose-plain-text"
                                         [attr.aria-checked]="composeRich() ? 'false' : 'true'" (click)="choosePlainText()">
                                     <i class="bi" aria-hidden="true" [class.bi-check-square]="!composeRich()" [class.bi-square]="composeRich()"></i>
                                     Plain text
                                 </button>
                             </div>
-                        }
+                        </ng-template>
                     </div>
                     <button type="button" class="cms-btn cms-btn-ghost mbx__foot-icon" data-testid="compose-discard"
                             aria-label="Discard draft" title="Discard draft" (click)="discardDraft()">
@@ -1653,9 +1649,9 @@ type PhonePane = 'folders' | 'message';
         .mbx__compose-saved .mbx__draft-badge { font-size: .75rem; }
         .mbx__foot-icon { justify-content: center; width: 36px; height: 36px; padding: 0; }
         .mbx__foot-icon .bi { font-size: 1.05rem; }
-        .mbx__opts { position: relative; display: inline-flex; }
+        .mbx__opts { display: inline-flex; }
         .mbx__opts-menu {
-            position: absolute; right: 0; bottom: calc(100% + 4px); z-index: 5; min-width: 220px; padding: 4px;
+            min-width: 220px; padding: 4px;
             display: flex; flex-direction: column; background: var(--cms-surface); border: 1px solid var(--cms-border);
             border-radius: var(--cms-radius); box-shadow: var(--cms-shadow-md);
         }
@@ -2601,6 +2597,12 @@ export class EmailMailboxPageComponent implements OnInit {
     readonly composeQuoteOpen = signal<boolean>(false);
     /** The foot's More options menu. */
     readonly composeMoreOpen = signal<boolean>(false);
+    /** Above the More button, its end edges aligned, below it where there is no room above. */
+    protected readonly morePositions: ConnectedPosition[] = [FLOATING_BELOW_THEN_ABOVE_END[1], FLOATING_BELOW_THEN_ABOVE_END[0]];
+    /** A floating menu follows its button when the page scrolls. */
+    protected readonly reposition = inject(Overlay).scrollStrategies.reposition();
+    /** One floating menu open in the whole app: opening another closes this one, the focus left where it is. */
+    protected readonly releaseMoreFloating = inject(FloatingMenus).track(() => this.composeMoreOpen(), () => this.composeMoreOpen.set(false));
     /**
      * Shared contact-typeahead suggestions for the To/Cc/Bcc inputs (C.4.b). Fed by
      * {@link onRecipientQuery} (debounced `GET /contacts?q=`); each tag-input filters
@@ -5304,12 +5306,30 @@ export class EmailMailboxPageComponent implements OnInit {
         this.composeDock()?.nativeElement.querySelector<HTMLElement>('[data-testid="compose-more"]')?.focus();
     }
 
-    /** The More options menu closes when the focus leaves it. */
+    /** The More options menu closes when the focus leaves both its button and the menu. */
     onMoreFocusOut(event: FocusEvent): void {
-        const next = event.relatedTarget as Node | null;
-        if (next === null || !(event.currentTarget as HTMLElement).contains(next)) {
+        const next = event.relatedTarget;
+        if (!(next instanceof Element)) {
+            return;
+        }
+        if (next.closest('.mbx__opts, .mbx__opts-menu') === null) {
             this.composeMoreOpen.set(false);
         }
+    }
+
+    /** A press outside the More options menu closes it; a press on its button is the button's own toggle. */
+    onMoreOutside(event: MouseEvent): void {
+        const target = event.target;
+        if (target instanceof Element && target.closest('[data-testid="compose-more"]') !== null) {
+            return;
+        }
+        this.composeMoreOpen.set(false);
+    }
+
+    /** Esc in the More options menu closes it, the focus back on its button. */
+    closeMoreToButton(event: Event): void {
+        this.closeMore(event);
+        this.composeDock()?.nativeElement.querySelector<HTMLElement>('[data-testid="compose-more"]')?.focus();
     }
 
     /** Esc closes the open menu, and only the next Esc minimizes the window. */

@@ -3,10 +3,11 @@ import {
     HostListener, inject, OnInit, signal, ViewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { CdkConnectedOverlay, CdkOverlayOrigin, Overlay } from '@angular/cdk/overlay';
 import { Router } from '@angular/router';
 import { Store } from '@ngxs/store';
-import { AuthState, ElevationService } from '@coolms/core-angular';
-import { UserAvatarComponent } from '@coolms/ui-angular';
+import { AuthState, ElevationService, FloatingMenus } from '@coolms/core-angular';
+import { FLOATING_BELOW_THEN_ABOVE_END, UserAvatarComponent } from '@coolms/ui-angular';
 import { ElevationDisplay } from './elevation-display.service';
 import { EndElevationAction } from './end-elevation.action';
 import { SignOutService } from './sign-out.service';
@@ -28,18 +29,19 @@ interface AccountEntry {
  * without the admin role got a 403 and an empty menu -- no way to sign out at
  * all (measured with the call harness's plain-user account). So the entries are
  * the menu's own, shown to everyone signed in, and no tree is asked for.
- * Closes on outside click via HostListener.
+ * The menu floats in the overlay layer, hung from the trigger's end; it closes on a press outside both.
  */
 @Component({
     selector: 'app-admin-topbar-profile',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [UserAvatarComponent],
+    imports: [UserAvatarComponent, CdkConnectedOverlay, CdkOverlayOrigin],
     template: `
-        <div class="position-relative" #container>
+        <div #container>
 
             <!-- Avatar trigger -->
             <button class="btn btn-sm d-flex align-items-center gap-2 text-white"
+                    cdkOverlayOrigin #anchor="cdkOverlayOrigin"
                     style="background: rgba(255,255,255,.08); border: 1px solid var(--cms-chrome-edge);
                            border-radius: 20px; padding: 4px 10px 4px 6px"
                     (click)="toggle()">
@@ -58,10 +60,17 @@ interface AccountEntry {
                  surface, so it paints the page's surface and the page's ink:
                  as a child of the topbar it would otherwise inherit the bar's
                  light ink (--cms-sidebar-text) onto a white panel in the light
-                 theme -- the menu was there and could not be read. -->
-            @if (isOpen()) {
-                <div class="cms-page-surface position-absolute end-0 mt-1 py-1 rounded shadow"
-                     style="min-width: 180px; z-index: 1050; top: 100%;
+                 theme -- the menu was there and could not be read. It floats in
+                 the overlay layer, hung from the trigger's end: below it, above
+                 it where there is no room below. -->
+            <ng-template cdkConnectedOverlay (detach)="isOpen.set(false)"
+                         [cdkConnectedOverlayOrigin]="anchor"
+                         [cdkConnectedOverlayOpen]="isOpen()"
+                         [cdkConnectedOverlayPositions]="positions"
+                         [cdkConnectedOverlayScrollStrategy]="reposition"
+                         [cdkConnectedOverlayPush]="true">
+                <div class="cms-topbar-profile__menu cms-page-surface py-1 rounded shadow"
+                     style="min-width: 180px;
                             background: var(--cms-surface); color: var(--cms-text)">
                     <div class="px-3 py-2 border-bottom">
                         <div class="small fw-semibold text-truncate">{{ userEmail() }}</div>
@@ -104,7 +113,7 @@ interface AccountEntry {
                         </button>
                     }
                 </div>
-            }
+            </ng-template>
         </div>
     `,
 })
@@ -120,6 +129,12 @@ export class AdminTopbarProfileComponent implements OnInit {
     @ViewChild('container') container?: ElementRef;
 
     isOpen     = signal(false);
+    /** Hung from the trigger's end: below it, above it where there is no room below. */
+    protected readonly positions = FLOATING_BELOW_THEN_ABOVE_END;
+    /** The menu follows its trigger when the page scrolls. */
+    protected readonly reposition = inject(Overlay).scrollStrategies.reposition();
+    /** One floating menu open in the whole app: opening another closes this one, the focus left where it is. */
+    protected readonly releaseFloating = inject(FloatingMenus).track(() => this.isOpen(), () => this.isOpen.set(false));
     userEmail  = signal('');
     topbarUser = signal<{ avatarUrl?: string | null; firstName?: string | null; identifier?: string } | null>(null);
 
@@ -155,9 +170,14 @@ export class AdminTopbarProfileComponent implements OnInit {
         // `$event.target` is an EventTarget; narrow it once so the DOM
         // containment check below stays a real check.
         const node = target instanceof Node ? target : null;
-        if (this.isOpen() && !this.container?.nativeElement.contains(node)) {
-            this.isOpen.set(false);
+        if (!this.isOpen() || this.container?.nativeElement.contains(node)) {
+            return;
         }
+        // A press on the menu itself, which floats outside the container, is inside.
+        if (node instanceof Element && node.closest('.cms-topbar-profile__menu') !== null) {
+            return;
+        }
+        this.isOpen.set(false);
     }
 
     ngOnInit(): void {

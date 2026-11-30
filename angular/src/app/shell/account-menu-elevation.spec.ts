@@ -70,7 +70,8 @@ describe('the account menu and elevation', () => {
         httpMock.match(ELEVATION).forEach(r => r.flush(answer));
         menu.componentInstance.toggle();
         menu.detectChanges();
-        const el = menu.nativeElement as HTMLElement;
+        // The menu floats in the overlay layer, outside the component.
+        const el = document.querySelector<HTMLElement>('.cms-topbar-profile__menu')!;
         return { text: el.textContent ?? '', el };
     }
 

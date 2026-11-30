@@ -2,14 +2,15 @@ import {
     ChangeDetectionStrategy, Component, computed, HostBinding, HostListener, inject, OnInit, output, signal,
 } from '@angular/core';
 import { NgComponentOutlet } from '@angular/common';
+import { CdkConnectedOverlay, CdkOverlayOrigin, Overlay } from '@angular/cdk/overlay';
 import { RouterLink } from '@angular/router';
 import { ActivatedRoute, ActivatedRouteSnapshot, Router, NavigationEnd } from '@angular/router';
 import { filter, startWith } from 'rxjs';
-import { ConsoleActivation, type NaviAccess, NaviGraphService, type NaviGraphNode } from '@coolms/core-angular';
+import { ConsoleActivation, FloatingMenus, NaviGraphService, type NaviAccess, type NaviGraphNode } from '@coolms/core-angular';
 import { panelAccessIn } from './nav-offers';
 import { AdminTopbarProfileComponent } from './admin-topbar-profile.component';
 import { ElevationBadgeComponent } from './elevation-badge.component';
-import { PageTitleService } from '@coolms/ui-angular';
+import { FLOATING_BELOW_THEN_ABOVE_END, PageTitleService } from '@coolms/ui-angular';
 import { type Crumb, type CrumbLevel, resolveCrumbs } from './breadcrumbs';
 import { CrumbNamesService } from './crumb-names.service';
 
@@ -22,7 +23,7 @@ import { CrumbNamesService } from './crumb-names.service';
     selector: 'app-admin-topbar',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [RouterLink, NgComponentOutlet, AdminTopbarProfileComponent, ElevationBadgeComponent],
+    imports: [RouterLink, NgComponentOutlet, AdminTopbarProfileComponent, ElevationBadgeComponent, CdkConnectedOverlay, CdkOverlayOrigin],
     template: `
         <div class="cms-topbar-row d-flex align-items-center h-100 px-3 gap-3">
 
@@ -110,14 +111,22 @@ import { CrumbNamesService } from './crumb-names.service';
                      (console@1), in their declared order and only for the
                      modules the manifest says are installed. -->
                 @if (offeredPanels().length >= 2) {
-                    <div class="cms-topbar-more position-relative">
+                    <div class="cms-topbar-more">
                         <button type="button" class="cms-btn cms-btn-sm" data-test="topbar-more"
+                                cdkOverlayOrigin #moreAnchor="cdkOverlayOrigin"
                                 aria-label="More panels" title="More panels" aria-haspopup="menu"
                                 [attr.aria-expanded]="moreOpen()" (click)="toggleMore($event)">
                             <i class="bi bi-three-dots" aria-hidden="true"></i>
                         </button>
-                        @if (moreOpen()) {
-                            <div class="cms-topbar-more__menu cms-page-surface position-absolute end-0 mt-1 py-1 rounded shadow"
+                        <!-- The menu floats in the overlay layer, hung from the button's end: below it, above it where
+                             there is no room below. -->
+                        <ng-template cdkConnectedOverlay (detach)="moreOpen.set(false)"
+                                     [cdkConnectedOverlayOrigin]="moreAnchor"
+                                     [cdkConnectedOverlayOpen]="moreOpen()"
+                                     [cdkConnectedOverlayPositions]="morePositions"
+                                     [cdkConnectedOverlayScrollStrategy]="reposition"
+                                     [cdkConnectedOverlayPush]="true">
+                            <div class="cms-topbar-more__menu cms-page-surface py-1 rounded shadow"
                                  role="menu" aria-label="More panels">
                                 @for (o of offeredPanels(); track o.panel.id) {
                                     <button type="button" role="menuitem" class="dropdown-item d-flex align-items-center gap-2"
@@ -130,7 +139,7 @@ import { CrumbNamesService } from './crumb-names.service';
                                     </button>
                                 }
                             </div>
-                        }
+                        </ng-template>
                     </div>
                 }
 
@@ -155,7 +164,7 @@ import { CrumbNamesService } from './crumb-names.service';
            you are, so the breadcrumb and its divider give their room, and the gaps and buttons tighten. No scroll
            container: the buttons' own popovers would be clipped by it. */
         .cms-topbar-more { display: none; }
-        .cms-topbar-more__menu { z-index: 30; min-width: 220px; }
+        .cms-topbar-more__menu { min-width: 220px; }
         @media (max-width: 599.98px) {
             .cms-topbar-row { gap: 4px !important; padding-left: 8px !important; padding-right: 8px !important; }
             .cms-topbar-divider, .cms-topbar-crumbs { display: none !important; }
@@ -185,6 +194,12 @@ export class AdminTopbarComponent implements OnInit {
 
     /** The phone's "More panels" menu is open. */
     protected readonly moreOpen = signal(false);
+    /** Hung from the More button's end: below it, above it where there is no room below. */
+    protected readonly morePositions = FLOATING_BELOW_THEN_ABOVE_END;
+    /** The menu follows its button when the page scrolls. */
+    protected readonly reposition = inject(Overlay).scrollStrategies.reposition();
+    /** One floating menu open in the whole app: opening another closes this one, the focus left where it is. */
+    protected readonly releaseFloating = inject(FloatingMenus).track(() => this.moreOpen(), () => this.moreOpen.set(false));
 
     @HostBinding('class.cms-topbar--panels-menu')
     protected get panelsMenu(): boolean {
@@ -201,7 +216,7 @@ export class AdminTopbarComponent implements OnInit {
         this.panelToggle.emit(id);
     }
 
-    /** Escape, or a press anywhere else, closes the menu. */
+    /** Escape, or a press anywhere (the menu's own items too, which bubble up from the overlay), closes the menu. */
     @HostListener('document:keydown.escape')
     @HostListener('document:click')
     protected closeMore(): void {
