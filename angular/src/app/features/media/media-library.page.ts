@@ -190,6 +190,8 @@ export class MediaLibraryPage implements OnInit {
     private readonly searchSubject = new Subject<string>();
     /** When the listing reads itself again so its signed display URLs never go stale. */
     private readonly displayUrls = new DisplayUrlRefetchGate(() => this.refreshInPlace());
+    /** A quiet in-place refresh of the listed rows (re-signed display URLs) is in flight. */
+    private refreshing = false;
 
     // -- Computed context passed to ExplorerLayout ---------------------------
 
@@ -743,12 +745,13 @@ export class MediaLibraryPage implements OnInit {
      * read signs anew) or the list is in error.
      */
     private refreshInPlace(): void {
-        if (this.state.loading() || this.state.listError() !== null) return;
+        if (this.refreshing || this.state.loading() || this.state.listError() !== null) return;
         const loaded = this.state.assets().length;
         const limit  = this.limit();
         const pages  = Math.max(1, Math.ceil(loaded / limit));
 
-        this.state.loading.set(true);
+        // Quiet: no loader, and the next page waits until the list is swapped.
+        this.refreshing = true;
         const myLoadId = this.loadId;
         this.svc.list({
             search:   this.search(),
@@ -760,23 +763,28 @@ export class MediaLibraryPage implements OnInit {
             takeUntilDestroyed(this.destroyRef),
         ).subscribe({
             next: r => {
+                this.refreshing = false;
                 if (myLoadId !== this.loadId) return;
-                this.state.assets.set(r.member);
+                // Whole pages only while more rows exist past them: a server that caps the page size answers fewer
+                // rows than asked, and the next scroll then asks for the page right after, never skipping or
+                // repeating a row (a new page is appended as it comes).
+                const got = r.member.length;
+                const partial = got % limit !== 0 && r.totalItems > got;
+                const kept = partial ? r.member.slice(0, Math.floor(got / limit) * limit) : r.member;
+                this.state.assets.set(kept);
                 this.state.totalItems.set(r.totalItems);
-                this.page.set(pages);
-                this.state.loading.set(false);
+                this.page.set(Math.max(1, Math.ceil(kept.length / limit)));
                 this.displayUrls.markFetched();
             },
             error: () => {
                 // Leave the list as it was; the next check or image error tries again.
-                if (myLoadId !== this.loadId) return;
-                this.state.loading.set(false);
+                this.refreshing = false;
             },
         });
     }
 
     private loadNextPage(): void {
-        if (this.state.loading()) return;
+        if (this.state.loading() || this.refreshing) return;
         if (this.page() > 1 && !this.state.hasMore()) return;
 
         this.state.loading.set(true);
