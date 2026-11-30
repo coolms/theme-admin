@@ -24,6 +24,11 @@ export interface NodeDto {
     description?:  string | null;
     /** Module-owned per-node metadata bag (e.g., Content writes `status`, `metaTitle`, `metaDesc`, `ogImage`). */
     extras?:       Record<string, unknown>;
+    /**
+     * Stored file URL (e.g. an `extras.ogImage`) -> the URL to draw it with for this viewer. No entry for a
+     * file the viewer may not read; absent altogether on a server that sends none. Never saved.
+     */
+    displayUrls?:  Record<string, string> | readonly never[];
     template?: string | null;
     pageTitle?:    string | null;
     /** For resource nodes: { route, routeParams? } */

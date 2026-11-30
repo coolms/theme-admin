@@ -37,6 +37,11 @@ export interface ContentFieldPanelsDto {
     readonly panels: readonly ContentFieldPanelDto[];
     /** Current value per field name (from the node's extras). */
     readonly values: Record<string, unknown>;
+    /**
+     * Stored file URL in `values` -> the URL to draw it with for this viewer. No entry for a file the
+     * viewer may not read; absent on a server that sends none. Display only, never saved.
+     */
+    readonly displayUrls?: Record<string, string> | readonly never[];
 }
 
 /**

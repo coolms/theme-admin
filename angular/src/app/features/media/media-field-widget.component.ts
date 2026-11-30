@@ -4,6 +4,7 @@ import { MediaPickerComponent } from './media-picker.component';
 import { MediaPickerEmit, MediaPickerOptions } from './media-picker.types';
 import { MediaService } from './media.service';
 import { MediaAssetDto, mediaStoredOriginalUrl } from './media.types';
+import { displayUrlFor } from './display-urls';
 
 /**
  * The `image` field widget (registered by the Media module via the field-widget
@@ -24,6 +25,13 @@ import { MediaAssetDto, mediaStoredOriginalUrl } from './media.types';
  * Receives its value + change callback through the
  * {@link import('@coolms/ui-angular').FieldWidgetInputs}
  * contract so it renders generically via `NgComponentOutlet`.
+ *
+ * The preview never draws a stored private URL as is: the host passes the
+ * server's display URL map as `config.displayUrls` (stored URL -> URL for this
+ * viewer), and the preview draws the entry for the value. No map at all (a
+ * server that sends none) previews the value itself; a map with no entry for
+ * the value (a file this viewer may not read, or one that is gone) shows a
+ * placeholder instead of a broken image.
  */
 @Component({
     selector: 'app-media-field-widget',
@@ -32,9 +40,16 @@ import { MediaAssetDto, mediaStoredOriginalUrl } from './media.types';
     imports: [MediaPickerComponent],
     template: `
         <div class="media-field-widget">
-            @if (url(); as u) {
+            @if (url()) {
                 <div class="media-field-widget__preview">
-                    <img [src]="previewSrc() ?? u" alt="" class="media-field-widget__img" />
+                    @if (previewSrc(); as src) {
+                        <img [src]="src" alt="" class="media-field-widget__img" />
+                    } @else {
+                        <div class="media-field-widget__placeholder">
+                            <i class="bi bi-image" aria-hidden="true"></i>
+                            <span>Image not available.</span>
+                        </div>
+                    }
                     <button type="button"
                             class="cms-btn cms-btn-sm cms-btn-ghost media-field-widget__clear"
                             [disabled]="disabled()"
@@ -72,6 +87,16 @@ import { MediaAssetDto, mediaStoredOriginalUrl } from './media.types';
             object-fit: contain;
             background: var(--cms-bg);
         }
+        .media-field-widget__placeholder {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 8px 10px;
+            border-radius: var(--cms-radius-sm);
+            border: 1px dashed var(--cms-border);
+            color: var(--cms-text-muted);
+            font-size: .75rem;
+        }
         .media-field-widget__clear {
             flex-shrink: 0;
             font-size: .75rem;
@@ -104,10 +129,18 @@ export class MediaFieldWidgetComponent {
     /** The just-picked asset's display URL, shown while the stored value is still the one it was picked as. */
     private readonly picked = signal<{ stored: string; display: string | null } | null>(null);
 
-    /** Preview source: the picked asset's display URL for its own stored value, else null (show the value). */
+    /**
+     * Preview source: the picked asset's display URL for its own stored value,
+     * else the display URL map's entry for the value (`config.displayUrls`),
+     * else, with no map at all, the value itself. Null (a map without an entry
+     * for the value) shows the placeholder.
+     */
     readonly previewSrc = computed<string | null>(() => {
+        const url = this.url();
         const p = this.picked();
-        return p !== null && p.stored === this.url() ? p.display : null;
+        if (p !== null && p.stored === url && p.display !== null) return p.display;
+
+        return displayUrlFor(url, this.config()?.['displayUrls']);
     });
 
     /** Resolve the picked asset's stable URL and store it as the field value. */

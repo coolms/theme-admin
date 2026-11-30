@@ -2,6 +2,7 @@ import {
     ChangeDetectionStrategy,
     ChangeDetectorRef,
     Component,
+    computed,
     DestroyRef,
     effect,
     inject,
@@ -14,6 +15,7 @@ import { defer, EMPTY, Observable } from 'rxjs';
 import { tap } from 'rxjs/operators';
 import { ContentFieldDescriptorDto, ContentFieldPanelDto, ContentFieldPanelsService } from './content-field-panels.service';
 import { FieldWidgetHostComponent, FieldWidgetRegistry, ToastService } from '@coolms/ui-angular';
+import { withDisplayUrls } from '../media/display-urls';
 
 /**
  * Renders the module-contributed field-set panels that apply to
@@ -56,7 +58,7 @@ import { FieldWidgetHostComponent, FieldWidgetRegistry, ToastService } from '@co
                                     <app-field-widget-host
                                         [kind]="widgetKind(field)"
                                         [value]="fieldValue(field.name)"
-                                        [config]="field.widget ?? {}"
+                                        [config]="fieldConfigs()[field.name] ?? {}"
                                         [disabled]="!!field.locked"
                                         [valueChange]="changeFn(field.name)" />
                                 </div>
@@ -116,6 +118,24 @@ export class ContentFieldPanelsComponent {
     readonly saving = signal(false);
     readonly dirty = signal(false);
     private readonly model = signal<Record<string, unknown>>({});
+    /** The read's display URL map (stored file URL -> URL for this viewer); undefined when the server sends none. */
+    private readonly displayUrls = signal<unknown>(undefined);
+
+    /**
+     * Each field's widget config (field name -> config), carrying the read's display URL map as
+     * `displayUrls` so the image widget previews a stored private URL through it. A computed, so a
+     * config keeps its identity between renders.
+     */
+    readonly fieldConfigs = computed<Record<string, Record<string, unknown>>>(() => {
+        const displayUrls = this.displayUrls();
+        const out: Record<string, Record<string, unknown>> = {};
+        for (const panel of this.panels()) {
+            for (const field of panel.fields) {
+                out[field.name] = withDisplayUrls(field.widget, displayUrls);
+            }
+        }
+        return out;
+    });
     /** Per-field change callbacks, cached so a field's `valueChange` keeps a stable identity. */
     private readonly changeFns = new Map<string, (value: unknown) => void>();
     private loadedPath = '';
@@ -215,6 +235,7 @@ export class ContentFieldPanelsComponent {
                 next: dto => {
                     this.panels.set(dto.panels ?? []);
                     this.model.set({ ...(dto.values ?? {}) });
+                    this.displayUrls.set(dto.displayUrls);
                     this.dirty.set(false);
                     this.cdr.markForCheck();
                 },

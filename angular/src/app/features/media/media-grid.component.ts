@@ -12,6 +12,8 @@ import { Store } from '@ngxs/store';
 import { AppConfigState, CmsLoaderComponent, NaviGraphNode } from '@coolms/core-angular';
 import { MediaService } from './media.service';
 import { MediaAssetDto, MediaViewMode, mediaStoredThumbnailUrl } from './media.types';
+import { downloadMediaAsset } from './media-download';
+import { VfsDownloadService } from '../vfs/vfs-download.service';
 
 @Component({
     selector: 'app-media-grid',
@@ -170,6 +172,7 @@ export class MediaGridComponent {
     readonly svc = inject(MediaService);
     private readonly contextMenu = inject(ContextMenuService);
     private readonly toast       = inject(ToastService);
+    private readonly downloads   = inject(VfsDownloadService);
     private readonly store       = inject(Store);
 
     /**
@@ -372,7 +375,7 @@ export class MediaGridComponent {
             case 'perms':       this.permissionsClick.emit(focused); break;
             // A copied URL ends up pasted into content: the stable one, never a signed display URL.
             case 'copy-url':    navigator.clipboard.writeText(mediaStoredThumbnailUrl(focused) ?? ''); break;
-            case 'download':    window.open(focused.originalUrl ?? '', '_blank'); break;
+            case 'download':    downloadMediaAsset(focused, this.downloads, this.toast); break;
             case 'delete':      this.deleteClick.emit(focused); break;
             case 'move':        this.moveClick.emit(focused); break;
             case 'edit-image':  this.editImageClick.emit(focused); break;
