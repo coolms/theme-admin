@@ -134,6 +134,11 @@ export interface PageDto {
      */
     ogImage?: string | null;
     /**
+     * Stored image URL (`ogImage`, each variant's `ogImage`) -> the URL to draw it with for this viewer.
+     * No entry for a file the viewer may not read; absent on a server that sends none. Display only.
+     */
+    displayUrls?: Record<string, string> | readonly never[];
+    /**
      * Surfaces this page is currently placed on. Empty/absent means
      * the page is reachable only at its own URL.
      */
@@ -181,5 +186,9 @@ export interface PageVariantDto {
      * readers; this is the generic source for the declaration-driven Meta panel.
      */
     extras?: Record<string, unknown>;
-
+    /**
+     * The variant node's display URL map (stored file URL in `extras` -> URL for this viewer), from the
+     * listing or the PATCH answer. Absent on a server that sends none. Display only, never saved.
+     */
+    displayUrls?: Record<string, string> | readonly never[];
 }

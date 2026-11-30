@@ -65,7 +65,53 @@ describe('MediaFieldWidgetComponent', () => {
         expect(widget.previewSrc()).toBe(SIGNED_THUMBNAIL);
 
         fixture.componentRef.setInput('value', '/media/other.png');
-        expect(widget.previewSrc()).withContext('another value previews itself').toBeNull();
+        expect(widget.previewSrc()).withContext('another value, no display URL map: the value itself').toBe('/media/other.png');
+    });
+
+    describe('the display URL map in config.displayUrls', () => {
+        const SIGNED_FOR_VIEWER = '/api/v1/vfs/files/signed/n-9?u=1&k=preview&e=3&s=xyz';
+
+        it('previews the map entry for the stored value, never the stored private URL', () => {
+            mount();
+            fixture.componentRef.setInput('config', { displayUrls: { [STABLE_ORIGINAL]: SIGNED_FOR_VIEWER } });
+            fixture.componentRef.setInput('value', STABLE_ORIGINAL);
+
+            expect(widget.previewSrc()).toBe(SIGNED_FOR_VIEWER);
+        });
+
+        it('previews the stored value itself when the server sends no map', () => {
+            mount();
+            fixture.componentRef.setInput('config', {});
+            fixture.componentRef.setInput('value', STABLE_ORIGINAL);
+
+            expect(widget.previewSrc()).toBe(STABLE_ORIGINAL);
+        });
+
+        it('shows the placeholder when the map has no entry for the value', () => {
+            mount();
+            fixture.componentRef.setInput('config', { displayUrls: { '/media/other.png': '/media/other.png' } });
+            fixture.componentRef.setInput('value', STABLE_ORIGINAL);
+
+            expect(widget.previewSrc()).withContext('an unreadable or gone file draws no image').toBeNull();
+        });
+
+        it('reads an empty map sent as a list as a map with no entries', () => {
+            mount();
+            fixture.componentRef.setInput('config', { displayUrls: [] });
+            fixture.componentRef.setInput('value', STABLE_ORIGINAL);
+
+            expect(widget.previewSrc()).toBeNull();
+        });
+
+        it('the just-picked display URL wins over a map that does not know the pick yet', () => {
+            mount();
+            fixture.componentRef.setInput('config', { displayUrls: {} });
+            widget.onPick('uuid-1');
+            fixture.componentRef.setInput('value', STABLE_ORIGINAL);
+
+            expect(widget.previewSrc()).toBe(SIGNED_THUMBNAIL);
+            expect(stored).withContext('the stored value stays the stable URL').toEqual([STABLE_ORIGINAL]);
+        });
     });
 
     it('falls back to the display URL on a server that sends no stableUrls', () => {

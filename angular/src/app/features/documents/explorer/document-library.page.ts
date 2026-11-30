@@ -30,6 +30,7 @@ import { AppConfigState } from '@coolms/core-angular';
 import { CmsPageHeaderComponent, ConfirmDialogService, ContextMenuService, EscCoordinatorService, ExplorerLayoutComponent, ExplorerViewMode, ExplorerViewSwitcherComponent, FileEditorRegistry, NativeDialogService, PageFooterService, PageToolbarComponent, ToastService, ToolbarAction, type VfsNodeDto } from '@coolms/ui-angular';
 import { type DocumentTemplate } from '../shared/document-explorer.types';
 import { VfsApiService } from '../../vfs/vfs-api.service';
+import { VfsDownloadService } from '../../vfs/vfs-download.service';
 import { WordTemplateService } from '../word/word-template.service';
 import { NativeDocumentService } from '../word/native-document.service';
 import { DocumentAggregatorService } from './document-aggregator.service';
@@ -203,6 +204,7 @@ export class DocumentLibraryPage implements OnInit {
     private readonly contextMenu = inject(ContextMenuService);
     private readonly destroyRef = inject(DestroyRef);
     private readonly toast = inject(ToastService);
+    private readonly downloads = inject(VfsDownloadService);
     private readonly http = inject(HttpClient);
     private readonly store = inject(Store);
     private readonly editorRegistry = inject(FileEditorRegistry);
@@ -505,11 +507,10 @@ export class DocumentLibraryPage implements OnInit {
                 // source. The "no source file" branch is gone with the
                 // legacy `sourceFileId` field.
                 if (t) {
-                    const url = this.instances.getDownloadUrl(t.id, {
+                    this.downloadFile(t.path, this.templateFilename(t), () => this.instances.getDownloadUrl(t.id, {
                         disposition: 'attachment',
                         filename: this.templateFilename(t),
-                    });
-                    window.location.href = url;
+                    }));
                 }
                 break;
             }
@@ -541,12 +542,12 @@ export class DocumentLibraryPage implements OnInit {
             }
             case 'download-instance': {
                 const i = this.state.selectedInstance();
-                if (i?.generatedFileId) {
-                    const url = this.instances.getDownloadUrl(i.generatedFileId, {
+                const fileId = i?.generatedFileId;
+                if (i && fileId) {
+                    this.downloadFile(i.vfsPath, this.instanceFilename(i), () => this.instances.getDownloadUrl(fileId, {
                         disposition: 'attachment',
                         filename: this.instanceFilename(i),
-                    });
-                    window.location.href = url;
+                    }));
                 }
                 break;
             }
@@ -958,6 +959,7 @@ export class DocumentLibraryPage implements OnInit {
                 disposition: 'attachment',
                 filename,
             }),
+            downloadPath: instance.vfsPath ?? null,
             mimeType: mime,
             filename,
             title: template
@@ -1349,6 +1351,7 @@ export class DocumentLibraryPage implements OnInit {
                 disposition: 'attachment',
                 filename,
             }),
+            downloadPath: template.path,
             mimeType: mime,
             filename,
             title: template.name,
@@ -1369,6 +1372,22 @@ export class DocumentLibraryPage implements OnInit {
      * found in the output-format dropdown and in the preview
      * dispatch above.
      */
+    /**
+     * Downloads a file through its signed download link when its VFS path is known: a navigation carries
+     * no token, so the file is not linked to directly. A row with no path (one made before paths were
+     * kept) goes to its by-id download URL as before. A file this user may not read says so.
+     */
+    private downloadFile(path: string | null | undefined, filename: string, byIdUrl: () => string): void {
+        if (!path) {
+            window.location.href = byIdUrl();
+
+            return;
+        }
+        this.downloads.download(path).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+            error: () => this.toast.error('This file cannot be downloaded', filename),
+        });
+    }
+
     private templateFilename(template: DocumentTemplate): string {
         return templateSourceFilename(template, (mime) => this.formatInfo.extensionForMime(mime));
     }

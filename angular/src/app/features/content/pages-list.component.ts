@@ -33,6 +33,7 @@ import { PlacePageDialogComponent } from './place-page-dialog.component';
 import { PageMetadataDialogComponent } from './page-metadata-dialog.component';
 import { SectionPropertiesDialogComponent } from './section-properties-dialog.component';
 import { PageDto } from './page.types';
+import { displayUrlFor } from '../media/display-urls';
 import { PageEditorComponent } from './page-editor.component';
 import { CreatePageDialogComponent } from './create-page-dialog.component';
 import { CreateCollectionDialogComponent } from './create-collection-dialog.component';
@@ -433,6 +434,10 @@ export class PagesListComponent implements OnInit {
             vfsPath:          p.vfsPath ?? '—',
             variantCount:     p.variants?.length ?? 0,
             placementSummary: (p.placements ?? []).map(x => x.surfaceKey).join(', '),
+            // The avatar column draws `ogImage`: the display URL for the stored one here (signed for a
+            // private file; null, so a placeholder, for one this viewer may not read). Display only: every
+            // action resolves its page by id through findPage, never from this row.
+            ogImage:          displayUrlFor(p.ogImage, p.displayUrls),
         }));
 
         return {

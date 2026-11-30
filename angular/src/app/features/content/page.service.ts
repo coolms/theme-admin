@@ -7,6 +7,7 @@ import { HydraCollection } from '@coolms/core-angular';
 import { NodeDto } from '../vfs/vfs.types';
 import { VfsApiService } from '../vfs/vfs-api.service';
 import { SpaceDto } from '@coolms/ui-angular';
+import { HiddenFromVisitorsFile } from './hidden-from-visitors';
 import { PageDto, PageSurfaceDto, PageTypeDto, PageVariantDto, PageVariantSummaryDto } from './page.types';
 
 /**
@@ -34,6 +35,12 @@ import { PageDto, PageSurfaceDto, PageTypeDto, PageVariantDto, PageVariantSummar
  *                                 (a real state-machine step; not extras PATCH).
  */
 const VARIANT_MIME = 'text/x-dtmpl';
+
+/** The body save answer: the new version, and the files the saved body shows that visitors may not read. */
+export interface PageBodySaveAnswer {
+    readonly contentHash: string;
+    readonly hiddenFromVisitors?: readonly HiddenFromVisitorsFile[];
+}
 
 interface VfsNodeWithExtras extends NodeDto {
     readonly extras?: Record<string, unknown>;
@@ -521,7 +528,12 @@ export class PageService {
         );
     }
 
-    saveContent(pageId: string, locale: string, content: string): Observable<{ contentHash: string }> {
+    /**
+     * Saves a variant body. The answer carries `hiddenFromVisitors`: the files the saved body shows that a
+     * visitor with no account may not read (empty unless the page is one visitors see, absent on a server
+     * that sends none).
+     */
+    saveContent(pageId: string, locale: string, content: string): Observable<PageBodySaveAnswer> {
         return this.resolveVariantPath(pageId, locale).pipe(
             switchMap(path => this.putContentByPath(path, content)),
         );
@@ -576,7 +588,7 @@ export class PageService {
         );
     }
 
-    private putContentByPath(path: string, content: string): Observable<{ contentHash: string }> {
+    private putContentByPath(path: string, content: string): Observable<PageBodySaveAnswer> {
         const fileUrl = this.manifest?.vfs?.fileContentUrl;
         if (!fileUrl) {
             return throwError(() => new Error('VfsApiManifest.fileContentUrl missing.'));
@@ -590,7 +602,7 @@ export class PageService {
             return throwError(() => new PageBodyNotReadError(path));
         }
         const headers = new HttpHeaders({ 'If-Match': `"${version}"` });
-        return this.http.put<{ contentHash: string }>(url, { content }, { headers }).pipe(
+        return this.http.put<PageBodySaveAnswer>(url, { content }, { headers }).pipe(
             tap(response => {
                 if (response?.contentHash) this.bodyVersions.set(path, response.contentHash);
             }),
@@ -641,6 +653,9 @@ export class PageService {
             // Pending scheduled publish/unpublish times.
             publishAt:   extras['publishAt']   as string | undefined,
             unpublishAt: extras['unpublishAt'] as string | undefined,
+            // The node's display URL map (listing member or PATCH answer): how the Meta panel's image
+            // preview draws a stored private URL. Left out when the server sends none.
+            ...(node.displayUrls !== undefined ? { displayUrls: node.displayUrls } : {}),
         };
     }
 

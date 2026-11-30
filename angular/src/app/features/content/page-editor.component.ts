@@ -44,6 +44,8 @@ import { DrawnByNoticeComponent, type DrawnByDto } from './drawn-by-notice.compo
 import { PagePropertiesPanelComponent } from './page-properties-panel.component';
 import { AppConfigState } from '@coolms/core-angular';
 import { personInSentence } from '../identity/person-label';
+import { withDisplayUrls } from '../media/display-urls';
+import { HiddenFromVisitorsFile, hiddenFromVisitorsMessage, hiddenFromVisitorsOf } from './hidden-from-visitors';
 
 /**
  * Which side-rail panel is open (null = collapsed). A panel *id* -- the set of
@@ -400,7 +402,7 @@ type RailTab = string;
                                                             <app-field-widget-host
                                                                 [kind]="seoWidgetKind(f)"
                                                                 [value]="seoValue(f.name)"
-                                                                [config]="f.widget ?? {}"
+                                                                [config]="seoConfigs()[f.name] ?? {}"
                                                                 [disabled]="!!f.locked"
                                                                 [valueChange]="seoChangeFn(f.name)" />
                                                         </div>
@@ -1472,6 +1474,20 @@ export class PageEditorComponent implements OnInit {
         }
     }
 
+    /**
+     * Each declared SEO field's widget config (field name -> config), carrying the active variant's display
+     * URL map as `displayUrls` so the image widget previews a stored private URL through it. A computed, so
+     * a config keeps its identity between renders.
+     */
+    readonly seoConfigs = computed<Record<string, Record<string, unknown>>>(() => {
+        const displayUrls = this.activeVariant()?.displayUrls;
+        const out: Record<string, Record<string, unknown>> = {};
+        for (const f of this.seoFields()) {
+            out[f.name] = withDisplayUrls(f.widget, displayUrls);
+        }
+        return out;
+    });
+
     /** The active locale's value for a declared SEO field (null when unset). */
     seoValue(name: string): unknown {
         return this.seoValues()[name] ?? null;
@@ -1576,9 +1592,10 @@ export class PageEditorComponent implements OnInit {
      * switching away), falling back to the persisted variant when untouched; the
      * body comes from {@see contentCache}. Returns `null` only when page/locale
      * is missing. It does NOT touch `saving()` -- the caller owns that flag so the
-     * concurrent ops don't fight over it.
+     * concurrent ops don't fight over it. The body save's files that visitors may not read are added to
+     * `hidden`, for the caller's one report.
      */
-    private variantSave$(pageId: string, locale: string): Observable<unknown> | null {
+    private variantSave$(pageId: string, locale: string, hidden: HiddenFromVisitorsFile[] = []): Observable<unknown> | null {
         if (!pageId || !locale) return null;
 
         // Meta: cached unsaved edits win; otherwise the locale's untouched values
@@ -1605,7 +1622,9 @@ export class PageEditorComponent implements OnInit {
         // loadedLocales keeps a meta-only save from clobbering the body.
         if (this.loadedLocales.has(locale)) {
             const content = this.contentCache()[locale] ?? '';
-            return forkJoin([metaOp, this.pageSvc.saveContent(pageId, locale, content)]);
+            const bodyOp = this.pageSvc.saveContent(pageId, locale, content)
+                .pipe(tap(answer => hidden.push(...hiddenFromVisitorsOf(answer))));
+            return forkJoin([metaOp, bodyOp]);
         }
         return metaOp;
     }
@@ -1631,7 +1650,8 @@ export class PageEditorComponent implements OnInit {
         this.pageSvc.saveContent(p.id, locale, content)
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe({
-                next: () => {
+                next: saved => {
+                    const hidden = hiddenFromVisitorsOf(saved);
                     this.pageSvc.publishVariant(p.id, locale)
                         .pipe(takeUntilDestroyed(this.destroyRef))
                         .subscribe({
@@ -1652,7 +1672,7 @@ export class PageEditorComponent implements OnInit {
                                     next.delete(locale);
                                     return next;
                                 });
-                                this.toast.success('Published', locale.toUpperCase());
+                                this.reportSaved('Published', locale.toUpperCase(), hidden);
                                 this.cdr.markForCheck();
                             },
                             error: () => {
@@ -1668,6 +1688,21 @@ export class PageEditorComponent implements OnInit {
                     this.cdr.markForCheck();
                 },
             });
+    }
+
+    /**
+     * The toast after a body save: a success, or, when the saved body shows files a visitor with no account
+     * may not read, a warning naming them ("Saved. Visitors will not see 2 files on this page: a.jpg, b.png"),
+     * so a page never goes out with an image its visitors silently cannot load.
+     */
+    private reportSaved(what: string, detail: string | undefined, hidden: readonly HiddenFromVisitorsFile[]): void {
+        const warning = hiddenFromVisitorsMessage(hidden);
+        if (warning === null) {
+            this.toast.success(what, detail);
+
+            return;
+        }
+        this.toast.warning(`${what}. ${warning}`, detail);
     }
 
     /**
@@ -1740,17 +1775,18 @@ export class PageEditorComponent implements OnInit {
         this.pageSvc.saveContent(p.id, locale, content)
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe({
-                next: () => this.pageSvc.submitForReview(v.id)
+                next: saved => this.pageSvc.submitForReview(v.id)
                     .pipe(takeUntilDestroyed(this.destroyRef))
                     .subscribe({
                         next: r => {
+                            const hidden = hiddenFromVisitorsOf(saved);
                             this.applyReviewResult(locale, r.status);
                             this.dirtyLocales.update(s => {
                                 const next = new Set(s);
                                 next.delete(locale);
                                 return next;
                             });
-                            this.toast.success('Submitted for review', locale.toUpperCase());
+                            this.reportSaved('Submitted for review', locale.toUpperCase(), hidden);
                         },
                         error: () => this.reviewError('Submit failed'),
                     }),
@@ -1905,6 +1941,8 @@ export class PageEditorComponent implements OnInit {
         const ops: Observable<unknown>[] = [];
         const onSuccess: Array<() => void> = [];
         const savedLocales: string[] = [];
+        /** Files the saved bodies show that visitors may not read, across every saved locale. */
+        const hidden: HiddenFromVisitorsFile[] = [];
 
         // The Fields panel and the block editor are kept mounted (hidden) so
         // their dirty edits survive rail tab switches; `save$()` hands us their
@@ -1923,7 +1961,7 @@ export class PageEditorComponent implements OnInit {
         // state is recoverable here even when it's not the active tab.
         if (p) {
             for (const locale of this.dirtyLocales()) {
-                const op = this.variantSave$(p.id, locale);
+                const op = this.variantSave$(p.id, locale, hidden);
                 if (!op) continue;
                 ops.push(op);
                 savedLocales.push(locale);
@@ -1976,7 +2014,7 @@ export class PageEditorComponent implements OnInit {
                     this.saving.set(false);
                     onSuccess.forEach(fn => fn());
                     const label = savedLocales.map(l => l.toUpperCase()).join(', ');
-                    this.toast.success('Saved', label || undefined);
+                    this.reportSaved('Saved', label || undefined, hidden);
                     this.cdr.markForCheck();
                 },
                 error: (err: unknown) => {

@@ -32,6 +32,7 @@ const BRIDGES = [
     { bridge: 'src/ui-angular-specs.spec.ts',   pkg: 'ui-angular' },
     { bridge: 'src/editor-angular-specs.spec.ts', pkg: 'editor-angular' },
     { bridge: 'src/dtmpl-angular-specs.spec.ts', pkg: 'dtmpl-angular' },
+    { bridge: 'src/document-viewer-angular-specs.spec.ts', pkg: 'document-viewer-angular' },
     { bridge: 'src/sheet-editor-angular-specs.spec.ts', pkg: 'sheet-editor-angular' },
     { bridge: 'src/image-editor-angular-specs.spec.ts', pkg: 'image-editor-angular' },
 ];
