@@ -18,7 +18,9 @@ describe('a call line from its notice', () => {
             'Video call ended', 'Missed video call', 'Video call cancelled', 'Video call declined',
         ]);
         // No talk time, a zero or a negative one: the call ended, with no length.
-        expect([null, 0, -5].map(d => callWords(call('ended', false, d)))).toEqual(['Call ended', 'Call ended', 'Call ended']);
+        expect([null, 0, -5, Number.NaN].map(d => callWords(call('ended', false, d)))).toEqual(['Call ended', 'Call ended', 'Call ended', 'Call ended']);
+        expect(callWords(callNoticeOf({ type: 'call', state: 'ended', video: false, durationSeconds: '185' })!)).toBe('Call ended');
+        expect(callWords(call('ended', true, 4335))).toBe('Video call ended · 1 h 12 min');
     });
 
     it('marks only a call that went wrong; a video call has its own icon', () => {
@@ -28,7 +30,7 @@ describe('a call line from its notice', () => {
     });
 
     it('draws nothing from no notice, another type, or a state it does not know: the server\'s text stays', () => {
-        for (const raw of [null, undefined, 'call', {}, { type: 'recording', state: 'on' }, { type: 'call', state: 'ringing' }, { type: 'call' }]) {
+        for (const raw of [null, undefined, 'call', {}, ['call'], { type: 'recording', state: 'on' }, { type: 'call', state: 'ringing' }, { type: 'call' }]) {
             expect(callNoticeOf(raw)).withContext(JSON.stringify(raw) ?? 'undefined').toBeNull();
         }
     });

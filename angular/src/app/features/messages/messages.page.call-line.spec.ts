@@ -23,7 +23,10 @@ const conversation = (id: string, kind: string, title: string | null, updatedAt:
 }) as unknown as ChatConversationDto;
 const ROWS: ChatConversationDto[] = [
     conversation('d1', 'direct', null, '2026-11-20T10:00:00+00:00', 2),
-    conversation('g1', 'group', 'Design team', '2026-11-20T09:00:00+00:00'),
+    // Its last item is a call I placed, missed by the other side: the row says the call, not "You: ...".
+    { ...conversation('g1', 'group', 'Design team', '2026-11-20T09:00:00+00:00'), lastMessageAt: '2026-11-20T09:00:00+00:00',
+        lastMessagePreview: '📞 Missed call', lastMessageMine: true,
+        lastMessageNotice: { type: 'call', state: 'missed', video: false, durationSeconds: null, callerId: 'u1' } } as unknown as ChatConversationDto,
     conversation('d2', 'direct', null, '2026-11-20T08:00:00+00:00'),
     conversation('n1', 'self_notes', null, '2026-11-20T07:00:00+00:00'),
 ];
@@ -130,5 +133,12 @@ describe('MessagesPageComponent -- a call line', () => {
             ['kept as written', false],
         ]);
         expect(el().querySelectorAll('.msg__sys .bi-camera-video').length).toBe(1);
+    });
+
+    it('a conversation whose last item is a call: its row says the call in the same words and icon, with no "You:"', () => {
+        show();
+        const row = Array.from(el().querySelectorAll<HTMLElement>('.msg__row-preview')).find(p => p.querySelector('.msg__call-icon') !== null);
+        expect(row?.textContent?.trim()).toBe('Missed call');
+        expect(row?.querySelector('.bi-telephone.msg__call-icon--wrong')).not.toBeNull();
     });
 });
