@@ -122,6 +122,16 @@ describe('taking a conversation', () => {
         expect(next.entries.map((e) => e.assignedToMe)).toEqual([undefined, true]);
     });
 
+    it('the agents the answer names are on the row at once: it leaves Unassigned now, not at the next poll', () => {
+        const me = { userId: 'u-me', displayName: 'Sam Taylor' };
+        const list: Array<{ id: string; assignedToMe?: boolean; agents?: readonly unknown[] }> = [{ id: 'a', agents: [] }, { id: 'b', agents: [] }];
+        const next = afterOpening(list, 'unassigned', 'b', { assignedToMe: true, agents: [me] });
+        expect(next.entries[1].agents).toEqual([me]);
+        expect(next.entries[0]).toBe(list[0]);
+        const kept = afterOpening(list, 'unassigned', 'b', { assignedToMe: true });
+        expect(kept.entries[1].agents).withContext('an answer naming no agents keeps the row\'s').toEqual([]);
+    });
+
     it('opening one the server does not say is theirs leaves the tab and the list as they were', () => {
         const list: Array<{ id: string; assignedToMe?: boolean }> = [{ id: 'a' }, { id: 'b', assignedToMe: false }];
         for (const answer of [{ assignedToMe: false }, {}]) {

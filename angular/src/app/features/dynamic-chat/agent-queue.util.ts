@@ -72,14 +72,17 @@ export function markTakenByMe<T extends { readonly id: string; readonly assigned
 
 /**
  * The list and tab after opening a conversation: only when the server's answer says it is the person's
- * (`assignedToMe`) is it marked so and the list moved to show it; any other answer leaves both as they were.
+ * (`assignedToMe`) is it marked so, with the agents the answer names (so the counts and the row's avatars are right at
+ * once, not at the next poll), and the list moved to show it; any other answer leaves both as they were.
  */
-export function afterOpening<T extends { readonly id: string; readonly assignedToMe?: boolean }>(
-    entries: readonly T[], tab: QueueTab, id: string, answer: { readonly assignedToMe?: boolean },
+export function afterOpening<T extends { readonly id: string; readonly assignedToMe?: boolean; readonly agents?: readonly unknown[] }>(
+    entries: readonly T[], tab: QueueTab, id: string, answer: { readonly assignedToMe?: boolean; readonly agents?: T['agents'] },
 ): { readonly entries: readonly T[]; readonly tab: QueueTab; readonly taken: boolean } {
     if (answer.assignedToMe !== true) {
         return { entries, tab, taken: false };
     }
+    const marked = markTakenByMe(entries, id)
+        .map((e) => (e.id === id && answer.agents !== undefined ? { ...e, agents: answer.agents } : e));
 
-    return { entries: markTakenByMe(entries, id), tab: tabAfterTaking(tab), taken: true };
+    return { entries: marked, tab: tabAfterTaking(tab), taken: true };
 }
