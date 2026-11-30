@@ -27,6 +27,7 @@ import {
 import { avatarUserFor, ChatAvatarUser } from '../messages/chat-avatar.util';
 import { ErrorHandlerService } from '@coolms/core-angular';
 
+import { markTakenByMe, tabAfterTaking } from './agent-queue.util';
 import { DynamicChatLiveEventsService } from './dynamic-chat-live-events.service';
 import { DynamicChatService } from './dynamic-chat.service';
 import { AgentConversationDto, ChatAttachmentDto, ChatMessageDto, QueueAgentDto, RoomNudge } from './dynamic-chat.types';
@@ -127,6 +128,7 @@ const QUEUE_POLL_MS = 12_000;
                                 <button
                                     type="button"
                                     class="lc-queue-item"
+                                    [attr.data-conversation]="conv.id"
                                     [class.lc-queue-item--active]="conv.id === selectedId()"
                                     (click)="select(conv)">
                                     <div class="lc-queue-item__row">
@@ -718,6 +720,7 @@ export class DynamicChatPageComponent implements OnInit {
     private readonly router     = inject(Router);
     private readonly dtf        = inject(DateTimeFormatService);
     private readonly destroyRef = inject(DestroyRef);
+    private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
     /**
      * Conversation id to auto-select once the queue has loaded it, from a
@@ -934,6 +937,19 @@ export class DynamicChatPageComponent implements OnInit {
     }
 
     /** Open a conversation: join (-> participant + agentParticipantId), then load history. */
+    /**
+     * A conversation that has just become the person's: Mine shows it (it left Unassigned), marked as theirs before the
+     * next poll says so, selected and scrolled into view in the list.
+     */
+    private showTaken(id: string): void {
+        this.conversations.update(list => markTakenByMe(list, id));
+        this.tab.set(tabAfterTaking(this.tab()));
+        setTimeout(() => {
+            const row = this.host.nativeElement.querySelector(`[data-conversation="${CSS.escape(id)}"]`);
+            row?.scrollIntoView({ block: 'nearest' });
+        });
+    }
+
     select(conv: AgentConversationDto): void {
         if (this.selectedId() === conv.id) {
             return;
@@ -955,6 +971,7 @@ export class DynamicChatPageComponent implements OnInit {
                         return; // user switched away mid-join
                     }
                     this.agentParticipantId.set(res.agentParticipantId ?? null);
+                    this.showTaken(conv.id);
                     this.loadThread(conv.id);
                 },
                 error: err => {

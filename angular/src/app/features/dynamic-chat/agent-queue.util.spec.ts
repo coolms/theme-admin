@@ -1,4 +1,4 @@
-import { QueueEntry, countNewConversations, isNewInQueue, sortQueue } from './agent-queue.util';
+import { QueueEntry, countNewConversations, isNewInQueue, markTakenByMe, sortQueue, tabAfterTaking } from './agent-queue.util';
 
 /**
  * The agent queue's count and order -- the first specs the DynamicChat
@@ -95,5 +95,22 @@ describe('agent queue', () => {
 
             expect(sorted.map(e => e.id)).toEqual(['n2', 'n1', 'a2', 'a1']);
         });
+    });
+});
+
+/** A conversation that has just become the person's is never missing from the list they look at. */
+describe('taking a conversation', () => {
+    it('moves the list from Unassigned to Mine, keeps Mine, and leaves All as it is', () => {
+        expect(tabAfterTaking('unassigned')).toBe('mine');
+        expect(tabAfterTaking('mine')).toBe('mine');
+        expect(tabAfterTaking('all')).toBe('all');
+    });
+
+    it("marks only that conversation as the person's, the others as they were", () => {
+        const list = [{ id: 'a', assignedToMe: false }, { id: 'b' }, { id: 'c', assignedToMe: true }];
+        const after = markTakenByMe(list, 'b');
+        expect(after.map((e) => e.assignedToMe)).toEqual([false, true, true]);
+        expect(after[0]).toBe(list[0]);
+        expect(after[2]).toBe(list[2]);
     });
 });

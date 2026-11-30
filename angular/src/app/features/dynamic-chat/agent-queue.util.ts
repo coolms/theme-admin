@@ -53,3 +53,19 @@ export function sortQueue<T extends QueueEntry>(entries: readonly T[]): T[] {
         return byStatus !== 0 ? byStatus : (b.updatedAt ?? '').localeCompare(a.updatedAt ?? '');
     });
 }
+
+/** The queue's triage tabs. */
+export type QueueTab = 'unassigned' | 'mine' | 'all';
+
+/**
+ * The tab that shows a conversation just taken: All already shows it; from Unassigned (where it no longer belongs) or
+ * Mine, the list moves to Mine, so an open conversation is never missing from the list.
+ */
+export function tabAfterTaking(current: QueueTab): QueueTab {
+    return current === 'all' ? 'all' : 'mine';
+}
+
+/** The list with one conversation marked as taken by the person, as the next poll will say; the others unchanged. */
+export function markTakenByMe<T extends { readonly id: string; readonly assignedToMe?: boolean }>(entries: readonly T[], id: string): T[] {
+    return entries.map((e) => (e.id === id && e.assignedToMe !== true ? { ...e, assignedToMe: true } : e));
+}
