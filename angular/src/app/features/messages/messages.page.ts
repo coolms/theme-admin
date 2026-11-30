@@ -735,17 +735,7 @@ const BROWSE_CHANNELS = 'browse-channels';
                                 <i class="bi bi-reply"></i> Reply
                             </button>
                         }
-                        @if (canPin()) {
-                            @if (m.pinnedAt) {
-                                <button type="button" class="msg__threadreply" (click)="togglePin(m)" title="Unpin">
-                                    <i class="bi bi-pin-angle"></i> Unpin
-                                </button>
-                            } @else {
-                                <button type="button" class="msg__threadreply" (click)="togglePin(m)" title="Pin message">
-                                    <i class="bi bi-pin-angle"></i> Pin
-                                </button>
-                            }
-                        }
+                        <!-- The bar, in one order across the hosts: Reply, React, Pin. -->
                         @if (canReact()) {
                             <div class="msg__react-wrap">
                                 <button type="button" class="msg__threadreply" (click)="toggleReactionPicker(m, !!inThread)" title="Add reaction"
@@ -768,6 +758,17 @@ const BROWSE_CHANNELS = 'browse-channels';
                                     </div>
                                 </ng-template>
                             </div>
+                        }
+                        @if (canPin()) {
+                            @if (m.pinnedAt) {
+                                <button type="button" class="msg__threadreply" (click)="togglePin(m)" title="Unpin">
+                                    <i class="bi bi-pin-angle"></i> Unpin
+                                </button>
+                            } @else {
+                                <button type="button" class="msg__threadreply" (click)="togglePin(m)" title="Pin message">
+                                    <i class="bi bi-pin-angle"></i> Pin
+                                </button>
+                            }
                         }
                     </div>
                     </div>
