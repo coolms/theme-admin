@@ -10,7 +10,6 @@ import {
     signal,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { DatePipe } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FileHistoryService } from './file-history.service';
 import {
@@ -18,7 +17,7 @@ import {
     FileRevisionDiff,
     FileRevisionView,
 } from './file-history.types';
-import { ConfirmDialogService, ToastService } from '@coolms/ui-angular';
+import { ConfirmDialogService, DateTimePipe, ToastService } from '@coolms/ui-angular';
 import { personLabel } from '../identity/person-label';
 
 type HistoryTab = 'revisions' | 'diff' | 'blame';
@@ -38,7 +37,7 @@ type HistoryTab = 'revisions' | 'diff' | 'blame';
     selector: 'app-file-history-panel',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [FormsModule, DatePipe],
+    imports: [DateTimePipe, FormsModule],
     template: `
         <div class="fh">
             <div class="fh__tabs">
@@ -83,7 +82,7 @@ type HistoryTab = 'revisions' | 'diff' | 'blame';
                                             <code class="fh__hash">{{ r.shortHash }}</code>
                                             @if (r.isCurrent) { <span class="cms-badge cms-badge--success">current</span> }
                                             <span class="fh__author">{{ authorOf(r) }}</span>
-                                            <span class="fh__date">{{ r.createdAt | date:'short' }}</span>
+                                            <span class="fh__date" [title]="r.createdAt | appDateTime:'datetime'">{{ r.createdAt | appDateTime:'row' }}</span>
                                         </div>
                                         @if (r.message) { <div class="fh__rev-note">{{ r.message }}</div> }
                                         <div class="fh__rev-actions">
@@ -117,7 +116,7 @@ type HistoryTab = 'revisions' | 'diff' | 'blame';
                                 <span>From</span>
                                 <select [ngModel]="diffFrom()" (ngModelChange)="diffFrom.set($event)">
                                     @for (r of revisions(); track r.id) {
-                                        <option [value]="r.id">{{ r.shortHash }} · {{ r.createdAt | date:'short' }}</option>
+                                        <option [value]="r.id">{{ r.shortHash }} · {{ r.createdAt | appDateTime:'datetime' }}</option>
                                     }
                                 </select>
                             </label>
@@ -126,7 +125,7 @@ type HistoryTab = 'revisions' | 'diff' | 'blame';
                                 <select [ngModel]="diffTo()" (ngModelChange)="diffTo.set($event)">
                                     <option value="">Current</option>
                                     @for (r of revisions(); track r.id) {
-                                        <option [value]="r.id">{{ r.shortHash }} · {{ r.createdAt | date:'short' }}</option>
+                                        <option [value]="r.id">{{ r.shortHash }} · {{ r.createdAt | appDateTime:'datetime' }}</option>
                                     }
                                 </select>
                             </label>
@@ -175,7 +174,7 @@ type HistoryTab = 'revisions' | 'diff' | 'blame';
                                         @for (l of b.lines; track $index) {
                                             <div class="fh__bline">
                                                 <code class="fh__hash"
-                                                      [title]="authorOf(l) + ' · ' + (l.createdAt | date:'medium')">{{ l.shortHash }}</code>
+                                                      [title]="authorOf(l) + ' · ' + (l.createdAt | appDateTime:'datetime')">{{ l.shortHash }}</code>
                                                 <span class="fh__bauthor">{{ authorOf(l) }}</span>
                                                 <span class="fh__lno">{{ l.lineNumber }}</span>
                                                 <span class="fh__dtext">{{ l.content }}</span>

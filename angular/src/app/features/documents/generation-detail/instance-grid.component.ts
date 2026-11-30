@@ -1,4 +1,4 @@
-import { CommonModule, DatePipe } from '@angular/common';
+import { CommonModule } from '@angular/common';
 import { CdkVirtualScrollViewport, ScrollingModule } from '@angular/cdk/scrolling';
 import {
     ChangeDetectionStrategy,
@@ -8,6 +8,7 @@ import {
     output,
     signal,
 } from '@angular/core';
+import { DateTimePipe } from '@coolms/ui-angular';
 
 import type { DocumentInstanceDto } from '../documents.types';
 
@@ -24,7 +25,7 @@ export type InstanceFilterTab = 'all' | 'failed' | 'pending' | 'done';
     selector: 'cms-instance-grid',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [CommonModule, DatePipe, ScrollingModule],
+    imports: [DateTimePipe, CommonModule, ScrollingModule],
     template: `
         <div class="cms-instance-grid">
             <div class="cms-instance-grid__tabs" role="tablist" aria-label="Filter instances by status">
@@ -80,7 +81,7 @@ export type InstanceFilterTab = 'all' | 'failed' | 'pending' | 'done';
                                 </span>
                             </div>
                             <div class="cms-instance-grid__col cms-instance-grid__col--time">
-                                {{ row.generatedAt ? (row.generatedAt | date: 'short') : '—' }}
+                                {{ row.generatedAt ? (row.generatedAt | appDateTime:'row') : '—' }}
                             </div>
                             <div class="cms-instance-grid__col cms-instance-grid__col--file">
                                 @if (row.status === 'rendered' && row.generatedFileId) {
