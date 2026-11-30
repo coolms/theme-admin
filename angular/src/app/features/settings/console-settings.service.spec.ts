@@ -49,7 +49,13 @@ describe('ConsoleSettingsService', () => {
         service = TestBed.inject(ConsoleSettingsService);
     });
 
-    afterEach(() => http.verify());
+    afterEach(() => {
+        // An answer with no time zone setting follows the device, so a load also reports its zone: answered here
+        // unless the test looked at it.
+        http.match('/api/v1/auth/me/device-timezone').filter(r => !r.cancelled)
+            .forEach(r => r.flush(null, { status: 204, statusText: 'No Content' }));
+        http.verify();
+    });
 
     it('leaves the pages as they were when nothing could be read, and writes nothing', () => {
         service.load().subscribe();
@@ -166,6 +172,28 @@ describe('ConsoleSettingsService', () => {
 
         http.expectNone('/api/v1/auth/me/device-timezone');
         expect(zones).toEqual([null]);
+    });
+
+    it('no time zone setting at all: the device\'s, reported', () => {
+        const here = Intl.DateTimeFormat().resolvedOptions().timeZone;
+        service.load().subscribe();
+        http.expectOne(READ).flush([{ section: 'region', version: 'r', keys: [] }]);
+        TestBed.flushEffects();
+
+        told(here);
+        expect(zones).toEqual([here]);
+    });
+
+    it('a report that failed is sent again when the page is shown', () => {
+        const here = Intl.DateTimeFormat().resolvedOptions().timeZone;
+        region('automatic');
+        http.expectOne('/api/v1/auth/me/device-timezone').flush('no', { status: 503, statusText: 'Unavailable' });
+
+        document.dispatchEvent(new Event('visibilitychange'));
+
+        told(here);
+        document.dispatchEvent(new Event('visibilitychange'));
+        http.expectNone('/api/v1/auth/me/device-timezone');
     });
 
     it('a person with no choice follows the device, not the installation\'s zone', () => {

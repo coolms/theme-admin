@@ -64,13 +64,15 @@ export class ConsoleSettingsService {
     private readonly keys = signal<ReadonlyArray<ConsoleKey>>([]);
     private readonly saving = signal(false);
     private version: string | null = null;
-    /** The zone last reported for a person who follows the device; null while they do not. */
+    /** Whether the person follows the device's zone (no lock to a zone, no zone of their own). */
+    private followsDevice = false;
+    /** The zone the server last took for this device; null until one report is answered. */
     private reportedZone: string | null = null;
 
     constructor() {
         const doc = inject(DOCUMENT);
         const shown = (): void => {
-            if ('visible' === doc.visibilityState && null !== this.reportedZone && this.reportedZone !== deviceZone()) {
+            if ('visible' === doc.visibilityState && this.followsDevice && this.reportedZone !== deviceZone()) {
                 this.reportDeviceZone();
             }
         };
@@ -142,12 +144,13 @@ export class ConsoleSettingsService {
     }
 
     private followDeviceZone(region: DeclaredSection | undefined): void {
+        // No time zone setting at all: nothing is known about the person, so the device's.
         const key = region?.keys.find(k => 'timezone' === k.key);
-        const follows = undefined !== key && (key.locked
+        this.followsDevice = undefined === key || (key.locked
             ? AUTOMATIC_ZONE === key.value
             : null === key.own || AUTOMATIC_ZONE === key.own);
-        if (!follows) {
-            this.reportedZone = null;
+        this.reportedZone = null;
+        if (!this.followsDevice) {
             this.calendarPrefs.followDeviceZone(null);
             return;
         }
@@ -156,11 +159,15 @@ export class ConsoleSettingsService {
 
     private reportDeviceZone(): void {
         const zone = deviceZone();
-        this.reportedZone = zone;
         this.calendarPrefs.followDeviceZone(zone);
+        // Taken only once answered: a report that failed is sent again the next time the page is shown.
         this.http.put<void>(`${this.base.replace(/\/settings$/, '')}/device-timezone`, { timezone: zone }, {
             headers: new HttpHeaders({ Accept: 'application/json' }),
-        }).pipe(timeout(NO_ANSWER_MS), catchError(() => of(undefined))).subscribe();
+        }).pipe(timeout(NO_ANSWER_MS), map(() => true), catchError(() => of(false))).subscribe(taken => {
+            if (taken && this.followsDevice) {
+                this.reportedZone = zone;
+            }
+        });
     }
 
     private saveSidebar(collapsed: boolean): void {
