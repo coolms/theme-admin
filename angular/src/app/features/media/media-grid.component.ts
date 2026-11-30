@@ -11,7 +11,7 @@ import { CmsItemInteractionsDirective, ContextMenuService, DataGridComponent, Da
 import { Store } from '@ngxs/store';
 import { AppConfigState, CmsLoaderComponent, NaviGraphNode } from '@coolms/core-angular';
 import { MediaService } from './media.service';
-import { MediaAssetDto, MediaViewMode } from './media.types';
+import { MediaAssetDto, MediaViewMode, mediaStoredThumbnailUrl } from './media.types';
 
 @Component({
     selector: 'app-media-grid',
@@ -55,6 +55,7 @@ import { MediaAssetDto, MediaViewMode } from './media.types';
                          [style.flex-shrink]="viewMode() === 'content' ? '0' : null">
                         @if (svc.mimeCategory(asset.mimeType) === 'image' && asset.thumbnailUrl) {
                             <img [src]="asset.thumbnailUrl" [alt]="assetAlt(asset)" loading="lazy"
+                                 (load)="onImgLoad($event)"
                                  (error)="onImgError($event)" />
                         } @else {
                             <div class="media-tile-icon">
@@ -163,6 +164,8 @@ export class MediaGridComponent {
     editImageClick   = output<MediaAssetDto>();
     /** Media decoupling: context-menu Properties click. */
     propertiesClick  = output<MediaAssetDto>();
+    /** A thumbnail failed to load; carries its src (a signed display URL may have expired). */
+    imageFailed      = output<string>();
 
     readonly svc = inject(MediaService);
     private readonly contextMenu = inject(ContextMenuService);
@@ -182,8 +185,15 @@ export class MediaGridComponent {
         return this.assets().filter((a) => idSet.has(a.id));
     });
 
+    /** A re-signed src loaded: show the image again after an earlier error hid it. */
+    onImgLoad(event: Event): void {
+        (event.target as HTMLImageElement).style.display = '';
+    }
+
     onImgError(event: Event): void {
-        (event.target as HTMLImageElement).style.display = 'none';
+        const img = event.target as HTMLImageElement;
+        img.style.display = 'none';
+        this.imageFailed.emit(img.getAttribute('src') ?? '');
     }
 
     /** Where the grid fetches its column config from. */
@@ -360,7 +370,8 @@ export class MediaGridComponent {
             // Properties owns the panel-open path now.
             case 'permissions':
             case 'perms':       this.permissionsClick.emit(focused); break;
-            case 'copy-url':    navigator.clipboard.writeText(focused.thumbnailUrl ?? ''); break;
+            // A copied URL ends up pasted into content: the stable one, never a signed display URL.
+            case 'copy-url':    navigator.clipboard.writeText(mediaStoredThumbnailUrl(focused) ?? ''); break;
             case 'download':    window.open(focused.originalUrl ?? '', '_blank'); break;
             case 'delete':      this.deleteClick.emit(focused); break;
             case 'move':        this.moveClick.emit(focused); break;

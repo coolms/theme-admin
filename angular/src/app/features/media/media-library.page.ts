@@ -38,6 +38,7 @@ import {
     switchMap,
 } from 'rxjs';
 import { MediaService } from './media.service';
+import { DisplayUrlRefetchGate, refreshWhileVisible } from './display-url-refresh';
 import { MediaAssetDto, MediaViewMode, mediaAssetSourceUrl } from './media.types';
 import { MediaPermissionsComponent } from './media-permissions.component';
 import { CollectionPermissionsComponent } from './collection-permissions.component';
@@ -187,6 +188,8 @@ export class MediaLibraryPage implements OnInit {
     private readonly limit      = signal(24);
     private loadId              = 0;
     private readonly searchSubject = new Subject<string>();
+    /** When the listing reads itself again so its signed display URLs never go stale. */
+    private readonly displayUrls = new DisplayUrlRefetchGate(() => this.refreshInPlace());
 
     // -- Computed context passed to ExplorerLayout ---------------------------
 
@@ -299,6 +302,14 @@ export class MediaLibraryPage implements OnInit {
         this.state.reloadRequested$.pipe(
             takeUntilDestroyed(this.destroyRef),
         ).subscribe(() => this.resetAndLoad());
+
+        // Signed display URLs stop working 15 to 30 minutes after a read: read the
+        // listing again every 15 minutes while the page is visible, and once on an
+        // image error (at most once a minute).
+        refreshWhileVisible(this.displayUrls, this.destroyRef);
+        this.state.displayUrlFailed$.pipe(
+            takeUntilDestroyed(this.destroyRef),
+        ).subscribe(src => this.displayUrls.imageFailed(src));
 
         // Debounce search input
         this.searchSubject.pipe(
@@ -725,6 +736,45 @@ export class MediaLibraryPage implements OnInit {
         this.loadNextPage();
     }
 
+    /**
+     * Read every loaded row again in one request, replacing the list in place:
+     * selection, the open Properties panel and the scroll position stay. Fresh
+     * rows carry freshly signed display URLs. Skipped while a load runs (that
+     * read signs anew) or the list is in error.
+     */
+    private refreshInPlace(): void {
+        if (this.state.loading() || this.state.listError() !== null) return;
+        const loaded = this.state.assets().length;
+        const limit  = this.limit();
+        const pages  = Math.max(1, Math.ceil(loaded / limit));
+
+        this.state.loading.set(true);
+        const myLoadId = this.loadId;
+        this.svc.list({
+            search:   this.search(),
+            mimeType: this.mimeFilter(),
+            page:     1,
+            limit:    pages * limit,
+            dir:      this.state.currentDir(),
+        }).pipe(
+            takeUntilDestroyed(this.destroyRef),
+        ).subscribe({
+            next: r => {
+                if (myLoadId !== this.loadId) return;
+                this.state.assets.set(r.member);
+                this.state.totalItems.set(r.totalItems);
+                this.page.set(pages);
+                this.state.loading.set(false);
+                this.displayUrls.markFetched();
+            },
+            error: () => {
+                // Leave the list as it was; the next check or image error tries again.
+                if (myLoadId !== this.loadId) return;
+                this.state.loading.set(false);
+            },
+        });
+    }
+
     private loadNextPage(): void {
         if (this.state.loading()) return;
         if (this.page() > 1 && !this.state.hasMore()) return;
@@ -758,6 +808,7 @@ export class MediaLibraryPage implements OnInit {
                 this.state.totalItems.set(isPastEnd ? merged.length : r.totalItems);
                 this.state.listError.set(null);
                 this.state.loading.set(false);
+                if (isReset) this.displayUrls.markFetched();
             },
             error: (err: unknown) => {
                 if (myLoadId !== this.loadId) return;

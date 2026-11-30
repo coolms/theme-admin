@@ -39,11 +39,12 @@ import {
 
                 <!-- Preview + focal point editor -->
                 <div class="media-preview-wrap" #previewWrap>
-                    @if (isImage()) {
-                        <img [src]="asset()!.thumbnailUrl ?? ''"
+                    @if (isImage() && previewSrc(); as src) {
+                        <img [src]="src"
                              [alt]="assetAlt()"
                              class="media-preview-img"
                              (load)="onImageLoad()"
+                             (error)="onPreviewError($event)"
                              #previewImg />
                         <!-- Focal point dot -->
                         <div class="focal-dot"
@@ -53,7 +54,7 @@ import {
                              title="Drag to set focal point"></div>
                     } @else {
                         <div class="media-preview-placeholder">
-                            <span style="font-size:3rem">{{ svc.mimeIcon(asset()!.mimeType) }}</span>
+                            <i class="bi {{ svc.mimeIcon(asset()!.mimeType) }}" style="font-size:3rem" data-test="media-preview-placeholder"></i>
                             <div class="small text-muted mt-2">{{ asset()!.originalFilename }}</div>
                         </div>
                     }
@@ -303,6 +304,23 @@ export class MediaDetailComponent {
 
     isImage(): boolean {
         return !!this.asset()?.mimeType?.startsWith('image/');
+    }
+
+    /**
+     * The preview's display URL: taken from the page's current listing when it
+     * holds this asset (a refetch re-signs it there without reloading the form),
+     * else from the asset input. Null when the viewer may not read the variant.
+     */
+    readonly previewSrc = computed<string | null>(() => {
+        const a = this.asset();
+        if (!a) return null;
+        const listed = this.pageState.assets().find(x => x.id === a.id);
+        return (listed ?? a).thumbnailUrl ?? null;
+    });
+
+    /** The preview failed to load: a signed display URL may have expired, so the page may refetch. */
+    onPreviewError(event: Event): void {
+        this.pageState.displayUrlFailed$.next((event.target as HTMLImageElement).getAttribute('src') ?? '');
     }
 
     /** The preview <img alt> -- the title IS the alt text in the merged model. */
