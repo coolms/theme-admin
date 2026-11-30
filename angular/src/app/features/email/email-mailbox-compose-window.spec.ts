@@ -277,12 +277,13 @@ describe('EmailMailboxPageComponent -- the compose window', () => {
         const more = win()!.querySelector<HTMLButtonElement>('[data-testid="compose-more"]')!;
         expect(more.getAttribute('aria-haspopup')).toBe('menu');
         expect(more.getAttribute('aria-expanded')).toBe('false');
-        expect(win()!.querySelector('[role="menu"]')).toBeNull();
+        expect(document.querySelector('[data-testid="compose-more-menu"]')).toBeNull();
 
         more.click();
         await settle();
         expect(more.getAttribute('aria-expanded')).toBe('true');
-        const menu = win()!.querySelector<HTMLElement>('[data-testid="compose-more-menu"]')!;
+        // The menu floats in the overlay layer, outside the window.
+        const menu = document.querySelector<HTMLElement>('[data-testid="compose-more-menu"]')!;
         expect(menu.getAttribute('role')).toBe('menu');
         const item = menu.querySelector<HTMLButtonElement>('[role="menuitemcheckbox"]')!;
         expect(item.textContent!.trim()).toBe('Plain text');
@@ -292,15 +293,15 @@ describe('EmailMailboxPageComponent -- the compose window', () => {
         await settle();
         expect(page().composeRich()).withContext('plain text now').toBeFalse();
         expect(win()!.querySelector('textarea.mbx__compose-text')).not.toBeNull();
-        expect(win()!.querySelector('[role="menu"]')).withContext('the menu closes').toBeNull();
+        expect(document.querySelector('[data-testid="compose-more-menu"]')).withContext('the menu closes').toBeNull();
         more.click();
         await settle();
-        expect(win()!.querySelector('[role="menuitemcheckbox"]')!.getAttribute('aria-checked')).toBe('true');
+        expect(document.querySelector('[data-testid="compose-more-menu"] [role="menuitemcheckbox"]')!.getAttribute('aria-checked')).toBe('true');
 
         // Esc closes the menu first; the window stays.
-        key(win()!.querySelector('[role="menuitemcheckbox"]')!, { key: 'Escape' });
+        key(document.querySelector('[data-testid="compose-more-menu"] [role="menuitemcheckbox"]')!, { key: 'Escape' });
         await settle();
-        expect(win()!.querySelector('[role="menu"]')).toBeNull();
+        expect(document.querySelector('[data-testid="compose-more-menu"]')).toBeNull();
         expect(page().composeMinimized()).toBeFalse();
     });
 
@@ -308,7 +309,7 @@ describe('EmailMailboxPageComponent -- the compose window', () => {
     async function plainTextItem(): Promise<void> {
         win()!.querySelector<HTMLButtonElement>('[data-testid="compose-more"]')!.click();
         await settle();
-        win()!.querySelector<HTMLButtonElement>('[data-testid="compose-plain-text"]')!.click();
+        document.querySelector<HTMLButtonElement>('[data-testid="compose-plain-text"]')!.click();
         await settle();
     }
 

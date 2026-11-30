@@ -71,7 +71,8 @@ describe('AdminTopbarProfileComponent -- the account menu', () => {
         (host.querySelector('button') as HTMLButtonElement).click();
         fixture.detectChanges();
 
-        return Array.from(host.querySelectorAll<HTMLElement>('.dropdown-item'));
+        // The menu floats in the overlay layer, outside the component.
+        return Array.from(document.querySelectorAll<HTMLElement>('.cms-topbar-profile__menu .dropdown-item'));
     }
 
     function click(title: string): void {

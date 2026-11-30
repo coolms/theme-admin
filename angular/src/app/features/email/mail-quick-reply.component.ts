@@ -83,7 +83,7 @@ export interface QuickReplyDiscarded {
                         <button type="button" class="cms-btn cms-btn-sm" (click)="readPrefill()">Try again</button>
                     </p>
                 }
-                <app-compose-attachments #files class="mqr__files" [button]="false" [mailboxId]="mailboxId()"
+                <app-compose-attachments #files class="mqr__files" [mailboxId]="mailboxId()"
                                          [limitBytes]="limitBytes()"
                                          [bodyBytes]="bodyBytes()" [sendRefused]="sendRefused()"
                                          [(attachments)]="attachments" (changed)="scheduleSave()" />

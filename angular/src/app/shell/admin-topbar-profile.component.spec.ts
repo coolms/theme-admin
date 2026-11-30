@@ -101,7 +101,8 @@ describe('AdminTopbarProfileComponent -- the menu in the light theme', () => {
         (host.querySelector('app-admin-topbar-profile button') as HTMLButtonElement).click();
         fixture.detectChanges();
 
-        const panel = host.querySelector('app-admin-topbar-profile .position-absolute') as HTMLElement;
+        // The menu floats in the overlay layer, outside the bar.
+        const panel = document.querySelector('.cms-topbar-profile__menu') as HTMLElement;
         expect(panel).withContext('the menu opened').not.toBeNull();
         const email = panel.querySelector('.fw-semibold') as HTMLElement;
         const item  = panel.querySelector('.dropdown-item') as HTMLElement;
