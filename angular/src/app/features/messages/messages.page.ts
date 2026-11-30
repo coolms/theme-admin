@@ -45,6 +45,7 @@ import { RtcCallService } from '../rtc/rtc-call.service';
 import { RtcMediaKind } from '../rtc/rtc.types';
 import { personInSentence, personLabel } from '../identity/person-label';
 import { eventLine } from './event-line.util';
+import { callIcon, type CallNotice, callNoticeOf, callWentWrong, callWords } from './call-notice.util';
 
 /** The header node id that opens the public channels list (the Chat tree's /browse-channels). */
 const BROWSE_CHANNELS = 'browse-channels';
@@ -303,7 +304,11 @@ const BROWSE_CHANNELS = 'browse-channels';
                                             }
                                         </span>
                                         <span class="msg__row-bottom">
-                                            <span class="msg__row-preview">{{ rowPreview(c) }}</span>
+                                            @if (callOf(c, 'lastMessageNotice'); as call) {
+                                                <span class="msg__row-preview"><i class="bi {{ iconOf(call) }} msg__call-icon" [class.msg__call-icon--wrong]="wentWrong(call)" aria-hidden="true"></i> {{ callWordsOf(call) }}</span>
+                                            } @else {
+                                                <span class="msg__row-preview">{{ rowPreview(c) }}</span>
+                                            }
                                             @if (unreadCount(c) > 0) {
                                                 <span class="msg__badge" [title]="unreadCount(c) + ' unread'">{{ unreadCount(c) }}</span>
                                             }
@@ -775,7 +780,11 @@ const BROWSE_CHANNELS = 'browse-channels';
                 </div>
             } @else {
                 <div class="msg__sys">
-                    <span>{{ eventLineOf(m) }}</span>
+                    @if (callOf(m); as call) {
+                        <span><i class="bi {{ iconOf(call) }} msg__call-icon" [class.msg__call-icon--wrong]="wentWrong(call)" aria-hidden="true"></i> {{ callLineOf(call, m.createdAt) }}</span>
+                    } @else {
+                        <span>{{ eventLineOf(m) }}</span>
+                    }
                     @if (rtcRecordingCallId(m); as rcid) {
                         <button type="button" class="msg__sys-dl" (click)="downloadRtcRecording(rcid)" title="Download the call recording">
                             <i class="bi bi-download"></i> Download recording
@@ -1010,6 +1019,8 @@ const BROWSE_CHANNELS = 'browse-channels';
         .msg__body a { color: inherit; text-decoration: underline; }
         .msg__bubble--me .msg__body a { color: var(--cms-text-inverse); }
         .msg__sys { align-self: center; display: inline-flex; align-items: center; gap: .5rem; color: var(--cms-text-secondary, #525a66); font-size: .78rem; font-style: italic; }
+        .msg__call-icon { font-style: normal; }
+        .msg__call-icon--wrong { color: var(--cms-danger-text, #b42318); }
         .msg__sys-dl { display: inline-flex; align-items: center; gap: .3rem; border: 1px solid var(--cms-btn-border, #868c96); background: var(--cms-surface); color: var(--cms-primary, #2563eb); border-radius: var(--cms-radius, 6px); padding: .15rem .5rem; font: inherit; font-size: .78rem; font-style: normal; cursor: pointer; }
         .msg__sys-dl:hover { background: var(--cms-border-light, #f0f2f5); border-color: var(--cms-primary, #2563eb); }
         /* Per-day separator chip — one date pill above each day's run of
@@ -3770,6 +3781,32 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
             },
             error: () => this.toast.error(`Couldn't download "${att.filename}".`),
         });
+    }
+
+    /**
+     * A call's notice, on an event message (`notice`) or a conversation whose last item is a call
+     * (`lastMessageNotice`); null without one the admin can draw, and the server's text stays.
+     */
+    callOf(item: object, field: 'notice' | 'lastMessageNotice' = 'notice'): CallNotice | null {
+        return callNoticeOf((item as Record<string, unknown>)[field]);
+    }
+
+    /** A call's words and the time it happened: "Call ended · 3 min 5 s · 10:05". */
+    callLineOf(call: CallNotice, createdAt: string | null | undefined): string {
+        return eventLine(callWords(call), this.dtf.time(createdAt));
+    }
+
+    callWordsOf(call: CallNotice): string {
+        return callWords(call);
+    }
+
+    iconOf(call: CallNotice): string {
+        return callIcon(call);
+    }
+
+    /** Red only for a call that went wrong; an ended call keeps the text's colour. */
+    wentWrong(call: CallNotice): boolean {
+        return callWentWrong(call);
     }
 
     /** A conversation event's centred line: its words and the time it happened ("📞 Call cancelled · 10:12"). */
