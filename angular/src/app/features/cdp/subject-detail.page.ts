@@ -8,10 +8,10 @@ import {
     signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { DatePipe } from '@angular/common';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
     CmsPageHeaderComponent,
+    DateTimePipe,
     LayoutActionsService,
     PageTitleService,
     ToastService,
@@ -40,7 +40,7 @@ interface EventBreakdownRow {
     selector: 'coolms-cdp-subject-detail',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [CmsPageHeaderComponent, RouterLink, DatePipe],
+    imports: [DateTimePipe, CmsPageHeaderComponent, RouterLink],
     template: `
         <cms-page-header
             icon="person-bounding-box"
@@ -75,8 +75,8 @@ interface EventBreakdownRow {
                             <dt>Contact</dt>
                             <dd><a class="cms-subj__link" [routerLink]="['/contacts', ct.id]"><i class="bi bi-person-lines-fill"></i> {{ ct.displayName || ct.id }}</a></dd>
                         }
-                        <dt>First seen</dt><dd>{{ s.firstSeen | date:'medium' }}</dd>
-                        <dt>Last seen</dt><dd>{{ s.lastSeen | date:'medium' }}</dd>
+                        <dt>First seen</dt><dd>{{ s.firstSeen | appDateTime:'datetime' }}</dd>
+                        <dt>Last seen</dt><dd>{{ s.lastSeen | appDateTime:'datetime' }}</dd>
                         <dt>Total events</dt><dd class="cms-subj__num">{{ s.totalEvents || s.eventCount }}</dd>
                     </dl>
                 </section>

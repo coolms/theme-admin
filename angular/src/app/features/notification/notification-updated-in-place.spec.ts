@@ -1,4 +1,3 @@
-import { DatePipe } from '@angular/common';
 import { NO_ERRORS_SCHEMA, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
@@ -11,6 +10,8 @@ import {
     ContextMenuService,
     DrawerService,
     ToastService,
+    DateTimeFormatService,
+    DateTimePipe,
 } from '@coolms/ui-angular';
 
 import { NotificationApiService, type NotificationDto } from './notification-api.service';
@@ -47,6 +48,7 @@ describe('A notification updated in place', () => {
         TestBed.configureTestingModule({
             imports: [NotificationDrawerContentComponent],
             providers: [
+                { provide: DateTimeFormatService, useValue: { row: () => 'WHEN', dateTime: () => 'WHEN' } },
                 {
                     provide: NotificationApiService,
                     useValue: {
@@ -68,7 +70,7 @@ describe('A notification updated in place', () => {
             ],
         });
         TestBed.overrideComponent(NotificationDrawerContentComponent, {
-            set: { imports: [DatePipe], schemas: [NO_ERRORS_SCHEMA] },
+            set: { imports: [DateTimePipe], schemas: [NO_ERRORS_SCHEMA] },
         });
         return { polling: TestBed.inject(NotificationPollingService), store: TestBed.inject(NotificationStore) };
     }

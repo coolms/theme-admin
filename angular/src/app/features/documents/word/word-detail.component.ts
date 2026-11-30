@@ -1,5 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, Component, Input, computed, inject, signal } from '@angular/core';
+import { DateTimePipe } from '@coolms/ui-angular';
 
 import { DocumentPageStateService } from '../explorer/document-page-state.service';
 import { TemplateVariablesComponent } from '../explorer/template-variables.component';
@@ -29,7 +30,7 @@ import { type ContextSchemaConditional, type DocumentTemplate } from '../shared/
     selector: 'cms-word-detail',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [CommonModule, TemplateVariablesComponent],
+    imports: [DateTimePipe, CommonModule, TemplateVariablesComponent],
     template: `
         @if (templateValue(); as t) {
             <div class="cms-document-detail">
@@ -48,11 +49,11 @@ import { type ContextSchemaConditional, type DocumentTemplate } from '../shared/
                             <dd>{{ t.defaultOutputFormat | uppercase }}</dd>
                             @if (t.createdAt) {
                                 <dt>Created</dt>
-                                <dd>{{ t.createdAt | date:'medium' }}</dd>
+                                <dd>{{ t.createdAt | appDateTime:'datetime' }}</dd>
                             }
                             @if (t.updatedAt) {
                                 <dt>Updated</dt>
-                                <dd>{{ t.updatedAt | date:'medium' }}</dd>
+                                <dd>{{ t.updatedAt | appDateTime:'datetime' }}</dd>
                             }
                         </dl>
                     </section>

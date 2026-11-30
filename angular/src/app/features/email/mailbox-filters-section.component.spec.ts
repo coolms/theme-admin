@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
 import { ErrorHandlerService } from '@coolms/core-angular';
-import { ConfirmDialogService, ToastService } from '@coolms/ui-angular';
+import { ConfirmDialogService, DateTimeFormatService, ToastService } from '@coolms/ui-angular';
 
 import { EmailService } from './email.service';
 import { type MailboxFilter } from './mailbox-filters';
@@ -61,6 +61,18 @@ describe('MailboxFiltersSectionComponent -- a mailbox\'s filters', () => {
         expect(el.querySelector('.flt__summary')?.textContent).toContain('If From contains "a@": mark as read.');
         expect(el.textContent).toContain('Matched 3 times');
         expect(el.querySelector('.flt__warn')?.textContent).toContain('INBOX/Old');
+    });
+
+    it('says when a filter last matched in the person\'s own time zone, clock and date format, not the browser\'s', () => {
+        // The kit's one formatter answers every time the admin shows; a time drawn any other way would ignore the
+        // person's settings (a 24-hour person on an en-US browser saw "11/30/26, 1:25 PM").
+        const said: unknown[] = [];
+        TestBed.overrideProvider(DateTimeFormatService, {
+            useValue: { dateTime: (iso: unknown) => { said.push(iso); return 'THE PERSON\'S TIME'; } },
+        });
+        const { el } = make(true, [filter('a', 0, { matchCount: 2, lastMatchedAt: '2026-11-30T10:25:00Z' })]);
+        expect(el.textContent).toContain('Matched 2 times, last THE PERSON\'S TIME');
+        expect(said).toEqual(['2026-11-30T10:25:00Z']);
     });
 
     it('read-only for whoever does not manage the mailbox: no Add, no row actions, switches disabled, no Save', () => {

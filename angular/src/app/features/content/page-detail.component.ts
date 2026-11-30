@@ -1,7 +1,6 @@
-import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 
-import { CmsRightPanelComponent } from '@coolms/ui-angular';
+import { CmsRightPanelComponent, DateTimePipe } from '@coolms/ui-angular';
 import { PageSpaceStateService } from './page-space-state.service';
 import { PagePlacementDto, PageVariantSummaryDto } from './page.types';
 
@@ -26,7 +25,7 @@ import { PagePlacementDto, PageVariantSummaryDto } from './page.types';
     selector: 'app-page-detail',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [CmsRightPanelComponent, DatePipe],
+    imports: [DateTimePipe, CmsRightPanelComponent],
     template: `
         <cms-right-panel
             defaultIcon="file-earmark-text"
@@ -89,7 +88,7 @@ import { PagePlacementDto, PageVariantSummaryDto } from './page.types';
                         }
 
                         <dt>Created</dt>
-                        <dd>{{ p.createdAt | date:'medium' }}</dd>
+                        <dd>{{ p.createdAt | appDateTime:'datetime' }}</dd>
                     </dl>
 
                     @if (p.slugLocked) {
