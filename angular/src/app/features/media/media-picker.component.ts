@@ -14,7 +14,7 @@ import { MediaAssetDto } from './media.types';
 import {
     MediaPickerEmit, MediaPickerMode, MediaPickerOptions, MediaPickerSelection, MediaPickerZone,
 } from './media-picker.types';
-import { AuthState, CmsLoaderComponent, refusalWords } from '@coolms/core-angular';
+import { AuthState, CmsLoaderComponent, FloatingMenus, refusalWords } from '@coolms/core-angular';
 interface PendingPick {
     readonly kind:  'asset' | 'collection';
     readonly value: string;
@@ -965,6 +965,8 @@ export class MediaPickerComponent implements OnDestroy {
 
     // -- Library state --------------------------------------------------------
     readonly dropdownOpen = signal(false);
+    /** One floating menu open in the whole app: opening another closes the dropdown, the focus left where it is. */
+    protected readonly releaseFloating = inject(FloatingMenus).track(() => this.dropdownOpen(), () => this.closeDropdown());
     readonly zone         = signal<MediaPickerZone>('shared');
     readonly activeTab    = signal<ActiveTab>('library');
     readonly currentPath  = signal<string>('/media');

@@ -18,6 +18,7 @@
  */
 import '../../../ui-angular/src/context-menu/context-menu.component.spec';
 import '../../../ui-angular/src/context-menu/context-menu.service.spec';
+import '../../../ui-angular/src/datagrid/column-chooser.component.spec';
 import '../../../ui-angular/src/datagrid/datagrid-declared-rows.spec';
 import '../../../ui-angular/src/datagrid/datagrid-empty-state.spec';
 import '../../../ui-angular/src/datagrid/datagrid-group-by.spec';
@@ -49,12 +50,15 @@ import '../../../ui-angular/src/ui/item-interactions/cms-item-interactions.direc
 import '../../../ui-angular/src/ui/layout-actions.service.spec';
 import '../../../ui-angular/src/ui/layout-tree-editor/layout-tree-editor.component.spec';
 import '../../../ui-angular/src/ui/lazy-select/lazy-select.component.spec';
+import '../../../ui-angular/src/ui/multi-option-select/multi-option-select.component.spec';
+import '../../../ui-angular/src/ui/overlay/floating-menus.spec';
 import '../../../ui-angular/src/ui/page-toolbar.component.spec';
 import '../../../ui-angular/src/ui/pane-splitter/cms-pane-splitter.component.spec';
 import '../../../ui-angular/src/ui/pane-toolbar/cms-pane-toolbar.component.spec';
 import '../../../ui-angular/src/ui/section-head/cms-section-head.component.spec';
 import '../../../ui-angular/src/ui/section-head/section-fit.spec';
 import '../../../ui-angular/src/ui/range-picker/prefs-format.spec';
+import '../../../ui-angular/src/ui/range-picker/range-pickers-floating.spec';
 import '../../../ui-angular/src/ui/settings-shell/cms-settings-shell.component.spec';
 import '../../../ui-angular/src/ui/state/error-banner.component.spec';
 import '../../../ui-angular/src/ui/state/page-closure.spec';

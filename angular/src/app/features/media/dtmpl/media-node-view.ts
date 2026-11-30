@@ -1,6 +1,8 @@
+import { FloatingMenus } from '@coolms/core-angular';
 import { type ComponentRef, type Injector } from '@angular/core';
 import { Overlay, type OverlayRef } from '@angular/cdk/overlay';
 import { ComponentPortal } from '@angular/cdk/portal';
+
 import { type Editor } from '@tiptap/core';
 import { type Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { type MediaKind, previewSrcForKind } from './dtmpl-media-node';
@@ -44,6 +46,10 @@ export class MediaNodeView {
     private altOverlay: OverlayRef | null = null;
     /** Backing component ref for the alt-editor overlay; cleared when detached. */
     private altCompRef: ComponentRef<MediaAltEditorComponent> | null = null;
+    /** The app's one floating menu, claimed while the alt editor is open; null without an Injector. */
+    private floating: FloatingMenus | null = null;
+    /** Closes the alt editor without moving the focus: what another floating menu opening calls. */
+    private readonly closeFloating = (): void => this.closeAltEditor();
 
     constructor(
         node: ProseMirrorNode,
@@ -255,6 +261,9 @@ export class MediaNodeView {
 
         this.altOverlay = overlayRef;
         this.altCompRef = compRef;
+        // One floating menu open in the whole app: opening another closes the alt editor.
+        this.floating = this.injector.get(FloatingMenus);
+        this.floating.claim(this.closeFloating);
     }
 
     /** Detach the alt-editor overlay if attached. Safe to call repeatedly. */
@@ -264,6 +273,7 @@ export class MediaNodeView {
         this.altOverlay.dispose();
         this.altOverlay = null;
         this.altCompRef = null;
+        this.floating?.release(this.closeFloating);
     }
 
     /** Apply the alt-editor's value to the node's `alt` attribute. */

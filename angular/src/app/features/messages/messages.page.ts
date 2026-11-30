@@ -17,12 +17,13 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { Location, NgTemplateOutlet } from '@angular/common';
+import { CdkConnectedOverlay, CdkOverlayOrigin, type ConnectedPosition, Overlay } from '@angular/cdk/overlay';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Store } from '@ngxs/store';
 import { EMPTY, Subject, catchError, debounceTime, distinctUntilChanged, filter, fromEvent, interval, map, merge, switchMap } from 'rxjs';
 import { CoolmsEditorComponent } from '@coolms/editor-angular';
-import { AppConfigState, AuthState, CmsLoaderComponent, NaviGraphService, type NaviGraphNode, refusalWords } from '@coolms/core-angular';
-import { CmsFilterMenuComponent, CmsPageHeaderComponent, CmsPaneSplitterComponent, DateTimeFormatService, DateTimePipe, DayGroup, groupByDay, PageToolbarComponent, ToastService, ToolbarAction, UserAvatarComponent, UserSearchSelectComponent } from '@coolms/ui-angular';
+import { AppConfigState, AuthState, CmsLoaderComponent, FloatingMenus, NaviGraphService, refusalWords, type NaviGraphNode } from '@coolms/core-angular';
+import { CmsFilterMenuComponent, CmsPageHeaderComponent, CmsPaneSplitterComponent, ContextMenuService, type ContextMenuItem, DateTimeFormatService, DateTimePipe, DayGroup, FLOATING_BELOW_THEN_ABOVE, FLOATING_BELOW_THEN_ABOVE_END, groupByDay, PageToolbarComponent, ToastService, ToolbarAction, UserAvatarComponent, UserSearchSelectComponent } from '@coolms/ui-angular';
 import { VfsSecureImgDirective } from '../vfs/vfs-secure-img.directive';
 import { avatarUserFor, ChatAvatarUser } from './chat-avatar.util';
 import { ChatPresenceLiveService } from './chat-presence-live.service';
@@ -93,19 +94,27 @@ const BROWSE_CHANNELS = 'browse-channels';
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
     encapsulation: ViewEncapsulation.None,
-    imports: [UserSearchSelectComponent, CoolmsEditorComponent, VfsSecureImgDirective, UserAvatarComponent, DateTimePipe, NgTemplateOutlet, CmsPageHeaderComponent, CmsFilterMenuComponent, PageToolbarComponent, CmsPaneSplitterComponent, CmsLoaderComponent],
+    imports: [UserSearchSelectComponent, CoolmsEditorComponent, VfsSecureImgDirective, UserAvatarComponent, DateTimePipe, NgTemplateOutlet, CmsPageHeaderComponent, CmsFilterMenuComponent, PageToolbarComponent, CmsPaneSplitterComponent, CmsLoaderComponent, CdkConnectedOverlay, CdkOverlayOrigin],
     template: `
         <!-- The page header: the tree's title; the status control, then the tree's header nodes -- its primary (New
              chat) filled, the others (Browse channels) under More. -->
         <cms-page-header icon="chat-dots" [title]="pageTitle()" [actions]="headerActions()" (actionClick)="onHeaderAction($event)">
             <div class="msg__status" header-actions>
                 <button type="button" class="msg__status-btn" (click)="toggleStatusMenu()"
+                        cdkOverlayOrigin #statusAnchor="cdkOverlayOrigin"
                         [title]="'Your status: ' + statusLabel(myStatus())">
                     <span class="msg__status-dot" [style.background]="statusColor(myStatus())"></span>
                     <span class="msg__status-label">{{ statusLabel(myStatus()) }}</span>
                     <i class="bi bi-chevron-down msg__status-caret"></i>
                 </button>
-                @if (showStatusMenu()) {
+                <!-- The status menu floats in the overlay layer, hung from the button's end: below it, above it where
+                     there is no room below. -->
+                <ng-template cdkConnectedOverlay (detach)="showStatusMenu.set(false)"
+                             [cdkConnectedOverlayOrigin]="statusAnchor"
+                             [cdkConnectedOverlayOpen]="showStatusMenu()"
+                             [cdkConnectedOverlayPositions]="statusPositions"
+                             [cdkConnectedOverlayScrollStrategy]="reposition"
+                             [cdkConnectedOverlayPush]="true">
                     <div class="msg__status-menu" role="menu" aria-label="Set your status">
                         @for (s of MANUAL_STATUSES; track s.value) {
                             <button type="button" class="msg__status-item"
@@ -126,7 +135,7 @@ const BROWSE_CHANNELS = 'browse-channels';
                             </select>
                         </label>
                     </div>
-                }
+                </ng-template>
             </div>
         </cms-page-header>
         <!-- Declares nothing: feeds the header the tree's title and header nodes; the bar itself is not drawn. -->
@@ -438,7 +447,7 @@ const BROWSE_CHANNELS = 'browse-channels';
                         @for (g of dayGroups(); track g.key) {
                             <div class="msg__daysep">{{ g.label }}</div>
                             @for (m of g.items; track m.id; let i = $index) {
-                                <ng-container [ngTemplateOutlet]="msgBubble" [ngTemplateOutletContext]="{ $implicit: m, prev: i > 0 ? g.items[i - 1] : null }" />
+                                <ng-container [ngTemplateOutlet]="msgBubble" [ngTemplateOutletContext]="{ $implicit: m, inThread: false, prev: i > 0 ? g.items[i - 1] : null }" />
                             }
                         }
                     </div>
@@ -472,25 +481,46 @@ const BROWSE_CHANNELS = 'browse-channels';
                             <span>You were removed from this conversation. You can still read the history, but can't send new messages.</span>
                         </div>
                     } @else {
-                    <div class="msg__composer" #composer [style.--msg-editor-h]="composerH() + 'px'">
+                    <div class="msg__composer" #composer cdkOverlayOrigin #composerAnchor="cdkOverlayOrigin"
+                         [style.--msg-editor-h]="composerH() + 'px'">
                         <div class="msg__composer-grip"
                              [class.msg__composer-grip--active]="resizing()"
                              (pointerdown)="onGripDown($event)"
                              (pointermove)="onGripMove($event)"
                              (pointerup)="onGripUp($event)"
                              title="Drag to resize the message box"></div>
-                        @if (showEmoji()) {
-                            <div class="msg__emoji-backdrop" (click)="showEmoji.set(false)"></div>
+                        <!-- The emoji picker floats in the overlay layer against its button, above it first, below it
+                             where there is no room above. A press outside it closes it. -->
+                        <ng-template cdkConnectedOverlay (detach)="showEmoji.set(false)"
+                                     (overlayOutsideClick)="onEmojiOutside($event)"
+                                     [cdkConnectedOverlayOrigin]="emojiAnchor"
+                                     [cdkConnectedOverlayOpen]="showEmoji()"
+                                     [cdkConnectedOverlayPositions]="abovePositions"
+                                     [cdkConnectedOverlayScrollStrategy]="reposition"
+                                     [cdkConnectedOverlayPush]="true">
                             <div class="msg__emoji-pop" role="menu" aria-label="Emoji">
                                 @for (e of EMOJIS; track e) {
                                     <button type="button" class="msg__emoji" [title]="e"
                                             (click)="insertEmoji(e)">{{ e }}</button>
                                 }
                             </div>
-                        }
+                        </ng-template>
+                        <!-- The @ and # suggestions and the add-member prompt float in the overlay layer against the
+                             composer, its width, above it first, below it where there is no room above. Their keys
+                             (arrows, Enter, Tab, Escape) stay on the editor, so the overlay does not close on Escape
+                             itself. -->
+                        <ng-template cdkConnectedOverlay
+                                     [cdkConnectedOverlayOrigin]="composerAnchor"
+                                     [cdkConnectedOverlayOpen]="suggestionsShown()"
+                                     [cdkConnectedOverlayPositions]="abovePositions"
+                                     [cdkConnectedOverlayWidth]="composerWidth()"
+                                     [cdkConnectedOverlayDisableClose]="true"
+                                     [cdkConnectedOverlayScrollStrategy]="reposition"
+                                     [cdkConnectedOverlayPush]="true">
+                        <div class="msg__suggest">
                         <!-- A bare at-sign in a conversation with no other members
                              has nothing to list until the directory is searched, and
-                             an invisible menu reads as "mentions are broken" — which
+                             an invisible menu reads as "mentions are broken" -- which
                              is how it was reported. Say what to do instead. -->
                         @if (mentionMenuOpen() && !mentionCandidates().length && mentionQuery() === '') {
                             <div class="msg__mention-pop msg__mention-pop--hint">
@@ -547,6 +577,8 @@ const BROWSE_CHANNELS = 'browse-channels';
                                 <button type="button" class="msg__mention-dismiss" (click)="dismissAddMention()" aria-label="Dismiss">✕</button>
                             </div>
                         }
+                        </div>
+                        </ng-template>
                         <input #fileInput type="file" multiple hidden
                                [accept]="acceptTypes"
                                (change)="onFilesPicked($event)" />
@@ -562,7 +594,8 @@ const BROWSE_CHANNELS = 'browse-channels';
                                            (contentChange)="onComposerInput($event)" />
                             <div class="msg__composer-bar">
                                 <div class="msg__composer-tools">
-                                    <button type="button" class="msg__tool" title="Emoji" aria-label="Emoji"
+                                    <button type="button" class="msg__tool msg__emoji-btn" title="Emoji" aria-label="Emoji"
+                                            cdkOverlayOrigin #emojiAnchor="cdkOverlayOrigin"
                                             [class.msg__tool--on]="showEmoji()"
                                             (click)="toggleEmoji()">
                                         <i class="bi bi-emoji-smile"></i>
@@ -620,42 +653,6 @@ const BROWSE_CHANNELS = 'browse-channels';
             }
         </div>
 
-        <!-- Conversation-row right-click context menu (membership semantics):
-             mark-as-read + leave / remove-from-list. -->
-        @if (ctxMenu(); as ctx) {
-            <div class="msg__ctx-backdrop" (click)="closeCtxMenu()" (contextmenu)="$event.preventDefault(); closeCtxMenu()"></div>
-            <div class="msg__ctx" role="menu" [style.left.px]="ctx.x" [style.top.px]="ctx.y">
-                <!-- Not offered to an EXCLUDED viewer: MarkRead 403s a
-                     participant who has left, and the click used to fire anyway
-                     and swallow the failure — clearing the row's badge locally
-                     while the topbar's re-derived count stayed put, so the two
-                     disagreed until reload. An action that cannot succeed should
-                     not be on the menu. -->
-                @if (unreadCount(ctx.conv) > 0 && ctx.conv.viewerState === 'active') {
-                    <button type="button" class="msg__ctx-item" (click)="ctxMarkRead(ctx.conv)">
-                        <i class="bi bi-check2-all"></i><span>Mark as read</span>
-                    </button>
-                }
-                @if (ctx.conv.viewerState === 'active') {
-                    <button type="button" class="msg__ctx-item" (click)="ctxToggleMute(ctx.conv)">
-                        <i class="bi" [class.bi-bell]="ctx.conv.viewerMuted" [class.bi-bell-slash]="!ctx.conv.viewerMuted"></i>
-                        <span>{{ ctx.conv.viewerMuted ? 'Unmute' : 'Mute' }}</span>
-                    </button>
-                }
-                @if (ctx.conv.viewerState === 'excluded') {
-                    <button type="button" class="msg__ctx-item" (click)="ctxLeave(ctx.conv)">
-                        <i class="bi bi-x-circle"></i><span>Remove from list</span>
-                    </button>
-                } @else if (ctxCanLeave(ctx.conv)) {
-                    <button type="button" class="msg__ctx-item msg__ctx-item--danger" (click)="ctxLeave(ctx.conv)">
-                        <i class="bi bi-box-arrow-left"></i><span>Leave {{ ctx.conv.visibility === 'public' ? 'channel' : 'group' }}</span>
-                    </button>
-                }
-                @if (unreadCount(ctx.conv) === 0 && ctx.conv.viewerState !== 'excluded' && ctx.conv.viewerState !== 'active' && !ctxCanLeave(ctx.conv)) {
-                    <span class="msg__ctx-empty">No actions</span>
-                }
-            </div>
-        }
 
         <!-- Shared message bubble (Threads T2): rendered in the main timeline AND
              the thread panel. \`inThread\` (panel) hides the thread affordances. -->
@@ -750,16 +747,25 @@ const BROWSE_CHANNELS = 'browse-channels';
                         }
                         @if (canReact()) {
                             <div class="msg__react-wrap">
-                                <button type="button" class="msg__threadreply" (click)="toggleReactionPicker(m)" title="Add reaction">
+                                <button type="button" class="msg__threadreply" (click)="toggleReactionPicker(m, !!inThread)" title="Add reaction"
+                                        cdkOverlayOrigin #reactAnchor="cdkOverlayOrigin">
                                     <i class="bi bi-emoji-smile"></i> React
                                 </button>
-                                @if (reactionPickerFor() === m.id) {
+                                <!-- The quick-react bar floats in the overlay layer against this copy's React button, its
+                                     end edges aligned, above it first: the thread panel's scrolling body never clips it.
+                                     Only the copy it was opened on shows it. -->
+                                <ng-template cdkConnectedOverlay (detach)="onReactionPickerDetach(m, !!inThread)"
+                                             [cdkConnectedOverlayOrigin]="reactAnchor"
+                                             [cdkConnectedOverlayOpen]="reactionPickerOpenOn(m, !!inThread)"
+                                             [cdkConnectedOverlayPositions]="aboveEndPositions"
+                                             [cdkConnectedOverlayScrollStrategy]="reposition"
+                                             [cdkConnectedOverlayPush]="true">
                                     <div class="msg__react-palette">
                                         @for (e of reactionPalette; track e) {
                                             <button type="button" class="msg__react-opt" (click)="pickReaction(m, e)" [title]="'React with ' + e">{{ e }}</button>
                                         }
                                     </div>
-                                }
+                                </ng-template>
                             </div>
                         }
                     </div>
@@ -824,7 +830,7 @@ const BROWSE_CHANNELS = 'browse-channels';
         .msg__status-label { font-weight: 500; }
         .msg__status-caret { font-size: .65rem; opacity: .6; }
         .msg__status-backdrop { position: fixed; inset: 0; z-index: 20; }
-        .msg__status-menu { position: absolute; top: 100%; right: 0; left: auto; z-index: 21; min-width: 170px; background: var(--cms-surface); border: 1px solid var(--cms-border, #e5e7eb); border-radius: var(--cms-radius-md, 8px); box-shadow: var(--cms-shadow-lg, 0 8px 24px rgba(0,0,0,.12)); padding: 4px; }
+        .msg__status-menu { min-width: 170px; background: var(--cms-surface); border: 1px solid var(--cms-border, #e5e7eb); border-radius: var(--cms-radius-md, 8px); box-shadow: var(--cms-shadow-lg, 0 8px 24px rgba(0,0,0,.12)); padding: 4px; }
         .msg__status-item { display: flex; align-items: center; gap: .55rem; width: 100%; text-align: left; border: 0; background: transparent; cursor: pointer; font: inherit; font-size: .82rem; padding: .4rem .5rem; border-radius: var(--cms-radius, 6px); color: var(--cms-text, #111827); }
         .msg__status-item:hover { background: var(--cms-hover, #f3f4f6); }
         .msg__status-item--on { font-weight: 600; }
@@ -895,13 +901,10 @@ const BROWSE_CHANNELS = 'browse-channels';
         .msg__reaction-count { font-variant-numeric: tabular-nums; }
         .msg__bubble--me .msg__reaction { background: rgba(255,255,255,.15); border-color: rgba(255,255,255,.3); color: var(--cms-text-inverse); }
         .msg__bubble--me .msg__reaction--mine { background: rgba(255,255,255,.3); border-color: var(--cms-text-inverse); }
-        .msg__react-wrap { position: relative; display: inline-flex; }
-        /* Anchor the quick-react popover to the RIGHT of the React button (which is
-           the last/rightmost item in the threadbar) so it grows LEFTWARD, over the
-           bubble. Left-anchoring ('left: 0') grew it rightward and overflowed the
-           container's right edge on own messages (the line is right-aligned), which
-           tripped the stream's horizontal scrollbar (follow-up). */
-        .msg__react-palette { position: absolute; bottom: 100%; right: 0; margin-bottom: .3rem; display: flex; gap: .1rem; padding: .2rem; background: var(--cms-surface); border: 1px solid var(--cms-border, #e5e7eb); border-radius: var(--cms-radius-md, 8px); box-shadow: var(--cms-shadow-md, 0 4px 12px rgba(0,0,0,.10)); z-index: 20; }
+        .msg__react-wrap { display: inline-flex; }
+        /* The quick-react bar, in the overlay layer: hung from the React button's end (the last item in the threadbar)
+           so it grows leftward, over the bubble, never past the stream's right edge. */
+        .msg__react-palette { display: flex; gap: .1rem; padding: .2rem; background: var(--cms-surface); border: 1px solid var(--cms-border, #e5e7eb); border-radius: var(--cms-radius-md, 8px); box-shadow: var(--cms-shadow-md, 0 4px 12px rgba(0,0,0,.10)); }
         .msg__react-opt { border: 0; background: transparent; cursor: pointer; font-size: 1.15rem; line-height: 1; padding: .15rem .25rem; border-radius: var(--cms-radius, 6px); transition: background .1s ease; }
         .msg__react-opt:hover { background: var(--cms-canvas, #f3f4f6); }
         /* The panel — a 3rd flex column beside the main thread. */
@@ -952,14 +955,6 @@ const BROWSE_CHANNELS = 'browse-channels';
         .msg__readonly { display: flex; align-items: center; gap: .5rem; margin: .4rem .8rem .8rem; padding: .55rem .7rem; border: 1px solid var(--cms-border, #e5e7eb); border-radius: var(--cms-radius-md, 8px); background: var(--cms-canvas, #f3f4f6); color: var(--cms-text-secondary, #525a66); font-size: .82rem; }
         .msg__readonly i { flex: 0 0 auto; }
         /* Conversation-row context menu. */
-        .msg__ctx-backdrop { position: fixed; inset: 0; z-index: 40; }
-        .msg__ctx { position: fixed; z-index: 41; min-width: 180px; background: var(--cms-surface, #fff); border: 1px solid var(--cms-border, #e5e7eb); border-radius: var(--cms-radius-md, 8px); box-shadow: var(--cms-shadow-lg, 0 8px 24px rgba(0,0,0,.12)); padding: .3rem; display: flex; flex-direction: column; }
-        .msg__ctx-item { display: flex; align-items: center; gap: .55rem; width: 100%; border: 0; background: transparent; border-radius: var(--cms-radius, 6px); padding: .45rem .55rem; font: inherit; font-size: .85rem; color: var(--cms-text, #111827); cursor: pointer; text-align: left; }
-        .msg__ctx-item:hover { background: var(--cms-hover, #f3f4f6); }
-        .msg__ctx-item i { flex: 0 0 auto; width: 1rem; text-align: center; color: var(--cms-text-secondary, #525a66); }
-        .msg__ctx-item--danger { color: var(--cms-danger); }
-        .msg__ctx-item--danger i { color: var(--cms-danger); }
-        .msg__ctx-empty { padding: .45rem .55rem; font-size: .8rem; color: var(--cms-text-secondary, #525a66); }
         /* 'overflow-x: hidden' is explicit: a bare 'overflow-y: auto' computes the
            x-axis to 'auto' (CSS: one non-visible axis forces the other from
            'visible' to 'auto'), so any stray horizontal overflow — a wide embed, a
@@ -1062,24 +1057,23 @@ const BROWSE_CHANNELS = 'browse-channels';
         .msg__send { display: inline-flex; align-items: center; gap: .4rem; border: 0; border-radius: var(--cms-radius-md, 8px); background: var(--cms-primary, #2563eb); color: var(--cms-text-inverse); padding: .4rem .85rem; font: inherit; font-size: .85rem; font-weight: 600; cursor: pointer; }
         .msg__send:hover:not(:disabled) { background: var(--cms-primary-hover, #1d4ed8); }
         .msg__send:disabled { background: var(--cms-text-muted); cursor: default; }
-        /* Emoji picker popover (composer). The backdrop is a transparent
-         * full-viewport catcher so an outside click closes it without a
-         * document-level listener. */
-        .msg__emoji-backdrop { position: fixed; inset: 0; z-index: 20; }
-        .msg__emoji-pop { position: absolute; bottom: calc(100% - .3rem); left: 1.1rem; z-index: 21; width: 264px; max-height: 200px; overflow-y: auto; display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px; padding: 8px; background: var(--cms-surface); border: 1px solid var(--cms-border, #e5e7eb); border-radius: var(--cms-radius-lg, 10px); box-shadow: var(--cms-shadow-lg, 0 8px 24px rgba(0,0,0,.12)); }
+        /* Emoji picker popover (composer), in the overlay layer. */
+        .msg__emoji-pop { width: 264px; max-height: 200px; overflow-y: auto; display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px; padding: 8px; background: var(--cms-surface); border: 1px solid var(--cms-border, #e5e7eb); border-radius: var(--cms-radius-lg, 10px); box-shadow: var(--cms-shadow-lg, 0 8px 24px rgba(0,0,0,.12)); }
         .msg__emoji { border: 0; background: transparent; cursor: pointer; font-size: 1.25rem; line-height: 1; padding: 4px; border-radius: var(--cms-radius, 6px); }
         .msg__emoji:hover { background: var(--cms-hover, #f3f4f6); }
         /* @-mention typeahead popover (anchored above the composer input). */
         .msg__mention-pop--hint { padding: .5rem .6rem; }
         .msg__mention-hint { color: var(--cms-text-muted); font-size: .82rem; }
-        .msg__mention-pop { position: absolute; bottom: calc(100% - .3rem); left: 1.1rem; z-index: 22; min-width: 220px; max-width: 320px; max-height: 240px; overflow-y: auto; padding: .3rem; background: var(--cms-surface); border: 1px solid var(--cms-border, #e5e7eb); border-radius: var(--cms-radius-lg, 10px); box-shadow: var(--cms-shadow-lg, 0 8px 24px rgba(0,0,0,.12)); display: flex; flex-direction: column; }
+        /* The composer's suggestions, in the overlay layer at the composer's width: inset as the composer's content. */
+        .msg__suggest { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; padding: 0 1.1rem; box-sizing: border-box; }
+        .msg__mention-pop { min-width: 220px; max-width: 320px; max-height: 240px; overflow-y: auto; padding: .3rem; background: var(--cms-surface); border: 1px solid var(--cms-border, #e5e7eb); border-radius: var(--cms-radius-lg, 10px); box-shadow: var(--cms-shadow-lg, 0 8px 24px rgba(0,0,0,.12)); display: flex; flex-direction: column; }
         .msg__mention-opt { display: flex; align-items: center; gap: .5rem; width: 100%; border: 0; background: transparent; border-radius: var(--cms-radius, 6px); padding: .35rem .5rem; font: inherit; font-size: .85rem; color: var(--cms-text, #111827); cursor: pointer; text-align: left; }
         .msg__mention-opt--active { background: var(--cms-border-light, #f0f2f5); }
         .msg__mention-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1 1 auto; min-width: 0; }
         /* "not in chat" tag on a directory (non-member) mention candidate. */
         .msg__mention-tag { flex: 0 0 auto; font-size: .68rem; text-transform: uppercase; letter-spacing: .02em; color: var(--cms-text-muted, #4b5563); background: var(--cms-border-light, #f0f2f5); border-radius: var(--cms-radius-sm, 4px); padding: .05rem .3rem; }
         /* "Add {name} to conversation?" prompt after mentioning a non-member. */
-        .msg__mention-addbar { position: absolute; bottom: calc(100% - .3rem); left: 1.1rem; right: 1.1rem; z-index: 21; display: flex; align-items: center; gap: .5rem; padding: .4rem .6rem; background: var(--cms-surface, #fff); border: 1px solid var(--cms-border, #e5e7eb); border-radius: var(--cms-radius-lg, 10px); box-shadow: var(--cms-shadow-lg, 0 8px 24px rgba(0,0,0,.12)); font-size: .82rem; }
+        .msg__mention-addbar { align-self: stretch; display: flex; align-items: center; gap: .5rem; padding: .4rem .6rem; background: var(--cms-surface, #fff); border: 1px solid var(--cms-border, #e5e7eb); border-radius: var(--cms-radius-lg, 10px); box-shadow: var(--cms-shadow-lg, 0 8px 24px rgba(0,0,0,.12)); font-size: .82rem; }
         .msg__mention-addtxt { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--cms-text, #111827); }
         .msg__mention-addbtn { flex: 0 0 auto; border: 0; border-radius: var(--cms-radius, 6px); padding: .3rem .6rem; font: inherit; font-size: .8rem; font-weight: 600; color: var(--cms-text-inverse); background: var(--cms-primary, #2563eb); cursor: pointer; }
         .msg__mention-dismiss { flex: 0 0 auto; border: 0; background: transparent; color: var(--cms-text-muted, #4b5563); font-size: .9rem; line-height: 1; cursor: pointer; padding: .2rem; }
@@ -1217,11 +1211,13 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
     /**
      * Emoji reactions. `canReact` mirrors the composer/pin gate (any ACTIVE
      * member, NOT an excluded read-only remnant). `reactionPalette` is the fixed
-     * quick-react set; `reactionPickerFor` holds the id of the message whose react
-     * palette is open (null = none), so only one palette shows at a time.
+     * quick-react set; `reactionPickerFor` names the copy of the message whose react
+     * palette is open (null = none): its id and whether it is the thread panel's copy,
+     * since the thread's root shows both in the main list and in the panel. Only one
+     * palette shows at a time.
      */
     readonly reactionPalette = ['👍', '❤️', '😂', '🎉', '😮', '😢', '🙏'] as const;
-    readonly reactionPickerFor = signal<string | null>(null);
+    readonly reactionPickerFor = signal<{ readonly id: string; readonly inThread: boolean } | null>(null);
     readonly canReact = computed<boolean>(() => !!this.selectedId() && !this.isExcluded());
 
     /**
@@ -1449,11 +1445,8 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
      */
     readonly readSeqOverride = signal<Record<string, number>>({});
 
-    /**
-     * Conversation-row right-click context menu (membership semantics): the
-     * screen-anchored position + the target conversation, or null when closed.
-     */
-    readonly ctxMenu = signal<{ x: number; y: number; conv: ChatConversationDto } | null>(null);
+    /** The app's one shared context menu: the conversation rows' right-click menu opens in it. */
+    private readonly contextMenu = inject(ContextMenuService);
 
     /**
      * Each OTHER participant's read cursor in the open conversation, keyed by
@@ -1485,6 +1478,46 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
      */
     readonly myStatus       = signal<string | null>(null);
     readonly showStatusMenu = signal(false);
+
+    // -- Floating elements: the overlay layer, one open in the whole app -------
+
+    /** Hung from the status button's end: below it, above it where there is no room below. */
+    protected readonly statusPositions = FLOATING_BELOW_THEN_ABOVE_END;
+    /** Above the opener first (the composer sits at the foot of the pane), below it where there is no room above. */
+    protected readonly abovePositions: ConnectedPosition[] = [FLOATING_BELOW_THEN_ABOVE[1], FLOATING_BELOW_THEN_ABOVE[0]];
+    /** The same, end edges aligned: the quick-react bar grows leftward from the React button. */
+    protected readonly aboveEndPositions: ConnectedPosition[] = [FLOATING_BELOW_THEN_ABOVE_END[1], FLOATING_BELOW_THEN_ABOVE_END[0]];
+    /** A floating element follows its opener when the page or a pane scrolls. */
+    protected readonly reposition = inject(Overlay).scrollStrategies.reposition();
+
+    /** The composer's suggestions or its add-member prompt have something to show. */
+    readonly suggestionsShown = computed<boolean>(() =>
+        (this.mentionMenuOpen() && (this.mentionCandidates().length > 0 || this.mentionQuery() === ''))
+        || this.channelMenuOpen()
+        || this.mentionAddPrompt() !== null);
+
+    /** The composer's width, which its suggestions take. */
+    composerWidth(): number {
+        return this.composerEl()?.nativeElement.getBoundingClientRect().width ?? 0;
+    }
+
+    /** A press outside the emoji picker closes it; a press on the emoji button is the button's own toggle. */
+    onEmojiOutside(event: MouseEvent): void {
+        const target = event.target;
+        if (target instanceof Element && target.closest('.msg__emoji-btn') !== null) {
+            return;
+        }
+        this.showEmoji.set(false);
+    }
+
+    /** One floating menu open in the whole app: opening another closes each of these, the focus left where it is. */
+    private readonly floating = inject(FloatingMenus);
+    protected readonly releaseStatusFloating = this.floating.track(() => this.showStatusMenu(), () => this.showStatusMenu.set(false));
+    protected readonly releaseEmojiFloating = this.floating.track(() => this.showEmoji(), () => this.showEmoji.set(false));
+    protected readonly releaseMentionFloating = this.floating.track(() => this.mentionMenuOpen(), () => this.closeMentionMenu());
+    protected readonly releaseChannelFloating = this.floating.track(() => this.channelMenuOpen(), () => this.closeChannelMenu());
+    protected readonly releaseAddPromptFloating = this.floating.track(() => this.mentionAddPrompt() !== null, () => this.dismissAddMention());
+    protected readonly releaseReactFloating = this.floating.track(() => this.reactionPickerFor() !== null, () => this.reactionPickerFor.set(null));
 
     /**
      * Connection-derived ONLINE set -- the rfc4122 ids of counterparts
@@ -2129,15 +2162,15 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
     @HostListener('document:click', ['$event'])
     onDocumentClick(ev: MouseEvent): void {
         const target = ev.target as HTMLElement;
-        if (this.showStatusMenu() && !target.closest('.msg__status')) {
+        // The status menu floats in the overlay layer: a press on it is inside.
+        if (this.showStatusMenu() && !target.closest('.msg__status, .msg__status-menu')) {
             this.showStatusMenu.set(false);
         }
-        // Reactions: dismiss the open quick-react palette on any click
-        // outside its wrap. The React toggle button AND the palette both live in
-        // `.msg__react-wrap`, so the opening click and the emoji picks (whose own
-        // handlers run first, as they bubble before this document listener) don't
-        // self-close it.
-        if (this.reactionPickerFor() !== null && !target.closest('.msg__react-wrap')) {
+        // Reactions: dismiss the open quick-react palette on any click outside
+        // the React button's wrap and the palette (in the overlay layer), so the
+        // opening click and the emoji picks (whose own handlers run first, as they
+        // bubble before this document listener) don't self-close it.
+        if (this.reactionPickerFor() !== null && !target.closest('.msg__react-wrap, .msg__react-palette')) {
             this.reactionPickerFor.set(null);
         }
     }
@@ -3276,17 +3309,35 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
 
     // -- Conversation-row context menu (membership semantics) ----------------
 
-    /** Open the right-click menu on a conversation row (anchored at the cursor). */
+    /**
+     * Open the right-click menu on a conversation row, at the cursor, in the app's one shared context menu.
+     *
+     * Mark as read is not offered to an EXCLUDED viewer: MarkRead refuses a participant who has left, and the row's
+     * badge would clear here while the topbar's count stayed put. An action that cannot succeed is not on the menu.
+     * With nothing to offer, no menu opens.
+     */
     onRowContextMenu(event: MouseEvent, conv: ChatConversationDto): void {
-        event.preventDefault();
-        // Clamp near the right/bottom edges so the menu stays on-screen.
-        const x = Math.min(event.clientX, window.innerWidth - 200);
-        const y = Math.min(event.clientY, window.innerHeight - 120);
-        this.ctxMenu.set({ x, y, conv });
-    }
-
-    closeCtxMenu(): void {
-        this.ctxMenu.set(null);
+        const items: ContextMenuItem[] = [];
+        if (this.unreadCount(conv) > 0 && conv.viewerState === 'active') {
+            items.push({ id: 'mark-read', label: 'Mark as read', icon: 'check2-all' });
+        }
+        if (conv.viewerState === 'active') {
+            items.push({ id: 'mute', label: conv.viewerMuted ? 'Unmute' : 'Mute', icon: conv.viewerMuted ? 'bell' : 'bell-slash' });
+        }
+        if (conv.viewerState === 'excluded') {
+            items.push({ id: 'leave', label: 'Remove from list', icon: 'x-circle' });
+        } else if (this.ctxCanLeave(conv)) {
+            items.push({ id: 'leave', label: 'Leave ' + (conv.visibility === 'public' ? 'channel' : 'group'), icon: 'box-arrow-left', danger: true });
+        }
+        this.contextMenu.open(event, items, id => {
+            if (id === 'mark-read') {
+                this.ctxMarkRead(conv);
+            } else if (id === 'mute') {
+                this.ctxToggleMute(conv);
+            } else if (id === 'leave') {
+                this.ctxLeave(conv);
+            }
+        });
     }
 
     /**
@@ -3314,7 +3365,6 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
      */
     ctxMarkRead(conv: ChatConversationDto): void {
         this.markConversationRead(conv.id, conv.lastSeq ?? 0);
-        this.closeCtxMenu();
     }
 
     /**
@@ -3324,7 +3374,6 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
      * (the backend 403s a left/excluded participant).
      */
     ctxToggleMute(conv: ChatConversationDto): void {
-        this.closeCtxMenu();
         const nextMuted = !conv.viewerMuted;
         this.patchMuted(conv.id, nextMuted);
         const req = nextMuted ? this.api.mute(conv.id) : this.api.unmute(conv.id);
@@ -3350,7 +3399,6 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
      */
     ctxLeave(conv: ChatConversationDto): void {
         const me = this.meId;
-        this.closeCtxMenu();
         if (!me) {
             return;
         }
@@ -3429,12 +3477,14 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
 
     /** Open the thread panel scoped to a (top-level) message + load its replies. */
     openThread(root: ChatMessageDto): void {
+        this.reactionPickerFor.set(null);
         this.openThreadRoot.set(root);
         this.threadReply.set('');
         this.loadThreadPanel(root.id);
     }
 
     closeThread(): void {
+        this.reactionPickerFor.set(null);
         this.openThreadRoot.set(null);
         this.threadMessages.set([]);
     }
@@ -3569,9 +3619,22 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
         return [...byEmoji.values()];
     }
 
-    /** Toggle the react palette open for a message (only one open at a time). */
-    toggleReactionPicker(m: ChatMessageDto): void {
-        this.reactionPickerFor.update(cur => (cur === m.id ? null : m.id));
+    /** Toggle the react palette open on this copy of a message (only one open at a time). */
+    toggleReactionPicker(m: ChatMessageDto, inThread: boolean): void {
+        this.reactionPickerFor.update(cur => (cur !== null && cur.id === m.id && cur.inThread === inThread ? null : { id: m.id, inThread }));
+    }
+
+    /** The react palette is open on this copy of the message: the main list's, or the thread panel's. */
+    reactionPickerOpenOn(m: ChatMessageDto, inThread: boolean): boolean {
+        const cur = this.reactionPickerFor();
+        return cur !== null && cur.id === m.id && cur.inThread === inThread;
+    }
+
+    /** This copy's palette left the overlay layer: the state is cleared only while it still names this copy. */
+    onReactionPickerDetach(m: ChatMessageDto, inThread: boolean): void {
+        if (this.reactionPickerOpenOn(m, inThread)) {
+            this.reactionPickerFor.set(null);
+        }
     }
 
     /** Pick an emoji from the palette: close it, then toggle the reaction. */
