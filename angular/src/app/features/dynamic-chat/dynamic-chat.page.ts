@@ -1111,13 +1111,13 @@ export class DynamicChatPageComponent implements OnInit {
      * thread bubbles match the Calendar (was a raw `toLocaleTimeString` that
      * ignored the saved pref -> always the browser locale's 12h).
      */
+    formatTime(iso: string | null): string {
+        return this.dtf.auto(iso);
+    }
+
     /** The row's time: the last message's, as team Chat's list shows. */
     lastActivity(conv: AgentConversationDto): string | null {
         return lastActivityOf(conv);
-    }
-
-    formatTime(iso: string | null): string {
-        return this.dtf.auto(iso);
     }
 
     /** A conversation event's centred line: its words and the time it happened ("📞 Call cancelled · 10:12"). */
