@@ -27,7 +27,7 @@ import {
 import { avatarUserFor, ChatAvatarUser } from '../messages/chat-avatar.util';
 import { ErrorHandlerService } from '@coolms/core-angular';
 
-import { markTakenByMe, tabAfterTaking } from './agent-queue.util';
+import { afterOpening } from './agent-queue.util';
 import { DynamicChatLiveEventsService } from './dynamic-chat-live-events.service';
 import { DynamicChatService } from './dynamic-chat.service';
 import { AgentConversationDto, ChatAttachmentDto, ChatMessageDto, QueueAgentDto, RoomNudge } from './dynamic-chat.types';
@@ -936,20 +936,24 @@ export class DynamicChatPageComponent implements OnInit {
         }
     }
 
-    /** Open a conversation: join (-> participant + agentParticipantId), then load history. */
     /**
-     * A conversation that has just become the person's: Mine shows it (it left Unassigned), marked as theirs before the
-     * next poll says so, selected and scrolled into view in the list.
+     * A conversation the join's answer says is the person's: Mine shows it (it left Unassigned), marked as theirs
+     * before the next poll says so, selected and scrolled into view in the list. Any other answer changes nothing.
      */
-    private showTaken(id: string): void {
-        this.conversations.update(list => markTakenByMe(list, id));
-        this.tab.set(tabAfterTaking(this.tab()));
+    private showTaken(id: string, answer: AgentConversationDto): void {
+        const next = afterOpening(this.conversations(), this.tab(), id, answer);
+        if (!next.taken) {
+            return;
+        }
+        this.conversations.set([...next.entries]);
+        this.tab.set(next.tab);
         setTimeout(() => {
             const row = this.host.nativeElement.querySelector(`[data-conversation="${CSS.escape(id)}"]`);
             row?.scrollIntoView({ block: 'nearest' });
         });
     }
 
+    /** Open a conversation: join (-> participant + agentParticipantId), then load history. */
     select(conv: AgentConversationDto): void {
         if (this.selectedId() === conv.id) {
             return;
@@ -971,7 +975,7 @@ export class DynamicChatPageComponent implements OnInit {
                         return; // user switched away mid-join
                     }
                     this.agentParticipantId.set(res.agentParticipantId ?? null);
-                    this.showTaken(conv.id);
+                    this.showTaken(conv.id, res);
                     this.loadThread(conv.id);
                 },
                 error: err => {

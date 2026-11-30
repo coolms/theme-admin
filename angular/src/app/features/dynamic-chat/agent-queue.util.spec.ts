@@ -1,4 +1,4 @@
-import { QueueEntry, countNewConversations, isNewInQueue, markTakenByMe, sortQueue, tabAfterTaking } from './agent-queue.util';
+import { QueueEntry, afterOpening, countNewConversations, isNewInQueue, markTakenByMe, sortQueue, tabAfterTaking } from './agent-queue.util';
 
 /**
  * The agent queue's count and order -- the first specs the DynamicChat
@@ -112,5 +112,24 @@ describe('taking a conversation', () => {
         expect(after.map((e) => e.assignedToMe)).toEqual([false, true, true]);
         expect(after[0]).toBe(list[0]);
         expect(after[2]).toBe(list[2]);
+    });
+
+    it("opening one the server says is the person's: marked and shown in Mine", () => {
+        const list: Array<{ id: string; assignedToMe?: boolean }> = [{ id: 'a' }, { id: 'b' }];
+        const next = afterOpening(list, 'unassigned', 'b', { assignedToMe: true });
+        expect(next.taken).toBeTrue();
+        expect(next.tab).toBe('mine');
+        expect(next.entries.map((e) => e.assignedToMe)).toEqual([undefined, true]);
+    });
+
+    it('opening one the server does not say is theirs leaves the tab and the list as they were', () => {
+        const list: Array<{ id: string; assignedToMe?: boolean }> = [{ id: 'a' }, { id: 'b', assignedToMe: false }];
+        for (const answer of [{ assignedToMe: false }, {}]) {
+            const next = afterOpening(list, 'all', 'b', answer);
+            expect(next.taken).toBeFalse();
+            expect(next.tab).toBe('all');
+            expect(next.entries).toBe(list);
+        }
+        expect(afterOpening(list, 'unassigned', 'b', { assignedToMe: false }).tab).toBe('unassigned');
     });
 });

@@ -69,3 +69,17 @@ export function tabAfterTaking(current: QueueTab): QueueTab {
 export function markTakenByMe<T extends { readonly id: string; readonly assignedToMe?: boolean }>(entries: readonly T[], id: string): T[] {
     return entries.map((e) => (e.id === id && e.assignedToMe !== true ? { ...e, assignedToMe: true } : e));
 }
+
+/**
+ * The list and tab after opening a conversation: only when the server's answer says it is the person's
+ * (`assignedToMe`) is it marked so and the list moved to show it; any other answer leaves both as they were.
+ */
+export function afterOpening<T extends { readonly id: string; readonly assignedToMe?: boolean }>(
+    entries: readonly T[], tab: QueueTab, id: string, answer: { readonly assignedToMe?: boolean },
+): { readonly entries: readonly T[]; readonly tab: QueueTab; readonly taken: boolean } {
+    if (answer.assignedToMe !== true) {
+        return { entries, tab, taken: false };
+    }
+
+    return { entries: markTakenByMe(entries, id), tab: tabAfterTaking(tab), taken: true };
+}
