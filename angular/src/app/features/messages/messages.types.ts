@@ -74,6 +74,8 @@ export interface ChatConversationDto {
      * has no messages yet.
      */
     readonly lastMessagePreview?: string | null;
+    /** The last item's call notice when it is a call event; null or absent otherwise. */
+    readonly lastMessageNotice?: unknown;
     /** ISO timestamp of that most-recent message -- the row's shown time + the most-recent-first sort key; null when none. */
     readonly lastMessageAt?: string | null;
     /** Whether the CURRENT viewer sent that most-recent message (the row prefixes "You: "); null when not resolved / no messages. */
@@ -148,6 +150,8 @@ export interface ChatMessageDto {
     /** `text` | `system` | `event`. */
     readonly type: string;
     readonly body: string | null;
+    /** An event's structured notice (a call's state, video and length); null or absent on any other message. */
+    readonly notice?: unknown;
     /** `plain` (render escaped) | `html` (already-sanitised fragment). */
     readonly bodyFormat?: string;
     readonly senderParticipantId: string | null;

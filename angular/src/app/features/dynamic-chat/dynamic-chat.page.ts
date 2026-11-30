@@ -33,6 +33,7 @@ import { DynamicChatService } from './dynamic-chat.service';
 import { AgentConversationDto, ChatAttachmentDto, ChatMessageDto, QueueAgentDto, RoomNudge } from './dynamic-chat.types';
 import { personLabel } from '../identity/person-label';
 import { eventLine } from '../messages/event-line.util';
+import { callIcon, type CallNotice, callNoticeOf, callWentWrong, callWords } from '../messages/call-notice.util';
 
 /** Queue auto-refresh cadence -- there is no queue-level realtime channel, so
  *  the queue is polled (per-conversation nudges keep the OPEN thread live). */
@@ -208,7 +209,11 @@ const QUEUE_POLL_MS = 12_000;
                                     <div class="lc-daysep">{{ g.label }}</div>
                                     @for (msg of g.items; track msg.id) {
                                     @if (msg.type === 'system' || msg.type === 'event') {
-                                        <div class="lc-system">{{ eventLineOf(msg) }}</div>
+                                        @if (callOf(msg); as call) {
+                                            <div class="lc-system"><i class="bi {{ iconOf(call) }} lc-call-icon" [class.lc-call-icon--wrong]="wentWrong(call)" aria-hidden="true"></i> {{ callLineOf(call, msg.createdAt) }}</div>
+                                        } @else {
+                                            <div class="lc-system">{{ eventLineOf(msg) }}</div>
+                                        }
                                     } @else {
                                         <div class="lc-msg"
                                              [class.lc-msg--mine]="isMine(msg)"
@@ -527,6 +532,7 @@ const QUEUE_POLL_MS = 12_000;
             margin-top: 2px;
             padding: 0 4px;
         }
+        .lc-call-icon--wrong { color: var(--cms-danger-text, #b42318); }
         .lc-system {
             align-self: center;
             font-size: .75rem;
@@ -1118,6 +1124,25 @@ export class DynamicChatPageComponent implements OnInit {
     /** The row's time: the last message's, as team Chat's list shows. */
     lastActivity(conv: AgentConversationDto): string | null {
         return lastActivityOf(conv);
+    }
+
+    /** A call's notice on an event message; null without one the page can draw, and the server's text stays. */
+    callOf(msg: object): CallNotice | null {
+        return callNoticeOf((msg as Record<string, unknown>)['notice']);
+    }
+
+    /** A call's words and the time it happened: "Call ended · 3 min 5 s · 10:05". */
+    callLineOf(call: CallNotice, createdAt: string | null | undefined): string {
+        return eventLine(callWords(call), this.dtf.time(createdAt));
+    }
+
+    iconOf(call: CallNotice): string {
+        return callIcon(call);
+    }
+
+    /** Red only for a call that went wrong; an ended call keeps the text's colour. */
+    wentWrong(call: CallNotice): boolean {
+        return callWentWrong(call);
     }
 
     /** A conversation event's centred line: its words and the time it happened ("📞 Call cancelled · 10:12"). */
