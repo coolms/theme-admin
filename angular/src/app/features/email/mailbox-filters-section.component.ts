@@ -10,18 +10,16 @@ import {
     untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { catchError, filter, map, of, switchMap } from 'rxjs';
 import { ErrorHandlerService } from '@coolms/core-angular';
-import { ConfirmDialogService, ToastService } from '@coolms/ui-angular';
+import { ConfirmDialogService, DateTimePipe, ToastService } from '@coolms/ui-angular';
 import { EmailService } from './email.service';
 import {
     FILTER_ACTIONS,
     FILTER_FIELDS,
     type FilterAction,
-    type FilterActionType,
     type FilterCondition,
     type FilterField,
     type FilterFolder,
@@ -65,7 +63,7 @@ interface Editing {
     selector: 'app-mailbox-filters-section',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [DatePipe, FormsModule],
+    imports: [DateTimePipe, FormsModule],
     template: `
         <p class="cms-field-hint">
             Filters sort mail as it arrives in the Inbox, after your mail server's own filters. What a filter does is
@@ -93,7 +91,7 @@ interface Editing {
                                 <div class="flt__summary">{{ summary(f) }}</div>
                                 <div class="flt__meta">
                                     @if (f.matchCount > 0) {
-                                        Matched {{ f.matchCount }} {{ f.matchCount === 1 ? 'time' : 'times' }}@if (f.lastMatchedAt) {, last {{ f.lastMatchedAt | date: 'medium' }}}
+                                        Matched {{ f.matchCount }} {{ f.matchCount === 1 ? 'time' : 'times' }}@if (f.lastMatchedAt) {, last {{ f.lastMatchedAt | appDateTime:'datetime' }}}
                                     } @else {
                                         Not matched yet
                                     }
@@ -494,7 +492,7 @@ export class MailboxFiltersSectionComponent {
             map(rows => ({ rows, note: '' })),
             catchError(() => this.email.listFolders(id).pipe(
                 map(rows => ({
-                    rows: rows.map(r => ({ folder: r.folder }) as FilterFolder),
+                    rows: rows.map(r => ({ folder: r.folder })),
                     note: 'Only folders that already hold mail here are listed.',
                 })),
                 // Folders the caller may not read are not spoken of: the folder is typed.
@@ -569,7 +567,7 @@ export class MailboxFiltersSectionComponent {
         this.updateActions(list => list.map((a, j) => {
             if (j !== i) return a;
             const next = { ...a, ...change };
-            return change.type !== undefined && change.type !== 'move' ? { type: change.type as FilterActionType } : next;
+            return change.type !== undefined && change.type !== 'move' ? { type: change.type } : next;
         }), `actions[${i}]`);
     }
 

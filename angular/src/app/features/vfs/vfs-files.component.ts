@@ -10,8 +10,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { HttpClient } from '@angular/common/http';
-import { DatePipe } from '@angular/common';
-import { capabilityContext, CmsDropzoneDirective, CmsItemInteractionsDirective, ContextMenuService, DrawerService, FileEditorRegistry, ToastService, VfsNodeDto, type CmsRangeSelectionRequest, type CmsSelectionChange } from '@coolms/ui-angular';
+import { capabilityContext, CmsDropzoneDirective, CmsItemInteractionsDirective, ContextMenuService, DateTimePipe, DrawerService, FileEditorRegistry, ToastService, VfsNodeDto, type CmsRangeSelectionRequest, type CmsSelectionChange } from '@coolms/ui-angular';
 import { Dialog } from '@angular/cdk/dialog';
 import {
     CdkDrag,
@@ -50,7 +49,7 @@ import { ViewerModalComponent, type ViewerModalData } from '@coolms/document-vie
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
-        DatePipe,
+        DateTimePipe,
         CmsLoaderComponent,
         VfsUploadOverlayComponent,
         VfsSecureImgDirective,
@@ -274,7 +273,7 @@ import { ViewerModalComponent, type ViewerModalData } from '@coolms/document-vie
                                 <code class="small text-muted">{{ node.modeString }}</code>
                             </div>
                             <div class="vfs-list-col vfs-list-col--date text-muted small">
-                                {{ node.updatedAt | date:'dd MMM yyyy' }}
+                                {{ node.updatedAt | appDateTime:'date' }}
                             </div>
                         </div>
 

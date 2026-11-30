@@ -4,7 +4,7 @@ import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { Store } from '@ngxs/store';
 import { type Observable, Subject, of, throwError } from 'rxjs';
 import { AuthState, ErrorHandlerService } from '@coolms/core-angular';
-import { CentrifugoClientService, ConfirmDialogService, ToastService } from '@coolms/ui-angular';
+import { CentrifugoClientService, ConfirmDialogService, DateTimeFormatService, ToastService } from '@coolms/ui-angular';
 
 import { EmailLiveEventsService } from './email-live-events.service';
 import { EmailService } from './email.service';
@@ -131,6 +131,8 @@ describe('MailboxAliasesSectionComponent -- the addresses a mailbox sends from',
                 { provide: EmailService, useValue: email },
                 { provide: ToastService, useValue: toast },
                 { provide: ErrorHandlerService, useValue: { humanize: () => 'failed' } },
+                // The person's date and time, as the kit's formatter writes them: here the day alone, marked.
+                { provide: DateTimeFormatService, useValue: { dateTime: (iso: string) => `ON ${iso.slice(0, 10)}` } },
                 {
                     provide: ConfirmDialogService,
                     useValue: { open: (o: { title?: string; message?: string }): Observable<boolean> => { asked = o; return of(confirmed); } },
@@ -178,7 +180,7 @@ describe('MailboxAliasesSectionComponent -- the addresses a mailbox sends from',
             expect(row(host, declined.address).textContent).toContain('Declined by the address\'s owner.');
             expect(buttonsOf(row(host, declined.address))).withContext(declined.address).toEqual([]);
         }
-        expect(row(host, dated.address).textContent).toContain('It can be asked for again after Dec 9, 2026');
+        expect(row(host, dated.address).textContent).toContain('It can be asked for again after ON 2026-12-09');
         expect(row(host, DECLINED.address).textContent).not.toContain('asked for again');
 
         fixture.componentInstance.withdraw(DECLINED);

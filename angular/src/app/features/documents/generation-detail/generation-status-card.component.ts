@@ -1,5 +1,6 @@
-import { CommonModule, DatePipe, DecimalPipe } from '@angular/common';
+import { CommonModule, DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { DateTimePipe } from '@coolms/ui-angular';
 
 import type { DocumentGenerationDto } from '../documents.types';
 
@@ -16,7 +17,7 @@ import type { DocumentGenerationDto } from '../documents.types';
     selector: 'cms-generation-status-card',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [CommonModule, DatePipe, DecimalPipe],
+    imports: [DateTimePipe, CommonModule, DecimalPipe],
     template: `
         <section class="cms-gen-status" aria-labelledby="cms-gen-status-title">
             <header class="cms-gen-status__head">
@@ -59,11 +60,11 @@ import type { DocumentGenerationDto } from '../documents.types';
                 <dd>{{ generation().outputFormat || '—' }}</dd>
 
                 <dt>Created</dt>
-                <dd>{{ generation().createdAt | date: 'medium' }}</dd>
+                <dd>{{ generation().createdAt | appDateTime:'datetime' }}</dd>
 
                 @if (generation().completedAt) {
                     <dt>Completed</dt>
-                    <dd>{{ generation().completedAt | date: 'medium' }}</dd>
+                    <dd>{{ generation().completedAt | appDateTime:'datetime' }}</dd>
                 }
 
                 @if (generation().errorMessage) {

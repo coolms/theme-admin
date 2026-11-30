@@ -5,13 +5,12 @@ import {
     inject,
     input,
 } from '@angular/core';
-import { DatePipe } from '@angular/common';
 import { Store } from '@ngxs/store';
 import { AppConfigState } from '@coolms/core-angular';
 import { VfsActionsService } from './vfs-actions.service';
 import { VfsIconService } from './vfs-icon.service';
 import { VfsSecureImgDirective } from './vfs-secure-img.directive';
-import { VfsNodeDto } from '@coolms/ui-angular';
+import { DateTimePipe, VfsNodeDto } from '@coolms/ui-angular';
 
 /**
  * File / directory detail panel shown in the right drawer.
@@ -23,7 +22,7 @@ import { VfsNodeDto } from '@coolms/ui-angular';
     selector: 'app-vfs-file-detail',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [DatePipe, VfsSecureImgDirective],
+    imports: [DateTimePipe, VfsSecureImgDirective],
     template: `
         <div class="d-flex flex-column gap-3">
 
@@ -84,11 +83,11 @@ import { VfsNodeDto } from '@coolms/ui-angular';
                 </div>
                 <div class="detail-row">
                     <dt>Modified</dt>
-                    <dd>{{ node().updatedAt | date:'dd MMM yyyy HH:mm' }}</dd>
+                    <dd>{{ node().updatedAt | appDateTime:'datetime' }}</dd>
                 </div>
                 <div class="detail-row">
                     <dt>Created</dt>
-                    <dd>{{ node().createdAt | date:'dd MMM yyyy HH:mm' }}</dd>
+                    <dd>{{ node().createdAt | appDateTime:'datetime' }}</dd>
                 </div>
                 @if (node().isRendered) {
                     <div class="detail-row">
