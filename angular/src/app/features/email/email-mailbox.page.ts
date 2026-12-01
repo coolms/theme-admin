@@ -1509,7 +1509,6 @@ type PhonePane = 'folders' | 'message';
         .mbx__field textarea { resize: vertical; }
         /* Rich-compose header row: the "Message" label + the rich/plain toggle. */
         .mbx__field-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-        .mbx__btn--sm { padding: 3px 8px; font-size: .75rem; }
         /* The embedded <coolms-editor> fills the composer width; its own min-height
          * keeps it usable and the overlay body scrolls if it grows. */
         .mbx__editor { display: block; }
