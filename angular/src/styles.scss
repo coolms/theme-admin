@@ -849,8 +849,8 @@ html .was-validated .form-check-input:is(:valid, :invalid):focus {
     color: var(--cms-selected-text);
 }
 
-// The small button: about 28px tall, a 13px label and a 16px icon.
-.cms-btn.cms-btn-sm { padding: 3px 8px; font-size: .8125rem; }
+// The small button: 28px tall with or without a label, a 13px label and a 16px icon.
+.cms-btn.cms-btn-sm { padding: 3px 8px; font-size: .8125rem; min-height: 1.75rem; }
 .cms-btn.cms-btn-sm .bi { font-size: 1rem; }
 .cms-btn-lg { padding: 8px 18px; font-size: .9375rem; }
 // NOTE: .cms-input-sm / .cms-select-sm are declared AFTER .cms-input / .cms-select
