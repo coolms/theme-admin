@@ -24,7 +24,7 @@ export function mailPreferencesPatch(read: MailPreferences, draft: MailPreferenc
             patch[key] = draft[key];
         }
     }
-    return patch as Partial<MailPreferences>;
+    return patch;
 }
 
 /**
