@@ -261,7 +261,10 @@ export class DmnEditorPage implements AfterViewInit, OnDestroy {
         this.destroyRef.onDestroy(
             this.editor.commands.onChange(() => this.dirty.set(true)),
         );
-        this.destroyRef.onDestroy(this.unsaved.watch(this, () => this.dirty()));
+        this.destroyRef.onDestroy(this.unsaved.watch(this, () => this.dirty(), {
+            save: () => this.saveChanges(),
+            name: () => this.decisionKey || undefined,
+        }));
     }
 
     /** GET the current draft XML + seed the editor. Re-runnable from the error-banner Retry. */
@@ -341,6 +344,12 @@ export class DmnEditorPage implements AfterViewInit, OnDestroy {
     protected reloadAfterConflict(): void {
         this.dirty.set(false);
         void this.loadDraft();
+    }
+
+    /** Saves as the footer's Save does; true when nothing is left unsaved (false when the save did not happen). */
+    async saveChanges(): Promise<boolean> {
+        await this.onSave();
+        return !this.dirty();
     }
 
     /** Footer Save -> PUT current XML. */

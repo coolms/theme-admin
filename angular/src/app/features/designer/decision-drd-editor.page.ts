@@ -252,7 +252,10 @@ export class DecisionDrdEditorPage implements AfterViewInit, OnDestroy {
         this.destroyRef.onDestroy(
             this.shellEditor.commands.onChange(() => this.dirty.set(true)),
         );
-        this.destroyRef.onDestroy(this.unsaved.watch(this, () => this.dirty()));
+        this.destroyRef.onDestroy(this.unsaved.watch(this, () => this.dirty(), {
+            save: () => this.saveChanges(),
+            name: () => this.definitionKey || undefined,
+        }));
 
         this.drdEditor = new DmnDrdEditor({
             t: this.i18n.translate,
@@ -343,6 +346,12 @@ export class DecisionDrdEditorPage implements AfterViewInit, OnDestroy {
     protected reloadAfterConflict(): void {
         this.dirty.set(false);
         void this.loadDraft(this.definitionKey);
+    }
+
+    /** Saves as the footer's Save does; true when nothing is left unsaved (false when the save did not happen). */
+    async saveChanges(): Promise<boolean> {
+        await this.onSave();
+        return !this.dirty();
     }
 
     protected async onSave(): Promise<void> {

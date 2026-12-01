@@ -36,6 +36,7 @@ import '../../../ui-angular/src/ui/code-editor/code-editor.versioned-save.spec';
 import '../../../ui-angular/src/ui/dialog/destructive-confirm-focus.spec';
 import '../../../ui-angular/src/ui/dialog/dialogs-close-on-navigation.spec';
 import '../../../ui-angular/src/ui/dialog/editor-dialog-size.spec';
+import '../../../ui-angular/src/ui/unsaved-changes.spec';
 import '../../../ui-angular/src/ui/dialog/input-dialog.component.spec';
 import '../../../ui-angular/src/ui/dialog/native-dialog.service.spec';
 import '../../../ui-angular/src/ui/directory-picker/cms-directory-picker.component.spec';

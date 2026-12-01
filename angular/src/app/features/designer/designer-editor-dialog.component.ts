@@ -8,7 +8,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { filter, merge } from 'rxjs';
-import { ConfirmDialogService, EditorDialogSize, type EditorDialogKind } from '@coolms/ui-angular';
+import { EditorDialogSize, type EditorDialogKind, UnsavedChangesService } from '@coolms/ui-angular';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { BpmnEditorPage } from './bpmn-editor.page';
 import { DmnEditorPage } from './dmn-editor.page';
@@ -239,7 +239,7 @@ export type DesignerEditorDialogData =
 export class DesignerEditorDialogComponent {
     private readonly raw = inject<DesignerEditorDialogData>(DIALOG_DATA);
     private readonly dialogRef = inject<DialogRef<void>>(DialogRef);
-    private readonly confirm = inject(ConfirmDialogService);
+    private readonly unsaved = inject(UnsavedChangesService);
 
     /** The hosted editor, whichever it is: read for its unsaved changes. */
     private readonly bpmnPage = viewChild(BpmnEditorPage);
@@ -311,7 +311,7 @@ export class DesignerEditorDialogComponent {
         merge(
             this.dialogRef.backdropClick,
             this.dialogRef.keydownEvents.pipe(filter(e => e.key === 'Escape' && !e.defaultPrevented)),
-        ).pipe(takeUntilDestroyed(inject(DestroyRef))).subscribe(() => this.close());
+        ).pipe(takeUntilDestroyed(inject(DestroyRef))).subscribe(() => void this.close());
     }
 
     /** The kind of editor this dialog holds, for the size it opens at. */
@@ -327,15 +327,19 @@ export class DesignerEditorDialogComponent {
         this.size.set(this.editorKind, next);
     }
 
-    /** Closes the dialog; with unsaved changes in its editor, only once the person chooses to discard them. */
-    close(): void {
+    /**
+     * Closes the dialog; with unsaved changes in its editor, asks first: Save (then closes once saved), Don't save
+     * (closes) or Cancel (stays).
+     */
+    async close(): Promise<void> {
         const page = this.bpmnPage() ?? this.dmnPage() ?? this.drdPage();
         if (page === undefined || !page.dirty()) {
             this.dialogRef.close();
             return;
         }
-        this.confirm.confirmDiscard(this.title).subscribe(discard => {
-            if (discard) this.dialogRef.close();
-        });
+        const choice = await this.unsaved.ask(this.title);
+        if (choice === 'cancel') return;
+        if (choice === 'save' && !(await page.saveChanges())) return;
+        this.dialogRef.close();
     }
 }
