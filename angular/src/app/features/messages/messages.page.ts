@@ -350,12 +350,16 @@ const BROWSE_CHANNELS = 'browse-channels';
                 @if (!selectedId()) {
                     <div class="msg__empty">Select a conversation, or start a new one.</div>
                 } @else {
-                    <!-- On a phone the conversation fills the screen; Back returns to the list. -->
-                    <button type="button" class="msg__phone-back" data-test="chat-phone-back" (click)="backToList()">
-                        <i class="bi bi-chevron-left" aria-hidden="true"></i>
-                        <span>Back</span>
-                    </button>
                     <header class="msg__thread-head">
+                        <!-- On a phone the conversation fills the screen; the header's first action returns to the list,
+                             named for where it goes. -->
+                        @if (phone()) {
+                            <button type="button" class="msg__phone-back cms-btn cms-btn-ghost" data-test="chat-phone-back"
+                                    aria-label="Conversations" title="Conversations" (click)="backToList()">
+                                <i class="bi bi-chevron-left" aria-hidden="true"></i>
+                                <span class="msg__phone-back-label">Conversations</span>
+                            </button>
+                        }
                         <app-user-avatar size="sm" [user]="rowAvatar(selected())" [status]="rowStatus(selected())" />
                         <span class="msg__thread-name">{{ counterpartName(selected()) }}</span>
                         @if (!isGroup() && rowStatus(selected()); as st) {
@@ -907,18 +911,17 @@ const BROWSE_CHANNELS = 'browse-channels';
         .msg__more:hover:not(:disabled) { background: var(--cms-hover, #f3f4f6); color: var(--cms-text, #111827); }
         .msg__more:disabled { cursor: default; opacity: .7; }
         .msg__thread { flex: 1 1 auto; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
-        .msg__phone-back {
-            display: none; flex: 0 0 auto; align-items: center; gap: 8px; width: 100%; min-height: var(--cms-touch-target-min);
-            padding: 0 12px; border: 0; border-bottom: 1px solid var(--cms-border); background: transparent; color: var(--cms-text);
-            font: inherit; text-align: left; cursor: pointer;
-        }
+        /* The back action: the header's first button, a touch target, at the header's start. */
+        .msg__phone-back { display: inline-flex; flex: 0 0 auto; min-height: var(--cms-touch-target-min); margin-left: -.5rem; padding: 0 .5rem; color: var(--cms-text); }
+        .msg__thread { container: msgthread / inline-size; }
+        /* Too narrow for its label beside the conversation's name and actions: its icon stays, its name is its label. */
+        @container msgthread (max-width: 360px) { .msg__phone-back-label { display: none; } }
         /* One pane at a time (a phone): the list; the conversation once one is open; its thread over it once that is
            open. The pane shown fills the page over the width a splitter wrote on it inline. */
         .msg--one > .msg__list, .msg--one > .msg__thread, .msg--one > .msg__tp, .msg--one > cms-pane-splitter { display: none; }
         .msg--one:not(.msg--reading) > .msg__list { display: flex; width: 100% !important; flex: 1 1 auto !important; }
         .msg--one.msg--reading:not(.msg--side) > .msg__thread { display: flex; }
         .msg--one.msg--reading.msg--side > .msg__tp { display: flex; width: 100% !important; flex: 1 1 auto !important; }
-        .msg--one .msg__phone-back { display: flex; }
         /* - Threads T2: per-message thread affordances + the thread side-panel - */
         .msg__threadbar { display: flex; align-items: center; gap: .4rem; margin-top: .3rem; }
         .msg__threadcount { display: inline-flex; align-items: center; gap: .3rem; border: 0; background: transparent; cursor: pointer; font: inherit; font-size: .72rem; font-weight: 600; color: var(--cms-primary, #2563eb); padding: 0; }
@@ -3401,7 +3404,7 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
             items.push({ id: 'mute', label: conv.viewerMuted ? 'Unmute' : 'Mute', icon: conv.viewerMuted ? 'bell' : 'bell-slash' });
         }
         if (conv.viewerState === 'excluded') {
-            items.push({ id: 'leave', label: 'Remove from list', icon: 'x-circle' });
+            items.push({ id: 'leave', label: 'Remove from list', icon: 'x-circle', danger: true });
         } else if (this.ctxCanLeave(conv)) {
             items.push({ id: 'leave', label: 'Leave ' + (conv.visibility === 'public' ? 'channel' : 'group'), icon: 'box-arrow-left', danger: true });
         }

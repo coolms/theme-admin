@@ -256,6 +256,15 @@ jobs:
         working-directory: sources/theme-admin/angular
         run: npm run lint:floating
 
+      # Every action that deletes, removes or purges is drawn as danger (2026-12-01), from its one declaration. The
+      # navigation trees' actions are checked by the backend; this reads the actions every package the admin compiles
+      # declares in code, so it runs here, where they are all checked out.
+      - name: Every delete, remove or purge action is declared danger
+        working-directory: sources/theme-admin/angular
+        run: |
+          node --test scripts/check-danger-actions.test.mjs
+          npm run lint:danger
+
       # A value a view shows is drawn when it changes (2026-09-28): an OnPush view's
       # plain field written asynchronously, or a computed over a plain field that changes, stays
       # stale until something else touches the page. Read from every package the admin compiles,

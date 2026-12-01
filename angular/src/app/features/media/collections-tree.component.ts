@@ -352,7 +352,7 @@ export class CollectionsTreeComponent implements OnInit {
 
     openCollectionPermissions(path: string): void {
         const node = this.state.toolbarNodes().find(n => n.meta['action'] === 'col-perms');
-        const icon = node ? String(node.meta['icon'] ?? 'lock') : 'lock';
+        const icon = node ? String(node.meta['icon'] ?? 'key') : 'key';
         this.dialog.open(CollectionPermissionsComponent, { data: { path, icon } });
     }
 

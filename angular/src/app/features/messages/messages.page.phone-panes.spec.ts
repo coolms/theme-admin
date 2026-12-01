@@ -78,8 +78,10 @@ describe('Chat -- one pane at a time on a phone', () => {
         expect(back.tagName).toBe('BUTTON');
         expect(back.tabIndex).withContext('in the tab order').toBe(0);
         expect(back.disabled).toBe(false);
-        expect(back.textContent?.trim()).withContext('its name').toBe('Back');
-        expect(back.parentElement).withContext('Back is in the conversation pane').toBe(thread);
+        expect(back.getAttribute('aria-label')).withContext('named for where it goes').toBe('Conversations');
+        expect(back.textContent?.trim()).withContext('its label').toBe('Conversations');
+        expect(back.parentElement).withContext('the first action of the conversation header').toBe(thread.querySelector('.msg__thread-head'));
+        expect(back.parentElement?.firstElementChild).withContext('first in the header').toBe(back);
     });
 
     it('on a phone, Back returns to the list through the history, the focus on the row it came from', async () => {

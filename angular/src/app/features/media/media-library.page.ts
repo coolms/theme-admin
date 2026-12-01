@@ -863,7 +863,7 @@ export class MediaLibraryPage implements OnInit {
 
     // -- Helpers -------------------------------------------------------------
 
-    private getActionIcon(actionId: string, fallback = 'lock'): string {
+    private getActionIcon(actionId: string, fallback = 'key'): string {
         const node = this.state.toolbarNodes().find(n => n.meta['action'] === actionId);
         return node ? String(node.meta['icon'] ?? fallback) : fallback;
     }
