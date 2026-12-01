@@ -26,6 +26,7 @@ import {
     DateTimeFieldComponent,
     FieldWidgetHostComponent,
     FieldWidgetRegistry,
+    StateComponent,
     ToastService,
     VfsNodeDto,
 } from '@coolms/ui-angular';
@@ -85,7 +86,7 @@ type RailTab = string;
     // EditorCollabService is per-editor: its ngOnDestroy unsubscribes the
     // doc presence channel when this dialog closes.
     providers: [EditorCollabService],
-    imports: [FormsModule, CoolmsEditorComponent, ContentFieldPanelsComponent, FieldWidgetHostComponent, BlockEditorComponent, FileHistoryPanelComponent, PageHistoryPanelComponent, EditorPresenceBarComponent, DateTimeFieldComponent, DrawnByNoticeComponent, PagePropertiesPanelComponent],
+    imports: [FormsModule, CoolmsEditorComponent, ContentFieldPanelsComponent, FieldWidgetHostComponent, BlockEditorComponent, FileHistoryPanelComponent, PageHistoryPanelComponent, EditorPresenceBarComponent, DateTimeFieldComponent, DrawnByNoticeComponent, PagePropertiesPanelComponent, StateComponent],
     template: `
         <div class="page-editor" [class.page-editor--fullscreen]="fullscreen()" [class.page-editor--landing]="landingMode()">
 
@@ -544,6 +545,9 @@ type RailTab = string;
                 </div>
             } @else if (loading()) {
                 <div class="page-editor__loading">Loading…</div>
+            } @else if (loadFailure() !== null) {
+                <!-- A refused or failed read: the Elevate state when the page needs an elevated session, else the message with Retry. -->
+                <cms-state kind="error" title="The page could not be read" [error]="loadFailure()" actionLabel="Retry" (acted)="retryLoad()" />
             } @else if (variants().length === 0) {
                 <div class="page-editor__empty">
                     No variants yet. Add a locale with the + button.
@@ -803,6 +807,8 @@ export class PageEditorComponent implements OnInit {
     readonly dtmplAdapter        = inject(DtmplContentAdapter);
 
     readonly loading       = signal(true);
+    /** Why the page or its variants could not be read; null once they were. Shown in place of the editor. */
+    readonly loadFailure   = signal<unknown>(null);
     readonly page          = signal<PageDto | null>(null);
 
     /**
@@ -1177,6 +1183,18 @@ export class PageEditorComponent implements OnInit {
                 error: () => this.pageTypes.set([]),
             });
 
+        this.loadPage();
+    }
+
+    /** Reads the page again after a failed read, from the start. */
+    retryLoad(): void {
+        this.loadFailure.set(null);
+        this.loading.set(true);
+        this.loadPage();
+    }
+
+    /** Reads the page (unless it came with the dialog) and then its variants; a refusal is kept in loadFailure. */
+    private loadPage(): void {
         if (this.rawData.page) {
             this.page.set(this.rawData.page);
             this.slugInput.set(this.rawData.page.slug ?? '');
@@ -1198,7 +1216,8 @@ export class PageEditorComponent implements OnInit {
                         }
                         this.cdr.markForCheck();
                     },
-                    error: () => {
+                    error: (err: unknown) => {
+                        this.loadFailure.set(err);
                         this.loading.set(false);
                         this.cdr.markForCheck();
                     },
@@ -1294,7 +1313,8 @@ export class PageEditorComponent implements OnInit {
                     }
                     this.cdr.markForCheck();
                 },
-                error: () => {
+                error: (err: unknown) => {
+                    this.loadFailure.set(err);
                     this.loading.set(false);
                     this.cdr.markForCheck();
                 },
