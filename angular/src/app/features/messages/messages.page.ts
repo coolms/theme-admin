@@ -3389,7 +3389,7 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
             items.push({ id: 'mute', label: conv.viewerMuted ? 'Unmute' : 'Mute', icon: conv.viewerMuted ? 'bell' : 'bell-slash' });
         }
         if (conv.viewerState === 'excluded') {
-            items.push({ id: 'leave', label: 'Remove from list', icon: 'x-circle' });
+            items.push({ id: 'leave', label: 'Remove from list', icon: 'x-circle', danger: true });
         } else if (this.ctxCanLeave(conv)) {
             items.push({ id: 'leave', label: 'Leave ' + (conv.visibility === 'public' ? 'channel' : 'group'), icon: 'box-arrow-left', danger: true });
         }

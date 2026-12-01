@@ -28,7 +28,7 @@ import { MediaService } from './media.service';
 
             <!-- Header -->
             <div class="cms-dialog-header">
-                <i class="bi" [ngClass]="'bi-' + (data.icon ?? 'lock')" style="color: var(--cms-accent)"></i>
+                <i class="bi" [ngClass]="'bi-' + (data.icon ?? 'key')" style="color: var(--cms-accent)"></i>
                 <span style="flex:1">Permissions — <code style="font-size:.85em">{{ path() }}</code></span>
                 <button type="button" class="cms-dialog-close" (click)="dialogRef.close()" title="Close">
                     <i class="bi bi-x-lg"></i>
