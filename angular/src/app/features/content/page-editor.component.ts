@@ -91,9 +91,9 @@ type RailTab = string;
 
             <!-- -- Header ------------------------------------------------ -->
             <div class="page-editor__header">
-                <span class="page-editor__title">
-                    <i class="bi bi-file-earmark-text"></i>
-                    {{ page()?.vfsPath ?? page()?.slug ?? '…' }}
+                <span class="page-editor__title" [title]="page()?.vfsPath ?? rawData.node?.path ?? ''">
+                    <i class="bi bi-file-earmark-text" aria-hidden="true"></i>
+                    <span class="page-editor__name">{{ headerName() }}</span>
                 </span>
                 <div class="page-editor__header-actions">
                     <!-- -- Live presence ------------------------- -->
@@ -546,7 +546,7 @@ type RailTab = string;
                 <div class="page-editor__loading">Loading…</div>
             } @else if (variants().length === 0) {
                 <div class="page-editor__empty">
-                    No variants yet. Click <strong>+</strong> to add a locale.
+                    No variants yet. Add a locale with the + button.
                 </div>
             }
 
@@ -575,9 +575,9 @@ type RailTab = string;
         }
         .page-editor__title {
             font-size: .875rem; font-weight: 600;
-            display: flex; align-items: center; gap: 8px;
-            font-family: 'Courier New', monospace;
+            display: flex; align-items: center; gap: 8px; min-width: 0;
         }
+        .page-editor__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .page-editor__header-actions { display: flex; gap: 6px; }
 
         /* Tabs */
@@ -782,7 +782,7 @@ type RailTab = string;
 export class PageEditorComponent implements OnInit {
     protected readonly personInSentence = personInSentence;
     private readonly dialogRef   = inject(DialogRef);
-    private readonly rawData     = inject(DIALOG_DATA) as { page?: PageDto; node?: VfsNodeDto };
+    protected readonly rawData   = inject(DIALOG_DATA) as { page?: PageDto; node?: VfsNodeDto };
     private readonly pageSvc     = inject(PageService);
     private readonly markdownSvc = inject(MarkdownService);
     private readonly toast       = inject(ToastService);
@@ -804,6 +804,17 @@ export class PageEditorComponent implements OnInit {
 
     readonly loading       = signal(true);
     readonly page          = signal<PageDto | null>(null);
+
+    /**
+     * The dialog's title: the page's name (the last part of its path, else its slug), from the page once read and from
+     * what the dialog was opened with before; never an ellipsis. The full path is its tooltip.
+     */
+    readonly headerName = computed(() => {
+        const page = this.page() ?? this.rawData.page ?? null;
+        const path = page?.vfsPath ?? this.rawData.node?.path ?? '';
+        const last = path.split('/').filter(Boolean).pop();
+        return last ?? (page?.slug || 'Page');
+    });
     readonly variants      = signal<PageVariantDto[]>([]);
     readonly activeTab     = signal('');
     readonly saving        = signal(false);
