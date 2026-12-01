@@ -9,6 +9,11 @@ on:
   schedule:
     - cron: '0 6 * * 1'
 
+# A newer push to the same branch or pull request cancels the run it supersedes; the weekly run has a group of its own.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'schedule' && 'schedule' || github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -16,6 +21,8 @@ jobs:
   theme-version:
     name: theme.yaml version is the latest release tag
     runs-on: ubuntu-latest
+    # About twice its usual time, never under 5 minutes; a hung job ends here, not at six hours.
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
         with:
@@ -43,6 +50,8 @@ jobs:
   install:
     name: PHP ${{ matrix.php }} ${{ matrix.deps }}
     runs-on: ubuntu-latest
+    # About twice its usual time, never under 5 minutes; a hung job ends here, not at six hours.
+    timeout-minutes: 5
 
     strategy:
       fail-fast: false
@@ -113,6 +122,8 @@ jobs:
   boundary:
     name: No application code
     runs-on: ubuntu-latest
+    # About twice its usual time, never under 5 minutes; a hung job ends here, not at six hours.
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
 
@@ -135,6 +146,8 @@ jobs:
     # job's own token is there for GitHub's request limit alone.
     name: Design tokens
     runs-on: ubuntu-latest
+    # About twice its usual time, never under 5 minutes; a hung job ends here, not at six hours.
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
       # The Node the served admin is built with (angular/.nvmrc), as in the admin suite below.
@@ -162,7 +175,7 @@ jobs:
     # on one machine).
     name: Admin suite
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 10
     defaults:
       run:
         shell: bash
