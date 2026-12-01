@@ -148,7 +148,6 @@ const KEY_RE = /^[a-z0-9][a-z0-9_-]*$/;
             padding: 0 0.1rem;
         }
         .variant-row__weight { text-align: right; }
-        .variant-row__remove { padding: 3px 8px; }
         .variants__add { align-self: flex-start; margin-top: 2px; }
         .cms-input--locked {
             background: var(--cms-surface-muted, #f3f4f6);

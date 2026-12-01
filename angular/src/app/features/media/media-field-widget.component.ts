@@ -99,7 +99,6 @@ import { displayUrlFor } from './display-urls';
         }
         .media-field-widget__clear {
             flex-shrink: 0;
-            font-size: .75rem;
         }
     `],
 })

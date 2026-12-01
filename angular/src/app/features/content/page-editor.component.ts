@@ -611,7 +611,6 @@ type RailTab = string;
             border: 1px solid var(--cms-border); font-size: .8125rem;
             background: var(--cms-surface);
         }
-        .page-editor__add-tab { padding: 4px 8px; }
         .page-editor__tab-actions { display: flex; align-items: center; gap: 8px; }
 
         /* Changes-requested callout */

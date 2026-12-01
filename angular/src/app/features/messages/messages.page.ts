@@ -674,7 +674,8 @@ const BROWSE_CHANNELS = 'browse-channels';
                      Bubbles (a visitor conversation): the agent's on the right, the visitor's on the left. -->
                 <div class="msg__line" [class.msg__line--rows]="rowsView()" [class.msg__line--me]="!rowsView() && isMine(m)"
                      [class.msg__line--grouped]="!startsRun(m, prev)" [class.msg__line--barred]="reactionPickerOpenOn(m, !!inThread)"
-                     [attr.data-mid]="m.id">
+                     [attr.data-mid]="m.id" cdkOverlayOrigin #reactAnchor="cdkOverlayOrigin"
+                     (mouseenter)="placeBar($event)" (focusin)="placeBar($event)">
                     @if (rowsView()) {
                         @if (startsRun(m, prev)) {
                             <app-user-avatar size="md" [user]="senderAvatar(m)" />
@@ -763,20 +764,20 @@ const BROWSE_CHANNELS = 'browse-channels';
                          its content. -->
                     <div class="msg__threadbar">
                         @if (!inThread) {
-                            <button type="button" class="msg__threadreply cms-btn cms-btn-ghost cms-btn-sm" data-bar="reply" (click)="openThread(m)" title="Reply in thread">
-                                <i class="bi bi-reply"></i><span class="msg__bar-label">Reply</span>
+                            <button type="button" class="msg__threadreply cms-btn cms-btn-ghost" data-bar="reply" (click)="openThread(m)" title="Reply in thread" aria-label="Reply in thread">
+                                <i class="bi bi-reply"></i><span class="msg__bar-label" aria-hidden="true">Reply</span>
                             </button>
                         }
                         <!-- The bar, in one order across the hosts: Reply, React, Pin. -->
                         @if (canReact()) {
                             <div class="msg__react-wrap">
-                                <button type="button" class="msg__threadreply cms-btn cms-btn-ghost cms-btn-sm" data-bar="react" (click)="toggleReactionPicker(m, !!inThread)" title="Add reaction"
-                                        cdkOverlayOrigin #reactAnchor="cdkOverlayOrigin">
-                                    <i class="bi bi-emoji-smile"></i><span class="msg__bar-label">React</span>
+                                <button type="button" class="msg__threadreply cms-btn cms-btn-ghost" data-bar="react" (click)="toggleReactionPicker(m, !!inThread)" title="Add reaction" aria-label="Add reaction">
+                                    <i class="bi bi-emoji-smile"></i><span class="msg__bar-label" aria-hidden="true">React</span>
                                 </button>
-                                <!-- The quick-react bar floats in the overlay layer against this copy's React button, its
-                                     end edges aligned, above it first: the thread panel's scrolling body never clips it.
-                                     Only the copy it was opened on shows it. -->
+                                <!-- The quick-react bar floats in the overlay layer against this message's line, their
+                                     end edges aligned, above it first: in rows the line spans the pane, so the bar opens
+                                     leftward from the pane's end and stays inside it wherever the pane is as wide as the bar;
+                                     the thread panel's scrolling body never clips it. Only the copy it was opened on shows it. -->
                                 <ng-template cdkConnectedOverlay (detach)="onReactionPickerDetach(m, !!inThread)"
                                              [cdkConnectedOverlayOrigin]="reactAnchor"
                                              [cdkConnectedOverlayOpen]="reactionPickerOpenOn(m, !!inThread)"
@@ -785,7 +786,7 @@ const BROWSE_CHANNELS = 'browse-channels';
                                              [cdkConnectedOverlayPush]="true">
                                     <div class="msg__react-palette">
                                         @for (e of reactionPalette; track e) {
-                                            <button type="button" class="msg__react-opt cms-btn cms-btn-ghost cms-btn-sm" (click)="pickReaction(m, e)" [title]="'React with ' + e">{{ e }}</button>
+                                            <button type="button" class="msg__react-opt cms-btn cms-btn-ghost" (click)="pickReaction(m, e)" [title]="'React with ' + e">{{ e }}</button>
                                         }
                                     </div>
                                 </ng-template>
@@ -793,12 +794,12 @@ const BROWSE_CHANNELS = 'browse-channels';
                         }
                         @if (canPin()) {
                             @if (m.pinnedAt) {
-                                <button type="button" class="msg__threadreply cms-btn cms-btn-ghost cms-btn-sm" data-bar="pin" (click)="togglePin(m)" title="Unpin">
-                                    <i class="bi bi-pin-angle"></i><span class="msg__bar-label">Unpin</span>
+                                <button type="button" class="msg__threadreply cms-btn cms-btn-ghost" data-bar="pin" (click)="togglePin(m)" title="Unpin" aria-label="Unpin">
+                                    <i class="bi bi-pin-angle"></i><span class="msg__bar-label" aria-hidden="true">Unpin</span>
                                 </button>
                             } @else {
-                                <button type="button" class="msg__threadreply cms-btn cms-btn-ghost cms-btn-sm" data-bar="pin" (click)="togglePin(m)" title="Pin message">
-                                    <i class="bi bi-pin-angle"></i><span class="msg__bar-label">Pin</span>
+                                <button type="button" class="msg__threadreply cms-btn cms-btn-ghost" data-bar="pin" (click)="togglePin(m)" title="Pin message" aria-label="Pin message">
+                                    <i class="bi bi-pin-angle"></i><span class="msg__bar-label" aria-hidden="true">Pin</span>
                                 </button>
                             }
                         }
@@ -933,11 +934,9 @@ const BROWSE_CHANNELS = 'browse-channels';
         .msg__reaction--mine { border-color: var(--cms-primary, #2563eb); background: var(--cms-border-light, #f0f2f5); color: var(--cms-primary, #2563eb); font-weight: 600; }
         .msg__reaction-count { font-variant-numeric: tabular-nums; }
         .msg__react-wrap { display: inline-flex; }
-        /* The quick-react bar, in the overlay layer: hung from the React button's end (the last item in the threadbar)
-           so it grows leftward, over the bubble, never past the stream's right edge. */
+        /* The quick-react bar, in the overlay layer: hung from the end of its message's line
+           so it grows leftward, never past the stream's right edge. */
         .msg__react-palette { display: flex; gap: 2px; padding: 2px; background: var(--cms-surface); border: 1px solid var(--cms-border, #e5e7eb); border-radius: var(--cms-radius-md, 8px); box-shadow: var(--cms-shadow-md, 0 4px 12px rgba(0,0,0,.10)); }
-        /* An emoji at the icons' size, the line kept at the small button's height. */
-        .msg__react-palette .msg__react-opt { font-size: .875rem; line-height: 1.2857; }
         /* The panel — a 3rd flex column beside the main thread. */
         .msg__tp { flex: 0 0 340px; display: flex; flex-direction: column; min-height: 0; background: var(--cms-canvas, #f3f4f6); }
         .msg__tp-head { display: flex; align-items: center; justify-content: space-between; padding: .7rem 1rem; border-bottom: 1px solid var(--cms-border, #e5e7eb); font-weight: 600; flex-shrink: 0; background: var(--cms-surface); }
@@ -1041,16 +1040,17 @@ const BROWSE_CHANNELS = 'browse-channels';
         /* The row's bar: at its top right, inside the pane, shown while the row is hovered or focused, or its
            quick-react bar is open. Its buttons are always visible within it. */
         .msg__line { position: relative; }
-        /* The bar: the kit's small buttons, standing on the line's top edge, over the gap above it and never over the
+        /* The bar: the kit's buttons, standing on the line's top edge, over the gap above it and never over the
            message's own text (a follow-up's text starts right at that edge). */
         .msg__threadbar.msg__threadbar { position: absolute; top: 1px; right: .5rem; transform: translateY(-100%); z-index: 1; margin: 0; padding: 2px; gap: 2px; background: var(--cms-surface); border: 1px solid var(--cms-border); border-radius: var(--cms-radius-md); box-shadow: var(--cms-shadow-md); visibility: hidden; }
-        /* As the pane narrows the labels go one at a time, the first first, as a header's actions do; the icons stay. */
+        /* No room above the line in its pane (the first row under the header): the bar drops inside its top edge. */
+        .msg__line[data-bar-inside] > .msg__bubble .msg__threadbar.msg__threadbar { top: 2px; transform: none; }
+        /* As the pane narrows the labels go one at a time, the first first, as a header's actions do; the icons stay.
+           A label goes to no width rather than out, so its line keeps the button's height; the gap before it goes too. */
         .msg__scroll, .msg__tp-body { container: msgpane / inline-size; }
-        /* A button down to its icon keeps the small button's height (its label's line). */
-        .msg__threadbar .cms-btn-sm { min-height: calc(.75rem * 1.5 + 8px); }
-        @container msgpane (max-width: 480px) { .msg__threadbar [data-bar="reply"] .msg__bar-label { display: none; } }
-        @container msgpane (max-width: 410px) { .msg__threadbar [data-bar="react"] .msg__bar-label { display: none; } }
-        @container msgpane (max-width: 345px) { .msg__threadbar [data-bar="pin"] .msg__bar-label { display: none; } }
+        @container msgpane (max-width: 480px) { .msg__threadbar [data-bar="reply"] .msg__bar-label { max-width: 0; overflow: hidden; margin-left: -6px; } }
+        @container msgpane (max-width: 410px) { .msg__threadbar [data-bar="react"] .msg__bar-label { max-width: 0; overflow: hidden; margin-left: -6px; } }
+        @container msgpane (max-width: 345px) { .msg__threadbar [data-bar="pin"] .msg__bar-label { max-width: 0; overflow: hidden; margin-left: -6px; } }
         .msg__threadbar:empty { display: none; }
         .msg__line:hover .msg__threadbar, .msg__line:focus-within .msg__threadbar, .msg__line--barred .msg__threadbar { visibility: visible; }
         /* Sender name above an incoming bubble in a group/channel (first of a run). */
@@ -2165,6 +2165,21 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
      */
     startsRun(m: ChatMessageDto, prev: ChatMessageDto | null): boolean {
         return startsRunOf(m, prev);
+    }
+
+    /**
+     * Where a line's message bar goes: above the line, or -- with no room for it there inside the scrolling pane, as
+     * on the first row under the conversation's header -- inside the line's top edge. Measured as the line is hovered
+     * or focused, so it follows the scroll.
+     */
+    placeBar(event: Event): void {
+        const line = event.currentTarget as HTMLElement | null;
+        const pane = line?.closest<HTMLElement>('.msg__scroll, .msg__tp-body');
+        if (!line || !pane) return;
+        const bar = line.querySelector<HTMLElement>('.msg__threadbar');
+        const needed = (bar?.offsetHeight ?? 0) || 40;
+        const room = line.getBoundingClientRect().top - pane.getBoundingClientRect().top;
+        line.toggleAttribute('data-bar-inside', room < needed);
     }
 
     /** A run's follow-up time beside it, without the day period ("9:51"); its tooltip is the full time. */
