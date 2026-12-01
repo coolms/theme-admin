@@ -46,6 +46,7 @@ import { RtcMediaKind } from '../rtc/rtc.types';
 import { personInSentence, personLabel } from '../identity/person-label';
 import { eventLine } from './event-line.util';
 import { callIcon, type CallNotice, callNoticeOf, callWentWrong, callWords } from './call-notice.util';
+import { compactTime, messageLayoutOf, startsRun as startsRunOf } from './message-layout.util';
 
 /** The header node id that opens the public channels list (the Chat tree's /browse-channels). */
 const BROWSE_CHANNELS = 'browse-channels';
@@ -443,7 +444,7 @@ const BROWSE_CHANNELS = 'browse-channels';
                         </div>
                     }
 
-                    <div class="msg__scroll" #threadScroll (scroll)="onThreadScroll()">
+                    <div class="msg__scroll" [class.msg__scroll--rows]="rowsView()" #threadScroll (scroll)="onThreadScroll()">
                         @if (loadingOlder()) {
                             <p class="msg__hint msg__hint--older">Loading earlier messages…</p>
                         }
@@ -664,16 +665,34 @@ const BROWSE_CHANNELS = 'browse-channels';
              the thread panel. \`inThread\` (panel) hides the thread affordances. -->
         <ng-template #msgBubble let-m let-inThread="inThread" let-prev="prev">
             @if (m.type === 'text') {
-                <div class="msg__line" [class.msg__line--me]="isMine(m)" [class.msg__line--grouped]="!startsRun(m, prev)" [attr.data-mid]="m.id">
-                    @if (!isMine(m)) {
+                <!-- Flat rows (a team conversation): avatar, name and time over the text at full width, one's own
+                     messages on the left like everyone's; a run's follow-ups carry only their time, beside them.
+                     Bubbles (a visitor conversation): the agent's on the right, the visitor's on the left. -->
+                <div class="msg__line" [class.msg__line--rows]="rowsView()" [class.msg__line--me]="!rowsView() && isMine(m)"
+                     [class.msg__line--grouped]="!startsRun(m, prev)" [class.msg__line--barred]="reactionPickerOpenOn(m, !!inThread)"
+                     [attr.data-mid]="m.id">
+                    @if (rowsView()) {
+                        @if (startsRun(m, prev)) {
+                            <app-user-avatar size="md" [user]="senderAvatar(m)" />
+                        } @else {
+                            <span class="msg__gutter-time" data-test="gutter-time" [title]="m.createdAt | appDateTime:'time'">{{ compactTimeOf(m.createdAt) }}</span>
+                        }
+                    } @else if (!isMine(m)) {
                         @if (startsRun(m, prev)) {
                             <app-user-avatar size="sm" [user]="senderAvatar(m)" />
                         } @else {
                             <span class="msg__avatar-spacer" aria-hidden="true"></span>
                         }
                     }
-                    <div class="msg__bubble" [class.msg__bubble--me]="isMine(m)" [class.msg__bubble--mentionsme]="mentionsMe(m)">
-                    @if (showSenderName(m, prev)) {
+                    <div class="msg__bubble" [class.msg__bubble--row]="rowsView()" [class.msg__bubble--me]="!rowsView() && isMine(m)" [class.msg__bubble--mentionsme]="mentionsMe(m)">
+                    @if (rowsView()) {
+                        @if (startsRun(m, prev)) {
+                            <div class="msg__head" data-test="row-head">
+                                <span class="msg__head-name">{{ senderName(m) }}</span>
+                                <span class="msg__head-time msg__metatime">{{ m.createdAt | appDateTime:'time' }}</span>
+                            </div>
+                        }
+                    } @else if (showSenderName(m, prev)) {
                         <span class="msg__sender">{{ senderName(m) }}</span>
                     }
                     @if (m.body) {
@@ -708,7 +727,9 @@ const BROWSE_CHANNELS = 'browse-channels';
                         @if (m.pinnedAt) {
                             <i class="bi bi-pin-angle-fill msg__pinmark" title="Pinned"></i>
                         }
-                        <span class="msg__metatime">{{ m.createdAt | appDateTime:'time' }}</span>
+                        @if (!rowsView()) {
+                            <span class="msg__metatime">{{ m.createdAt | appDateTime:'time' }}</span>
+                        }
                         @if (isMine(m)) {
                             @if (readReceiptSeq() >= m.seq) {
                                 <i class="bi bi-check2-all msg__tick msg__tick--read" title="Read"></i>
@@ -729,23 +750,25 @@ const BROWSE_CHANNELS = 'browse-channels';
                             }
                         </div>
                     }
+                    @if (!inThread && m.replyCount) {
+                        <button type="button" class="msg__threadcount msg__threadcount--own" (click)="openThread(m)">
+                            <i class="bi bi-chat-left-text"></i> {{ m.replyCount }} {{ m.replyCount === 1 ? 'reply' : 'replies' }}
+                        </button>
+                    }
+                    <!-- The bar floats at the line's top right while it is hovered or focused, so a message is as tall as
+                         its content. -->
                     <div class="msg__threadbar">
-                        @if (!inThread && m.replyCount) {
-                            <button type="button" class="msg__threadcount" (click)="openThread(m)">
-                                <i class="bi bi-chat-left-text"></i> {{ m.replyCount }} {{ m.replyCount === 1 ? 'reply' : 'replies' }}
-                            </button>
-                        }
                         @if (!inThread) {
-                            <button type="button" class="msg__threadreply" (click)="openThread(m)" title="Reply in thread">
-                                <i class="bi bi-reply"></i> Reply
+                            <button type="button" class="msg__threadreply cms-btn cms-btn-ghost cms-btn-sm" data-bar="reply" (click)="openThread(m)" title="Reply in thread">
+                                <i class="bi bi-reply"></i><span class="msg__bar-label">Reply</span>
                             </button>
                         }
                         <!-- The bar, in one order across the hosts: Reply, React, Pin. -->
                         @if (canReact()) {
                             <div class="msg__react-wrap">
-                                <button type="button" class="msg__threadreply" (click)="toggleReactionPicker(m, !!inThread)" title="Add reaction"
+                                <button type="button" class="msg__threadreply cms-btn cms-btn-ghost cms-btn-sm" data-bar="react" (click)="toggleReactionPicker(m, !!inThread)" title="Add reaction"
                                         cdkOverlayOrigin #reactAnchor="cdkOverlayOrigin">
-                                    <i class="bi bi-emoji-smile"></i> React
+                                    <i class="bi bi-emoji-smile"></i><span class="msg__bar-label">React</span>
                                 </button>
                                 <!-- The quick-react bar floats in the overlay layer against this copy's React button, its
                                      end edges aligned, above it first: the thread panel's scrolling body never clips it.
@@ -758,7 +781,7 @@ const BROWSE_CHANNELS = 'browse-channels';
                                              [cdkConnectedOverlayPush]="true">
                                     <div class="msg__react-palette">
                                         @for (e of reactionPalette; track e) {
-                                            <button type="button" class="msg__react-opt" (click)="pickReaction(m, e)" [title]="'React with ' + e">{{ e }}</button>
+                                            <button type="button" class="msg__react-opt cms-btn cms-btn-ghost cms-btn-sm" (click)="pickReaction(m, e)" [title]="'React with ' + e">{{ e }}</button>
                                         }
                                     </div>
                                 </ng-template>
@@ -766,12 +789,12 @@ const BROWSE_CHANNELS = 'browse-channels';
                         }
                         @if (canPin()) {
                             @if (m.pinnedAt) {
-                                <button type="button" class="msg__threadreply" (click)="togglePin(m)" title="Unpin">
-                                    <i class="bi bi-pin-angle"></i> Unpin
+                                <button type="button" class="msg__threadreply cms-btn cms-btn-ghost cms-btn-sm" data-bar="pin" (click)="togglePin(m)" title="Unpin">
+                                    <i class="bi bi-pin-angle"></i><span class="msg__bar-label">Unpin</span>
                                 </button>
                             } @else {
-                                <button type="button" class="msg__threadreply" (click)="togglePin(m)" title="Pin message">
-                                    <i class="bi bi-pin-angle"></i> Pin
+                                <button type="button" class="msg__threadreply cms-btn cms-btn-ghost cms-btn-sm" data-bar="pin" (click)="togglePin(m)" title="Pin message">
+                                    <i class="bi bi-pin-angle"></i><span class="msg__bar-label">Pin</span>
                                 </button>
                             }
                         }
@@ -899,10 +922,6 @@ const BROWSE_CHANNELS = 'browse-channels';
         .msg__threadbar { display: flex; align-items: center; gap: .4rem; margin-top: .3rem; }
         .msg__threadcount { display: inline-flex; align-items: center; gap: .3rem; border: 0; background: transparent; cursor: pointer; font: inherit; font-size: .72rem; font-weight: 600; color: var(--cms-primary, #2563eb); padding: 0; }
         .msg__threadcount:hover { text-decoration: underline; }
-        .msg__bubble--me .msg__threadcount { color: #dbeafe; }
-        .msg__threadreply { display: inline-flex; align-items: center; gap: .25rem; border: 0; background: transparent; cursor: pointer; font: inherit; font-size: .72rem; color: var(--cms-text-secondary, #525a66); padding: 0; opacity: 0; transition: opacity .12s ease; }
-        .msg__bubble:hover .msg__threadreply { opacity: 1; }
-        .msg__bubble--me .msg__threadreply { color: rgba(255,255,255,.75); }
         /* Reactions: per-emoji chips below the bubble + a quick-react palette. */
         .msg__reactions { display: flex; flex-wrap: wrap; gap: .25rem; margin-top: .3rem; }
         .msg__reaction { display: inline-flex; align-items: center; gap: .2rem; border: 1px solid var(--cms-border, #e5e7eb); background: var(--cms-canvas, #f3f4f6); border-radius: 999px; padding: .05rem .4rem; cursor: pointer; font: inherit; font-size: .74rem; line-height: 1.4; transition: background .12s ease, border-color .12s ease; }
@@ -910,20 +929,18 @@ const BROWSE_CHANNELS = 'browse-channels';
         .msg__reaction:disabled { cursor: default; }
         .msg__reaction--mine { border-color: var(--cms-primary, #2563eb); background: var(--cms-border-light, #f0f2f5); color: var(--cms-primary, #2563eb); font-weight: 600; }
         .msg__reaction-count { font-variant-numeric: tabular-nums; }
-        .msg__bubble--me .msg__reaction { background: rgba(255,255,255,.15); border-color: rgba(255,255,255,.3); color: var(--cms-text-inverse); }
-        .msg__bubble--me .msg__reaction--mine { background: rgba(255,255,255,.3); border-color: var(--cms-text-inverse); }
         .msg__react-wrap { display: inline-flex; }
         /* The quick-react bar, in the overlay layer: hung from the React button's end (the last item in the threadbar)
            so it grows leftward, over the bubble, never past the stream's right edge. */
-        .msg__react-palette { display: flex; gap: .1rem; padding: .2rem; background: var(--cms-surface); border: 1px solid var(--cms-border, #e5e7eb); border-radius: var(--cms-radius-md, 8px); box-shadow: var(--cms-shadow-md, 0 4px 12px rgba(0,0,0,.10)); }
-        .msg__react-opt { border: 0; background: transparent; cursor: pointer; font-size: 1.15rem; line-height: 1; padding: .15rem .25rem; border-radius: var(--cms-radius, 6px); transition: background .1s ease; }
-        .msg__react-opt:hover { background: var(--cms-canvas, #f3f4f6); }
+        .msg__react-palette { display: flex; gap: 2px; padding: 2px; background: var(--cms-surface); border: 1px solid var(--cms-border, #e5e7eb); border-radius: var(--cms-radius-md, 8px); box-shadow: var(--cms-shadow-md, 0 4px 12px rgba(0,0,0,.10)); }
+        /* An emoji at the icons' size, the line kept at the small button's height. */
+        .msg__react-palette .msg__react-opt { font-size: .875rem; line-height: 1.2857; }
         /* The panel — a 3rd flex column beside the main thread. */
         .msg__tp { flex: 0 0 340px; display: flex; flex-direction: column; min-height: 0; background: var(--cms-canvas, #f3f4f6); }
         .msg__tp-head { display: flex; align-items: center; justify-content: space-between; padding: .7rem 1rem; border-bottom: 1px solid var(--cms-border, #e5e7eb); font-weight: 600; flex-shrink: 0; background: var(--cms-surface); }
         .msg__tp-title { display: inline-flex; align-items: center; gap: .4rem; font-size: .9rem; }
         .msg__tp-close { border: 0; background: transparent; cursor: pointer; font-size: 1.3rem; line-height: 1; color: var(--cms-text-secondary, #525a66); padding: 0 .2rem; }
-        .msg__tp-body { flex: 1 1 auto; overflow-y: auto; padding: .7rem 1rem; display: flex; flex-direction: column; gap: .5rem; }
+        .msg__tp-body { flex: 1 1 auto; overflow-y: auto; padding: 2.25rem 1rem .7rem; display: flex; flex-direction: column; gap: .5rem; }
         .msg__tp-empty { color: var(--cms-text-secondary, #525a66); font-size: .8rem; font-style: italic; margin: .2rem 0; }
         .msg__tp-composer { flex-shrink: 0; display: flex; align-items: flex-end; gap: .4rem; padding: .6rem .8rem; border-top: 1px solid var(--cms-border, #e5e7eb); background: var(--cms-surface); }
         .msg__tp-input { flex: 1 1 auto; resize: none; border: 1px solid var(--cms-border-input); border-radius: var(--cms-radius-lg, 10px); padding: .5rem .7rem; font: inherit; font-size: .85rem; min-height: 38px; max-height: 140px; }
@@ -972,6 +989,8 @@ const BROWSE_CHANNELS = 'browse-channels';
            long unbreakable token, an absolutely-positioned popover on the edge —
            would silently give the whole stream a horizontal scrollbar. */
         .msg__scroll { flex: 1 1 auto; overflow-x: hidden; overflow-y: auto; padding: 1rem 1.1rem; display: flex; flex-direction: column; gap: .4rem; background: var(--cms-canvas, #f3f4f6); }
+        /* Rows read on the plain surface; bubbles keep the canvas behind them. */
+        .msg__scroll--rows { background: var(--cms-surface); }
         /* Pinned-messages bar (pinning) — a collapsible strip above the timeline
          * holding the conversation's curated pins, most-recently-pinned first. */
         .msg__pins { flex: 0 0 auto; border-bottom: 1px solid var(--cms-border, #e5e7eb); background: var(--cms-canvas, #f3f4f6); }
@@ -988,7 +1007,6 @@ const BROWSE_CHANNELS = 'browse-channels';
         /* Pin marker on a pinned bubble's meta line + a brief highlight when
          * jumped-to from the pinned bar. */
         .msg__pinmark { font-size: .72rem; color: var(--cms-primary, #2563eb); }
-        .msg__bubble--me .msg__pinmark { color: var(--cms-text-inverse); }
         @keyframes msgPinFlash { 0%, 100% { background: transparent; } 25% { background: rgba(37,99,235,.16); } }
         .msg__line--flash .msg__bubble { animation: msgPinFlash 1.4s ease; }
         /* Each text message is a line = [avatar] + bubble; the line owns the
@@ -1001,10 +1019,40 @@ const BROWSE_CHANNELS = 'browse-channels';
            tightens so a run reads as one block. */
         .msg__line--grouped { margin-top: -.25rem; }
         .msg__avatar-spacer { flex: 0 0 auto; width: 24px; }
+        /* A visitor conversation's agent bubble: the light accent tint, dark text. */
+        .msg__bubble.msg__bubble--me { background: var(--cms-accent-light); color: var(--cms-text); border-color: transparent; border-bottom-left-radius: var(--cms-radius-card, 12px); border-bottom-right-radius: 3px; }
+        /* Flat rows: the line spans the stream; a 40px column holds the avatar, or a follow-up's time. */
+        .msg__line--rows { position: relative; align-self: stretch; max-width: none; align-items: flex-start; gap: .6rem; margin: 0 -.5rem; padding: .3rem .5rem; border-radius: var(--cms-radius); }
+        .msg__line--rows.msg__line--grouped { margin-top: -.45rem; padding-top: .1rem; }
+        .msg__line--rows:hover, .msg__line--rows:focus-within, .msg__line--barred { background: var(--cms-border-light); }
+        .msg__line--rows > app-user-avatar { flex: 0 0 auto; }
+        .msg__gutter-time { flex: 0 0 40px; width: 40px; padding-top: .2rem; text-align: right; font-size: .66rem; line-height: 1.2; color: var(--cms-text-secondary); font-variant-numeric: tabular-nums; visibility: hidden; }
+        .msg__line--rows:hover .msg__gutter-time, .msg__line--rows:focus-within .msg__gutter-time { visibility: visible; }
+        .msg__bubble.msg__bubble--row { flex: 1 1 auto; background: transparent; border: 0; border-radius: 0; padding: 0 3rem 0 0; }
+        .msg__bubble--row.msg__bubble--mentionsme { box-shadow: inset 3px 0 0 var(--cms-primary); padding-left: .5rem; }
+        .msg__head { display: flex; align-items: baseline; gap: .5rem; margin-bottom: .05rem; }
+        .msg__head-name { font-weight: 600; font-size: .88rem; color: var(--cms-text); }
+        .msg__head-time { font-size: .7rem; color: var(--cms-text-secondary); }
+        .msg__bubble--row .msg__meta { position: absolute; top: .4rem; right: .5rem; margin: 0; }
+        .msg__threadcount.msg__threadcount--own { display: flex; width: fit-content; margin-top: .25rem; }
+        /* The row's bar: at its top right, inside the pane, shown while the row is hovered or focused, or its
+           quick-react bar is open. Its buttons are always visible within it. */
+        .msg__line { position: relative; }
+        /* The bar: the kit's small buttons, standing on the line's top edge, over the gap above it and never over the
+           message's own text (a follow-up's text starts right at that edge). */
+        .msg__threadbar.msg__threadbar { position: absolute; top: 1px; right: .5rem; transform: translateY(-100%); z-index: 1; margin: 0; padding: 2px; gap: 2px; background: var(--cms-surface); border: 1px solid var(--cms-border); border-radius: var(--cms-radius-md); box-shadow: var(--cms-shadow-md); visibility: hidden; }
+        /* As the pane narrows the labels go one at a time, the first first, as a header's actions do; the icons stay. */
+        .msg__scroll, .msg__tp-body { container: msgpane / inline-size; }
+        /* A button down to its icon keeps the small button's height (its label's line). */
+        .msg__threadbar .cms-btn-sm { min-height: calc(.75rem * 1.5 + 8px); }
+        @container msgpane (max-width: 480px) { .msg__threadbar [data-bar="reply"] .msg__bar-label { display: none; } }
+        @container msgpane (max-width: 410px) { .msg__threadbar [data-bar="react"] .msg__bar-label { display: none; } }
+        @container msgpane (max-width: 345px) { .msg__threadbar [data-bar="pin"] .msg__bar-label { display: none; } }
+        .msg__threadbar:empty { display: none; }
+        .msg__line:hover .msg__threadbar, .msg__line:focus-within .msg__threadbar, .msg__line--barred .msg__threadbar { visibility: visible; }
         /* Sender name above an incoming bubble in a group/channel (first of a run). */
         .msg__sender { display: block; margin-bottom: .12rem; font-size: .7rem; font-weight: 600; line-height: 1.2; color: var(--cms-text-secondary, #525a66); }
         .msg__bubble { max-width: 100%; min-width: 0; background: var(--cms-surface); border: 1px solid var(--cms-border, #e5e7eb); border-radius: var(--cms-radius-card, 12px); border-bottom-left-radius: 3px; padding: .45rem .7rem; font-size: .9rem; line-height: 1.4; word-wrap: break-word; }
-        .msg__bubble--me { background: var(--cms-primary, #2563eb); color: var(--cms-text-inverse); border-color: transparent; border-bottom-left-radius: var(--cms-radius-card, 12px); border-bottom-right-radius: 3px; }
         /* A message that @-mentions YOU. The class binding was live and
            mentionsMe() worked, but NOTHING matched the class — so the one message
            in a busy thread that needs to stand out looked exactly like every other
@@ -1012,12 +1060,10 @@ const BROWSE_CHANNELS = 'browse-channels';
         .msg__bubble--mentionsme { border-color: var(--cms-primary, #2563eb); box-shadow: inset 3px 0 0 var(--cms-primary, #2563eb); }
         /* On your OWN bubble the accent would be primary-on-primary; keep the
            marker legible by inverting it, as the mention token itself does. */
-        .msg__bubble--me.msg__bubble--mentionsme { box-shadow: inset 3px 0 0 rgba(255, 255, 255, .65); }
         .msg__body { white-space: pre-wrap; }
         .msg__body--html { white-space: normal; }
         /* The body's paragraphs: .cms-message-body in styles.scss. */
         .msg__body a { color: inherit; text-decoration: underline; }
-        .msg__bubble--me .msg__body a { color: var(--cms-text-inverse); }
         .msg__sys { align-self: center; display: inline-flex; align-items: center; gap: .5rem; color: var(--cms-text-secondary, #525a66); font-size: .78rem; font-style: italic; }
         .msg__call-icon { font-style: normal; }
         .msg__call-icon--wrong { color: var(--cms-danger-text, #991b1b); }
@@ -1031,11 +1077,9 @@ const BROWSE_CHANNELS = 'browse-channels';
          * sent/read tick, grouped bottom-right WhatsApp-style. "Read" is the
          * tinted double-check; "Sent" the single check. */
         .msg__meta { display: flex; align-items: center; justify-content: flex-end; gap: .25rem; margin-top: .15rem; font-size: .66rem; line-height: 1; color: var(--cms-text-secondary, #525a66); }
-        .msg__bubble--me .msg__meta { color: rgba(255, 255, 255, .8); }
         .msg__metatime { font-variant-numeric: tabular-nums; }
         .msg__tick { font-size: .74rem; }
         .msg__tick--read { color: #0ea5e9; }
-        .msg__bubble--me .msg__tick--read { color: #bae6fd; }
         .msg__hint--older { text-align: center; padding: .4rem; }
         /* "X is typing…" hint above the composer. */
         .msg__typing { display: flex; align-items: center; gap: .45rem; padding: .25rem 1.1rem .1rem; font-size: .78rem; color: var(--cms-text-secondary, #525a66); flex-shrink: 0; }
@@ -1092,11 +1136,9 @@ const BROWSE_CHANNELS = 'browse-channels';
         .msg__mention-dismiss { flex: 0 0 auto; border: 0; background: transparent; color: var(--cms-text-muted, #4b5563); font-size: .9rem; line-height: 1; cursor: pointer; padding: .2rem; }
         /* An @-mention token inside a rendered message body. */
         .msg__mention { color: var(--cms-primary, #2563eb); background: var(--cms-border-light, #f0f2f5); border-radius: var(--cms-radius-sm, 4px); padding: 0 .2rem; font-weight: 600; }
-        .msg__bubble--me .msg__mention { color: var(--cms-text-inverse); background: rgba(255, 255, 255, .22); }
         /* A #channel reference — same tint as a mention, but clickable. */
         .msg__chanref { color: var(--cms-primary, #2563eb); background: var(--cms-border-light, #f0f2f5); border-radius: var(--cms-radius-sm, 4px); padding: 0 .2rem; font-weight: 600; cursor: pointer; }
         .msg__chanref:hover { text-decoration: underline; }
-        .msg__bubble--me .msg__chanref { color: var(--cms-text-inverse); background: rgba(255, 255, 255, .22); }
         /* The leading hash in a #channel typeahead row. */
         .msg__chan-hash { flex: 0 0 auto; width: 1.4rem; text-align: center; font-weight: 700; color: var(--cms-text-muted, #4b5563); }
         /* Pending attachment chips (composer, above the input row). */
@@ -1111,9 +1153,7 @@ const BROWSE_CHANNELS = 'browse-channels';
         .msg__att-img { padding: 0; border: 0; background: transparent; cursor: pointer; line-height: 0; }
         .msg__att-img img { max-width: 240px; max-height: 240px; border-radius: var(--cms-radius-md, 8px); display: block; }
         .msg__att-file { display: inline-flex; align-items: center; gap: .4rem; max-width: 260px; padding: .35rem .55rem; border: 1px solid var(--cms-border, #e5e7eb); border-radius: var(--cms-radius-md, 8px); background: rgba(0,0,0,.03); color: inherit; cursor: pointer; font: inherit; font-size: .82rem; text-align: left; }
-        .msg__bubble--me .msg__att-file { border-color: rgba(255,255,255,.4); background: rgba(255,255,255,.15); }
         .msg__att-file:hover { background: var(--cms-surface-hover); }
-        .msg__bubble--me .msg__att-file:hover { background: rgba(255,255,255,.25); }
         .msg__att-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .msg__att-size { flex: 0 0 auto; opacity: .7; font-size: .72rem; }
     `],
@@ -1677,6 +1717,9 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
     /** The selected conversation is a `group` (only groups have a members panel). */
     readonly isGroup = computed<boolean>(() => this.selected()?.kind === 'group');
 
+    /** The open conversation reads as flat rows, or (a visitor conversation) as bubbles. */
+    readonly rowsView = computed<boolean>(() => messageLayoutOf(this.selected()?.kind) === 'rows');
+
     /** True while a call is ringing / connected -- disables the header call button. */
     readonly callActive = computed<boolean>(() => this.rtcCall.activeCall() !== null);
 
@@ -2118,7 +2161,12 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
      * same day-group (null at a day boundary -> always starts a run).
      */
     startsRun(m: ChatMessageDto, prev: ChatMessageDto | null): boolean {
-        return !prev || prev.senderParticipantId !== m.senderParticipantId;
+        return startsRunOf(m, prev);
+    }
+
+    /** A run's follow-up time beside it, without the day period ("9:51"); its tooltip is the full time. */
+    compactTimeOf(iso: string | null): string {
+        return compactTime(this.dtf.time(iso));
     }
 
     /** Show the sender's name above an incoming bubble -- groups/channels only, first of a run. */
