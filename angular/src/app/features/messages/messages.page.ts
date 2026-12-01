@@ -1020,7 +1020,7 @@ const BROWSE_CHANNELS = 'browse-channels';
         .msg__bubble--me .msg__body a { color: var(--cms-text-inverse); }
         .msg__sys { align-self: center; display: inline-flex; align-items: center; gap: .5rem; color: var(--cms-text-secondary, #525a66); font-size: .78rem; font-style: italic; }
         .msg__call-icon { font-style: normal; }
-        .msg__call-icon--wrong { color: var(--cms-danger-text, #b42318); }
+        .msg__call-icon--wrong { color: var(--cms-danger-text, #991b1b); }
         .msg__sys-dl { display: inline-flex; align-items: center; gap: .3rem; border: 1px solid var(--cms-btn-border, #868c96); background: var(--cms-surface); color: var(--cms-primary, #2563eb); border-radius: var(--cms-radius, 6px); padding: .15rem .5rem; font: inherit; font-size: .78rem; font-style: normal; cursor: pointer; }
         .msg__sys-dl:hover { background: var(--cms-border-light, #f0f2f5); border-color: var(--cms-primary, #2563eb); }
         /* Per-day separator chip — one date pill above each day's run of

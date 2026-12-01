@@ -532,7 +532,7 @@ const QUEUE_POLL_MS = 12_000;
             margin-top: 2px;
             padding: 0 4px;
         }
-        .lc-call-icon--wrong { color: var(--cms-danger-text, #b42318); }
+        .lc-call-icon--wrong { color: var(--cms-danger-text, #991b1b); }
         .lc-system {
             align-self: center;
             font-size: .75rem;
