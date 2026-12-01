@@ -245,7 +245,7 @@ export class SectionsListComponent implements OnInit {
                 const explained = Object.entries(reasons);
                 if (explained.length > 0) {
                     this.toast.info(
-                        explained.map(([slug, why]) => `${slug}: ${why}`).join(' · '),
+                        explained.map(([slug, why]) => `${slug}: ${String(why)}`).join(' · '),
                         'No vhost of their own',
                     );
                 }
