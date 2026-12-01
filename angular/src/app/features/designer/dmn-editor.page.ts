@@ -129,7 +129,7 @@ import { DesignerI18nService } from './designer-i18n.service';
                      role="status">
                     <i class="bi bi-diagram-3 me-1" aria-hidden="true"></i>
                     <span class="flex-grow-1">
-                        <strong>{{ decisionKey }}</strong> has no decision table yet — it is a
+                        <strong>{{ decisionKey }}</strong> has no decision table yet. It is a
                         decision requirements diagram.
                     </span>
                     <a class="cms-btn cms-btn-sm"

@@ -7,6 +7,8 @@ import {
   ViewChild,
   DestroyRef,
   inject,
+  input,
+  output,
   signal,
   ChangeDetectionStrategy
 } from '@angular/core';
@@ -84,7 +86,9 @@ import { DesignerI18nService } from './designer-i18n.service';
     DraftConflictBannerComponent
 ],
     template: `
-        <cms-page-header [title]="title()" />
+        @if (!embedded()) {
+            <cms-page-header [title]="title()" />
+        }
 
         <div class="drd-editor-page">
             @if (isLoading()) {
@@ -106,8 +110,10 @@ import { DesignerI18nService } from './designer-i18n.service';
                     [deployedVersion]="latestVersion()"
                     [connectHint]="connectActive() ? connectHint() : null"
                     draftLabel="DMN draft · not deployed"
+                    [showCancel]="embedded()"
                     (save)="onSave()"
-                    (deploy)="onDeploy()" />
+                    (deploy)="onDeploy()"
+                    (cancel)="cancel.emit()" />
             </div>
         </div>
     `,
@@ -162,6 +168,15 @@ export class DecisionDrdEditorPage implements AfterViewInit, OnDestroy {
         return event.defaultPrevented;
     }, { inControls: true });
 
+    /**
+     * For hosting this page in the editor dialog, as the table editor is: `key` in place of the route's (a dialog has
+     * no route of its own); `embedded` hides the page header, the dialog drawing its own.
+     */
+    readonly key = input<string | null>(null);
+    readonly embedded = input<boolean>(false);
+    /** The footer's Cancel; the dialog binds it to its close, which asks about unsaved changes. */
+    readonly cancel = output<void>();
+
     private readonly route = inject(ActivatedRoute);
     private readonly designer = inject(DesignerService);
     private readonly i18n = inject(DesignerI18nService);
@@ -210,7 +225,7 @@ export class DecisionDrdEditorPage implements AfterViewInit, OnDestroy {
     readonly connectHint = signal<string>('');
 
     async ngAfterViewInit(): Promise<void> {
-        const key = this.route.snapshot.paramMap.get('key');
+        const key = this.key() ?? this.route.snapshot.paramMap.get('key');
         if (key === null || key === '') {
             this.loadError.set('No decision key in the URL.');
             this.isLoading.set(false);
