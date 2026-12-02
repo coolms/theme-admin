@@ -15,7 +15,8 @@ import {
     switchMap, take,
 } from 'rxjs';
 import { Store } from '@ngxs/store';
-import { AppConfigState, AuthState, FloatingMenus, NaviGraphService, type NaviGraphNode } from '@coolms/core-angular';
+import { AppConfigState, AuthState, ElevationService, ErrorHandlerService, FloatingMenus, NaviGraphService, type NaviGraphNode } from '@coolms/core-angular';
+import { afterAccess } from './mailbox-section-save';
 import { CoolmsEditorComponent } from '@coolms/editor-angular';
 
 import { ContactDto, ContactsService } from '../contacts/contacts.service';
@@ -1724,6 +1725,7 @@ export class EmailMailboxPageComponent implements OnInit {
     private readonly email = inject(EmailService);
     private readonly router = inject(Router);
     private readonly toast = inject(ToastService);
+    private readonly errors = inject(ErrorHandlerService);
     private readonly confirmDialog = inject(ConfirmDialogService);
     private readonly contacts = inject(ContactsService);
     private readonly destroyRef = inject(DestroyRef);
@@ -2298,7 +2300,10 @@ export class EmailMailboxPageComponent implements OnInit {
     readonly toolbarContext = computed((): Record<string, unknown> => ({
         _hasMailbox: null !== this.selectedMailboxId(),
         _importing:  this.importing(),
+        // Receiving needs a new sign-in: the warning, and the sign-in-again action.
         _mailboxNeedsReconnect: this.selectedMailbox()?.connectionNeedsSignIn === true,
+        // Sending needs a new sign-in: Compose is declared off. A mailbox that only fails to receive can still send.
+        _mailboxCannotSend: this.selectedMailbox()?.sendNeedsSignIn === true,
     }));
 
     /**
@@ -2378,6 +2383,9 @@ export class EmailMailboxPageComponent implements OnInit {
                 break;
             case 'mailbox-settings':
                 this.openMailboxSettings();
+                break;
+            case 'reconnect':
+                this.signInAgain();
                 break;
             case 'module-settings':
                 // Email's own settings, in the settings shell's module scope.
@@ -5538,6 +5546,50 @@ export class EmailMailboxPageComponent implements OnInit {
         if (id) {
             this.settingsModal.open(id);
         }
+    }
+
+    /**
+     * The selected mailbox signed in again: an OAuth mailbox is sent to its provider to grant access again (the
+     * provider sends it back to this page, which says how it went); a password mailbox opens its settings at
+     * Connection, where a new password is saved.
+     */
+    signInAgain(): void {
+        const mailbox = this.selectedMailbox();
+        if (!mailbox) return;
+        if (mailbox.authMethod !== 'oauth') {
+            this.settingsModal.open(mailbox.id, 'connection');
+            return;
+        }
+        // What the person may do with this mailbox, then the same step as Mailbox settings' Reconnect: at once when
+        // allowed, after the elevation question when the answer is to elevate, not at all when denied.
+        this.email.mailboxCapabilities(mailbox.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+            next: access => {
+                const state = access['email.mailbox.authorize'];
+                if (state === 'denied') {
+                    this.toast.error("You don't have access to sign this mailbox in again.");
+                    return;
+                }
+                // Taken when asked for: the elevation service is needed by this one action only.
+                afterAccess(state, this.injector.get(ElevationService), () => this.startReGrant(mailbox.id));
+            },
+            error: (err: unknown) => this.toast.error(this.errors.humanize(err)),
+        });
+    }
+
+    /** The provider's grant asked for again: the browser goes to the address the server answers. */
+    private startReGrant(mailboxId: string): void {
+        this.email.authorizeMailbox(mailboxId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+            next: result => {
+                // Only a web address is followed: a script URL or a bare word is no address to sign in at.
+                const address = result.authorizationUrl;
+                if (typeof address === 'string' && /^https?:\/\//i.test(address)) {
+                    window.location.assign(address);
+                } else {
+                    this.toast.error('The sign-in could not be started: the server gave no address to sign in at.');
+                }
+            },
+            error: (err: unknown) => this.toast.error(this.errors.humanize(err)),
+        });
     }
 
     closeMailboxEditor(): void {
