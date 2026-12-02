@@ -127,6 +127,9 @@ describe('MailboxSettingsOverPage -- a mailbox\'s settings over another page', (
         await open('connection');
         press('Connect')!.click();
         expect(email.authorizeMailbox).toHaveBeenCalledOnceWith('m-1');
+        // The stub answers no address (so nothing navigates here): that is said, never followed.
+        expect(toast.error).toHaveBeenCalledOnceWith(jasmine.stringContaining('no address to sign in at'));
+        toast.error.calls.reset();
 
         await pick('Filters');
         expect(email.listFilters).toHaveBeenCalledOnceWith('m-1');

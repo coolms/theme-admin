@@ -5580,8 +5580,10 @@ export class EmailMailboxPageComponent implements OnInit {
     private startReGrant(mailboxId: string): void {
         this.email.authorizeMailbox(mailboxId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
             next: result => {
-                if (result.authorizationUrl) {
-                    window.location.assign(result.authorizationUrl);
+                // Only a web address is followed: a script URL or a bare word is no address to sign in at.
+                const address = result.authorizationUrl;
+                if (typeof address === 'string' && /^https?:\/\//i.test(address)) {
+                    window.location.assign(address);
                 } else {
                     this.toast.error('The sign-in could not be started: the server gave no address to sign in at.');
                 }

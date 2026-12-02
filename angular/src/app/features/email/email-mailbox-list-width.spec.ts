@@ -507,6 +507,13 @@ describe('EmailMailboxPageComponent -- the list\'s rows fit the list', () => {
         expect(authorize).toHaveBeenCalledWith(id);
         expect(open).toHaveBeenCalledTimes(1);
 
+        // A script URL from the server is not followed: no address to sign in at.
+        authorize.and.returnValue(of({ id, authorizationUrl: 'javascript:alert(1)' }));
+        const toast = TestBed.inject(ToastService);
+        const said = spyOn(toast, 'error');
+        page.onHeaderAction('reconnect');
+        expect(said).toHaveBeenCalledWith(jasmine.stringContaining('no address to sign in at'));
+
         // Denied: nothing is started, and the person is told.
         authorize.calls.reset();
         spyOn(email, 'mailboxCapabilities').and.returnValue(of({ 'email.mailbox.update': 'denied', 'email.mailbox.authorize': 'denied' }));
