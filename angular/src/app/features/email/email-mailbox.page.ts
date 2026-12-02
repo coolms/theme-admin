@@ -2298,7 +2298,10 @@ export class EmailMailboxPageComponent implements OnInit {
     readonly toolbarContext = computed((): Record<string, unknown> => ({
         _hasMailbox: null !== this.selectedMailboxId(),
         _importing:  this.importing(),
+        // Receiving needs a new sign-in: the warning, and the sign-in-again action.
         _mailboxNeedsReconnect: this.selectedMailbox()?.connectionNeedsSignIn === true,
+        // Sending needs a new sign-in: Compose is declared off. A mailbox that only fails to receive can still send.
+        _mailboxCannotSend: this.selectedMailbox()?.sendNeedsSignIn === true,
     }));
 
     /**
@@ -2378,6 +2381,9 @@ export class EmailMailboxPageComponent implements OnInit {
                 break;
             case 'mailbox-settings':
                 this.openMailboxSettings();
+                break;
+            case 'reconnect':
+                this.signInAgain();
                 break;
             case 'module-settings':
                 // Email's own settings, in the settings shell's module scope.
@@ -5538,6 +5544,26 @@ export class EmailMailboxPageComponent implements OnInit {
         if (id) {
             this.settingsModal.open(id);
         }
+    }
+
+    /**
+     * The selected mailbox signed in again: an OAuth mailbox is sent to its provider to grant access again (the
+     * provider sends it back to this page, which says how it went); a password mailbox opens its settings at
+     * Connection, where a new password is saved.
+     */
+    signInAgain(): void {
+        const mailbox = this.selectedMailbox();
+        if (!mailbox) return;
+        if (mailbox.authMethod !== 'oauth') {
+            this.settingsModal.open(mailbox.id, 'connection');
+            return;
+        }
+        this.email.authorizeMailbox(mailbox.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+            next: result => {
+                if (result.authorizationUrl) window.location.assign(result.authorizationUrl);
+            },
+            error: () => this.toast.error('The sign-in could not be started. Try again from the mailbox settings.'),
+        });
     }
 
     closeMailboxEditor(): void {

@@ -68,6 +68,7 @@ describe('EmailMailboxPageComponent -- the list\'s rows fit the list', () => {
                         listThread: () => of([]),
                         listInboundWorkflowOptions: () => of([]),
                         listOAuthProviders: () => of([]),
+                        authorizeMailbox: () => NEVER,
                     },
                 },
                 { provide: MailPreferencesService, useValue: { readOrDefaults: () => of(MAIL_PREFERENCE_DEFAULTS), current: () => MAIL_PREFERENCE_DEFAULTS } },
@@ -93,7 +94,7 @@ describe('EmailMailboxPageComponent -- the list\'s rows fit the list', () => {
             ],
         });
         TestBed.overrideComponent(EmailMailboxPageComponent, {
-            set: { providers: [{ provide: MailboxSettingsModal, useValue: { attach: (): void => {} } }] },
+            set: { providers: [{ provide: MailboxSettingsModal, useValue: { attach: (): void => {}, open: (): void => {} } }] },
         });
     });
     afterEach(() => {
@@ -485,6 +486,34 @@ describe('EmailMailboxPageComponent -- the list\'s rows fit the list', () => {
         expect(page.toolbarContext()['_mailboxNeedsReconnect']).toBeFalse();
         page.mailboxes.update(list => list.map(m => (m.id === id ? { ...m, connectionNeedsSignIn: true } : m)));
         expect(page.toolbarContext()['_mailboxNeedsReconnect']).toBeTrue();
+    });
+
+    it('signing in again: a password mailbox opens its settings at Connection, an OAuth one starts its re-grant', async () => {
+        await render(1440);
+        const page = fixture.componentInstance;
+        const id = page.selectedMailboxId()!;
+        const settings = fixture.debugElement.injector.get(MailboxSettingsModal);
+        const open = spyOn(settings, 'open');
+        page.mailboxes.update(list => list.map(m => (m.id === id ? { ...m, authMethod: 'password' } : m)));
+        page.onHeaderAction('reconnect');
+        expect(open).toHaveBeenCalledWith(id, 'connection');
+
+        const email = TestBed.inject(EmailService);
+        const authorize = spyOn(email, 'authorizeMailbox').and.returnValue(NEVER);
+        page.mailboxes.update(list => list.map(m => (m.id === id ? { ...m, authMethod: 'oauth' } : m)));
+        page.onHeaderAction('reconnect');
+        expect(authorize).toHaveBeenCalledWith(id);
+        expect(open).toHaveBeenCalledTimes(1);
+    });
+
+    it('tells the tree whether the selected mailbox can send: receiving alone failing leaves Compose on', async () => {
+        await render(1440);
+        const page = fixture.componentInstance;
+        const id = page.selectedMailboxId()!;
+        page.mailboxes.update(list => list.map(m => (m.id === id ? { ...m, connectionNeedsSignIn: true } : m)));
+        expect(page.toolbarContext()['_mailboxCannotSend']).withContext('a receive-only failure').toBeFalse();
+        page.mailboxes.update(list => list.map(m => (m.id === id ? { ...m, sendNeedsSignIn: true } : m)));
+        expect(page.toolbarContext()['_mailboxCannotSend']).toBeTrue();
     });
 
     it('with two panes the page header still spans the page, Compose in it', async () => {

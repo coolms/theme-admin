@@ -39,6 +39,8 @@ export interface EmailMailboxDto {
     connectionSince?: string | null;
     /** The server says the mailbox needs a new sign-in (its sign-in refused, or its grant to be given again): sending is off. */
     connectionNeedsSignIn?: boolean;
+    /** The server says the mailbox cannot send until it is signed in again: Compose is off (receiving may still work). */
+    sendNeedsSignIn?: boolean;
     /** Why a mailbox failed: `auth_refused`, `reauth_required`, `unreachable`, `not_responding`, `unknown`. */
     connectionErrorKind?: string | null;
     /** The server's sentence for why a mailbox failed, as given; null when it has not failed. */
