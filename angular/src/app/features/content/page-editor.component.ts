@@ -43,7 +43,7 @@ import { EditorCollabService } from './editor-collab.service';
 import { EditorPresenceBarComponent } from './editor-presence-bar.component';
 import { DrawnByNoticeComponent, type DrawnByDto } from './drawn-by-notice.component';
 import { PagePropertiesPanelComponent } from './page-properties-panel.component';
-import { AppConfigState } from '@coolms/core-angular';
+import { AppConfigState, isElevationRefusal } from '@coolms/core-angular';
 import { personInSentence } from '../identity/person-label';
 import { withDisplayUrls } from '../media/display-urls';
 import { HiddenFromVisitorsFile, hiddenFromVisitorsMessage, hiddenFromVisitorsOf } from './hidden-from-visitors';
@@ -216,7 +216,7 @@ type RailTab = string;
 
                         @if (!landingMode()) {
                             <button class="cms-btn cms-btn-sm"
-                                    [disabled]="exporting()"
+                                    [disabled]="exporting() || bodyNotRead()"
                                     (click)="exportMarkdown()"
                                     title="Download this locale's body as a Markdown (.md) file">
                                 <i class="bi bi-markdown"></i> {{ exporting() ? 'Exporting…' : 'Export .md' }}
@@ -224,7 +224,7 @@ type RailTab = string;
                         }
 
                         <button class="cms-btn cms-btn-sm cms-btn-primary"
-                                [disabled]="saving()"
+                                [disabled]="saving() || bodyNotRead()"
                                 (click)="publish()"
                                 title="Save and publish (skips review)">
                             <i class="bi bi-cloud-upload"></i> Publish
@@ -286,7 +286,7 @@ type RailTab = string;
                         }
                         <button type="button"
                                 class="cms-btn cms-btn-sm"
-                                [disabled]="!canRename()"
+                                [disabled]="!canRename() || bodyNotRead()"
                                 (click)="rename()">
                             {{ renaming() ? 'Renaming…' : 'Rename' }}
                         </button>
@@ -325,12 +325,11 @@ type RailTab = string;
                              editor's activeChange only corrects unstamped legacy pages. -->
                         @if (!landingMode()) {
                             @if (activeBodyUnreadable()) {
-                                <!-- A body whose read failed is not an empty body: shown as unread, never
-                                     edited, never written over (2026-10-15). -->
-                                <div class="page-editor__unread" role="alert">
-                                    <p>The body of this page could not be read, so it is not shown, and nothing is saved over it.</p>
-                                    <button type="button" class="cms-btn cms-btn-sm" (click)="retryBody()">Read it again</button>
-                                </div>
+                                <!-- A body whose read failed is not an empty body: shown as unread, never edited, never written
+                                     over. Refused for want of elevation, it offers the elevation question and reads again once
+                                     granted; refused otherwise, it says so; failed, it offers to read again. -->
+                                <cms-state kind="error" [title]="bodyFailureTitle()" [error]="activeBodyFailure()"
+                                           actionLabel="Read it again" (acted)="retryBody()" (elevated)="retryBody()" />
                             } @else if (activeBodyReading()) {
                                 <!-- A body still being read is not an empty body: an editor shown now would take
                                      edits the stored body then never replaces, and Save would write them over it. -->
@@ -547,7 +546,7 @@ type RailTab = string;
                 <div class="page-editor__loading">Loading…</div>
             } @else if (loadFailure() !== null) {
                 <!-- A refused or failed read: the Elevate state when the page needs an elevated session, else the message with Retry. -->
-                <cms-state kind="error" title="The page could not be read" [error]="loadFailure()" actionLabel="Retry" (acted)="retryLoad()" />
+                <cms-state kind="error" title="The page could not be read" [error]="loadFailure()" actionLabel="Retry" (acted)="retryLoad()" (elevated)="retryLoad()" />
             } @else if (variants().length === 0) {
                 <div class="page-editor__empty">
                     No variants yet. Add a locale with the + button.
@@ -1150,9 +1149,21 @@ export class PageEditorComponent implements OnInit {
     /** Locales whose body read failed: shown as unread, never as an empty body, and never written (2026-10-15). */
     readonly unreadableLocales = signal<ReadonlySet<string>>(new Set());
     readonly activeBodyUnreadable = computed(() => this.unreadableLocales().has(this.activeTab()));
+    /** Why each unread body could not be read: the answer the read got. */
+    private readonly bodyFailures = signal<Record<string, unknown>>({});
+    readonly activeBodyFailure = computed(() => this.bodyFailures()[this.activeTab()] ?? null);
+    /** The unread body's heading: what stopped the read, in the words a person reads. */
+    readonly bodyFailureTitle = computed(() => {
+        const failure = this.activeBodyFailure();
+        if (isElevationRefusal(failure)) return 'This page needs an elevated session';
+        if (failure instanceof HttpErrorResponse && failure.status === 403) return "You don't have access to this page's body";
+        return 'The body of this page could not be read';
+    });
     /** Locales whose body read is in flight: no editor until it lands, so no edit is made to a body not yet shown. */
     readonly readingLocales = signal<ReadonlySet<string>>(new Set());
     readonly activeBodyReading = computed(() => this.readingLocales().has(this.activeTab()));
+    /** The active body is not read yet (being read, or the read failed): what writes or exports it waits. */
+    readonly bodyNotRead = computed(() => !this.landingMode() && (this.activeBodyReading() || this.activeBodyUnreadable()));
 
     /** Content the bridge mounts with. Decoupled from `contentCache` to
      *  prevent the feedback loop where bridge emit -> cache update ->
@@ -1370,6 +1381,7 @@ export class PageEditorComponent implements OnInit {
                 next: ({ content }) => {
                     this.contentCache.update(c => ({ ...c, [locale]: content }));
                     this.loadedLocales.add(locale);
+                    this.bodyFailures.update(f => { const next = { ...f }; delete next[locale]; return next; });
                     this.setUnreadable(locale, false);
                     this.setReading(locale, false);
                     // Only push to the bridge if this tab is still active
@@ -1379,7 +1391,8 @@ export class PageEditorComponent implements OnInit {
                     }
                     this.cdr.markForCheck();
                 },
-                error: () => {
+                error: (err: unknown) => {
+                    this.bodyFailures.update(f => ({ ...f, [locale]: err }));
                     this.setUnreadable(locale, true);
                     this.setReading(locale, false);
                     this.cdr.markForCheck();
@@ -2101,6 +2114,7 @@ export class PageEditorComponent implements OnInit {
                 next: ({ content }) => {
                     this.contentCache.update(c => ({ ...c, [locale]: content }));
                     this.loadedLocales.add(locale);
+                    this.bodyFailures.update(f => { const next = { ...f }; delete next[locale]; return next; });
                     this.setUnreadable(locale, false);
                     this.setReading(locale, false);
                     this.editorContent.set(content);

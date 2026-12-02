@@ -124,6 +124,33 @@ describe('PageEditorComponent -- a body that could not be read is never written'
         expect(pages.submitForReview).not.toHaveBeenCalled();
     });
 
+    it('while the body is not read, Publish, Export .md and Rename wait for it', () => {
+        const editor = anEditorWhoseBodyRead(aFailedRead());
+        expect(editor.bodyNotRead()).withContext('a failed read').toBeTrue();
+
+        pages.getContent.and.returnValue(of({ content: '<p>read at last</p>' }));
+        editor.retryBody();
+        expect(editor.bodyNotRead()).withContext('read').toBeFalse();
+    });
+
+    it('a read refused for want of elevation offers the elevation question; another refusal says there is no access', () => {
+        const elevation = new HttpErrorResponse({ status: 403, error: { type: '/errors/elevation-required', title: 'Elevation required' } });
+        let editor = anEditorWhoseBodyRead(throwError(() => elevation));
+        expect(editor.activeBodyFailure()).withContext('the refusal is kept for the state to read').toBe(elevation);
+        expect(editor.bodyFailureTitle()).toBe('This page needs an elevated session');
+
+        TestBed.resetTestingModule();
+        editor = anEditorWhoseBodyRead(throwError(() => new HttpErrorResponse({ status: 403, error: { type: '/errors/forbidden' } })));
+        expect(editor.bodyFailureTitle()).toBe("You don't have access to this page's body");
+
+        TestBed.resetTestingModule();
+        editor = anEditorWhoseBodyRead(aFailedRead());
+        expect(editor.bodyFailureTitle()).toBe('The body of this page could not be read');
+        pages.getContent.and.returnValue(of({ content: '<p>read at last</p>' }));
+        editor.retryBody();
+        expect(editor.activeBodyFailure()).withContext('read: nothing left to say').toBeNull();
+    });
+
     it('"Read it again" reads the body again, and a read that succeeds makes it writable', () => {
         const editor = anEditorWhoseBodyRead(aFailedRead());
         pages.getContent.and.returnValue(of({ content: '<p>read at last</p>' }));
