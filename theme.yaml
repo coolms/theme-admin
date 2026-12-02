@@ -6,6 +6,10 @@ description: Angular 22 administration panel for CoolMS 2.0
 feStack: spa
 spaFramework: angular
 license: MIT
+# The one path a section with this theme binds (alone, or on a domain); the server refuses any other, and reads it as
+# the admin's base path (the sign-in return first). The build's base (angular/src/index.html) is this path with a
+# trailing slash.
+basePath: /admin
 # The host contracts this theme implements, name -> MAJOR.MINOR (the platform
 # rule: hosts implement contracts, modules offer entries). Read by three
 # things, or it is a placeholder: the build
