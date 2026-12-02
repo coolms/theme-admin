@@ -37,7 +37,7 @@ export interface EmailMailboxDto {
     /** The last fetch's outcome: `ok`, `transient`, `permanent` (stopped until a change or a retry), `pending_recheck`. */
     connectionKind?: string | null;
     connectionSince?: string | null;
-    /** The server says the mailbox needs a new sign-in (its sign-in refused, or its grant to be given again): sending is off. */
+    /** The server says the mailbox needs a new sign-in to receive (its sign-in refused, or its grant to be given again). */
     connectionNeedsSignIn?: boolean;
     /** The server says the mailbox cannot send until it is signed in again: Compose is off (receiving may still work). */
     sendNeedsSignIn?: boolean;

@@ -15,7 +15,8 @@ import {
     switchMap, take,
 } from 'rxjs';
 import { Store } from '@ngxs/store';
-import { AppConfigState, AuthState, FloatingMenus, NaviGraphService, type NaviGraphNode } from '@coolms/core-angular';
+import { AppConfigState, AuthState, ElevationService, ErrorHandlerService, FloatingMenus, NaviGraphService, type NaviGraphNode } from '@coolms/core-angular';
+import { afterAccess } from './mailbox-section-save';
 import { CoolmsEditorComponent } from '@coolms/editor-angular';
 
 import { ContactDto, ContactsService } from '../contacts/contacts.service';
@@ -1724,6 +1725,7 @@ export class EmailMailboxPageComponent implements OnInit {
     private readonly email = inject(EmailService);
     private readonly router = inject(Router);
     private readonly toast = inject(ToastService);
+    private readonly errors = inject(ErrorHandlerService);
     private readonly confirmDialog = inject(ConfirmDialogService);
     private readonly contacts = inject(ContactsService);
     private readonly destroyRef = inject(DestroyRef);
@@ -5558,11 +5560,33 @@ export class EmailMailboxPageComponent implements OnInit {
             this.settingsModal.open(mailbox.id, 'connection');
             return;
         }
-        this.email.authorizeMailbox(mailbox.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-            next: result => {
-                if (result.authorizationUrl) window.location.assign(result.authorizationUrl);
+        // What the person may do with this mailbox, then the same step as Mailbox settings' Reconnect: at once when
+        // allowed, after the elevation question when the answer is to elevate, not at all when denied.
+        this.email.mailboxCapabilities(mailbox.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+            next: access => {
+                const state = access['email.mailbox.authorize'];
+                if (state === 'denied') {
+                    this.toast.error("You don't have access to sign this mailbox in again.");
+                    return;
+                }
+                // Taken when asked for: the elevation service is needed by this one action only.
+                afterAccess(state, this.injector.get(ElevationService), () => this.startReGrant(mailbox.id));
             },
-            error: () => this.toast.error('The sign-in could not be started. Try again from the mailbox settings.'),
+            error: (err: unknown) => this.toast.error(this.errors.humanize(err)),
+        });
+    }
+
+    /** The provider's grant asked for again: the browser goes to the address the server answers. */
+    private startReGrant(mailboxId: string): void {
+        this.email.authorizeMailbox(mailboxId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+            next: result => {
+                if (result.authorizationUrl) {
+                    window.location.assign(result.authorizationUrl);
+                } else {
+                    this.toast.error('The sign-in could not be started: the server gave no address to sign in at.');
+                }
+            },
+            error: (err: unknown) => this.toast.error(this.errors.humanize(err)),
         });
     }
 

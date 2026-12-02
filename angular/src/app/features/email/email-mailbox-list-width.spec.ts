@@ -2,7 +2,7 @@ import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { Store } from '@ngxs/store';
 import { NEVER, of } from 'rxjs';
-import { AuthState, ErrorHandlerService, type NaviGraphNode, NaviGraphService } from '@coolms/core-angular';
+import { AuthState, ElevationService, ErrorHandlerService, type NaviGraphNode, NaviGraphService } from '@coolms/core-angular';
 import {
     ConfirmDialogService,
     ContextMenuService,
@@ -69,6 +69,7 @@ describe('EmailMailboxPageComponent -- the list\'s rows fit the list', () => {
                         listInboundWorkflowOptions: () => of([]),
                         listOAuthProviders: () => of([]),
                         authorizeMailbox: () => NEVER,
+                        mailboxCapabilities: () => of({ 'email.mailbox.update': 'allowed', 'email.mailbox.authorize': 'allowed' }),
                     },
                 },
                 { provide: MailPreferencesService, useValue: { readOrDefaults: () => of(MAIL_PREFERENCE_DEFAULTS), current: () => MAIL_PREFERENCE_DEFAULTS } },
@@ -88,6 +89,7 @@ describe('EmailMailboxPageComponent -- the list\'s rows fit the list', () => {
                     useValue: { row: () => '11 Nov 2026, 09:00', auto: () => '11 Nov 2026, 09:00', date: () => '', time: () => '', dateTime: () => '' },
                 },
                 { provide: ErrorHandlerService, useValue: {} },
+                { provide: ElevationService, useValue: { elevated: () => false, offerFor: () => of(false) } },
                 { provide: EmailLiveEventsService, useValue: { watch: () => NEVER } },
                 { provide: ContextMenuService, useValue: { openFromNodes: (): void => {} } },
                 { provide: CrumbNamesService, useValue: { setTail: (): void => {} } },
@@ -504,6 +506,12 @@ describe('EmailMailboxPageComponent -- the list\'s rows fit the list', () => {
         page.onHeaderAction('reconnect');
         expect(authorize).toHaveBeenCalledWith(id);
         expect(open).toHaveBeenCalledTimes(1);
+
+        // Denied: nothing is started, and the person is told.
+        authorize.calls.reset();
+        spyOn(email, 'mailboxCapabilities').and.returnValue(of({ 'email.mailbox.update': 'denied', 'email.mailbox.authorize': 'denied' }));
+        page.onHeaderAction('reconnect');
+        expect(authorize).not.toHaveBeenCalled();
     });
 
     it('tells the tree whether the selected mailbox can send: receiving alone failing leaves Compose on', async () => {
