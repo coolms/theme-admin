@@ -44,7 +44,7 @@ import { EditorCollabService } from './editor-collab.service';
 import { EditorPresenceBarComponent } from './editor-presence-bar.component';
 import { DrawnByNoticeComponent, type DrawnByDto } from './drawn-by-notice.component';
 import { PagePropertiesPanelComponent } from './page-properties-panel.component';
-import { AppConfigState, isElevationRefusal } from '@coolms/core-angular';
+import { AppConfigState, ElevationService, isElevationRefusal } from '@coolms/core-angular';
 import { personInSentence } from '../identity/person-label';
 import { withDisplayUrls } from '../media/display-urls';
 import { HiddenFromVisitorsFile, hiddenFromVisitorsMessage, hiddenFromVisitorsOf } from './hidden-from-visitors';
@@ -188,6 +188,7 @@ type RailTab = string;
                         @if ((v.status === 'draft' || v.status === 'changes_requested') && page()?.requiresReview) {
                             <button class="cms-btn cms-btn-sm"
                                     [disabled]="saving()"
+                                    [cmsDisabledReason]="writeOffReason()"
                                     (click)="submitForReview()"
                                     title="Save and submit this variant for review">
                                 <i class="bi bi-send"></i> Submit for review
@@ -227,7 +228,7 @@ type RailTab = string;
 
                         <button class="cms-btn cms-btn-sm cms-btn-primary"
                                 [disabled]="saving()"
-                                [cmsDisabledReason]="bodyWaitReason()"
+                                [cmsDisabledReason]="writeOffReason()"
                                 (click)="publish()"
                                 title="Save and publish (skips review)">
                             <i class="bi bi-cloud-upload"></i> Publish
@@ -254,12 +255,27 @@ type RailTab = string;
                     </div>
                 }
 
+                @if (readOnly()) {
+                    <!-- Read by permission: shown as it is. A person whose rights fall short of changing it is offered
+                         the elevation question; one with no right to change it is told so. -->
+                    <div class="page-editor__read-only" role="status">
+                        <i class="bi bi-eye" aria-hidden="true"></i>
+                        @if (writeAccess() === 'elevate') {
+                            <span>You can read this page. Changing it needs an elevated session.</span>
+                            <button type="button" class="cms-btn cms-btn-sm" (click)="askToChange()">Edit</button>
+                        } @else {
+                            <span>You can read this page but not change it.</span>
+                        }
+                    </div>
+                }
+
                 <!-- -- Title field --------------------------------------- -->
                 <div class="page-editor__title-row">
                     <label class="page-editor__title-label">Title</label>
                     <input class="page-editor__title-input cms-field"
                            type="text"
                            [ngModel]="titleValue()"
+                           [readonly]="readOnly()"
                            (ngModelChange)="onTitleChange($event)"
                            placeholder="Page title…" />
                 </div>
@@ -278,6 +294,7 @@ type RailTab = string;
                                spellcheck="false"
                                autocomplete="off"
                                [ngModel]="slugInput()"
+                               [readonly]="readOnly()"
                                (ngModelChange)="slugInput.set($event)"
                                (keydown.enter)="rename()"
                                placeholder="url-segment" />
@@ -290,7 +307,7 @@ type RailTab = string;
                         <button type="button"
                                 class="cms-btn cms-btn-sm"
                                 [disabled]="!canRename()"
-                                [cmsDisabledReason]="bodyWaitReason()"
+                                [cmsDisabledReason]="writeOffReason()"
                                 (click)="rename()">
                             {{ renaming() ? 'Renaming…' : 'Rename' }}
                         </button>
@@ -304,7 +321,7 @@ type RailTab = string;
                                style="margin-left: 12px;">Type</label>
                         <select class="cms-input cms-input-sm"
                                 style="width: auto;"
-                                [disabled]="typeSaving()"
+                                [disabled]="typeSaving() || readOnly()"
                                 [ngModel]="typeInput()"
                                 (ngModelChange)="onTypeChange($event)">
                             <option value="">Default</option>
@@ -346,6 +363,7 @@ type RailTab = string;
                                     class="page-editor__canvas"
                                     [style.max-width]="canvasMaxWidth()"
                                     [content]="editorContent()"
+                                    [readOnly]="readOnly()"
                                     (contentChange)="onContentChange($event)"
                                     [contentAdapter]="dtmplAdapter"
                                     [mountKey]="editorMountKey()" />
@@ -541,6 +559,7 @@ type RailTab = string;
                         <button class="cms-btn cms-btn-sm" (click)="tryClose()">Close</button>
                         <button class="cms-btn cms-btn-primary cms-btn-sm"
                                 [disabled]="saving() || !anyDirty()"
+                                [cmsDisabledReason]="changeReason()"
                                 (click)="saveAll()">
                             {{ saving() ? 'Saving…' : 'Save' }}
                         </button>
@@ -550,7 +569,7 @@ type RailTab = string;
                 <div class="page-editor__loading">Loading…</div>
             } @else if (loadFailure() !== null) {
                 <!-- A refused or failed read: the Elevate state when the page needs an elevated session, else the message with Retry. -->
-                <cms-state kind="error" title="The page could not be read" [error]="loadFailure()" actionLabel="Retry" (acted)="retryLoad()" (elevated)="retryLoad()" />
+                <cms-state kind="error" [title]="loadFailureTitle()" [error]="loadFailure()" actionLabel="Retry" (acted)="retryLoad()" (elevated)="retryLoad()" />
             } @else if (variants().length === 0) {
                 <div class="page-editor__empty">
                     No variants yet. Add a locale with the + button.
@@ -702,6 +721,16 @@ type RailTab = string;
             display: flex; flex-direction: column; align-items: flex-start; gap: 12px;
         }
         .page-editor__unread p { margin: 0; }
+        .page-editor__read-only {
+            display: flex; align-items: center; gap: 10px;
+            margin: 10px 16px 0;
+            padding: 8px 12px;
+            border: 1px solid var(--cms-border);
+            border-radius: var(--cms-radius);
+            background: var(--cms-surface-muted);
+            color: var(--cms-text-muted);
+        }
+        .page-editor__read-only span { flex: 1; }
         .page-editor__reading { margin: 16px; padding: 16px; color: var(--cms-text-muted); }
         .page-editor__reading p { margin: 0; }
         /* Landing pages: the block builder IS the main canvas (the prose editor is
@@ -792,6 +821,7 @@ export class PageEditorComponent implements OnInit {
     private readonly pageSvc     = inject(PageService);
     private readonly markdownSvc = inject(MarkdownService);
     private readonly toast       = inject(ToastService);
+    private readonly elevation   = inject(ElevationService);
     private readonly confirmSvc  = inject(ConfirmDialogService);
     private readonly destroyRef  = inject(DestroyRef);
     private readonly cdr         = inject(ChangeDetectorRef);
@@ -820,8 +850,12 @@ export class PageEditorComponent implements OnInit {
     readonly headerName = computed(() => {
         const page = this.page() ?? this.rawData.page ?? null;
         const path = page?.vfsPath ?? this.rawData.node?.path ?? '';
-        const last = path.split('/').filter(Boolean).pop();
-        return last ?? (page?.slug || 'Page');
+        const parts = path.split('/').filter(Boolean);
+        const last = parts[parts.length - 1];
+        if (last === undefined) return page?.slug || 'Page';
+        // An index page is named by its folder: "coolms-docs / index", not one more "index".
+        const folder = parts[parts.length - 2];
+        return /^index(\.html?)?$/i.test(last) && folder !== undefined ? `${folder} / ${last}` : last;
     });
     readonly variants      = signal<PageVariantDto[]>([]);
     readonly activeTab     = signal('');
@@ -1157,6 +1191,13 @@ export class PageEditorComponent implements OnInit {
     private readonly bodyFailures = signal<Record<string, unknown>>({});
     readonly activeBodyFailure = computed(() => this.bodyFailures()[this.activeTab()] ?? null);
     /** The unread body's heading: what stopped the read, in the words a person reads. */
+    readonly loadFailureTitle = computed(() => {
+        const failure = this.loadFailure();
+        if (failure instanceof HttpErrorResponse && failure.status === 403 && !isElevationRefusal(failure)) {
+            return "You don't have access to this page";
+        }
+        return 'The page could not be read';
+    });
     readonly bodyFailureTitle = computed(() => {
         const failure = this.activeBodyFailure();
         if (isElevationRefusal(failure)) return 'This page needs an elevated session';
@@ -1166,6 +1207,45 @@ export class PageEditorComponent implements OnInit {
     /** Locales whose body read is in flight: no editor until it lands, so no edit is made to a body not yet shown. */
     readonly readingLocales = signal<ReadonlySet<string>>(new Set());
     readonly activeBodyReading = computed(() => this.readingLocales().has(this.activeTab()));
+    /**
+     * What the person may do with this page, from the page lookup's permissions: change it now ('write'), change it
+     * once elevated ('elevate'), or only read it ('read'). A lookup without permissions leaves it to the server.
+     */
+    readonly writeAccess = computed((): 'write' | 'elevate' | 'read' => {
+        const permissions = this.page()?.permissions;
+        if (!permissions || permissions.write) return 'write';
+        return permissions.writeNeedsElevation ? 'elevate' : 'read';
+    });
+    /** Whether the page can be changed now: the person's own rights, or an elevated session where those fall short. */
+    readonly mayChange = computed(() =>
+        this.writeAccess() === 'write' || (this.writeAccess() === 'elevate' && this.elevation.elevated()));
+    /** Shown, not changed: the body, title and address are read only until the page may be changed. */
+    readonly readOnly = computed(() => !this.mayChange());
+    /** Why the actions that change the page are off; null when they are on or ask for elevation when pressed. */
+    readonly changeReason = computed((): string | null =>
+        this.writeAccess() === 'read' ? 'You can read this page but not change it.' : null);
+    /** The reason Publish and Rename are off: the body not read yet, else no right to change the page. */
+    readonly writeOffReason = computed(() => this.bodyWaitReason() ?? this.changeReason());
+
+    /**
+     * Runs a change, asking the standard elevation question first when the person's own rights fall short; refused,
+     * nothing is changed.
+     */
+    private withChangeRights(change: () => void): void {
+        if (this.writeAccess() !== 'elevate' || this.elevation.elevated()) {
+            change();
+            return;
+        }
+        this.elevation.offerFor().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(granted => {
+            if (granted || this.elevation.elevated()) change();
+        });
+    }
+
+    /** Asks for the elevated session the person needs to change this page; the editor turns editable once granted. */
+    askToChange(): void {
+        this.withChangeRights(() => this.cdr.markForCheck());
+    }
+
     /** The active body is not read yet (being read, or the read failed): what writes or exports it waits. */
     readonly bodyNotRead = computed(() => !this.landingMode() && (this.activeBodyReading() || this.activeBodyUnreadable()));
     /** Why the actions that write or export the body wait, as their tooltip; null when they do not. */
@@ -1485,6 +1565,10 @@ export class PageEditorComponent implements OnInit {
      * fresh at the new path -- avoiding stale post-path / variant-path signals.
      */
     rename(): void {
+        this.withChangeRights(() => this.renameNow());
+    }
+
+    private renameNow(): void {
         const page = this.page();
         if (!page || !this.canRename()) return;
 
@@ -1691,6 +1775,10 @@ export class PageEditorComponent implements OnInit {
     }
 
     publish(): void {
+        this.withChangeRights(() => this.publishNow());
+    }
+
+    private publishNow(): void {
         const locale = this.activeTab();
         const p = this.page();
         if (!locale || !p || this.saving()) return;
@@ -1816,6 +1904,10 @@ export class PageEditorComponent implements OnInit {
 
     /** Author submits the active variant for review (saves the body first). */
     submitForReview(): void {
+        this.withChangeRights(() => this.submitForReviewNow());
+    }
+
+    private submitForReviewNow(): void {
         const locale = this.activeTab();
         const v = this.activeVariant();
         const p = this.page();
@@ -1984,6 +2076,10 @@ export class PageEditorComponent implements OnInit {
      *    these stay parallel.
      */
     saveAll(): void {
+        this.withChangeRights(() => this.saveAllNow());
+    }
+
+    private saveAllNow(): void {
         if (this.saving()) return;
 
         const p = this.page();
