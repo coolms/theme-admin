@@ -26,6 +26,7 @@ import {
     DateTimeFieldComponent,
     FieldWidgetHostComponent,
     FieldWidgetRegistry,
+    DisabledReasonDirective,
     StateComponent,
     ToastService,
     VfsNodeDto,
@@ -86,7 +87,7 @@ type RailTab = string;
     // EditorCollabService is per-editor: its ngOnDestroy unsubscribes the
     // doc presence channel when this dialog closes.
     providers: [EditorCollabService],
-    imports: [FormsModule, CoolmsEditorComponent, ContentFieldPanelsComponent, FieldWidgetHostComponent, BlockEditorComponent, FileHistoryPanelComponent, PageHistoryPanelComponent, EditorPresenceBarComponent, DateTimeFieldComponent, DrawnByNoticeComponent, PagePropertiesPanelComponent, StateComponent],
+    imports: [FormsModule, CoolmsEditorComponent, ContentFieldPanelsComponent, FieldWidgetHostComponent, BlockEditorComponent, FileHistoryPanelComponent, PageHistoryPanelComponent, EditorPresenceBarComponent, DateTimeFieldComponent, DrawnByNoticeComponent, PagePropertiesPanelComponent, StateComponent, DisabledReasonDirective],
     template: `
         <div class="page-editor" [class.page-editor--fullscreen]="fullscreen()" [class.page-editor--landing]="landingMode()">
 
@@ -216,17 +217,19 @@ type RailTab = string;
 
                         @if (!landingMode()) {
                             <button class="cms-btn cms-btn-sm"
-                                    [disabled]="exporting() || bodyNotRead()"
+                                    [disabled]="exporting()"
+                                    [cmsDisabledReason]="bodyWaitReason()"
                                     (click)="exportMarkdown()"
-                                    [title]="bodyWaitReason() ?? 'Download the body of this locale as a Markdown (.md) file'">
+                                    title="Download the body of this locale as a Markdown (.md) file">
                                 <i class="bi bi-markdown"></i> {{ exporting() ? 'Exporting…' : 'Export .md' }}
                             </button>
                         }
 
                         <button class="cms-btn cms-btn-sm cms-btn-primary"
-                                [disabled]="saving() || bodyNotRead()"
+                                [disabled]="saving()"
+                                [cmsDisabledReason]="bodyWaitReason()"
                                 (click)="publish()"
-                                [title]="bodyWaitReason() ?? 'Save and publish (skips review)'">
+                                title="Save and publish (skips review)">
                             <i class="bi bi-cloud-upload"></i> Publish
                         </button>
                     }
@@ -286,8 +289,8 @@ type RailTab = string;
                         }
                         <button type="button"
                                 class="cms-btn cms-btn-sm"
-                                [disabled]="!canRename() || bodyNotRead()"
-                                [title]="bodyWaitReason() ?? ''"
+                                [disabled]="!canRename()"
+                                [cmsDisabledReason]="bodyWaitReason()"
                                 (click)="rename()">
                             {{ renaming() ? 'Renaming…' : 'Rename' }}
                         </button>

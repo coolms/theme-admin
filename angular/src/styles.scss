@@ -545,7 +545,7 @@ body {
     transition: background .1s, border-color .1s, color .1s, box-shadow .1s;
     user-select: none;
 
-    &:hover:not(:disabled) {
+    &:hover:not(:disabled):not([aria-disabled="true"]) {
         background: var(--cms-btn-hover-bg);
         border-color: var(--cms-btn-hover-border);
     }
@@ -555,7 +555,9 @@ body {
         outline-offset: 2px;
     }
 
-    &:disabled { opacity: .45; cursor: not-allowed; }
+    // Off with a reason ([cmsDisabledReason]) looks as off as disabled, and stays focusable to say why.
+    &:disabled,
+    &[aria-disabled="true"] { opacity: .45; cursor: not-allowed; }
 
     .bi { font-size: .875rem; line-height: 1; }
 }
