@@ -5,6 +5,7 @@ import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { Observable, of, throwError } from 'rxjs';
 import { Store } from '@ngxs/store';
 import { ConfirmDialogService, FieldWidgetRegistry, ToastService } from '@coolms/ui-angular';
+import { ElevationService } from '@coolms/core-angular';
 import { PageEditorComponent } from './page-editor.component';
 import { PageService } from './page.service';
 import { MarkdownService } from './markdown.service';
@@ -63,6 +64,7 @@ describe('PageEditorComponent -- a body that could not be read is never written'
                 { provide: PageService, useValue: pages },
                 { provide: ToastService, useValue: toast },
                 { provide: Store, useValue: { selectSnapshot: () => null } },
+                { provide: ElevationService, useValue: { elevated: () => false, offerFor: () => of(false) } },
                 { provide: MarkdownService, useValue: {} },
                 { provide: ConfirmDialogService, useValue: { open: () => of(true) } },
                 { provide: FileHistoryService, useValue: { log: () => of({ canWrite: false, revisions: [] }) } },
@@ -122,6 +124,47 @@ describe('PageEditorComponent -- a body that could not be read is never written'
 
         expect(pages.saveContent).not.toHaveBeenCalled();
         expect(pages.submitForReview).not.toHaveBeenCalled();
+    });
+
+    it('while the body is not read, Publish, Export .md and Rename wait for it', () => {
+        const editor = anEditorWhoseBodyRead(aFailedRead());
+        expect(editor.bodyNotRead()).withContext('a failed read').toBeTrue();
+
+        pages.getContent.and.returnValue(of({ content: '<p>read at last</p>' }));
+        editor.retryBody();
+        expect(editor.bodyNotRead()).withContext('read').toBeFalse();
+    });
+
+    it('a read refused for want of elevation offers the elevation question; another refusal says there is no access', () => {
+        const elevation = new HttpErrorResponse({ status: 403, error: { type: '/errors/elevation-required', title: 'Elevation required' } });
+        let editor = anEditorWhoseBodyRead(throwError(() => elevation));
+        expect(editor.activeBodyFailure()).withContext('the refusal is kept for the state to read').toBe(elevation);
+        expect(editor.bodyFailureTitle()).toBe('This page needs an elevated session');
+
+        TestBed.resetTestingModule();
+        editor = anEditorWhoseBodyRead(throwError(() => new HttpErrorResponse({ status: 403, error: { type: '/errors/forbidden' } })));
+        expect(editor.bodyFailureTitle()).toBe("You don't have access to this page's body");
+
+        TestBed.resetTestingModule();
+        editor = anEditorWhoseBodyRead(aFailedRead());
+        expect(editor.bodyFailureTitle()).toBe('The body of this page could not be read');
+        pages.getContent.and.returnValue(of({ content: '<p>read at last</p>' }));
+        editor.retryBody();
+        expect(editor.activeBodyFailure()).withContext('read: nothing left to say').toBeNull();
+    });
+
+    it('a reload after a restored revision that is refused for want of elevation offers the elevation question too', () => {
+        const editor = anEditorWhoseBodyRead(of({ content: '<p>the stored body</p>' }));
+        expect(editor.bodyNotRead()).toBeFalse();
+        expect(editor.bodyWaitReason()).withContext('nothing to wait for').toBeNull();
+
+        const elevation = new HttpErrorResponse({ status: 403, error: { type: '/errors/elevation-required' } });
+        pages.getContent.and.returnValue(throwError(() => elevation));
+        editor.onRevisionRestored();
+
+        expect(editor.activeBodyFailure()).toBe(elevation);
+        expect(editor.bodyFailureTitle()).toBe('This page needs an elevated session');
+        expect(editor.bodyWaitReason()).withContext('the actions say why they wait').toContain('was not read');
     });
 
     it('"Read it again" reads the body again, and a read that succeeds makes it writable', () => {

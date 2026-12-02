@@ -4,6 +4,7 @@ import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { Observable, Subject, of } from 'rxjs';
 import { Store } from '@ngxs/store';
 import { ConfirmDialogService, FieldWidgetRegistry, ToastService } from '@coolms/ui-angular';
+import { ElevationService } from '@coolms/core-angular';
 import { PageEditorComponent } from './page-editor.component';
 import { PageService } from './page.service';
 import { MarkdownService } from './markdown.service';
@@ -59,6 +60,7 @@ describe('PageEditorComponent -- reads that have not ended, or ended part-way', 
                 { provide: PageService, useValue: pages },
                 { provide: ToastService, useValue: { error: () => undefined, success: () => undefined } },
                 { provide: Store, useValue: { selectSnapshot: () => null } },
+                { provide: ElevationService, useValue: { elevated: () => false, offerFor: () => of(false) } },
                 { provide: MarkdownService, useValue: {} },
                 { provide: ConfirmDialogService, useValue: { open: () => of(true) } },
                 { provide: FileHistoryService, useValue: { log: () => of({ canWrite: false, revisions: [] }) } },

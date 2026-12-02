@@ -73,6 +73,13 @@ export interface PageVariantSummaryDto {
     served?: boolean;
 }
 
+/** The person's rights on a page package, from the page lookup. */
+export interface PagePermissionsDto {
+    read: boolean;
+    write: boolean;
+    writeNeedsElevation: boolean;
+}
+
 export interface PageDto {
     /** Container Node UUID. */
     id: string;
@@ -124,6 +131,12 @@ export interface PageDto {
      * renameable. Populated on the single-page reads (`?id=`/`?path=`).
      */
     slugLocked?: boolean;
+    /**
+     * What the person asking may do with the page package: read it, write it now, or write it once elevated
+     * (`write` false and `writeNeedsElevation` true). On the single-page reads (`?id=`/`?path=`); absent from an older
+     * server, which leaves the editor to the server's answers.
+     */
+    permissions?: PagePermissionsDto;
     /**
      * Share image for the explorer tile -- DERIVED by the backend from
      * the variants (published wins, else the first that has one), not a field
