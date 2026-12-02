@@ -1,8 +1,8 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { type ElevationChange, ElevationService } from '@coolms/core-angular';
-import { ConfirmDialogService } from '@coolms/ui-angular';
-import { of, Subject } from 'rxjs';
+import { UnsavedChangesService } from '@coolms/ui-angular';
+import { Subject } from 'rxjs';
 import { PageReload } from './page-reload';
 
 /**
@@ -31,7 +31,7 @@ describe('PageReload after a grant', () => {
             providers: [
                 PageReload,
                 { provide: ElevationService, useValue: { changes$: changes, retriesSettled$: settled, retriesPending: pending } },
-                { provide: ConfirmDialogService, useValue: { confirmDiscard: () => { asked++; return of(discard); } } },
+                { provide: UnsavedChangesService, useValue: { mayLeave: () => { asked++; return Promise.resolve(discard); } } },
             ],
         });
         reload = TestBed.inject(PageReload);
