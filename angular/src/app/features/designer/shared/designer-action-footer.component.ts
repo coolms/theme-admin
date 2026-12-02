@@ -165,10 +165,10 @@ export class DesignerActionFooterComponent {
             case 'none':
                 return { text: `Version ${version} deployed`, tone: 'bg-success text-white', deployedAt: at };
             case 'changes_not_deployed':
-                return { text: `Changes not deployed, ${deployed}`, tone: 'bg-warning text-dark', deployedAt: at };
+                return { text: `Changes not deployed, ${deployed}`, tone: 'bg-light text-dark', deployedAt: at };
             case 'older_draft': {
                 const from = row.draftBaseVersion ? ` (from version ${row.draftBaseVersion})` : '';
-                return { text: `Older draft${from}, ${deployed}`, tone: 'bg-danger text-white', deployedAt: at };
+                return { text: `Older draft${from}, ${deployed}`, tone: 'bg-warning text-dark', deployedAt: at };
             }
         }
     });

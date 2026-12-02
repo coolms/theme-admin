@@ -141,6 +141,11 @@ export class DesignerService {
         );
     }
 
+    /** A decision's deployed version, its XML exactly as deployed (GET /decisions/{key}/versions/{n}); 404 when not deployed. */
+    getDecisionVersion(key: string, version: number): Observable<string> {
+        return this.http.get(`${this.apiBase}/decisions/${encodeURIComponent(key)}/versions/${version}`, { responseType: 'text' });
+    }
+
     /**
      * Drops a workflow's or decision's draft: it then reads as the deployed body, and the catalog shows no draft.
      * 404 when there is none.

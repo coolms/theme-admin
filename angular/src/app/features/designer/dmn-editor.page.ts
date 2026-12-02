@@ -145,10 +145,12 @@ import { DesignerI18nService } from './designer-i18n.service';
             <div class="dmn-editor-page__chrome" [class.d-none]="draftUnread()">
                 <div #host class="dmn-editor-page__host"></div>
                 <app-designer-action-footer
-                    [catalogRow]="catalogRow()"
+                    [catalogRow]="version() === null ? catalogRow() : null"
                     [savedAt]="lastSavedAt()"
-                    [deployedVersion]="latestVersion()"
+                    [deployedVersion]="version() ?? latestVersion()"
                     draftLabel="Decision draft · not deployed"
+                    [showSave]="version() === null"
+                    [showDeploy]="version() === null"
                     [showCancel]="embedded()"
                     (save)="onSave()"
                     (deploy)="onDeploy()"
@@ -197,6 +199,8 @@ export class DmnEditorPage implements AfterViewInit, OnDestroy {
      */
     readonly key      = input<string | null>(null);
     readonly embedded = input<boolean>(false);
+    /** A deployed version to show read only, as the workflow page's viewer does; null is the editable draft. */
+    readonly version = input<number | null>(null);
     /** Emitted by the footer Cancel button; the modal host binds it to close. */
     readonly cancel   = output<void>();
 
@@ -256,8 +260,9 @@ export class DmnEditorPage implements AfterViewInit, OnDestroy {
             return;
         }
         this.decisionKey = key;
-        this.readCatalogRow();
-        this.title.set(`Decision: ${key}`);
+        const viewing = this.version();
+        if (viewing === null) this.readCatalogRow();
+        this.title.set(viewing === null ? `Decision: ${key}` : `Decision: ${key}, version ${viewing} (read only)`);
 
         // Bind the editor lifecycle to the existing host DOM. The
         // page sets `surface: 'dmn-table'`; the shell mounts toolbar
@@ -278,8 +283,14 @@ export class DmnEditorPage implements AfterViewInit, OnDestroy {
             t: this.i18n.translate,
             host:     this.editor.body,
             commands: this.editor.commands,
+            readOnly: viewing !== null,
         });
 
+        if (viewing !== null) {
+            // A deployed version: shown, never changed or saved; nothing to watch for unsaved changes.
+            await this.loadVersion(viewing);
+            return;
+        }
         await this.loadDraft();
 
         //  Subscribed AFTER the draft is in. `fromXml()` goes through
@@ -293,6 +304,23 @@ export class DmnEditorPage implements AfterViewInit, OnDestroy {
             save: () => this.saveChanges(),
             name: () => this.decisionKey || undefined,
         }));
+    }
+
+    /** A deployed version's XML, read only. */
+    private async loadVersion(version: number): Promise<void> {
+        if (this.tableEditor === undefined) return;
+        this.isLoading.set(true);
+        this.loadError.set(null);
+        try {
+            const xml = await firstValueFrom(this.designer.getDecisionVersion(this.decisionKey, version));
+            if (xml.trim() !== '') this.tableEditor.fromXml(xml);
+        } catch (err) {
+            this.loadError.set(`Version ${version} could not be read: ${errorMessage(err)}`);
+            this.loadErrorFailure.set(err);
+            this.draftUnread.set(true);
+        } finally {
+            this.isLoading.set(false);
+        }
     }
 
     /** GET the current draft XML + seed the editor. Re-runnable from the error-banner Retry. */

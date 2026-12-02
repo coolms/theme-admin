@@ -110,11 +110,13 @@ import { DesignerI18nService } from './designer-i18n.service';
             <div class="drd-editor-page__chrome" [class.d-none]="draftUnread()">
                 <div #host class="drd-editor-page__host"></div>
                 <app-designer-action-footer
-                    [catalogRow]="catalogRow()"
+                    [catalogRow]="version() === null ? catalogRow() : null"
                     [savedAt]="lastSavedAt()"
-                    [deployedVersion]="latestVersion()"
+                    [deployedVersion]="version() ?? latestVersion()"
                     [connectHint]="connectActive() ? connectHint() : null"
                     draftLabel="DMN draft · not deployed"
+                    [showSave]="version() === null"
+                    [showDeploy]="version() === null"
                     [showCancel]="embedded()"
                     (save)="onSave()"
                     (deploy)="onDeploy()"
@@ -178,6 +180,8 @@ export class DecisionDrdEditorPage implements AfterViewInit, OnDestroy {
      * no route of its own); `embedded` hides the page header, the dialog drawing its own.
      */
     readonly key = input<string | null>(null);
+    /** A deployed version to show read only (no create tools, connect, properties or deletes); null is the draft. */
+    readonly version = input<number | null>(null);
     readonly embedded = input<boolean>(false);
     /** The footer's Cancel; the dialog binds it to its close, which asks about unsaved changes. */
     readonly cancel = output<void>();
@@ -259,8 +263,9 @@ export class DecisionDrdEditorPage implements AfterViewInit, OnDestroy {
             return;
         }
         this.definitionKey = key;
-        this.readCatalogRow();
-        this.title.set(`Decision requirements: ${key}`);
+        const viewing = this.version();
+        if (viewing === null) this.readCatalogRow();
+        this.title.set(viewing === null ? `Decision requirements: ${key}` : `Decision requirements: ${key}, version ${viewing} (read only)`);
 
         await this.i18n.ensureLoaded();
         this.shellEditor = createEditor(this.hostRef.nativeElement, {
@@ -272,8 +277,23 @@ export class DecisionDrdEditorPage implements AfterViewInit, OnDestroy {
             // Renders the Connect button in the shell toolbar's creation
             // group (BPMN/state-machine parity); the page owns the 2-click
             // connect state machine + syncs the button via setConnectActive.
-            onToggleConnect: () => this.toggleConnect(),
+            // A deployed version shown read only has no Connect.
+            ...(viewing === null ? { onToggleConnect: () => this.toggleConnect() } : {}),
         });
+
+        if (viewing !== null) {
+            // A deployed version: painted only. No create tools, connect, property panel or deletes, and nothing
+            // watched for unsaved changes.
+            this.drdEditor = new DmnDrdEditor({
+                t: this.i18n.translate,
+                host: this.shellEditor.body,
+                svgGroup: this.shellEditor.canvasGroup,
+                commands: this.shellEditor.commands,
+            });
+            this.shellEditor.sidebar?.setCollapsed(true);
+            await this.loadVersion(key, viewing);
+            return;
+        }
 
         // Two of the three guard layers wire up here; the third is
         // `canDeactivate` on this page's route.
@@ -323,6 +343,24 @@ export class DecisionDrdEditorPage implements AfterViewInit, OnDestroy {
     }
 
     // --- load / save ------------------------------------------------------
+
+    /** A deployed version's XML, painted read only. */
+    private async loadVersion(key: string, version: number): Promise<void> {
+        if (this.drdEditor === undefined) return;
+        this.isLoading.set(true);
+        this.loadError.set(null);
+        try {
+            const xml = await firstValueFrom(this.designer.getDecisionVersion(key, version));
+            this.drdEditor.load(readDrdXml(xml));
+            queueMicrotask(() => this.fitToContent());
+        } catch (err) {
+            this.loadError.set(`Version ${version} could not be read: ${errorMessage(err)}`);
+            this.loadErrorFailure.set(err);
+            this.draftUnread.set(true);
+        } finally {
+            this.isLoading.set(false);
+        }
+    }
 
     private async loadDraft(key: string): Promise<void> {
         if (this.drdEditor === undefined) return;
@@ -570,6 +608,8 @@ export class DecisionDrdEditorPage implements AfterViewInit, OnDestroy {
     }
 
     private readonly onKeyDown = (event: KeyboardEvent): void => {
+        // A deployed version shown read only takes no deletes.
+        if (this.version() !== null) return;
         // Escape leaves connect mode (mirrors the BPMN editor's Esc handler).
         if (event.key === 'Escape') {
             if (this.connectActive()) this.toggleConnect();
