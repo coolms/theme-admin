@@ -56,7 +56,6 @@
  "src/app/features/content/section-properties-dialog.component.ts\tStored secret name — the value never leaves the",
  "src/app/features/content/section-properties-dialog.component.ts\tpublished posts — a new post appears on the next fetch.",
  "src/app/features/content/section-properties-dialog.component.ts\t— No distribution —",
- "src/app/features/designer/dmn-editor.page.ts\thas no decision table yet — it is a",
  "src/app/features/documents/explorer/document-upload.dialog.ts\tgrid. Your original file is kept beside it, so nothing is lost —",
  "src/app/features/documents/explorer/edit-template-dialog.component.ts\tApplies on top of the page size — Wide is already landscape,",
  "src/app/features/documents/explorer/edit-template-dialog.component.ts\tVisitors do not need to sign in. Use with caution -- the template can be",

@@ -1,6 +1,7 @@
 import { inject } from '@angular/core';
 import { type Routes } from '@angular/router';
 import { authGuard, consoleChildren, loginPageGuard, LoginComponent } from '@coolms/core-angular';
+import { withUnsavedChangesGuard } from '@coolms/ui-angular';
 import { AdminLayoutComponent } from './shell/admin-layout.component';
 import { CONSOLE_ENTRIES } from './console.registry';
 import { ConsoleSettingsService } from './features/settings/console-settings.service';
@@ -10,7 +11,9 @@ export const routes: Routes = [
     // Redirect authenticated callers away from /login so a stale tab
     // parked here cannot interfere with another tab's active session.
     { path: 'login', component: LoginComponent, canActivate: [loginPageGuard] },
-    {
+    // Moving between pages, or leaving the shell, asks first about unsaved changes in any open editor, one in a
+    // dialog over the page included.
+    withUnsavedChangesGuard({
         // canActivate: [authGuard] protects this route AND every child below.
         // authGuard waits for AppInitService.ready$ before evaluating
         // isAuthenticated, so tokens are always restored before any child
@@ -54,6 +57,6 @@ export const routes: Routes = [
             // above this line is the shell's own or not yet moved.
             ...consoleChildren(CONSOLE_ENTRIES),
         ],
-    },
+    }),
     { path: '**', redirectTo: '' },
 ];

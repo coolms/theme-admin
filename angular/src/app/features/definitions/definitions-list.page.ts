@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Dialog } from '@angular/cdk/dialog';
+import { firstValueFrom } from 'rxjs';
 import { Store } from '@ngxs/store';
 import { type DefinitionCatalogDto } from './definitions.types';
 import { DefinitionsApiService } from './definitions-api.service';
@@ -27,6 +28,8 @@ import {
     type DesignerEditorDialogData,
     type DesignerSurface,
 } from '../designer/designer-editor-dialog.component';
+import { DesignerService } from '../designer/designer.service';
+import { decisionSurfaceOf } from './decision-surface.util';
 
 /**
  * Rows per server page. Matches the catalog endpoint's own default so
@@ -133,6 +136,7 @@ export class DefinitionsListPageComponent implements OnInit {
     private readonly definitionsApi = inject(DefinitionsApiService);
     private readonly store       = inject(Store);
     private readonly dialog      = inject(Dialog);
+    private readonly designer    = inject(DesignerService);
     private readonly toast       = inject(ToastService);
     private readonly confirm     = inject(ConfirmDialogService);
     private readonly errors      = inject(ErrorHandlerService);
@@ -449,11 +453,31 @@ export class DefinitionsListPageComponent implements OnInit {
                 this.openDesignerEditor('bpmn-lite', key, `Workflow: ${key}`);
                 return;
             case 'decision':
-                this.openDesignerEditor('dmn-table', key, `Decision: ${key}`);
+                void this.openDecision(key);
                 return;
             default:
                 this.toast.error(`No Designer wired for module "${row.module ?? '(unknown)'}".`);
         }
+    }
+
+    /**
+     * A decision opens straight in the editor for its kind: its draft is read, and a decision with a table opens in
+     * the table editor, a requirements diagram (no table) in the diagram editor. A draft that cannot be read opens in
+     * the table editor, which says why.
+     */
+    private async openDecision(key: string): Promise<void> {
+        let surface: DesignerSurface = 'dmn-table';
+        try {
+            const draft = await firstValueFrom(this.designer.getDraft(key));
+            surface = decisionSurfaceOf(draft.xml);
+        } catch {
+            surface = 'dmn-table';
+        }
+        this.openDesignerEditor(
+            surface,
+            key,
+            surface === 'dmn-drd' ? `Decision requirements: ${key}` : `Decision: ${key}`,
+        );
     }
 
     /**

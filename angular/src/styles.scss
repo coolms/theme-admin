@@ -1067,6 +1067,8 @@ html .cms-message-input:has(:is(textarea, [contenteditable="true"]):focus) {
     padding: 12px 20px 16px;
     border-top: 1px solid var(--cms-border);
 }
+// A dialog's buttons come in one `<div footer>`: it takes no box of its own, so the footer's gap spaces the buttons.
+.cms-dialog-footer > [footer] { display: contents; }
 
 // --- Toolbar breadcrumb ------------------------------------------------------
 .toolbar-breadcrumb {

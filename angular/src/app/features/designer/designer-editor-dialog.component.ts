@@ -1,12 +1,18 @@
 import {
     ChangeDetectionStrategy,
     Component,
+    DestroyRef,
     inject,
     signal,
+    viewChild,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { filter, merge } from 'rxjs';
+import { EditorDialogSize, type EditorDialogKind, UnsavedChangesService } from '@coolms/ui-angular';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { BpmnEditorPage } from './bpmn-editor.page';
 import { DmnEditorPage } from './dmn-editor.page';
+import { DecisionDrdEditorPage } from './decision-drd-editor.page';
 import { VfsNodeDto } from '@coolms/ui-angular';
 import { workflowKeyFromNode, workflowVersionFromNode } from './shared/workflow-node-path';
 
@@ -84,7 +90,7 @@ export type DesignerEditorDialogData =
     selector: 'app-designer-editor-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [BpmnEditorPage, DmnEditorPage],
+    imports: [BpmnEditorPage, DmnEditorPage, DecisionDrdEditorPage],
     template: `
         <div
             class="designer-editor-dialog"
@@ -100,7 +106,7 @@ export type DesignerEditorDialogData =
                         type="button"
                         class="cms-btn cms-btn-sm"
                         title="Toggle fullscreen"
-                        (click)="fullscreen.set(!fullscreen())"
+                        (click)="toggleFullscreen()"
                     >
                         <i
                             class="bi"
@@ -156,6 +162,13 @@ export type DesignerEditorDialogData =
                         }
                         @case ('dmn-table') {
                             <app-dmn-editor-page
+                                [key]="key"
+                                [embedded]="true"
+                                (cancel)="close()"
+                            />
+                        }
+                        @case ('dmn-drd') {
+                            <app-decision-drd-editor-page
                                 [key]="key"
                                 [embedded]="true"
                                 (cancel)="close()"
@@ -226,7 +239,15 @@ export type DesignerEditorDialogData =
 export class DesignerEditorDialogComponent {
     private readonly raw = inject<DesignerEditorDialogData>(DIALOG_DATA);
     private readonly dialogRef = inject<DialogRef<void>>(DialogRef);
+    private readonly unsaved = inject(UnsavedChangesService);
 
+    /** The hosted editor, whichever it is: read for its unsaved changes. */
+    private readonly bpmnPage = viewChild(BpmnEditorPage);
+    private readonly dmnPage = viewChild(DmnEditorPage);
+    private readonly drdPage = viewChild(DecisionDrdEditorPage);
+
+    private readonly size = inject(EditorDialogSize);
+    /** Opens as the person last left this kind of editor: maximized, or the large dialog. */
     readonly fullscreen = signal<boolean>(false);
 
     /**
@@ -283,9 +304,42 @@ export class DesignerEditorDialogComponent {
             this.title = raw.title ?? raw.key;
             this.resolveError = null;
         }
+
+        this.fullscreen.set(this.size.maximized(this.editorKind));
+        // The backdrop and Esc close through close(), so unsaved changes are asked about whichever way it is closed.
+        this.dialogRef.disableClose = true;
+        merge(
+            this.dialogRef.backdropClick,
+            this.dialogRef.keydownEvents.pipe(filter(e => e.key === 'Escape' && !e.defaultPrevented)),
+        ).pipe(takeUntilDestroyed(inject(DestroyRef))).subscribe(() => void this.close());
     }
 
-    close(): void {
+    /** The kind of editor this dialog holds, for the size it opens at. */
+    private get editorKind(): EditorDialogKind {
+        return this.surface === 'dmn-table' ? 'decision-table'
+            : this.surface === 'dmn-drd' ? 'requirements-diagram' : 'workflow-designer';
+    }
+
+    /** Maximize or restore, kept for the next time this kind of editor opens. */
+    toggleFullscreen(): void {
+        const next = !this.fullscreen();
+        this.fullscreen.set(next);
+        this.size.set(this.editorKind, next);
+    }
+
+    /**
+     * Closes the dialog; with unsaved changes in its editor, asks first: Save (then closes once saved), Don't save
+     * (closes) or Cancel (stays).
+     */
+    async close(): Promise<void> {
+        const page = this.bpmnPage() ?? this.dmnPage() ?? this.drdPage();
+        if (page === undefined || !page.dirty()) {
+            this.dialogRef.close();
+            return;
+        }
+        const choice = await this.unsaved.ask(this.title);
+        if (choice === 'cancel') return;
+        if (choice === 'save' && !(await page.saveChanges())) return;
         this.dialogRef.close();
     }
 }
