@@ -218,7 +218,7 @@ type RailTab = string;
                             <button class="cms-btn cms-btn-sm"
                                     [disabled]="exporting() || bodyNotRead()"
                                     (click)="exportMarkdown()"
-                                    [title]="bodyWaitReason() ?? 'Download this locale\'s body as a Markdown (.md) file'">
+                                    [title]="bodyWaitReason() ?? 'Download the body of this locale as a Markdown (.md) file'">
                                 <i class="bi bi-markdown"></i> {{ exporting() ? 'Exporting…' : 'Export .md' }}
                             </button>
                         }
