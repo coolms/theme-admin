@@ -241,4 +241,20 @@ describe('Designer pages -- a draft that could not be read is never saved over',
         expect(labels).not.toContain('Deploy');
         expect(page.dirty()).toBeFalse();
     });
+
+    it('decision table on a deployed version: Retry after a failed read reads that version again, never the draft', async () => {
+        configure(draft(''), failed() as Observable<string>);
+        const f = await decisionPage(3);
+        const page = f.componentInstance as unknown as { draftUnread(): boolean; retryLoad(): void; isLoading(): boolean };
+        expect(page.draftUnread()).withContext('the subject: the version read failed').toBeTrue();
+
+        designer['getDecisionVersion'].and.returnValue(of(''));
+        page.retryLoad();
+        await settled(f);
+
+        expect(designer['getDecisionVersion']).toHaveBeenCalledTimes(2);
+        expect(designer['getDecisionVersion'].calls.mostRecent().args).toEqual(['discount', 3]);
+        expect(designer['getDraft']).not.toHaveBeenCalled();
+        expect(page.draftUnread()).withContext('read now, so shown').toBeFalse();
+    });
 });

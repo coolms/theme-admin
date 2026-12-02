@@ -349,6 +349,8 @@ export class DecisionDrdEditorPage implements AfterViewInit, OnDestroy {
         if (this.drdEditor === undefined) return;
         this.isLoading.set(true);
         this.loadError.set(null);
+        this.loadErrorFailure.set(null);
+        this.draftUnread.set(false);
         try {
             const xml = await firstValueFrom(this.designer.getDecisionVersion(key, version));
             this.drdEditor.load(readDrdXml(xml));
@@ -402,10 +404,11 @@ export class DecisionDrdEditorPage implements AfterViewInit, OnDestroy {
         }
     }
 
-    /** UI-polish -- retry the initial draft load from the shared error banner. */
+    /** Retry from the error banner: the version shown, read again; else the draft. Never the draft under a version. */
     protected retryLoad(): void {
         if (this.definitionKey === '') return;
-        void this.loadDraft(this.definitionKey);
+        const viewing = this.version();
+        void (viewing === null ? this.loadDraft(this.definitionKey) : this.loadVersion(this.definitionKey, viewing));
     }
 
     /** The conflict banner's Reload: the draft as it is now, and its version, in place of the edits. */

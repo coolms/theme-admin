@@ -311,6 +311,8 @@ export class DmnEditorPage implements AfterViewInit, OnDestroy {
         if (this.tableEditor === undefined) return;
         this.isLoading.set(true);
         this.loadError.set(null);
+        this.loadErrorFailure.set(null);
+        this.draftUnread.set(false);
         try {
             const xml = await firstValueFrom(this.designer.getDecisionVersion(this.decisionKey, version));
             if (xml.trim() !== '') this.tableEditor.fromXml(xml);
@@ -382,10 +384,11 @@ export class DmnEditorPage implements AfterViewInit, OnDestroy {
         }
     }
 
-    /** UI-polish -- retry the initial draft load from the shared error banner. */
+    /** Retry from the error banner: the version shown, read again; else the draft. Never the draft under a version. */
     protected retryLoad(): void {
         if (this.decisionKey === '') return;
-        void this.loadDraft();
+        const viewing = this.version();
+        void (viewing === null ? this.loadDraft() : this.loadVersion(viewing));
     }
 
     ngOnDestroy(): void {
