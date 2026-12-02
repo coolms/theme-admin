@@ -11,6 +11,7 @@ import { BpmnEditorPage } from './bpmn-editor.page';
 import { DmnEditorPage } from './dmn-editor.page';
 import { StateMachineEditorPage } from './state-machine-editor.page';
 import { DecisionDrdEditorPage } from './decision-drd-editor.page';
+import { DefinitionsApiService } from '../definitions/definitions-api.service';
 import { DesignerService } from './designer.service';
 import { DesignerI18nService } from './designer-i18n.service';
 
@@ -49,6 +50,7 @@ describe('Designer pages -- a draft that could not be read is never saved over',
                     useValue: { snapshot: { get paramMap() { return convertToParamMap({ key: routeKey }); }, queryParamMap: convertToParamMap({}) } },
                 },
                 { provide: DesignerService, useValue: designer },
+                { provide: DefinitionsApiService, useValue: { catalogRow: () => of(null) } },
                 { provide: DesignerI18nService, useValue: { ensureLoaded: () => Promise.resolve(), translate: (k: string) => k } },
                 { provide: ToastService, useValue: { success: () => undefined, error: () => undefined, info: () => undefined } },
                 { provide: UnsavedChangesService, useValue: { watch: () => () => undefined } },

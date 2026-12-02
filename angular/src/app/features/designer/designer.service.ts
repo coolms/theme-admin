@@ -1,4 +1,4 @@
-import { HttpClient, HttpHeaders } from '@angular/common/http';
+import { HttpClient, HttpHeaders, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Store } from '@ngxs/store';
 import { Observable, map } from 'rxjs';
@@ -89,6 +89,19 @@ export interface StateMachineDeployResult {
  * Mirrors the precedent set by the `InboxService` -- per-feature
  * thin client, not bolted onto the platform `ApiService`.
  */
+/** The draft routes' collection: a workflow's or a decision's. */
+export type DraftKind = 'workflows' | 'decisions';
+
+/** The problem type a deploy answers when the draft is older than the version deployed now. */
+export const OLDER_DRAFT_PROBLEM = '/errors/definitions/older-draft';
+
+/** Whether a refused deploy was refused because the draft is older than the version deployed now. */
+export function isOlderDraftRefusal(err: unknown): boolean {
+    if (!(err instanceof HttpErrorResponse) || err.status !== 409) return false;
+    const type = (err.error as { type?: unknown } | null)?.type;
+    return typeof type === 'string' && (type === OLDER_DRAFT_PROBLEM || type.endsWith(OLDER_DRAFT_PROBLEM));
+}
+
 @Injectable({ providedIn: 'root' })
 export class DesignerService {
     private readonly http  = inject(HttpClient);
@@ -126,6 +139,22 @@ export class DesignerService {
             `${this.apiBase}/decisions/${encodeURIComponent(key)}/deploy`,
             null,
         );
+    }
+
+    /**
+     * Drops a workflow's or decision's draft: it then reads as the deployed body, and the catalog shows no draft.
+     * 404 when there is none.
+     */
+    discardDraft(kind: DraftKind, key: string): Observable<void> {
+        return this.http.delete<void>(`${this.apiBase}/${kind}/${encodeURIComponent(key)}/draft`);
+    }
+
+    /**
+     * Keeps the draft's content and bases it on the version deployed now: a deploy is then no longer refused, and
+     * replaces the newer version's content. 404 when there is no draft.
+     */
+    rebaseDraft(kind: DraftKind, key: string): Observable<void> {
+        return this.http.post<void>(`${this.apiBase}/${kind}/${encodeURIComponent(key)}/draft/rebase`, null);
     }
 
     private draftUrl(key: string): string {

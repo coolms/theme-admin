@@ -39,9 +39,14 @@ import {
   ToastService,
   UnsavedChangesService,
 } from '@coolms/ui-angular';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DesignerActionFooterComponent } from './shared/designer-action-footer.component';
+import { Dialog } from '@angular/cdk/dialog';
+import { DefinitionsApiService } from '../definitions/definitions-api.service';
+import { settleOlderDraft } from './shared/older-draft';
+import type { DefinitionCatalogDto } from '../definitions/definitions.types';
 import { errorMessage } from './shared/error-message';
-import { DesignerService, type DraftVersion } from './designer.service';
+import { DesignerService, type DraftVersion, isOlderDraftRefusal } from './designer.service';
 import { DraftConflictBannerComponent } from './shared/draft-conflict-banner.component';
 import { draftConflictOf, type DraftConflict } from './shared/draft-conflict';
 import { DesignerI18nService } from './designer-i18n.service';
@@ -106,6 +111,7 @@ import { DesignerI18nService } from './designer-i18n.service';
             <div class="drd-editor-page__chrome" [class.d-none]="draftUnread()">
                 <div #host class="drd-editor-page__host"></div>
                 <app-designer-action-footer
+                    [catalogRow]="catalogRow()"
                     [savedAt]="lastSavedAt()"
                     [deployedVersion]="latestVersion()"
                     [connectHint]="connectActive() ? connectHint() : null"
@@ -183,6 +189,10 @@ export class DecisionDrdEditorPage implements AfterViewInit, OnDestroy {
     private readonly toast = inject(ToastService);
     private readonly unsaved = inject(UnsavedChangesService);
     private readonly destroyRef = inject(DestroyRef);
+    private readonly definitions = inject(DefinitionsApiService);
+    private readonly dialogs = inject(Dialog);
+    /** This definition's catalog row: where its draft stands, for the footer. */
+    readonly catalogRow = signal<DefinitionCatalogDto | null>(null);
 
     /**
      * Unsaved-work flag, PUBLIC so `unsavedChangesGuard` can read it off the
@@ -224,6 +234,26 @@ export class DecisionDrdEditorPage implements AfterViewInit, OnDestroy {
     readonly connectActive = signal<boolean>(false);
     readonly connectHint = signal<string>('');
 
+    /** A deploy refused for an older draft: the question, then a discard or a deploy of this draft. */
+    private async settleOlderDraft(): Promise<void> {
+        await settleOlderDraft({
+            dialog: this.dialogs, designer: this.designer, toast: this.toast, kind: 'decisions', key: this.definitionKey,
+            row: this.catalogRow(),
+            reload: () => this.loadDraft(this.definitionKey),
+            deployed: version => { this.latestVersion.set(version); this.readCatalogRow(); },
+        });
+        this.readCatalogRow();
+    }
+
+    /** Reads this definition's catalog row again; a failed read leaves the footer's plain badge. */
+    private readCatalogRow(): void {
+        if (this.definitionKey === '') return;
+        this.definitions.catalogRow('decision', this.definitionKey).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+            next: row => this.catalogRow.set(row),
+            error: () => this.catalogRow.set(null),
+        });
+    }
+
     async ngAfterViewInit(): Promise<void> {
         const key = this.key() ?? this.route.snapshot.paramMap.get('key');
         if (key === null || key === '') {
@@ -232,6 +262,7 @@ export class DecisionDrdEditorPage implements AfterViewInit, OnDestroy {
             return;
         }
         this.definitionKey = key;
+        this.readCatalogRow();
         this.title.set(`Decision requirements: ${key}`);
 
         await this.i18n.ensureLoaded();
@@ -360,6 +391,7 @@ export class DecisionDrdEditorPage implements AfterViewInit, OnDestroy {
         try {
             this.draftVersion = await firstValueFrom(this.designer.saveDraft(this.definitionKey, xml, this.draftVersion));
             this.lastSavedAt.set(new Date().toISOString());
+            this.readCatalogRow();
             this.dirty.set(false);
             this.toast.success('Draft saved.');
         } catch (err) {
@@ -383,9 +415,11 @@ export class DecisionDrdEditorPage implements AfterViewInit, OnDestroy {
             this.draftVersion = await firstValueFrom(this.designer.saveDraft(this.definitionKey, xml, this.draftVersion));
             saved = true;
             this.lastSavedAt.set(new Date().toISOString());
+            this.readCatalogRow();
             this.dirty.set(false);
             const result = await firstValueFrom(this.designer.deploy(this.definitionKey));
             this.latestVersion.set(result.version);
+            this.readCatalogRow();
             this.toast.success(`Deployed "${this.definitionKey}" v${result.version}.`);
         } catch (err) {
             // Only the save's own refusal is a conflict; a deploy that fails after it is a failed deploy.
@@ -397,6 +431,10 @@ export class DecisionDrdEditorPage implements AfterViewInit, OnDestroy {
             }
             // A DRD validation failure surfaces as 422 with the validator's
             // message (dangling/self/cyclic requirement, id mismatch, ...).
+            if (isOlderDraftRefusal(err)) {
+                await this.settleOlderDraft();
+                return;
+            }
             this.toast.error(`Deploy failed: ${errorMessage(err)}`);
         }
     }

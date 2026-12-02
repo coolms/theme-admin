@@ -42,9 +42,14 @@ import {
     UnsavedChangesService,
 } from '@coolms/ui-angular';
 import { contributorSourceVersion, isContributorSource409 } from './shared/contributor-source';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DesignerActionFooterComponent } from './shared/designer-action-footer.component';
+import { Dialog } from '@angular/cdk/dialog';
+import { DefinitionsApiService } from '../definitions/definitions-api.service';
+import { settleOlderDraft } from './shared/older-draft';
+import type { DefinitionCatalogDto } from '../definitions/definitions.types';
 import { errorMessage } from './shared/error-message';
-import { DesignerService, type DraftVersion } from './designer.service';
+import { DesignerService, type DraftVersion, isOlderDraftRefusal } from './designer.service';
 import { DraftConflictBannerComponent } from './shared/draft-conflict-banner.component';
 import { draftConflictOf, type DraftConflict } from './shared/draft-conflict';
 import { DesignerI18nService } from './designer-i18n.service';
@@ -212,6 +217,7 @@ import { DesignerI18nService } from './designer-i18n.service';
                   shows status only.
                 -->
                 <app-designer-action-footer
+                    [catalogRow]="effectiveVersion() === null ? catalogRow() : null"
                     [savedAt]="lastSavedAt()"
                     [deployedVersion]="latestVersion()"
                     [connectHint]="connectActive() ? 'Click a source element, then a target to connect.' : null"
@@ -326,6 +332,10 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
     private readonly toast = inject(ToastService);
     private readonly unsaved = inject(UnsavedChangesService);
     private readonly destroyRef = inject(DestroyRef);
+    private readonly definitions = inject(DefinitionsApiService);
+    private readonly dialogs = inject(Dialog);
+    /** This definition's catalog row: where its draft stands, for the footer. */
+    readonly catalogRow = signal<DefinitionCatalogDto | null>(null);
     private readonly keyboardScope = inject(KeyboardScopeService);
     private readonly pageEl = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
@@ -506,6 +516,26 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
      */
     readonly forkedFromModule = signal<boolean>(false);
 
+    /** A deploy refused for an older draft: the question, then a discard or a deploy of this draft. */
+    private async settleOlderDraft(): Promise<void> {
+        await settleOlderDraft({
+            dialog: this.dialogs, designer: this.designer, toast: this.toast, kind: 'workflows', key: this.definitionKey,
+            row: this.catalogRow(),
+            reload: () => this.loadDraft(this.definitionKey),
+            deployed: version => { this.latestVersion.set(version); this.readCatalogRow(); },
+        });
+        this.readCatalogRow();
+    }
+
+    /** Reads this definition's catalog row again; a failed read leaves the footer's plain badge. */
+    private readCatalogRow(): void {
+        if (this.definitionKey === '') return;
+        this.definitions.catalogRow('workflow', this.definitionKey).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+            next: row => this.catalogRow.set(row),
+            error: () => this.catalogRow.set(null),
+        });
+    }
+
     async ngAfterViewInit(): Promise<void> {
         const key = this.key() ?? this.route.snapshot.paramMap.get('key');
         if (!key) {
@@ -514,6 +544,7 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
             return;
         }
         this.definitionKey = key;
+        this.readCatalogRow();
 
         /**
          * Viewer mode: the `version` input pins the page to a deployed
@@ -1196,6 +1227,7 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
             );
             this.draftVersion = result.contentHash ?? null;
             this.lastSavedAt.set(result.lastModifiedAt);
+            this.readCatalogRow();
             // Saved IS the clean point. The undo history is deliberately
             // left intact -- clearing the stack to reset the flag would
             // cost the user every undo they had earned.
@@ -1231,10 +1263,15 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
                 this.designer.deployWorkflow(this.definitionKey),
             );
             this.latestVersion.set(result.version);
+            this.readCatalogRow();
             this.toast.success(
                 `Deployed "${this.definitionKey}" v${result.version}.`,
             );
         } catch (err) {
+            if (isOlderDraftRefusal(err)) {
+                await this.settleOlderDraft();
+                return;
+            }
             this.toast.error(`Deploy failed: ${errorMessage(err)}`);
         }
     }
