@@ -218,7 +218,7 @@ type RailTab = string;
                             <button class="cms-btn cms-btn-sm"
                                     [disabled]="exporting() || bodyNotRead()"
                                     (click)="exportMarkdown()"
-                                    title="Download this locale's body as a Markdown (.md) file">
+                                    [title]="bodyWaitReason() ?? 'Download this locale\'s body as a Markdown (.md) file'">
                                 <i class="bi bi-markdown"></i> {{ exporting() ? 'Exporting…' : 'Export .md' }}
                             </button>
                         }
@@ -226,7 +226,7 @@ type RailTab = string;
                         <button class="cms-btn cms-btn-sm cms-btn-primary"
                                 [disabled]="saving() || bodyNotRead()"
                                 (click)="publish()"
-                                title="Save and publish (skips review)">
+                                [title]="bodyWaitReason() ?? 'Save and publish (skips review)'">
                             <i class="bi bi-cloud-upload"></i> Publish
                         </button>
                     }
@@ -287,6 +287,7 @@ type RailTab = string;
                         <button type="button"
                                 class="cms-btn cms-btn-sm"
                                 [disabled]="!canRename() || bodyNotRead()"
+                                [title]="bodyWaitReason() ?? ''"
                                 (click)="rename()">
                             {{ renaming() ? 'Renaming…' : 'Rename' }}
                         </button>
@@ -1164,6 +1165,11 @@ export class PageEditorComponent implements OnInit {
     readonly activeBodyReading = computed(() => this.readingLocales().has(this.activeTab()));
     /** The active body is not read yet (being read, or the read failed): what writes or exports it waits. */
     readonly bodyNotRead = computed(() => !this.landingMode() && (this.activeBodyReading() || this.activeBodyUnreadable()));
+    /** Why the actions that write or export the body wait, as their tooltip; null when they do not. */
+    readonly bodyWaitReason = computed((): string | null => {
+        if (!this.bodyNotRead()) return null;
+        return this.activeBodyReading() ? "Waiting for the page's body to load." : "The page's body was not read, so there is nothing to publish, export or rename yet.";
+    });
 
     /** Content the bridge mounts with. Decoupled from `contentCache` to
      *  prevent the feedback loop where bridge emit -> cache update ->
@@ -2128,8 +2134,9 @@ export class PageEditorComponent implements OnInit {
                     });
                     this.cdr.markForCheck();
                 },
-                error: () => {
+                error: (err: unknown) => {
                     // The cache now holds the body as it was BEFORE what was reloaded: not loaded, so not written.
+                    this.bodyFailures.update(f => ({ ...f, [locale]: err }));
                     this.setUnreadable(locale, true);
                     this.setReading(locale, false);
                     this.cdr.markForCheck();

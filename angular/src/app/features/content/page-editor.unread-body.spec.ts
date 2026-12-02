@@ -151,6 +151,20 @@ describe('PageEditorComponent -- a body that could not be read is never written'
         expect(editor.activeBodyFailure()).withContext('read: nothing left to say').toBeNull();
     });
 
+    it('a reload after a restored revision that is refused for want of elevation offers the elevation question too', () => {
+        const editor = anEditorWhoseBodyRead(of({ content: '<p>the stored body</p>' }));
+        expect(editor.bodyNotRead()).toBeFalse();
+        expect(editor.bodyWaitReason()).withContext('nothing to wait for').toBeNull();
+
+        const elevation = new HttpErrorResponse({ status: 403, error: { type: '/errors/elevation-required' } });
+        pages.getContent.and.returnValue(throwError(() => elevation));
+        editor.onRevisionRestored();
+
+        expect(editor.activeBodyFailure()).toBe(elevation);
+        expect(editor.bodyFailureTitle()).toBe('This page needs an elevated session');
+        expect(editor.bodyWaitReason()).withContext('the actions say why they wait').toContain('was not read');
+    });
+
     it('"Read it again" reads the body again, and a read that succeeds makes it writable', () => {
         const editor = anEditorWhoseBodyRead(aFailedRead());
         pages.getContent.and.returnValue(of({ content: '<p>read at last</p>' }));
