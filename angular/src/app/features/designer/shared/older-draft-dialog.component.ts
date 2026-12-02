@@ -26,7 +26,7 @@ export interface OlderDraftDialogData {
         <app-modal title="This draft is older than the deployed version">
             <p style="margin: 0 0 8px;">{{ message }}</p>
             <p style="margin: 0;">Keeping your draft and deploying it replaces what changed in {{ deployedName }}. Discarding it
-                opens {{ deployedName }} to go on from.</p>
+                drops the draft's changes and opens {{ deployedName }} to go on from.</p>
             <div footer>
                 <button type="button" class="cms-btn" cdkFocusInitial data-choice="cancel" (click)="close('cancel')">Cancel</button>
                 <button type="button" class="cms-btn cms-btn-danger" data-choice="discard" (click)="close('discard')">Discard draft</button>

@@ -45,12 +45,11 @@ function isNewDecisionBody(err: unknown): boolean {
 }
 
 import { CmsPageHeaderComponent, LoadingComponent, ToastService, UnsavedChangesService, StateComponent } from '@coolms/ui-angular';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DesignerActionFooterComponent } from './shared/designer-action-footer.component';
 import { Dialog } from '@angular/cdk/dialog';
 import { DefinitionsApiService } from '../definitions/definitions-api.service';
 import { settleOlderDraft } from './shared/older-draft';
-import type { DefinitionCatalogDto } from '../definitions/definitions.types';
+import { CatalogRowReader } from '../definitions/catalog-row-reader';
 import { errorMessage } from './shared/error-message';
 import { DesignerService, type DraftVersion, isOlderDraftRefusal } from './designer.service';
 import { DraftConflictBannerComponent } from './shared/draft-conflict-banner.component';
@@ -180,8 +179,9 @@ export class DmnEditorPage implements AfterViewInit, OnDestroy {
     private readonly destroyRef = inject(DestroyRef);
     private readonly definitions = inject(DefinitionsApiService);
     private readonly dialogs = inject(Dialog);
-    /** This definition's catalog row: where its draft stands, for the footer. */
-    readonly catalogRow = signal<DefinitionCatalogDto | null>(null);
+    /** This definition's catalog row, read one read at a time: where its draft stands, for the footer. */
+    private readonly catalog = new CatalogRowReader(this.destroyRef);
+    readonly catalogRow = this.catalog.row;
 
     /**
      * Unsaved-work flag, PUBLIC so `unsavedChangesGuard` can read it off
@@ -235,20 +235,17 @@ export class DmnEditorPage implements AfterViewInit, OnDestroy {
     private async settleOlderDraft(): Promise<void> {
         await settleOlderDraft({
             dialog: this.dialogs, designer: this.designer, toast: this.toast, kind: 'decisions', key: this.decisionKey,
-            row: this.catalogRow(),
+            row: await this.catalog.fresh(this.definitions.catalogRow('decision', this.decisionKey)),
             reload: () => this.loadDraft(),
             deployed: version => { this.latestVersion.set(version); this.readCatalogRow(); },
         });
         this.readCatalogRow();
     }
 
-    /** Reads this definition's catalog row again; a failed read leaves the footer's plain badge. */
+    /** Reads this definition's catalog row again; a read still going is ended, and a failed read leaves the plain badge. */
     private readCatalogRow(): void {
         if (this.decisionKey === '') return;
-        this.definitions.catalogRow('decision', this.decisionKey).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-            next: row => this.catalogRow.set(row),
-            error: () => this.catalogRow.set(null),
-        });
+        this.catalog.read(this.definitions.catalogRow('decision', this.decisionKey));
     }
 
     async ngAfterViewInit(): Promise<void> {

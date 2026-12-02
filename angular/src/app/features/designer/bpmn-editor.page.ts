@@ -42,12 +42,11 @@ import {
     UnsavedChangesService,
 } from '@coolms/ui-angular';
 import { contributorSourceVersion, isContributorSource409 } from './shared/contributor-source';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DesignerActionFooterComponent } from './shared/designer-action-footer.component';
 import { Dialog } from '@angular/cdk/dialog';
 import { DefinitionsApiService } from '../definitions/definitions-api.service';
 import { settleOlderDraft } from './shared/older-draft';
-import type { DefinitionCatalogDto } from '../definitions/definitions.types';
+import { CatalogRowReader } from '../definitions/catalog-row-reader';
 import { errorMessage } from './shared/error-message';
 import { DesignerService, type DraftVersion, isOlderDraftRefusal } from './designer.service';
 import { DraftConflictBannerComponent } from './shared/draft-conflict-banner.component';
@@ -334,8 +333,9 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
     private readonly destroyRef = inject(DestroyRef);
     private readonly definitions = inject(DefinitionsApiService);
     private readonly dialogs = inject(Dialog);
-    /** This definition's catalog row: where its draft stands, for the footer. */
-    readonly catalogRow = signal<DefinitionCatalogDto | null>(null);
+    /** This definition's catalog row, read one read at a time: where its draft stands, for the footer. */
+    private readonly catalog = new CatalogRowReader(this.destroyRef);
+    readonly catalogRow = this.catalog.row;
     private readonly keyboardScope = inject(KeyboardScopeService);
     private readonly pageEl = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
@@ -520,20 +520,17 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
     private async settleOlderDraft(): Promise<void> {
         await settleOlderDraft({
             dialog: this.dialogs, designer: this.designer, toast: this.toast, kind: 'workflows', key: this.definitionKey,
-            row: this.catalogRow(),
+            row: await this.catalog.fresh(this.definitions.catalogRow('workflow', this.definitionKey)),
             reload: () => this.loadDraft(this.definitionKey),
             deployed: version => { this.latestVersion.set(version); this.readCatalogRow(); },
         });
         this.readCatalogRow();
     }
 
-    /** Reads this definition's catalog row again; a failed read leaves the footer's plain badge. */
+    /** Reads this definition's catalog row again; a read still going is ended, and a failed read leaves the plain badge. */
     private readCatalogRow(): void {
         if (this.definitionKey === '') return;
-        this.definitions.catalogRow('workflow', this.definitionKey).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-            next: row => this.catalogRow.set(row),
-            error: () => this.catalogRow.set(null),
-        });
+        this.catalog.read(this.definitions.catalogRow('workflow', this.definitionKey));
     }
 
     async ngAfterViewInit(): Promise<void> {
