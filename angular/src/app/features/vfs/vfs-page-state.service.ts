@@ -99,10 +99,13 @@ export class VfsPageStateService {
     readonly vfsToolbarNodes = signal<readonly NaviGraphNode[]>([]);
 
     /**
-     * Incremented after every successful loadPage() response.
-     * VfsTreeComponent subscribes (skip initial 0) to refresh its own children.
+     * Incremented after a reload() lands -- a change in the files (create, delete, rename, upload, paste) or an
+     * elevation change -- never after a plain navigation or a next page. VfsTreeComponent subscribes (skip initial 0)
+     * to start its folders over.
      */
     readonly reloadTrigger = signal(0);
+    /** Set by reload(): the next first page that lands tells the tree to start over. */
+    private treeStartsOver = false;
 
     // -- Action subjects --------------------------------------------------------
 
@@ -141,6 +144,7 @@ export class VfsPageStateService {
 
     /** Re-load the current directory (call after create/delete/rename/upload). */
     reload(): void {
+        this.treeStartsOver = true;
         this.loadDirectory(this.currentPath());
     }
 
@@ -266,7 +270,10 @@ export class VfsPageStateService {
                 this.homeLabels.register(sorted);
                 this.consumePendingReveal(sorted);
                 this.loading.set(false);
-                this.reloadTrigger.update(v => v + 1);
+                if (this.treeStartsOver && !cursor) {
+                    this.treeStartsOver = false;
+                    this.reloadTrigger.update(v => v + 1);
+                }
             },
             error: err => {
                 // A next page whose link is no longer valid: the folder from its first page, once.
