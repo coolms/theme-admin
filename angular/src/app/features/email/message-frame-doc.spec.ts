@@ -1,7 +1,7 @@
-import { WIDE_BOX_CLASS, linksOpenApart, writeMessage } from './message-frame-doc';
+import { WIDE_BOX_CLASS, WORD_CLASS, linksOpenApart, writeMessage } from './message-frame-doc';
 
 /** An empty page like the admin's mail-frame page, in a frame of this width, with the message written into it. */
-function drawn(html: string, width: number, into: (frame: HTMLIFrameElement) => void): Promise<Document> {
+function drawn(html: string, width: number, into: (frame: HTMLIFrameElement) => void, word = false): Promise<Document> {
     const frame = document.createElement('iframe');
     frame.style.width = `${width}px`;
     frame.style.height = '600px';
@@ -10,7 +10,7 @@ function drawn(html: string, width: number, into: (frame: HTMLIFrameElement) => 
     return new Promise(resolve => {
         frame.onload = () => {
             const doc = frame.contentDocument as Document;
-            writeMessage(doc, html);
+            writeMessage(doc, html, { word });
             resolve(doc);
         };
         frame.srcdoc = '<!doctype html><html><head><meta charset="utf-8"><base target="_blank"></head><body></body></html>';
@@ -151,5 +151,64 @@ describe('a message wider than its frame', () => {
         expect(doc.querySelectorAll(`.${WIDE_BOX_CLASS}`).length).toBe(1);
         expect((doc.getElementById('inner') as HTMLElement).parentElement?.classList.contains(WIDE_BOX_CLASS)).toBeFalse();
         (doc.defaultView?.frameElement as HTMLElement | null)?.remove();
+    });
+});
+
+describe('a signature made by Word or Outlook', () => {
+    // The fictional newsletter's signature as Word writes it: seven empty paragraphs inside <font size=7>.
+    const blank = '<p>&nbsp;</p>';
+    const SIGNATURE = '<p id="regards" style="MARGIN: 0cm 0cm 0pt">Kind regards,</p>'
+        + `<font size="7"><div id="gap">${blank.repeat(7)}</div></font>`
+        + '<p id="name" style="MARGIN: 0cm 0cm 0pt">Larkwell Meridian Ltd</p>';
+    const margin = (doc: Document, selector: string): string =>
+        getComputedStyle(doc.querySelector(selector) as HTMLElement).marginTop;
+
+    it('from Word: its paragraphs have no margin, so the seven blank lines are lines, not 1em gaps', async () => {
+        const doc = await drawn(SIGNATURE, 643, () => undefined, true);
+        expect(doc.body.classList).toContain(WORD_CLASS);
+        expect(margin(doc, '#gap p')).toBe('0px');
+        const word = (doc.getElementById('gap') as HTMLElement).getBoundingClientRect().height;
+        (doc.defaultView?.frameElement as HTMLElement | null)?.remove();
+
+        const plain = await drawn(SIGNATURE, 643, () => undefined, false);
+        expect(plain.body.classList).not.toContain(WORD_CLASS);
+        expect(margin(plain, '#gap p')).withContext('the control: browser defaults, 1em at size 7').toBe('48px');
+        const browser = (plain.getElementById('gap') as HTMLElement).getBoundingClientRect().height;
+        // Only the margins go: six collapsed 48px gaps between the seven paragraphs. Each line is still as tall as
+        // its 48px font (the size-7 strut), which is not this rule's to change.
+        expect(browser - word).withContext('the six 1em margins between the blank lines are gone').toBeGreaterThan(6 * 48 - 2);
+        expect(browser - word).toBeLessThan(6 * 48 + 2);
+        (plain.defaultView?.frameElement as HTMLElement | null)?.remove();
+    });
+
+    it("from Word, the message's own margins still win: inline and in its style", async () => {
+        const own = '<style>p.spaced{margin:12px 0}</style><p class="spaced" id="styled">a</p>'
+            + '<p id="inline" style="margin:7px 0">b</p><p id="bare">c</p>';
+        const doc = await drawn(own, 643, () => undefined, true);
+        expect(margin(doc, '#styled')).toBe('12px');
+        expect(margin(doc, '#inline')).toBe('7px');
+        expect(margin(doc, '#bare')).toBe('0px');
+        (doc.defaultView?.frameElement as HTMLElement | null)?.remove();
+    });
+
+    it('the next message, not from Word, is drawn with browser defaults again', async () => {
+        const doc = await drawn(SIGNATURE, 643, () => undefined, true);
+        writeMessage(doc, SIGNATURE);
+        expect(doc.body.classList).not.toContain(WORD_CLASS);
+        expect(margin(doc, '#gap p')).toBe('48px');
+        (doc.defaultView?.frameElement as HTMLElement | null)?.remove();
+    });
+});
+
+describe('a link the message does not colour', () => {
+    it("takes the admin's link colour from its token, never a fixed blue", async () => {
+        const root = document.documentElement;
+        const before = root.style.getPropertyValue('--cms-accent-text');
+        root.style.setProperty('--cms-accent-text', 'rgb(124, 77, 0)');
+        const doc = await drawn('<p><a id="plain" href="https://example.test/">plain</a> <a id="own" href="https://example.test/" style="color: rgb(1, 2, 3)">own</a></p>', 600, () => undefined);
+        expect(getComputedStyle(doc.getElementById('plain') as HTMLElement).color).toBe('rgb(124, 77, 0)');
+        expect(getComputedStyle(doc.getElementById('own') as HTMLElement).color).withContext("the message's own colour wins").toBe('rgb(1, 2, 3)');
+        (doc.defaultView?.frameElement as HTMLElement | null)?.remove();
+        if (before === '') root.style.removeProperty('--cms-accent-text'); else root.style.setProperty('--cms-accent-text', before);
     });
 });

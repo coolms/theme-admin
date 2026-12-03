@@ -622,7 +622,7 @@ type PhonePane = 'folders' | 'message';
                                         </div>
                                     }
                                     <!-- Sandboxed to same-origin alone, as tall as its document; its links open through the page. -->
-                                    <app-message-frame [html]="msg.bodyHtml"
+                                    <app-message-frame [html]="msg.bodyHtml" [word]="msg.bodyHtmlFrom === 'word'"
                                                        [images]="msg.remoteContent ? msg.remoteContent.state === 'allowed' : loadRemoteImages()" />
                                 } @else if (msg.bodyText) {
                                     <!-- Text as text: its line breaks kept, its addresses links; never HTML. -->
@@ -882,7 +882,7 @@ type PhonePane = 'folders' | 'message';
                                     <figcaption class="mbx__quote-head" data-testid="compose-quote-attribution">{{ composeQuoteAttribution() }}</figcaption>
                                     @if (composeRich() && composeQuoteHtml(); as quoteHtml) {
                                         <app-message-frame class="mbx__quote-frame" data-testid="compose-quote" [html]="quoteHtml"
-                                                           label="The message quoted below yours" />
+                                                           [word]="composeQuoteFromWord()" label="The message quoted below yours" />
                                     } @else {
                                         <pre class="mbx__body-text mbx__quote-text" data-testid="compose-quote-text">{{ composeQuoteText() }}</pre>
                                     }
@@ -2137,6 +2137,8 @@ export class EmailMailboxPageComponent implements OnInit {
         const html = this.prefillAnswer()?.quote?.html;
         return html === null || html === undefined || html === '' ? null : html;
     });
+    /** The served quote was made by Word or Outlook: its frame gets Word's paragraph defaults. */
+    readonly composeQuoteFromWord = computed(() => this.prefillAnswer()?.quote?.htmlFrom === 'word');
     /** The line over the opened quote: the server's attribution, else what the quote is. */
     readonly composeQuoteAttribution = computed(() => {
         const said = (this.prefillAnswer()?.quote?.attribution ?? '').trim();

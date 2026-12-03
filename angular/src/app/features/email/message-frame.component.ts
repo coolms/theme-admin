@@ -45,6 +45,8 @@ export class MessageFrameComponent {
     readonly html = input.required<string | null | undefined>();
     /** The person chose Load images for this message: the page that allows remote images. */
     readonly images = input(false);
+    /** The server says Word or Outlook made the HTML: Word's paragraph defaults apply (WORD_CLASS). */
+    readonly word = input(false);
     /** The frame's accessible name. */
     readonly label = input('Message body');
     readonly fit = new MessageFrameFit();
@@ -57,6 +59,7 @@ export class MessageFrameComponent {
         // Another message in the same page: written again, and the document's change refits it.
         effect(() => {
             const html = this.html() ?? '';
+            this.word();
             const frame = this.ready();
             if (frame !== null) {
                 untracked(() => this.write(frame, html));
@@ -74,7 +77,7 @@ export class MessageFrameComponent {
     private write(frame: HTMLIFrameElement, html: string): void {
         const doc = frame.contentDocument;
         if (doc !== null && doc.body !== null) {
-            writeMessage(doc, html);
+            writeMessage(doc, html, { word: this.word() });
         }
     }
 }

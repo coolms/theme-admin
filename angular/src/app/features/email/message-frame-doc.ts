@@ -9,15 +9,28 @@
  *
  * Nothing wider than the frame shrinks the message (decided 2026-12-03): an image or a horizontal rule is limited to
  * the frame's width, and a table scrolls sideways in its own box (WIDE_BOX_CLASS); the text keeps its size.
+ *
+ * A message made by Word or Outlook gets Word's paragraph defaults, margin 0 (WORD_CLASS, decided 2026-12-03): its
+ * empty paragraphs at a large font size are blank lines there, not 1em gaps above and below. The rule has no
+ * specificity, so the message's own margins, inline or in its style, always win. Other messages keep browser defaults.
  */
 export const MESSAGE_FRAME_STYLE =
     'html,body{margin:0;padding:8px;overflow:hidden;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;'
     + 'font-size:14px;line-height:1.5;color:#1f2937;overflow-wrap:break-word;}'
-    + 'img{max-width:100%;height:auto;}hr{max-width:100%;box-sizing:border-box;}a{color:#2563eb;}'
-    + '.cms-mail-wide{max-width:100%;overflow-x:auto;overflow-y:hidden;}';
+    + 'img{max-width:100%;height:auto;}hr{max-width:100%;box-sizing:border-box;}a{color:var(--cms-mail-link);}'
+    + '.cms-mail-wide{max-width:100%;overflow-x:auto;overflow-y:hidden;}'
+    + ':where(.cms-mail-word p){margin:0;}';
 
 /** The box each top-level table is drawn in: as wide as the frame, scrolling sideways when the table is wider. */
 export const WIDE_BOX_CLASS = 'cms-mail-wide';
+
+/** The body's class when the server says Word or Outlook made the message's HTML. */
+export const WORD_CLASS = 'cms-mail-word';
+
+/** How a message is written: `word` when the server says Word or Outlook made its HTML. */
+export interface MessageWriteOptions {
+    word?: boolean;
+}
 
 /** The id of the style element the page writes into the frame page, once. */
 export const MESSAGE_FRAME_STYLE_ID = 'cms-mail-frame-style';
@@ -27,13 +40,18 @@ export const MESSAGE_FRAME_STYLE_ID = 'cms-mail-frame-style';
  * its links set to open apart (linksOpenApart), into its body. No script in it runs: the frame has no allow-scripts,
  * the page's policy has script-src 'none', and HTML set this way never runs its scripts.
  */
-export function writeMessage(doc: Document, html: string): void {
+export function writeMessage(doc: Document, html: string, options: MessageWriteOptions = {}): void {
     if (doc.getElementById(MESSAGE_FRAME_STYLE_ID) === null) {
         const style = doc.createElement('style');
         style.id = MESSAGE_FRAME_STYLE_ID;
         style.textContent = MESSAGE_FRAME_STYLE;
         (doc.head ?? doc.documentElement).appendChild(style);
     }
+    // A link the message does not colour takes the admin's link colour, read from its token: the frame page is a
+    // document of its own and does not see the admin's custom properties.
+    const link = getComputedStyle(document.documentElement).getPropertyValue('--cms-accent-text').trim();
+    if (link !== '') doc.documentElement.style.setProperty('--cms-mail-link', link);
+    doc.body.classList.toggle(WORD_CLASS, options.word === true);
     doc.body.innerHTML = linksOpenApart(html);
     tablesInTheirOwnBox(doc);
 }
