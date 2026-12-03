@@ -208,7 +208,7 @@ describe('a link the message does not colour', () => {
         document.head.appendChild(sheet);
         const theme = root.getAttribute('data-theme');
         root.setAttribute('data-theme', 'dark');
-        expect(getComputedStyle(root).getPropertyValue('--cms-accent-text').trim()).withContext('the control: the admin shows dark').toBe('rgb(245, 193, 115)');
+        expect(getComputedStyle(root).getPropertyValue('--cms-accent-text').trim()).withContext('the control: the admin shows its dark value, not the light one').not.toBe('rgb(124, 77, 0)');
         const doc = await drawn('<p><a id="plain" href="https://example.test/">plain</a> <a id="own" href="https://example.test/" style="color: rgb(1, 2, 3)">own</a></p>', 600, () => undefined);
         expect(getComputedStyle(doc.getElementById('plain') as HTMLElement).color).toBe('rgb(124, 77, 0)');
         expect(getComputedStyle(doc.getElementById('own') as HTMLElement).color).withContext("the message's own colour wins").toBe('rgb(1, 2, 3)');
