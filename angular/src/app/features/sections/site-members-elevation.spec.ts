@@ -1,3 +1,4 @@
+import { CrumbNamesService } from '../../shell/crumb-names.service';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpErrorResponse, HttpHeaders, provideHttpClient } from '@angular/common/http';
@@ -63,7 +64,9 @@ describe('SiteMembersPageComponent -- refused for want of elevation', () => {
                 { provide: ConfigService, useValue: { layout: () => of(null) } },
                 { provide: ErrorHandlerService, useValue: { humanize: (e: HttpErrorResponse) => e.error?.detail ?? 'failed' } },
                 { provide: ActivatedRoute, useValue: { paramMap: of(params), snapshot: { paramMap: params } } },
-                { provide: Router, useValue: { navigate: () => Promise.resolve(true) } },
+                { provide: Router, useValue: { navigate: () => Promise.resolve(true), url: '/sections/site-a/members' } },
+                // The page names its site's crumb; the shell's breadcrumb is not under test here.
+                { provide: CrumbNamesService, useValue: { name: (): void => {}, setTail: (): void => {} } },
                 {
                     provide: ElevationService,
                     useValue: {
