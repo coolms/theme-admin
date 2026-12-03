@@ -9,7 +9,10 @@
 // file): the text between tags, the static attributes a person reads (title, placeholder, alt, aria-label, and any
 // input named like a label, a title, a text, a hint, a help or a description), the quoted strings inside an
 // interpolation {{ ... }} or inside such an attribute bound ([placeholder]="'Any ' + label"), and, in the code, the
-// default of an input named that way (placeholder = input('Select')). Never other code, CSS or comments: an Angular
+// default of an input named that way (placeholder = input('Select')), and a page's title set in code (the
+// breadcrumb's leaf and the tab: titleSvc.set('Segments'), title.set(`Decision: ${key}`)) or computed for the header
+// (readonly subtitle = computed(() => `...`), any computed named like a title, a subtitle, a label or a heading). Never
+// other code, CSS or comments: an Angular
 // block (@if, @for ...), an HTML comment and a <style> are left out, so a custom property such as --cms-space-4 cannot
 // trip it. The words live in the templates and the inputs' defaults; there are no translation files.
 //
@@ -54,6 +57,44 @@ export function inputDefaults(code) {
         if (!READ_ATTRS.test(m[1])) continue;
         const v = (m[2] ?? m[3]).trim();
         if (v !== '') out.push({ text: v, line: code.slice(0, m.index).split('\n').length });
+    }
+    return out;
+}
+
+/** The string and template literals in a piece of code, a template literal's ${...} parts written as `${…}`. */
+function codeLiterals(expr) {
+    const out = [];
+    for (const m of expr.matchAll(/'((?:[^'\\\n]|\\.)*)'|"((?:[^"\\\n]|\\.)*)"|`((?:[^`\\]|\\[\s\S])*)`/g)) {
+        const v = (m[1] ?? m[2] ?? m[3].replace(/\$\{[^}]*\}/g, '${…}')).trim();
+        if (/[A-Za-z]/.test(v.replace(/\$\{…\}/g, ''))) out.push({ text: v, at: m.index });
+    }
+    return out;
+}
+
+/** From `open` (an opening parenthesis) to its closing one, quotes and template literals skipped. */
+function balanced(code, open) {
+    let depth = 0;
+    for (let i = open; i < code.length; i++) {
+        const c = code[i];
+        if (c === "'" || c === '"' || c === '`') {
+            for (i++; i < code.length && code[i] !== c; i++) if (code[i] === '\\') i++;
+            continue;
+        }
+        if (c === '(') depth++;
+        else if (c === ')' && --depth === 0) return code.slice(open + 1, i);
+    }
+    return code.slice(open + 1);
+}
+
+/** A page's titles set or computed in its code: the title service's set(...) and title-like computed(...) bodies. */
+export function codeTitles(code) {
+    const out = [];
+    const lineAt = (i) => code.slice(0, i).split('\n').length;
+    const calls = /\b(?:titleSvc|pageTitle|pageTitleSvc|title)\.set\(|\breadonly\s+\w*(?:[Tt]itle|[Ll]abel|[Hh]eading)\w*\s*=\s*computed\(/g;
+    for (const m of code.matchAll(calls)) {
+        const open = m.index + m[0].length - 1;
+        const body = balanced(code, open);
+        for (const v of codeLiterals(body)) out.push({ text: v.text, line: lineAt(open + 1 + v.at) });
     }
     return out;
 }
@@ -133,7 +174,7 @@ export function templates(src = SRC) {
 export function findings(src = SRC, root = ROOT) {
     const out = new Map();
     for (const [file, tpl, kind] of templates(src)) {
-        for (const s of kind === 'code' ? inputDefaults(tpl) : visibleStrings(tpl)) {
+        for (const s of kind === 'code' ? [...inputDefaults(tpl), ...codeTitles(tpl)] : visibleStrings(tpl)) {
             const why = breaks(s.text);
             if (why.length) out.set(`${relative(root, file)}\t${s.text}`, why.join(', '));
         }

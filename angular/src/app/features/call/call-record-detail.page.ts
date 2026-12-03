@@ -260,7 +260,7 @@ export class CallRecordDetailComponent implements OnInit, OnDestroy {
         const c = this.record();
         if (!c) return 'Call';
         const who = c.callerName || c.fromNumber || c.toNumber || c.callId;
-        return who ? `Call — ${who}` : 'Call';
+        return who ? `Call with ${who}` : 'Call';
     });
 
     ngOnInit(): void {

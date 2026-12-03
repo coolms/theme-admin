@@ -304,7 +304,7 @@ export class ImageMapRegionsPageComponent implements AfterViewInit, OnDestroy {
     readonly previewPolyline = signal<string | null>(null);
 
     readonly headerTitle = computed(() =>
-        this.mapTitle() === '' ? 'Regions' : `Regions — ${this.mapTitle()}`);
+        this.mapTitle() === '' ? 'Regions' : `Regions: ${this.mapTitle()}`);
     private readonly mapTitle = signal('');
 
     readonly regionEntries = computed(() => {

@@ -2,7 +2,7 @@
 // Run: node --test scripts/check-ui-text.test.mjs
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { breaks, inputDefaults, visibleStrings } from './check-ui-text.mjs';
+import { breaks, codeTitles, inputDefaults, visibleStrings } from './check-ui-text.mjs';
 
 const texts = (tpl) => visibleStrings(tpl).map((s) => s.text);
 
@@ -65,4 +65,18 @@ test('reads the default of an input a person reads, never of another input', () 
 test('a string that is only a dash separates nothing and passes', () => {
     assert.deepEqual(breaks('—'), []);
     assert.deepEqual(breaks(' – '), []);
+});
+
+test('reads a page title set in code and a title-like computed, never other code', () => {
+    const code = [
+        "this.titleSvc.set('Customer Data — Segments');",
+        'this.title.set(\u0060Decision: \u0024{key}\u0060);',
+        'readonly subtitle = computed(() => { const s = on ? \u0060 in \u0024{seg}\u0060 : \'\'; return \u0060Derived\u0024{s} — counts only\u0060; });',
+        "readonly mode = computed(() => 'a — b');",
+        "this.cache.set('k — v');",
+        "console.log('trace — here');",
+    ].join('\n');
+    assert.deepEqual(codeTitles(code).map((s) => s.text),
+        ['Customer Data — Segments', 'Decision: \u0024{…}', 'in \u0024{…}', 'Derived\u0024{…} — counts only']);
+    assert.deepEqual(codeTitles(code).filter((s) => breaks(s.text).length).map((s) => s.line), [1, 3]);
 });

@@ -600,7 +600,7 @@ export class FormBuilderPageComponent implements OnInit {
         const src = this.source();
         if (this.isNew() || !src) return 'Form Builder';
         switch (src) {
-            case 'shipped': return 'Shipped by a module — saving creates an editable override';
+            case 'shipped': return 'Shipped by a module. Saving creates an editable override.';
             case 'db':      return 'Stored as a database override';
             case 'file':    return 'Stored as a user file';
             default:        return 'Form Builder';

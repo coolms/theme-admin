@@ -15,6 +15,7 @@ import { filter } from 'rxjs/operators';
 import { VfsApiService } from '../vfs/vfs-api.service';
 import { SiteDto, SiteMemberDto } from './sections.types';
 import { SectionsApiService } from './sections-api.service';
+import { CrumbNamesService } from '../../shell/crumb-names.service';
 import { IdentityApiService } from '../identity/identity-api.service';
 import { IdentityUserDto } from '../identity/identity.types';
 import {
@@ -497,6 +498,7 @@ export class SiteMembersPageComponent implements OnInit {
 
     private readonly route       = inject(ActivatedRoute);
     private readonly router      = inject(Router);
+    private readonly crumbs      = inject(CrumbNamesService);
     private readonly vfsApi = inject(VfsApiService);
     private readonly sectionsApi = inject(SectionsApiService);
     private readonly identityApi = inject(IdentityApiService);
@@ -653,7 +655,10 @@ export class SiteMembersPageComponent implements OnInit {
                 this.site.set(site);
                 this.members.set(members);
                 this.loading.set(false);
-                this.titleSvc.set(`Members — ${site.label ?? slug}`);
+                // The site is its own crumb (its page's path), so the leaf is the page's name alone.
+                const sitePath = this.router.url.split(/[?#]/)[0].replace(/\/members$/, '');
+                this.crumbs.name(sitePath, site.label ?? slug);
+                this.titleSvc.set('Members');
             },
             error: (err: unknown) => {
                 this.loading.set(false);
