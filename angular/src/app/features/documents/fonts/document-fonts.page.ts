@@ -11,10 +11,12 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Store } from '@ngxs/store';
+import { filter } from 'rxjs';
 import { AppConfigState } from '@coolms/core-angular';
 import { refreshDocumentFonts } from '@coolms/editor-angular';
 import {
     CmsListPageComponent,
+    ConfirmDialogService,
     DataGridComponent,
     PageTitleService,
     StateComponent,
@@ -165,6 +167,7 @@ export class DocumentFontsPageComponent implements OnInit {
     private readonly api = inject(DocumentFontService);
     private readonly store = inject(Store);
     private readonly toast = inject(ToastService);
+    private readonly confirmSvc = inject(ConfirmDialogService);
     private readonly titleSvc = inject(PageTitleService);
     private readonly destroyRef = inject(DestroyRef);
 
@@ -328,7 +331,17 @@ export class DocumentFontsPageComponent implements OnInit {
         });
     }
 
+    /** Removing a family is never silent: the standard danger confirmation first, as every Delete asks. */
     private remove(family: string): void {
+        this.confirmSvc.open({
+            title:        `Remove "${family}"?`,
+            message:      'Every installed face of this family is removed from the server.',
+            confirmLabel: 'Remove',
+            danger:       true,
+        }).pipe(filter(Boolean), takeUntilDestroyed(this.destroyRef)).subscribe(() => this.removeConfirmed(family));
+    }
+
+    private removeConfirmed(family: string): void {
         this.api.remove(family).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
             next: result => {
                 this.toast.success(`Removed ${result.family} and its ${result.removed} face(s)`);
