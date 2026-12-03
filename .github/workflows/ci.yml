@@ -276,19 +276,22 @@ jobs:
           npm run lint:redraw
 
       # A component's inline styles and template are each a plain literal, and the styles hold no line comment.
-      # No unthemed blue (2026-12-03): a hard-coded primary blue, a Bootstrap class that is only its blue (btn-link,
-      # btn-primary ...), or a Bootstrap component carrying its blue with no theme colour in styles.scss fails.
+      # No Bootstrap default colour the theme has not overridden (2026-12-03; it was "No unthemed blue"): a hard-coded
+      # colour of Bootstrap's palette (its blues, its pink, the rest) or the old informational blue, a Bootstrap class
+      # that is only a default colour (btn-link, btn-primary, text-bg-* ...), a colour variable Bootstrap's element
+      # rules read (code, a, mark ...) left unset, or a Bootstrap component carrying a default colour with no theme
+      # colour in styles.scss fails.
       # Colours come from the theme (2026-12-03): hard-coded colour literals and Bootstrap colour class references
       # may only go down, and every Bootstrap colour class in use is bridged to a --cms-* token.
       - name: Colours come from the theme
         working-directory: sources/theme-admin/angular
         run: npm run lint:colors
 
-      - name: No unthemed blue
+      - name: No Bootstrap default colour unthemed
         working-directory: sources/theme-admin/angular
         run: |
-          node --test scripts/check-unthemed-blue.test.mjs
-          npm run lint:blue
+          node --test scripts/check-bootstrap-defaults.test.mjs
+          npm run lint:bootstrap
 
       - name: Inline styles and templates are plain literals
         working-directory: sources/theme-admin/angular

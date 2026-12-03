@@ -152,7 +152,7 @@ import {
         .media-preview-wrap {
             position: relative;
             height: 200px;
-            background: #212529;
+            background: var(--cms-canvas-bg);
             overflow: hidden;
             flex-shrink: 0;
         }
@@ -162,7 +162,7 @@ import {
             width: 100%; height: 100%;
             display: flex; flex-direction: column;
             align-items: center; justify-content: center;
-            color: #adb5bd;
+            color: var(--cms-sidebar-text-muted); /* --cms-canvas-text-muted once the pinned design-tokens has it */
         }
         .focal-dot {
             position: absolute;

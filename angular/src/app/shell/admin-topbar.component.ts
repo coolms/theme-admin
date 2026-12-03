@@ -58,7 +58,7 @@ import { CrumbNamesService } from './crumb-names.service';
                                     {{ crumb.label }}
                                 </a>
                             } @else {
-                                <span class="text-white" [title]="crumb.label">{{ crumb.label }}</span>
+                                <span class="text-white cms-topbar-crumb-current" [title]="crumb.label">{{ crumb.label }}</span>
                             }
                         </li>
                     }
@@ -165,6 +165,8 @@ import { CrumbNamesService } from './crumb-names.service';
            container: the buttons' own popovers would be clipped by it. */
         .cms-topbar-more { display: none; }
         .cms-topbar-more__menu { min-width: 220px; }
+        /* The page you are on stands apart from the links before it: the chrome's full text colour, and heavier. */
+        .cms-topbar-crumb-current { font-weight: 600; }
         @media (max-width: 599.98px) {
             .cms-topbar-row { gap: 4px !important; padding-left: 8px !important; padding-right: 8px !important; }
             .cms-topbar-divider, .cms-topbar-crumbs { display: none !important; }

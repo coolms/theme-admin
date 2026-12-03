@@ -510,6 +510,20 @@ body {
 .btn-close {
     --bs-btn-close-focus-shadow: 0 0 0 2px var(--cms-focus-gap),
         0 0 0 calc(2px + var(--bs-focus-ring-width)) var(--bs-focus-ring-color);
+    // The cross is Bootstrap's black image, which no token reaches; it is drawn instead as that image's mask filled
+    // with the text colour (::before), so it follows --cms-text in both schemes. No filter: the colour is the token's.
+    --bs-btn-close-color: var(--cms-text);
+    --bs-btn-close-filter: none;
+    position: relative;
+    background: transparent;
+}
+.btn-close::before {
+    content: "";
+    position: absolute;
+    inset: .25em;
+    background-color: currentColor;
+    -webkit-mask: var(--bs-btn-close-bg) center / 1em auto no-repeat;
+    mask: var(--bs-btn-close-bg) center / 1em auto no-repeat;
 }
 
 // Bootstrap's focus is a box-shadow behind `outline: 0`, and forced colours drop every box-shadow: there the ring
@@ -699,6 +713,13 @@ input[type="radio"] {
 // and taking those over would move every checkbox in a Bootstrap form row.
 .form-check-input {
     &:checked {
+        background-color: var(--cms-accent);
+        border-color: var(--cms-accent);
+    }
+
+    // Bootstrap's tri-state is its blue at 0,3,0, above the kit's `input[type="checkbox"]:indeterminate`; named at
+    // its own weight here, so it is the kit's accent like the tick.
+    &[type=checkbox]:indeterminate {
         background-color: var(--cms-accent);
         border-color: var(--cms-accent);
     }
@@ -966,6 +987,8 @@ html .cms-message-input:has(:is(textarea, [contenteditable="true"]):focus) {
     line-height: 1.5;
 
     &::placeholder { color: var(--cms-text-muted); }
+    // Under the focus outline (the field focus rule above), Bootstrap's focused edge was its light blue (#86b7fe).
+    &:focus { border-color: var(--cms-focus-ring); }
 }
 
 // Keep the small variant proportionally tighter
@@ -1460,8 +1483,9 @@ body.cms-resizing {
     p  { margin: 0 0 .75em; }
     ul, ol { padding-left: 1.5em; margin: 0 0 .75em; }
     blockquote { border-left: 3px solid var(--cms-border); margin: 0 0 .75em; padding-left: 1em; color: var(--cms-text-muted); }
-    code { font-family: ui-monospace, monospace; background: var(--cms-border-light); padding: 1px 4px; border-radius: 3px; font-size: .875em; }
-    pre code { background: none; padding: 0; }
+    // The admin's inline code (below, with Bootstrap's bridge), so the editor shows it as every other page does.
+    code { font-family: var(--cms-font-mono); background: var(--cms-border-light); padding: 1px 4px; border-radius: var(--cms-radius-sm); font-size: .875em; }
+    pre code { background: none; padding: 0; border-radius: 0; }
     pre { background: var(--cms-code-bg); color: var(--cms-code-text); padding: 12px 16px; border-radius: var(--cms-radius, 6px); overflow-x: auto; margin: 0 0 .75em; }
 }
 
@@ -1914,10 +1938,43 @@ figure > figcaption {
 // primary blue into the link colour (every plain <a>, through --bs-link-color-rgb) and into the variables of
 // .btn-link, the dropdown's active item, the progress bar, nav links and pagination, each set on the component's own
 // class. Each is given the theme's colour here, so none of them shows Bootstrap's blue in a themed or dark admin.
-// scripts/check-unthemed-blue.mjs fails when a component that carries that blue is used and not mapped here.
+// Bootstrap's other defaults are bridged the same way (decided 2026-12-03): what its rules for plain elements read
+// (inline code's pink, <mark>'s yellow, a field's validation red and green) and what a component used here carries.
+// scripts/check-bootstrap-defaults.mjs (npm run lint:bootstrap) fails when an element's colour variable is not set
+// here, or a component that carries one of Bootstrap's default colours is used and not mapped here.
 :root {
     --bs-link-color:       var(--cms-accent-text);
     --bs-link-hover-color: var(--cms-accent-hover);
+    // Inline code has no colour of its own: the text's. Its look is the rule below.
+    --bs-code-color:       var(--cms-text);
+    --bs-font-monospace:   var(--cms-font-mono);
+    // <mark>: a search hit is a selection, so the text's colour on the accent's light tint (decided 2026-12-03),
+    // never the warning tint, which means a warning.
+    --bs-highlight-color:  var(--cms-text);
+    --bs-highlight-bg:     var(--cms-accent-light);
+    // A validated field: its message in the status text colour, its edge in the status colour.
+    --bs-form-valid-color:          var(--cms-success-text);
+    --bs-form-valid-border-color:   var(--cms-success);
+    --bs-form-invalid-color:        var(--cms-danger-text);
+    --bs-form-invalid-border-color: var(--cms-danger);
+}
+
+// Inline code: the text's colour, monospace, on a light grey tint. The tint is --cms-border-light's values; the next
+// design-tokens minor names it --cms-code-inline-bg, and the rule moves to that name when the admin pins the release
+// (a token is used only once the pinned release has it). A code block keeps its own dark look: `pre code` takes the block's colours,
+// and the editor's `pre` sets them.
+code {
+    color: var(--cms-text);
+    font-family: var(--cms-font-mono);
+    background-color: var(--cms-border-light);
+    border-radius: var(--cms-radius-sm);
+    padding: 1px 4px;
+}
+pre code {
+    color: inherit;
+    background-color: transparent;
+    border-radius: 0;
+    padding: 0;
 }
 a { color: var(--cms-accent-text); }
 a:hover { color: var(--cms-accent-hover); }
@@ -1931,7 +1988,11 @@ a:hover { color: var(--cms-accent-hover); }
     --bs-dropdown-link-active-bg: var(--cms-selected-light);
     --bs-dropdown-link-active-color: var(--cms-selected-text);
 }
-.progress, .progress-stacked { --bs-progress-bar-bg: var(--cms-primary); }
+// The bar's label sits on the primary fill: the inverse text, as on a badge's fill (below).
+.progress, .progress-stacked {
+    --bs-progress-bar-bg: var(--cms-primary);
+    --bs-progress-bar-color: var(--cms-text-inverse);
+}
 .nav {
     --bs-nav-link-color: var(--cms-accent-text);
     --bs-nav-link-hover-color: var(--cms-accent-hover);
@@ -1983,6 +2044,10 @@ a:hover { color: var(--cms-accent-hover); }
 // foreground that stays light, because none of their backgrounds lighten when
 // the theme flips — see the token's own note.
 .text-white     { color: var(--cms-on-chrome) !important; }
+// Its one use is the top bar's breadcrumb links before the current page (`text-white`, and heavier: the topbar's
+// .cms-topbar-crumb-current): the chrome's text, a step below it. --cms-sidebar-text, not --cms-sidebar-text-muted: the muted ink reads 3.8:1 on the bar, under the 4.5:1
+// a link's words need; Bootstrap's half white read 5.0:1, this reads 10.4:1.
+.text-white-50  { color: var(--cms-sidebar-text) !important; }
 .text-secondary { color: var(--cms-text-secondary) !important; }
 // `.text-dark` is only ever used as dark text ON a light or coloured fill —
 // `badge bg-info text-dark`, `badge bg-warning text-dark` — which is what
@@ -2031,6 +2096,8 @@ a:hover { color: var(--cms-accent-hover); }
 .table-light {
     --bs-table-bg:    var(--cms-surface-muted);
     --bs-table-color: var(--cms-text);
+    // The head's rule under it, Bootstrap's #c6c7c8: the table's own border.
+    --bs-table-border-color: var(--cms-border);
 }
 
 // A badge's label sits ON its fill, so this one genuinely IS the inverse token:

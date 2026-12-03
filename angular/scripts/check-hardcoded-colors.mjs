@@ -62,7 +62,9 @@ const SRC = join(ROOT, 'src');
 //              generated token file add 16 unseen (42 -> 58) until it was
 //              masked like styles.scss's token blocks.
 //   42 -> 38    real removals: Bootstrap's and the old informational blue, now tokens (2026-12-03).
-const BASELINE = 38;
+//   38 -> 36    real removals: Bootstrap's greys on the media preview stage (#212529, #adb5bd), now the image
+//              canvas's tokens, found by the Bootstrap-defaults check (2026-12-03).
+const BASELINE = 36;
 
 /**
  * References to BOOTSTRAP colour class names — a second, independent way for a
