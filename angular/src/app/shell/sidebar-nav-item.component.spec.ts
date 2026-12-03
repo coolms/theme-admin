@@ -131,7 +131,7 @@ describe('SidebarNavItemComponent, a locked section', () => {
         const link = el.querySelector('a.cms-nav-item') as HTMLAnchorElement;
         expect(link.classList.contains('cms-nav-item--locked')).toBeTrue();
         expect(link.getAttribute('href')).withContext('its address, not "#"').toBe('/backups');
-        expect(link.getAttribute('title')).toBe('Backups \u2014 needs an elevated session');
+        expect(link.getAttribute('title')).toBe('Backups: needs an elevated session');
         expect(link.getAttribute('aria-label')).toBe('Backups, needs an elevated session');
     });
 

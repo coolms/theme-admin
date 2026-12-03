@@ -101,7 +101,9 @@ export function codeTitles(code) {
 }
 
 /** What breaks the rule in one string: the reasons, empty when none. */
-export function breaks(text) {
+export function breaks(raw) {
+    // A dash written as its escape in the source ('\u2014') is the same dash on screen.
+    const text = raw.replace(/\\u2014/gi, '—').replace(/\\u2013/gi, '–');
     const out = [];
     if (/^\s*[—–-]\s*$/.test(text)) return out;
     if (text.includes('—')) out.push('an em dash');

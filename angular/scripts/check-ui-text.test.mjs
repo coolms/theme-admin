@@ -15,6 +15,9 @@ test('an em dash, "--" and a spaced hyphen break the rule', () => {
     // Mid-sentence too, spaced or not (widened 2026-12-03).
     assert.deepEqual(breaks('Nothing is lost — the current version stays in history.'), ['an em dash']);
     assert.deepEqual(breaks('Frozen—this page has been published'), ['an em dash']);
+    // Written as its escape in the source, the same dash on screen.
+    assert.deepEqual(breaks("Mail \\u2014 needs an elevated session"), ['an em dash']);
+    assert.deepEqual(breaks("Open 9\\u201317"), []);
 });
 
 test('an en dash passes only in an unspaced numeric range', () => {
