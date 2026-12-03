@@ -1009,7 +1009,7 @@ const BROWSE_CHANNELS = 'browse-channels';
         /* Pin marker on a pinned bubble's meta line + a brief highlight when
          * jumped-to from the pinned bar. */
         .msg__pinmark { font-size: .72rem; color: var(--cms-primary, #2563eb); }
-        @keyframes msgPinFlash { 0%, 100% { background: transparent; } 25% { background: rgba(37,99,235,.16); } }
+        @keyframes msgPinFlash { 0%, 100% { background: transparent; } 25% { background: color-mix(in srgb, var(--cms-primary) 16%, transparent); } }
         .msg__line--flash .msg__bubble { animation: msgPinFlash 1.4s ease; }
         /* Each text message is a line = [avatar] + bubble; the line owns the
          * left/right alignment so the avatar tucks under the bubble's bottom

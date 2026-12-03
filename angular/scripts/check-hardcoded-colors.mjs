@@ -61,7 +61,8 @@ const SRC = join(ROOT, 'src');
 //   193 -> 42   locked to what was measured (2026-10-05): the slack had let the
 //              generated token file add 16 unseen (42 -> 58) until it was
 //              masked like styles.scss's token blocks.
-const BASELINE = 42;
+//   42 -> 38    real removals: Bootstrap's and the old informational blue, now tokens (2026-12-03).
+const BASELINE = 38;
 
 /**
  * References to BOOTSTRAP colour class names — a second, independent way for a

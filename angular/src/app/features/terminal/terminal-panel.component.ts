@@ -66,7 +66,7 @@ import { TerminalComponent } from './terminal.component';
             flex-shrink: 0;
         }
         .terminal-resize-handle:hover {
-            background: #3b82f6;
+            background: var(--cms-primary);
         }
         .terminal-panel-header {
             display: flex;

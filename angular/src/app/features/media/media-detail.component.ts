@@ -170,7 +170,7 @@ import {
             margin: -8px 0 0 -8px;
             border-radius: 50%;
             border: 2px solid white;
-            background: #0d6efd;
+            background: var(--cms-primary);
             cursor: crosshair;
             box-shadow: 0 0 4px rgba(0,0,0,.5);
         }

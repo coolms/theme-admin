@@ -114,7 +114,7 @@ type FlatItem =
                 <!-- "Load more" sentinel — no CSS class conflict, plain binding is fine -->
                 <div [style.padding-left]="indentPx(item.depth) + 'px'" class="py-1">
                     <button type="button"
-                            class="btn btn-link btn-sm p-0 text-muted small text-decoration-none"
+                            class="cms-btn cms-btn-sm cms-btn-ghost p-0 small"
                             (click)="loadMoreFor(item.path, $event)">
                         Load more…
                     </button>
