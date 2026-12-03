@@ -146,7 +146,9 @@ import { DesignerI18nService } from './designer-i18n.service';
                 <div #host class="dmn-editor-page__host"></div>
                 <app-designer-action-footer
                     [catalogRow]="version() === null ? catalogRow() : null"
-                    [savedAt]="lastSavedAt()"
+                    [savedAt]="version() === null ? lastSavedAt() : deployedAt()"
+                    [savedLabel]="version() === null ? 'Saved' : 'Deployed'"
+                    [cancelLabel]="version() === null ? 'Cancel' : 'Close'"
                     [deployedVersion]="version() ?? latestVersion()"
                     draftLabel="Decision draft · not deployed"
                     [showSave]="version() === null"
@@ -201,6 +203,8 @@ export class DmnEditorPage implements AfterViewInit, OnDestroy {
     readonly embedded = input<boolean>(false);
     /** A deployed version to show read only, as the workflow page's viewer does; null is the editable draft. */
     readonly version = input<number | null>(null);
+    /** When the version shown read only was deployed, as the catalog says: the footer's "Deployed <date>". */
+    readonly deployedAt = input<string | null>(null);
     /** Emitted by the footer Cancel button; the modal host binds it to close. */
     readonly cancel   = output<void>();
 

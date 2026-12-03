@@ -53,4 +53,28 @@ describe('DesignerActionFooterComponent -- the draft state line', () => {
         expect(line(el)).toBeNull();
         expect(el.textContent).toContain('Deployed v2');
     });
+
+    it('a deployed version shown read only says Deployed and its date, and closes with Close', () => {
+        const fixture = TestBed.createComponent(DesignerActionFooterComponent);
+        fixture.componentRef.setInput('savedAt', AT);
+        fixture.componentRef.setInput('savedLabel', 'Deployed');
+        fixture.componentRef.setInput('cancelLabel', 'Close');
+        fixture.componentRef.setInput('showCancel', true);
+        fixture.componentRef.setInput('showSave', false);
+        fixture.componentRef.setInput('showDeploy', false);
+        fixture.detectChanges();
+        const el = fixture.nativeElement as HTMLElement;
+        expect(el.querySelector('.designer-action-footer__saved')?.textContent?.trim()).toBe('Deployed at 2026-11-30');
+        expect([...el.querySelectorAll('button')].map((b) => (b.textContent ?? '').trim())).toEqual(['Close']);
+    });
+
+    it('the control: a draft still says Saved, and Cancel', () => {
+        const fixture = TestBed.createComponent(DesignerActionFooterComponent);
+        fixture.componentRef.setInput('savedAt', AT);
+        fixture.componentRef.setInput('showCancel', true);
+        fixture.detectChanges();
+        const el = fixture.nativeElement as HTMLElement;
+        expect(el.querySelector('.designer-action-footer__saved')?.textContent?.trim()).toBe('Saved at 2026-11-30');
+        expect([...el.querySelectorAll('button')].map((b) => (b.textContent ?? '').trim())).toContain('Cancel');
+    });
 });

@@ -150,10 +150,10 @@ export type DesignerEditorDialogData =
                             <app-bpmn-editor-page [key]="key" [version]="shown.version" [embedded]="true" (cancel)="close()" />
                         }
                         @case ('dmn-table') {
-                            <app-dmn-editor-page [key]="key" [version]="shown.version" [embedded]="true" (cancel)="close()" />
+                            <app-dmn-editor-page [key]="key" [version]="shown.version" [deployedAt]="shown.deployedAt" [embedded]="true" (cancel)="close()" />
                         }
                         @case ('dmn-drd') {
-                            <app-decision-drd-editor-page [key]="key" [version]="shown.version" [embedded]="true" (cancel)="close()" />
+                            <app-decision-drd-editor-page [key]="key" [version]="shown.version" [deployedAt]="shown.deployedAt" [embedded]="true" (cancel)="close()" />
                         }
                     }
                 } @else if (resolveError) {
@@ -307,7 +307,7 @@ export class DesignerEditorDialogComponent {
      * Set while a definition with a draft OLDER than its deployed version is shown on that deployed version, read
      * only: the version shown and the one the draft was made from. Null shows the editable draft.
      */
-    readonly deployed = signal<{ readonly version: number; readonly base: number | null } | null>(null);
+    readonly deployed = signal<{ readonly version: number; readonly base: number | null; readonly deployedAt: string | null } | null>(null);
     /** True while the catalog row is read, before the dialog knows which to open. */
     readonly checking = signal<boolean>(false);
     readonly discarding = signal<boolean>(false);
@@ -387,7 +387,7 @@ export class DesignerEditorDialogComponent {
             const row = await firstValueFrom(this.definitions.catalogRow(module, this.key));
             const version = row?.latestVersion ?? null;
             if (row?.draftState === 'older_draft' && version !== null && version > 0) {
-                this.deployed.set({ version, base: row.draftBaseVersion ?? null });
+                this.deployed.set({ version, base: row.draftBaseVersion ?? null, deployedAt: row.deployedAt ?? null });
             }
         } catch {
             // The draft opens, as before: its deploy still asks if it is older.

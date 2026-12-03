@@ -218,6 +218,8 @@ import { DesignerI18nService } from './designer-i18n.service';
                 <app-designer-action-footer
                     [catalogRow]="effectiveVersion() === null ? catalogRow() : null"
                     [savedAt]="lastSavedAt()"
+                    [savedLabel]="effectiveVersion() === null ? 'Saved' : 'Deployed'"
+                    [cancelLabel]="effectiveVersion() === null ? 'Cancel' : 'Close'"
                     [deployedVersion]="latestVersion()"
                     [connectHint]="connectActive() ? 'Click a source element, then a target to connect.' : null"
                     draftLabel="Workflow draft · not deployed"

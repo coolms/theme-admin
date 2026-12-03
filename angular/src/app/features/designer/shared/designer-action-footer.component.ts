@@ -40,7 +40,7 @@ import type { DefinitionCatalogDto } from '../../definitions/definitions.types';
                     </span>
                 }
                 @if (savedAt(); as ts) {
-                    <span class="designer-action-footer__saved">Saved {{ ts | appDateTime }}</span>
+                    <span class="designer-action-footer__saved">{{ savedLabel() }} {{ ts | appDateTime }}</span>
                 }
                 <ng-content />
                 @if (draftLine(); as line) {
@@ -136,6 +136,8 @@ export class DesignerActionFooterComponent {
      * same seam every other surface uses. (Was a pre-formatted locale string.)
      */
     readonly savedAt = input<string | null>(null);
+    /** The word before the time: "Saved" for a draft, "Deployed" for a deployed version shown read only. */
+    readonly savedLabel = input<string>('Saved');
     /** Latest deployed version; > 0 -> "Deployed vN", else the draft badge. */
     readonly deployedVersion = input<number | null>(null);
     /** Muted badge text shown when not deployed. */

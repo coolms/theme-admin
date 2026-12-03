@@ -161,7 +161,7 @@ import { ViewerModalComponent, type ViewerModalData } from '@coolms/document-vie
                                         <i class="bi {{ nodeIcon(node) }} {{ nodeIconClass(node) }}"></i>
                                     }
                                     @if (nodeIconBadge(node); as badge) {
-                                        <span class="vfs-type-badge" [title]="node.type"><i class="bi {{ badge }}"></i></span>
+                                        <span class="vfs-type-badge" role="img" title="Has language variants. Open it to see them." aria-label="Has language variants"><i class="bi {{ badge }}" aria-hidden="true"></i></span>
                                     }
                                 </div>
                                 <div class="vfs-grid-name text-truncate small">{{ nodeLabel(node) }}</div>
@@ -255,7 +255,7 @@ import { ViewerModalComponent, type ViewerModalData } from '@coolms/document-vie
                                 <span class="position-relative">
                                     <i class="bi {{ nodeIcon(node) }} {{ nodeIconClass(node) }}"></i>
                                     @if (nodeIconBadge(node); as badge) {
-                                        <span class="vfs-type-badge" [title]="node.type"><i class="bi {{ badge }}"></i></span>
+                                        <span class="vfs-type-badge" role="img" title="Has language variants. Open it to see them." aria-label="Has language variants"><i class="bi {{ badge }}" aria-hidden="true"></i></span>
                                     }
                                 </span>
                                 <span class="text-truncate" style="max-width: 220px">

@@ -111,7 +111,9 @@ import { DesignerI18nService } from './designer-i18n.service';
                 <div #host class="drd-editor-page__host"></div>
                 <app-designer-action-footer
                     [catalogRow]="version() === null ? catalogRow() : null"
-                    [savedAt]="lastSavedAt()"
+                    [savedAt]="version() === null ? lastSavedAt() : deployedAt()"
+                    [savedLabel]="version() === null ? 'Saved' : 'Deployed'"
+                    [cancelLabel]="version() === null ? 'Cancel' : 'Close'"
                     [deployedVersion]="version() ?? latestVersion()"
                     [connectHint]="connectActive() ? connectHint() : null"
                     draftLabel="DMN draft · not deployed"
@@ -182,6 +184,8 @@ export class DecisionDrdEditorPage implements AfterViewInit, OnDestroy {
     readonly key = input<string | null>(null);
     /** A deployed version to show read only (no create tools, connect, properties or deletes); null is the draft. */
     readonly version = input<number | null>(null);
+    /** When the version shown read only was deployed, as the catalog says: the footer's "Deployed <date>". */
+    readonly deployedAt = input<string | null>(null);
     readonly embedded = input<boolean>(false);
     /** The footer's Cancel; the dialog binds it to its close, which asks about unsaved changes. */
     readonly cancel = output<void>();

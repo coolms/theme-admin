@@ -42,11 +42,12 @@ export class VfsIconService {
      * Badge icon overlaid in the bottom-right corner of the primary icon,
      * or null when no badge is needed.
      *
-     * A small folder badge on resource/package containers signals navigability
-     * without overriding the semantic type icon.
+     * A page (a package) holds its language variants ({locale}.dtmpl): a small folder badge says so, with the words
+     * in its tooltip (decided 2026-12-03). Nothing else is badged: a resource with children of its own opens like a
+     * folder without one.
      */
     nodeIconBadge(node: VfsNodeDto): string | null {
-        if (node.isContainer && (node.type === 'resource' || node.type === 'package')) {
+        if (node.isContainer && node.type === 'package') {
             return 'bi-folder2';
         }
         return null;
