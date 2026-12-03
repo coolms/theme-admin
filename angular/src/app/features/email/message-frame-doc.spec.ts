@@ -132,6 +132,18 @@ describe('a message wider than its frame', () => {
         });
     }
 
+    it('a floated table stays in place, so the text still wraps around it', async () => {
+        const floated = '<table id="left" align="left"><tr><td>a</td></tr></table>'
+            + '<table id="right" style="FLOAT: right"><tr><td>b</td></tr></table>'
+            + '<table id="flow"><tr><td>c</td></tr></table><p>Text beside them.</p>';
+        const doc = await drawn(floated, 600, () => undefined);
+        const boxed = (id: string): boolean => !!(doc.getElementById(id) as HTMLElement).parentElement?.classList.contains(WIDE_BOX_CLASS);
+        expect(boxed('left')).toBeFalse();
+        expect(boxed('right')).toBeFalse();
+        expect(boxed('flow')).withContext('the control: a table in the flow is boxed').toBeTrue();
+        (doc.defaultView?.frameElement as HTMLElement | null)?.remove();
+    });
+
     it('a table inside a table is not boxed again, and writing twice boxes each table once', async () => {
         const nested = '<table id="outer"><tr><td><table id="inner"><tr><td>x</td></tr></table></td></tr></table>';
         const doc = await drawn(nested, 600, () => undefined);

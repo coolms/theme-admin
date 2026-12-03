@@ -38,14 +38,22 @@ export function writeMessage(doc: Document, html: string): void {
     tablesInTheirOwnBox(doc);
 }
 
+/** A table set beside the text: align left or right, or a float in its own style. */
+function floats(table: HTMLTableElement): boolean {
+    const align = (table.getAttribute('align') ?? '').toLowerCase();
+    return align === 'left' || align === 'right' || /(^|;)\s*float\s*:\s*(left|right)/i.test(table.getAttribute('style') ?? '');
+}
+
 /**
- * Every table not inside another table is drawn in a box of its own, as wide as the frame, that scrolls sideways when
+ * Every table not inside another table, and not floated beside the text, is drawn in a box of its own, as wide as the frame, that scrolls sideways when
  * the table is wider: a fixed-width newsletter table never widens the message or cuts it off, and nothing is scaled.
  * Every such table, not only the ones too wide now, so a narrower frame later (a resize) scrolls rather than clips.
  */
 function tablesInTheirOwnBox(doc: Document): void {
     for (const table of Array.from(doc.body.querySelectorAll('table'))) {
         if (table.parentElement?.closest('table') || table.parentElement?.classList.contains(WIDE_BOX_CLASS)) continue;
+        // A floated table stays in place: text wraps around it, and a box would stop that.
+        if (floats(table)) continue;
         const box = doc.createElement('div');
         box.className = WIDE_BOX_CLASS;
         table.replaceWith(box);
