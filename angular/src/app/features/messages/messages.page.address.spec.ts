@@ -78,7 +78,7 @@ describe('Chat -- the open conversation in the address', () => {
         address.back();
         await settle();
         expect(fixture.componentInstance.selectedId()).withContext('back to the list').toBeNull();
-        expect(q('.msg__empty')).withContext('the empty pane').not.toBeNull();
+        expect(q('[data-test="msg-no-conversation"]')).withContext('the empty pane').not.toBeNull();
     });
 
     it('a reload of /chat/<id>, or a link to it, opens that conversation', async () => {
@@ -117,7 +117,7 @@ describe('Chat -- the open conversation in the address', () => {
         expect(server.reads).withContext('asked the server').toContain('x9');
         expect(fixture.componentInstance.selectedId()).toBeNull();
         expect(q('.msg__thread-head')).withContext('no conversation drawn').toBeNull();
-        expect(q('.msg__empty')).withContext('the empty pane').not.toBeNull();
+        expect(q('[data-test="msg-no-conversation"]')).withContext('the empty pane').not.toBeNull();
         expect(el().textContent).not.toContain('x9');
         expect(address.navigations).toEqual([{ commands: ['/chat'], replaceUrl: true }]);
         expect(history()).withContext('in place').toEqual([null]);

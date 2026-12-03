@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, OnIni
 import { RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ErrorHandlerService } from '@coolms/core-angular';
-import { ToastService } from '@coolms/ui-angular';
+import { StateComponent, ToastService } from '@coolms/ui-angular';
 import { IdentityApiService } from './identity-api.service';
 import { FootprintDto } from './identity.types';
 
@@ -18,7 +18,7 @@ import { FootprintDto } from './identity.types';
     selector: 'app-holds-register',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [RouterLink],
+    imports: [RouterLink, StateComponent],
     template: `
         <div class="hr">
             <p class="hr-intro">
@@ -54,7 +54,7 @@ import { FootprintDto } from './identity.types';
                                 </td>
                             </tr>
                         } @empty {
-                            <tr><td colspan="6" class="text-muted">No module declares a category that can hold.</td></tr>
+                            <tr><td colspan="6"><cms-state kind="empty" placement="block" title="No module declares a category that can hold." /></td></tr>
                         }
                     </tbody>
                 </table>

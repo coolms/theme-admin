@@ -14,6 +14,7 @@ import {
     DateTimePipe,
     LayoutActionsService,
     PageTitleService,
+    StateComponent,
     ToastService,
     ToolbarAction,
 } from '@coolms/ui-angular';
@@ -40,7 +41,7 @@ interface EventBreakdownRow {
     selector: 'coolms-cdp-subject-detail',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [DateTimePipe, CmsPageHeaderComponent, RouterLink],
+    imports: [DateTimePipe, CmsPageHeaderComponent, RouterLink, StateComponent],
     template: `
         <cms-page-header
             icon="person-bounding-box"
@@ -52,7 +53,7 @@ interface EventBreakdownRow {
 
         <div class="cms-subj">
             @if (loading()) {
-                <p class="cms-subj__hint">Loading profile…</p>
+                <cms-state kind="loading" placement="page" title="Loading profile" />
             } @else if (error()) {
                 <p class="cms-subj__error"><i class="bi bi-exclamation-circle"></i> Couldn't load this subject.</p>
             } @else {
@@ -84,7 +85,7 @@ interface EventBreakdownRow {
                 <section class="cms-subj__card">
                     <h2 class="cms-subj__title"><i class="bi bi-activity"></i> Activity — by event type</h2>
                     @if (breakdown().length === 0) {
-                        <p class="cms-subj__hint">No per-type counts recorded.</p>
+                        <cms-state kind="empty" placement="block" title="No per-type counts recorded." />
                     } @else {
                         <ol class="cms-subj__list">
                             @for (row of breakdown(); track row.type) {
@@ -103,7 +104,7 @@ interface EventBreakdownRow {
                 <section class="cms-subj__card">
                     <h2 class="cms-subj__title"><i class="bi bi-diagram-3"></i> Segments</h2>
                     @if (s.segments.length === 0) {
-                        <p class="cms-subj__hint">This subject matches no segments.</p>
+                        <cms-state kind="empty" placement="block" title="This subject matches no segments." />
                     } @else {
                         <div class="cms-subj__chips">
                             @for (seg of s.segments; track seg) {
@@ -118,8 +119,7 @@ interface EventBreakdownRow {
     `,
     styles: [`
         :host { display: flex; flex-direction: column; flex: 1; min-height: 0; }
-        .cms-subj { display: flex; flex-direction: column; gap: 0.75rem; padding: 1rem; overflow-y: auto; }
-        .cms-subj__hint { color: var(--cms-text-muted, #4b5563); }
+        .cms-subj { display: flex; flex-direction: column; flex: 1; min-height: 0; gap: 0.75rem; padding: 1rem; overflow-y: auto; }
         .cms-subj__error { color: var(--cms-danger, #b91c1c); font-size: 0.88rem; }
         .cms-subj__card {
             border: 1px solid var(--cms-border, #e5e7eb); border-radius: var(--cms-radius, 6px);

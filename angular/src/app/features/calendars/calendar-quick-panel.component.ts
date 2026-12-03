@@ -18,7 +18,13 @@ import { filter } from 'rxjs/operators';
 import { CalendarItemDto } from './calendars.types';
 import { CalendarsApiService } from './calendars-api.service';
 import { ErrorHandlerService } from '@coolms/core-angular';
-import { DateTimeFormatService, DrawerService, ToastService, UserCalendarPreferencesService } from '@coolms/ui-angular';
+import {
+    DateTimeFormatService,
+    DrawerService,
+    StateComponent,
+    ToastService,
+    UserCalendarPreferencesService,
+} from '@coolms/ui-angular';
 import {
     CalendarEventEditorComponent,
     CalendarEventEditorData,
@@ -61,7 +67,7 @@ const LOOKAHEAD_DAYS = 14;
     selector: 'app-calendar-quick-panel',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [MiniCalendarComponent],
+    imports: [MiniCalendarComponent, StateComponent],
     template: `
         <div class="qp">
             <header class="qp__head">
@@ -84,10 +90,8 @@ const LOOKAHEAD_DAYS = 14;
                 } @else if (error()) {
                     <p class="status status--error">{{ error() }}</p>
                 } @else if (buckets().length === 0) {
-                    <div class="empty">
-                        <i class="bi bi-calendar-x"></i>
-                        <p>No events in the next {{ lookaheadDays }} days.</p>
-                    </div>
+                    <cms-state kind="empty" placement="page" iconName="calendar-x"
+                               [title]="'No events in the next ' + lookaheadDays + ' days.'" />
                 } @else {
                     @for (bucket of buckets(); track bucket.key) {
                         <section class="day">
@@ -178,18 +182,6 @@ const LOOKAHEAD_DAYS = 14;
 
         .status { color: var(--cms-text-muted, #4b5563); padding: 8px 4px; margin: 0; }
         .status--error { color: var(--cms-danger, #b91c1c); }
-
-        .empty {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            gap: 8px;
-            padding: 24px 12px;
-            color: var(--cms-text-muted, #4b5563);
-            text-align: center;
-        }
-        .empty i { font-size: 1.6rem; }
-        .empty p { margin: 0; font-size: .8rem; }
 
         .day { display: flex; flex-direction: column; gap: 4px; }
         .day__title {

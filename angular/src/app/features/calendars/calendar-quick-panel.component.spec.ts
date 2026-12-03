@@ -113,7 +113,7 @@ describe('CalendarQuickPanelComponent', () => {
 
         expect(texts('.day__title').length).toBe(1);
         expect(texts('.ev__title')).toEqual(['Standup']);
-        expect(texts('.empty').length).toBe(0);
+        expect(texts('cms-state').length).toBe(0);
     });
 
     it('drops an event that is already past the horizon for the person', () => {
@@ -124,6 +124,6 @@ describe('CalendarQuickPanelComponent', () => {
         fixture.detectChanges();
 
         expect(texts('.day__title').length).toBe(0);
-        expect(texts('.empty').length).toBe(1);
+        expect(texts('cms-state').length).toBe(1);
     });
 });

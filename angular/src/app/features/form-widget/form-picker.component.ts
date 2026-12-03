@@ -2,6 +2,7 @@ import { Component, computed, inject, signal, OnInit, ChangeDetectionStrategy } 
 
 import { FormsModule } from '@angular/forms';
 import { DialogRef } from '@angular/cdk/dialog';
+import { StateComponent } from '@coolms/ui-angular';
 import { FormService } from '../forms/form.service';
 import type { FormDefinitionDto } from '../forms/form.types';
 
@@ -14,7 +15,7 @@ import type { FormDefinitionDto } from '../forms/form.types';
 @Component({
     selector: 'app-form-picker',
     standalone: true,
-    imports: [FormsModule],
+    imports: [FormsModule, StateComponent],
     template: `
         <div class="fp">
             <header class="fp__head">
@@ -26,11 +27,11 @@ import type { FormDefinitionDto } from '../forms/form.types';
                    [(ngModel)]="query" autocomplete="off" autofocus />
 
             @if (loading()) {
-                <div class="fp__msg">Loading forms…</div>
-            } @else if (error()) {
-                <div class="fp__msg fp__msg--err">{{ error() }}</div>
+                <cms-state kind="loading" placement="page" title="Loading forms" />
+            } @else if (error(); as message) {
+                <cms-state kind="error" placement="page" [title]="message" />
             } @else if (filtered().length === 0) {
-                <div class="fp__msg">No forms match.</div>
+                <cms-state kind="empty" placement="page" title="No forms match." iconName="search" />
             } @else {
                 <ul class="fp__list">
                     @for (f of filtered(); track f.id) {
@@ -65,8 +66,6 @@ import type { FormDefinitionDto } from '../forms/form.types';
         .fp__id { color:var(--cms-text); font-weight:600; }
         .fp__src { font-size:10px; text-transform:uppercase; letter-spacing:.4px; color:var(--cms-text-secondary);
                    background:var(--cms-surface-muted); border-radius:20px; padding:2px 8px; }
-        .fp__msg { padding:18px 16px; color:var(--cms-text-secondary); font-size:13px; }
-        .fp__msg--err { color:var(--cms-danger-text); }
         .fp__foot { padding:10px 16px; border-top:1px solid var(--cms-border); text-align:right; }
     `],
 })

@@ -14,7 +14,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { catchError, filter, map, of, switchMap } from 'rxjs';
 import { ErrorHandlerService } from '@coolms/core-angular';
-import { ConfirmDialogService, DateTimePipe, ToastService } from '@coolms/ui-angular';
+import { ConfirmDialogService, DateTimePipe, StateComponent, ToastService } from '@coolms/ui-angular';
 import { EmailService } from './email.service';
 import {
     FILTER_ACTIONS,
@@ -63,7 +63,7 @@ interface Editing {
     selector: 'app-mailbox-filters-section',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [DateTimePipe, FormsModule],
+    imports: [DateTimePipe, FormsModule, StateComponent],
     template: `
         <p class="cms-field-hint">
             Filters sort mail as it arrives in the Inbox, after your mail server's own filters. What a filter does is
@@ -71,12 +71,12 @@ interface Editing {
         </p>
 
         @if (loading()) {
-            <p class="flt__empty">Loading filters…</p>
+            <cms-state kind="loading" placement="block" title="Loading filters" />
         } @else if (loadError()) {
             <p class="flt__error">{{ loadError() }}</p>
         } @else {
             @if (filters().length === 0 && !editing()) {
-                <p class="flt__empty">No filters yet.</p>
+                <cms-state kind="empty" placement="block" title="No filters yet." />
             } @else {
                 <ol class="flt__list">
                     @for (f of filters(); track f.id; let first = $first; let last = $last) {
@@ -261,7 +261,6 @@ interface Editing {
     `,
     styles: [`
         :host { display: block; }
-        .flt__empty { color: var(--cms-text-muted); }
         .flt__error, .flt__field-error { color: var(--cms-danger); }
         .flt__field-error { font-size: .8rem; margin: 2px 0 6px; }
         .flt__list { list-style: none; margin: 0 0 12px; padding: 0; border: 1px solid var(--cms-border); border-radius: var(--cms-radius-md); }

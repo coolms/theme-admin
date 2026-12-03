@@ -7,6 +7,7 @@ import {
     viewChild,
 } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
+import { StateComponent } from '@coolms/ui-angular';
 
 import { ContentFieldPanelsComponent } from './content-field-panels.component';
 import { PageDto, PageVariantSummaryDto } from './page.types';
@@ -46,7 +47,7 @@ export interface PageMetadataDialogData {
     selector: 'app-page-metadata-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [ContentFieldPanelsComponent],
+    imports: [ContentFieldPanelsComponent, StateComponent],
     template: `
         <div class="cms-dialog pmd">
             <!-- The house header: icon, plain text, close button.
@@ -64,10 +65,9 @@ export interface PageMetadataDialogData {
 
             <div class="cms-dialog-body pmd__body">
                 @if (variants().length === 0) {
-                    <p class="cms-field-hint">
-                        This page has no content in any locale yet, so there is nothing to
-                        describe. Create a variant in the editor first.
-                    </p>
+                    <cms-state kind="empty" placement="page" iconName="file-earmark-text"
+                               title="This page has no content in any locale yet, so there is nothing to describe."
+                               description="Create a variant in the editor first." />
                 } @else {
                     <!-- Locale strip. Shown even for a single locale: it names
                          WHICH document is being described, which is the whole

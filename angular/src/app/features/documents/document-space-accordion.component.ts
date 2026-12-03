@@ -16,6 +16,7 @@ import {
     ExplorerAccordionComponent,
     SpaceDto,
     SpaceSelectionStore,
+    StateComponent,
 } from '@coolms/ui-angular';
 import { DocumentFoldersTreeComponent } from './explorer/document-folders-tree.component';
 import { DocumentPageStateService } from './explorer/document-page-state.service';
@@ -62,7 +63,7 @@ interface AvailableSitesResponse {
     selector: 'app-document-space-accordion',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [ExplorerAccordionComponent, DocumentFoldersTreeComponent],
+    imports: [ExplorerAccordionComponent, DocumentFoldersTreeComponent, StateComponent],
     providers: [SpaceSelectionStore],
     template: `
         <app-explorer-accordion
@@ -101,12 +102,14 @@ interface AvailableSitesResponse {
                                 {{ site.label }}
                             </button>
                         } @empty {
-                            <!-- ⚠️ Says which of the two empty answers this is.
+                            <!-- Says which of the two empty answers this is.
                                  "Nothing here" would read the same whether every
                                  site already has documents or the request failed. -->
-                            <p class="text-secondary small mb-0">
-                                {{ error() ? 'Could not load the site list.' : 'Every site already has documents.' }}
-                            </p>
+                            @if (error()) {
+                                <cms-state kind="error" placement="block" title="Could not load the site list." />
+                            } @else {
+                                <cms-state kind="empty" placement="block" title="Every site already has documents." />
+                            }
                         }
                     </div>
                 }

@@ -1,7 +1,7 @@
 import { CommonModule, NgComponentOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { ComponentRegistry } from '@coolms/core-angular';
-import { CmsRightPanelComponent } from '@coolms/ui-angular';
+import { CmsRightPanelComponent, StateComponent } from '@coolms/ui-angular';
 import { DocumentPageStateService } from './document-page-state.service';
 import { InstanceDetailComponent } from './instance-detail.component';
 import { TemplateVariablesComponent } from './template-variables.component';
@@ -34,6 +34,7 @@ import { TemplateVariablesComponent } from './template-variables.component';
         InstanceDetailComponent,
         CmsRightPanelComponent,
         TemplateVariablesComponent,
+        StateComponent,
     ],
     template: `
         <cms-right-panel [node]="panelNode()" (closed)="onClose()">
@@ -41,9 +42,8 @@ import { TemplateVariablesComponent } from './template-variables.component';
                 @if (instance(); as i) {
                     <cms-instance-detail [instance]="i" />
                 } @else {
-                    <div class="cms-document-detail__empty">
-                        <p>Select an instance to see its details.</p>
-                    </div>
+                    <cms-state kind="empty" placement="page" title="Select an instance to see its details."
+                               iconName="cursor" />
                 }
             } @else {
                 @if (template(); as t) {
@@ -66,9 +66,8 @@ import { TemplateVariablesComponent } from './template-variables.component';
                         </div>
                     }
                 } @else {
-                    <div class="cms-document-detail__empty">
-                        <p>Select a template to see its details.</p>
-                    </div>
+                    <cms-state kind="empty" placement="page" title="Select a template to see its details."
+                               iconName="cursor" />
                 }
             }
         </cms-right-panel>
@@ -80,7 +79,6 @@ import { TemplateVariablesComponent } from './template-variables.component';
             height: 100%;
             overflow: hidden;
         }
-        .cms-document-detail__empty,
         .cms-document-detail__no-handler {
             padding: 2rem;
             text-align: center;

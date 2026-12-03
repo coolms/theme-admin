@@ -8,6 +8,7 @@ import {
 import {
     CmsItemInteractionsDirective,
     ExplorerViewMode,
+    StateComponent,
     type CmsSelectionChange,
 } from '@coolms/ui-angular';
 import { PageDto, PageTypeDto, PageVariantSummaryDto } from './page.types';
@@ -35,16 +36,11 @@ import { displayUrlFor } from '../media/display-urls';
     selector: 'app-page-tiles',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [CmsItemInteractionsDirective],
+    imports: [CmsItemInteractionsDirective, StateComponent],
     template: `
         @if (items().length === 0) {
-            <div class="page-tiles__empty">
-                <i class="bi bi-file-earmark-text"></i>
-                <p>Nothing here yet.</p>
-                <p class="page-tiles__empty-hint">
-                    Use <strong>New Page</strong> or <strong>New Collection</strong> to add content.
-                </p>
-            </div>
+            <cms-state kind="empty" placement="page" iconName="file-earmark-text" title="Nothing here yet."
+                       description="Use New Page or New Collection to add content." />
         } @else {
             <div class="page-tiles" [class]="'page-tiles--' + layout()">
                 @for (item of items(); track item.id) {
@@ -130,7 +126,8 @@ import { displayUrlFor } from '../media/display-urls';
         }
     `,
     styles: [`
-        :host { display: block; }
+        /* A column the height of the pane, so the empty state centres in it. */
+        :host { display: flex; flex-direction: column; min-height: 100%; }
 
         .page-tiles {
             display: grid;
@@ -284,13 +281,6 @@ import { displayUrlFor } from '../media/display-urls';
             color: var(--cms-warning, #d97706);
         }
 
-        .page-tiles__empty {
-            padding: 2rem;
-            text-align: center;
-            color: var(--cms-text-muted);
-        }
-        .page-tiles__empty i { font-size: 2rem; display: block; margin-bottom: .5rem; }
-        .page-tiles__empty-hint { font-size: .85rem; }
     `],
 })
 export class PageTilesComponent {

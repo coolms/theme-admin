@@ -162,9 +162,7 @@ Status / role chips project into the header-meta
                         </header>
                         <div class="card__body">
                             @if (s.naviTrees.length === 0) {
-                                <p class="empty">
-                                    No navigation trees for this site.
-                                </p>
+                                <cms-state kind="empty" placement="block" title="No navigation trees for this site." />
                                 <a routerLink="/navi" class="cms-btn cms-btn-link cms-btn-sm">
                                     <i class="bi bi-plus-lg"></i> Manage navigation
                                 </a>
@@ -243,19 +241,15 @@ Status / role chips project into the header-meta
                         </header>
                         <div class="card__body">
                             @if (membersLoading()) {
-                                <p class="empty">Loading members...</p>
+                                <cms-state kind="loading" placement="block" title="Loading members" />
                             } @else if (membersElevation()) {
                                 <!-- A site's members are people's data, read in an elevated session only. -->
                                 <cms-elevation-required data-test="site-members-elevation-required"
                                     title="The members need an elevated session" (elevated)="reloadMembers()" />
                             } @else if (membersError()) {
-                                <p class="empty empty--error">
-                                    {{ membersError() }}
-                                </p>
+                                <cms-state kind="error" placement="block" [title]="membersError()!" actionLabel="Retry" (acted)="reloadMembers()" />
                             } @else if (members().length === 0) {
-                                <p class="empty">
-                                    No members resolved for this site.
-                                </p>
+                                <cms-state kind="empty" placement="block" title="No members resolved for this site." />
                             } @else {
                                 <ul class="list">
                                     @for (m of membersPreview(); track m.userId) {
@@ -426,8 +420,6 @@ Status / role chips project into the header-meta
         .badge--editor { background: var(--cms-info-subtle); color: var(--cms-info-text); }
 
         .empty { color: var(--cms-text-muted, #4b5563); margin: 0 0 8px 0; }
-        .empty--error { color: var(--cms-danger, #b91c1c); }
-
     `],
 })
 export class SiteDetailPageComponent implements OnInit {

@@ -213,15 +213,11 @@ import { AppConfigState, CmsLoaderComponent } from '@coolms/core-angular';
 
         } <!-- end @if (st.activeEntity()) -->
         } @else if (!st.loading()) {
-            <div class="de-placeholder">
-                @if (showDynamicTypes() && !showEntities()) {
-                    <i class="bi bi-grid-3x3-gap-fill de-placeholder__icon"></i>
-                    <p>Select a type from the left panel.</p>
-                } @else {
-                    <i class="bi bi-diagram-3 de-placeholder__icon"></i>
-                    <p>Select an entity from the left panel.</p>
-                }
-            </div>
+            @if (showDynamicTypes() && !showEntities()) {
+                <cms-state kind="empty" placement="page" title="Select a type from the left panel." iconName="grid-3x3-gap-fill" />
+            } @else {
+                <cms-state kind="empty" placement="page" title="Select an entity from the left panel." iconName="diagram-3" />
+            }
         }
     `,
     styles: [`
@@ -324,19 +320,6 @@ import { AppConfigState, CmsLoaderComponent } from '@coolms/core-angular';
             background: var(--cms-surface-muted, #f3f4f6);
             color: var(--cms-text-muted);
         }
-
-        /* -- Placeholder -------------------------------------------------- */
-        .de-placeholder {
-            flex: 1;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            color: var(--cms-text-muted);
-            gap: 12px;
-        }
-        .de-placeholder__icon { font-size: 3rem; opacity: .3; }
-        .de-placeholder p { font-size: .9rem; margin: 0; }
 
         /* -- Domain badges ------------------------------------------------ */
         .domain-badge {

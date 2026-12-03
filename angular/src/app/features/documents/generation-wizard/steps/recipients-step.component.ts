@@ -4,7 +4,7 @@ import {
 } from '@angular/core';
 import { Subject, Subscription, debounceTime, switchMap, of, catchError } from 'rxjs';
 
-import { CmsFilterBuilderComponent } from '@coolms/ui-angular';
+import { CmsFilterBuilderComponent, StateComponent } from '@coolms/ui-angular';
 import { type AudiencePreviewDto } from '../../documents.types';
 import { DocumentsApiService } from '../../documents-api.service';
 import { FilterAudienceEntity } from '../filter-audience-entity';
@@ -41,7 +41,7 @@ import { FilterAudienceEntity } from '../filter-audience-entity';
     selector: 'cms-wizard-recipients-step',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [CmsFilterBuilderComponent],
+    imports: [CmsFilterBuilderComponent, StateComponent],
     template: `
         <div class="cms-recipients-step">
             <h3 class="cms-recipients-step__title">Filter users to send documents to</h3>
@@ -51,26 +51,24 @@ import { FilterAudienceEntity } from '../filter-audience-entity';
                 (rqlChange)="onRqlChange($event)">
             </cms-filter-builder>
 
-            <p class="cms-recipients-step__status"
-               [class.cms-recipients-step__status--empty]="!loading() && !error() && count() === 0"
-               [class.cms-recipients-step__status--error]="!!error()">
-                @if (loading()) {
-                    Computing…
-                } @else if (error()) {
-                    Unable to compute count.
-                    <button type="button"
-                            class="cms-recipients-step__retry"
-                            (click)="retry()">Retry</button>
-                } @else if (rql() === '') {
-                    Build a filter to choose who receives a document.
-                } @else if (count() === 0) {
-                    No users match this filter.
-                } @else if (count() === 1) {
-                    1 user will receive a document.
-                } @else {
-                    {{ count() }} users will receive documents.
-                }
-            </p>
+            @if (loading()) {
+                <cms-state kind="loading" placement="block" title="Computing" />
+            } @else if (error()) {
+                <cms-state kind="error" placement="block" title="Unable to compute count."
+                           actionLabel="Retry" (acted)="retry()" />
+            } @else if (rql() === '') {
+                <cms-state kind="empty" placement="block" title="Build a filter to choose who receives a document." />
+            } @else if (count() === 0) {
+                <cms-state kind="empty" placement="block" title="No users match this filter." />
+            } @else {
+                <p class="cms-recipients-step__status">
+                    @if (count() === 1) {
+                        1 user will receive a document.
+                    } @else {
+                        {{ count() }} users will receive documents.
+                    }
+                </p>
+            }
 
             <!--
                 Who, not just how many. A recipient filter is a destructive
@@ -108,27 +106,6 @@ import { FilterAudienceEntity } from '../filter-audience-entity';
             font-size: .9rem;
             color: var(--cms-text-secondary);
             margin: 0;
-        }
-        .cms-recipients-step__status--empty {
-            color: var(--cms-danger-text);
-        }
-        .cms-recipients-step__status--error {
-            color: var(--cms-danger-text);
-            display: flex;
-            align-items: center;
-            gap: .5rem;
-        }
-        .cms-recipients-step__retry {
-            background: none;
-            border: 1px solid var(--cms-border);
-            border-radius: var(--cms-radius-sm, 4px);
-            padding: 2px 8px;
-            cursor: pointer;
-            color: var(--cms-text);
-            font-size: .8rem;
-        }
-        .cms-recipients-step__retry:hover {
-            border-color: var(--cms-accent);
         }
         .cms-recipients-step__sample {
             margin: 0;

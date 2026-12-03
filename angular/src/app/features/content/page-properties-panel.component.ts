@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, injec
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
-import { ConfirmDialogService } from '@coolms/ui-angular';
+import { ConfirmDialogService, StateComponent } from '@coolms/ui-angular';
 import { errorMessage } from '../designer/shared/error-message';
 import {
     ALL_LANGUAGES,
@@ -58,7 +58,7 @@ export interface PropertyCard {
     selector: 'app-page-properties-panel',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [FormsModule],
+    imports: [FormsModule, StateComponent],
     template: `
         @if (loadError(); as e) {
             <p class="pp__error" role="alert">{{ e }}</p>
@@ -95,7 +95,7 @@ export interface PropertyCard {
                                 }
                             </div>
                         } @empty {
-                            <p class="pp-card__hint">Nothing applies.</p>
+                            <cms-state kind="empty" placement="block" title="Nothing applies." />
                         }
                     }
 
@@ -181,7 +181,7 @@ export interface PropertyCard {
                     }
                 </section>
             } @empty {
-                <p class="pp-card__hint">This {{ subject() }} has no properties to set.</p>
+                <cms-state kind="empty" placement="block" [title]="'This ' + subject() + ' has no properties to set.'" />
             }
         }
     `,

@@ -9,6 +9,7 @@ import {
     signal,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { StateComponent } from '@coolms/ui-angular';
 
 import { DocumentPersonFieldComponent } from '../document-person-field.component';
 import { type ContextVariableGroup, type FormVariableInput } from '../shared/document-explorer.types';
@@ -52,13 +53,11 @@ import {
     selector: 'cms-context-input-form',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [FormsModule, NgTemplateOutlet, DocumentPersonFieldComponent],
+    imports: [FormsModule, NgTemplateOutlet, DocumentPersonFieldComponent, StateComponent],
     template: `
         @if (groups().length === 0) {
-            <p class="cms-context-form__empty">
-                This template has no variables. Click <strong>Generate</strong>
-                to render it as-is.
-            </p>
+            <cms-state kind="empty" placement="block"
+                       title="This template has no variables. Generate renders it as it is." />
         }
 
         @for (group of groups(); track group.path) {
@@ -129,11 +128,6 @@ import {
             display: flex;
             flex-direction: column;
             gap: 10px;
-        }
-        .cms-context-form__empty {
-            margin: 0;
-            color: var(--cms-text-muted);
-            font-size: .8125rem;
         }
         .cms-context-form__field {
             display: flex;

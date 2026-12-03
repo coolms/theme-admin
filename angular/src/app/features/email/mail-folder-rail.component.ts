@@ -113,7 +113,7 @@ export function folderIcon(role: string | null | undefined): string {
                     }
                 }
                 @if (answered() && rows().length === 0) {
-                    <p class="mbx__rail-note">No folders yet.</p>
+                    <cms-state class="mbx__rail-note" kind="empty" placement="block" title="No folders yet." />
                 }
                 <!-- The list-level action: a folder at the top level, at the foot of the list. -->
                 @if (newFolderLabel(); as label) {
@@ -198,7 +198,7 @@ export function folderIcon(role: string | null | undefined): string {
             background: var(--cms-accent, #F5A623); color: var(--cms-accent-fg, #1a1a1a); border-radius: 999px;
             font-size: .6875rem; padding: 1px 7px; min-width: 18px; text-align: center;
         }
-        .mbx__rail-note { color: var(--cms-text-muted); font-size: .8125rem; padding: 12px; }
+        .mbx__rail-note { padding: 12px; }
         /* Laid out but never seen, and taking no room: each row at its content's width, in the active row's weight. */
         .mbx__measure {
             position: absolute; left: 0; top: 0; width: 100%; height: 0; overflow: hidden;

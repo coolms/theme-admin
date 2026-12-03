@@ -1,0 +1,121 @@
+#!/usr/bin/env node
+// One empty state: the kit's <cms-state> (decided 2026-12-03).
+//
+// WHY. 152 empty states were hand-made, in nine looks: a muted paragraph at the top left, an icon and text centred left
+// to right only, a dashed box, an info banner. The kit has one component for empty, loading, error and denied, in two
+// sizes (page: a pane or a page; block: a section inside a card). This keeps a new hand-made one out.
+//
+// WHAT FAILS (FOUND), outside the grandfather list:
+//  1. A class that names an empty state: `empty`, `empty-state`, `x__empty`, `x-empty` (a container's `--empty`
+//     or `is-empty` modifier, which only lays out its children, is not one).
+//  2. An `@empty { ... }` block of a `@for` that draws anything but a <cms-state>.
+//  3. Text a person sees that says there is nothing: "No ... yet", "No ... found", "No ... match", "Nothing here",
+//     "Nothing to show", "Nothing matches", "Empty directory", "This folder is empty" ... outside a <cms-state>.
+//     An inline label or value (a menu item, a count) that says so stays on the grandfather list.
+//
+// THE GRANDFATHER LIST (scripts/check-empty-states.baseline.json) may only shrink: an entry no longer found is FOUND
+// as stale.
+//
+// Exit: 0 CLEAR, 1 FOUND, 2 UNEVALUABLE (no template read).
+// Run:  node scripts/check-empty-states.mjs [--write-baseline] [--root <a folder holding src/>]
+import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { dirname, join, relative, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+
+/** A class that names an empty state. */
+export function isEmptyClass(name) {
+    if (name.includes('--empty') || name === 'is-empty') return false;
+    return /^(empty|empty-state)$/.test(name) || /__empty(\b|$|[-_])/.test(name) || /^[\w-]*[a-z0-9]-empty$/.test(name);
+}
+
+/** Words that say there is nothing to show. */
+export const NOTHING = /\b(No [A-Za-z][\w ,.'()-]{0,60}?\b(yet|found|match(es)?|defined|configured|declared|installed|registered|selected)\b|Nothing (here|to show|matches|to add|left)|Empty directory|This folder is empty)/;
+
+/** A template with every <cms-state ...> (and <app-empty-state ...>...</app-empty-state>) taken out. */
+export function withoutKitStates(t) {
+    return t.replace(/<cms-state\b(?:[^<>"']|"[^"]*"|'[^']*')*?\/>/g, (m) => m.replace(/[^\n]/g, ' '))
+        .replace(/<cms-state\b[\s\S]*?<\/cms-state>/g, (m) => m.replace(/[^\n]/g, ' '))
+        .replace(/<app-empty-state\b[\s\S]*?(\/>|<\/app-empty-state>)/g, (m) => m.replace(/[^\n]/g, ' '));
+}
+
+/** What breaks the rule in one template: each with its line. */
+export function findings(template) {
+    const blank = (m) => m.replace(/[^\n]/g, ' ');
+    let t = template.replace(/<!--[\s\S]*?-->/g, blank).replace(/<style[\s\S]*?<\/style>/gi, blank);
+    const out = [];
+    const lineAt = (i) => t.slice(0, i).split('\n').length;
+    // 2. @empty blocks.
+    for (const m of t.matchAll(/@empty\s*\{/g)) {
+        let depth = 1; let i = m.index + m[0].length;
+        while (i < t.length && depth > 0) { if (t[i] === '{') depth++; else if (t[i] === '}') depth--; i++; }
+        const body = t.slice(m.index + m[0].length, i - 1);
+        const rest = withoutKitStates(body).replace(/\{\{[\s\S]*?\}\}/g, '')
+            .replace(/@(else if|if|else|switch|case|default)\b(\s*\((?:[^()]|\([^()]*\))*\))?/g, '').replace(/[{}]/g, '')
+            .replace(/<[^>]*>/g, '').trim();
+        if (rest !== '' || (body.trim() !== '' && !/<cms-state\b/.test(body))) out.push({ what: '@empty draws something other than <cms-state>', line: lineAt(m.index) });
+    }
+    t = withoutKitStates(t);
+    // 1. Classes.
+    for (const m of t.matchAll(/\bclass="([^"]*)"|\[class\.([\w-]+)\]/g)) {
+        for (const c of (m[1] ?? m[2]).split(/\s+/)) if (c && isEmptyClass(c)) out.push({ what: `class ${c}`, line: lineAt(m.index) });
+    }
+    // 3. Words, between tags (interpolations, bindings and blocks left out).
+    const text = t.replace(/\{\{[\s\S]*?\}\}/g, blank).replace(/<[a-zA-Z](?:[^<>"']|"[^"]*"|'[^']*')*>/g, blank)
+        .replace(/<\/[a-zA-Z][^<>]*>/g, blank);
+    for (const m of text.matchAll(/[^\n]+/g)) {
+        const s = m[0].replace(/\s+/g, ' ').trim();
+        const w = s.match(NOTHING);
+        if (w) out.push({ what: `"${s.slice(0, 80)}"`, line: lineAt(m.index) });
+    }
+    return out;
+}
+
+function templates(src) {
+    const out = [];
+    const walk = (dir) => {
+        for (const name of readdirSync(dir)) {
+            const p = join(dir, name);
+            if (statSync(p).isDirectory()) { walk(p); continue; }
+            if (name.endsWith('.spec.ts') || /[\\/]ui[\\/]state[\\/]/.test(p)) continue;
+            if (name.endsWith('.html')) out.push([p, readFileSync(p, 'utf8')]);
+            else if (name.endsWith('.ts')) {
+                for (const m of readFileSync(p, 'utf8').matchAll(/\btemplate:\s*`((?:[^`\\]|\\[\s\S])*)`/g)) out.push([p, m[1]]);
+            }
+        }
+    };
+    walk(src);
+    return out;
+}
+
+function main(argv) {
+    const r = argv.indexOf('--root');
+    const root = r !== -1 ? resolve(argv[r + 1]) : join(HERE, '..');
+    const src = join(root, 'src');
+    const list = join(root, 'scripts', 'check-empty-states.baseline.json');
+    const tpls = templates(src);
+    if (tpls.length === 0) { console.log('UNEVALUABLE -- no template read under src/'); return 2; }
+    const found = new Map();
+    for (const [file, tpl] of tpls) for (const f of findings(tpl)) found.set(`${relative(root, file)}\t${f.what}`, f.line);
+    if (argv.includes('--write-baseline')) {
+        writeFileSync(list, JSON.stringify([...found.keys()].sort(), null, 1) + '\n');
+        console.log(`baseline written: ${found.size} grandfathered`);
+        return 0;
+    }
+    let baseline;
+    try { baseline = JSON.parse(readFileSync(list, 'utf8')); } catch { console.log(`UNEVALUABLE -- ${relative(root, list)} unreadable`); return 2; }
+    const held = new Set(baseline);
+    const fresh = [...found.keys()].filter((k) => !held.has(k));
+    const stale = baseline.filter((k) => !found.has(k));
+    if (fresh.length || stale.length) {
+        console.log('FOUND -- an empty state not drawn by <cms-state>:');
+        for (const k of fresh) { const [f, w] = k.split('\t'); console.log(`  ${f}:${found.get(k)}: ${w}; use <cms-state kind="empty" placement="page|block">`); }
+        for (const k of stale) console.log(`  stale on the grandfather list (remove it): ${k.replace('\t', ': ')}`);
+        return 1;
+    }
+    console.log(`CLEAR -- every empty state in ${tpls.length} templates is the kit's; ${baseline.length} grandfathered inline label(s)`);
+    return 0;
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) process.exit(main(process.argv.slice(2)));

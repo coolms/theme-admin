@@ -100,6 +100,9 @@
     min-height: 0;
     overflow-y: auto;
     padding: 4px 8px;
+    /* A column, so an empty or loading state fills the list area and centres in it. */
+    display: flex;
+    flex-direction: column;
 }
 
 .link-picker__row {
@@ -162,13 +165,6 @@
 .link-picker__row-badge--muted {
     background: var(--cms-border-light);
     color: var(--cms-text-muted);
-}
-
-.link-picker__empty {
-    padding: 24px 12px;
-    text-align: center;
-    color: var(--cms-text-muted);
-    font-size: .8125rem;
 }
 
 .link-picker__vfs-bar {

@@ -13,7 +13,14 @@ import { CdkDrag, CdkDropList, moveItemInArray, type CdkDragDrop } from '@angula
 import { Dialog } from '@angular/cdk/dialog';
 import { Store } from '@ngxs/store';
 import { AppConfigState, CmsLoaderComponent, ConfigService, NaviGraphService, type LayoutConfig, type NaviGraphNode } from '@coolms/core-angular';
-import { CmsListPageComponent, LayoutActionsService, TabStripComponent, type TabStripItem, type ToolbarAction } from '@coolms/ui-angular';
+import {
+    CmsListPageComponent,
+    LayoutActionsService,
+    StateComponent,
+    TabStripComponent,
+    type TabStripItem,
+    type ToolbarAction,
+} from '@coolms/ui-angular';
 import { WidgetPickerDialogComponent } from './widget-picker.dialog';
 
 /** One catalogue entry, as `GET /dashboard/widgets` returns it. */
@@ -130,7 +137,7 @@ const MIN_COLUMNS = 1;
     selector: 'app-dashboard-page',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [CmsLoaderComponent, CmsListPageComponent, CdkDropList, CdkDrag, TabStripComponent],
+    imports: [CmsLoaderComponent, CmsListPageComponent, CdkDropList, CdkDrag, StateComponent, TabStripComponent],
     template: `
         <cms-list-page icon="speedometer2" [title]="'Dashboard'"
                        [actions]="actions()" (actionClick)="onAction($event)">
@@ -169,9 +176,8 @@ const MIN_COLUMNS = 1;
                     <!-- Not an error. A person offered nothing -- no installed module
                          offers a widget they may read -- has an empty dashboard, and
                          saying so beats an empty grid that looks broken. -->
-                    <div class="dashboard__empty">
-                        <i class="bi bi-grid-1x2"></i>
-                        <p>No dashboard widgets are offered to you.</p>
+                    <div class="dashboard__state">
+                        <cms-state kind="empty" placement="page" iconName="grid-1x2" title="No dashboard widgets are offered to you." />
                     </div>
                 } @else {
                     @if (editing()) {
@@ -485,8 +491,7 @@ The card itself drags: with
             color: var(--cms-text-muted);
             font-size: .85rem;
         }
-        .dashboard__status,
-        .dashboard__empty {
+        .dashboard__status {
             display: flex;
             flex-direction: column;
             align-items: center;
@@ -495,7 +500,8 @@ The card itself drags: with
             min-height: 40vh;
             color: var(--cms-text-muted);
         }
-        .dashboard__empty i { font-size: 2.2rem; }
+        /* The free height the empty state centres in. */
+        .dashboard__state { display: flex; flex-direction: column; min-height: 40vh; }
 
         .cdk-drag-preview { box-shadow: var(--cms-shadow-lg, 0 8px 24px rgba(0,0,0,.12)); border-radius: var(--cms-radius, 6px); }
         .cdk-drag-placeholder { opacity: .35; }

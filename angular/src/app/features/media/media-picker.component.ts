@@ -3,7 +3,7 @@ import {
     ElementRef, inject, input, OnDestroy, output, signal, TemplateRef, untracked, ViewChild,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { CmsDropzoneConfig, CmsDropzoneDirective } from '@coolms/ui-angular';
+import { CmsDropzoneConfig, CmsDropzoneDirective, StateComponent } from '@coolms/ui-angular';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Dialog, DialogRef } from '@angular/cdk/dialog';
 import { ConnectedPosition, OverlayModule } from '@angular/cdk/overlay';
@@ -15,7 +15,7 @@ import { DisplayUrlRefetchGate } from './display-url-refresh';
 import {
     MediaPickerEmit, MediaPickerMode, MediaPickerOptions, MediaPickerSelection, MediaPickerZone,
 } from './media-picker.types';
-import { AuthState, CmsLoaderComponent, FloatingMenus, refusalWords } from '@coolms/core-angular';
+import { AuthState, FloatingMenus, refusalWords } from '@coolms/core-angular';
 interface PendingPick {
     readonly kind:  'asset' | 'collection';
     readonly value: string;
@@ -79,7 +79,7 @@ type InsertMode = 'widget' | 'plain';
     selector: 'app-media-picker',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [CmsLoaderComponent, CommonModule, OverlayModule, CmsDropzoneDirective],
+    imports: [CommonModule, OverlayModule, CmsDropzoneDirective, StateComponent],
     template: `
         @if (mode() === 'embedded') {
             <!-- Render the panel directly into the host's layout. The host
@@ -278,21 +278,13 @@ type InsertMode = 'widget' | 'plain';
                         }
 
                         @if (loading()) {
-                            <div class="media-picker-empty">
-                                <cms-loader [inline]="true" />
-                                Loading…
-                            </div>
-                        } @else if (error()) {
-                            <div class="media-picker-empty">
-                                <p class="media-picker-empty__error">{{ error() }}</p>
-                                <button type="button" class="cms-btn cms-btn-sm cms-btn-ghost"
-                                        (click)="reload()">Retry</button>
-                            </div>
+                            <cms-state class="media-picker-state" kind="loading" placement="page" title="Loading files" />
+                        } @else if (error(); as message) {
+                            <cms-state class="media-picker-state" kind="error" placement="page" [title]="message"
+                                       actionLabel="Retry" (acted)="reload()" />
                         } @else if (subfolders().length === 0 && assets().length === 0) {
-                            <div class="media-picker-empty">
-                                <i class="bi bi-inbox media-picker-empty__icon"></i>
-                                <div>Nothing here yet.</div>
-                            </div>
+                            <cms-state class="media-picker-state" kind="empty" placement="page" title="Nothing here yet."
+                                       iconName="inbox" />
                         } @else {
                             <div class="media-picker-grid"
                                  [class.media-picker-grid--modal]="mode === 'modal'">
@@ -624,27 +616,9 @@ type InsertMode = 'widget' | 'plain';
         }
 
         /* -- Empty / loading states: centered, occupies space -- */
-        .media-picker-empty {
+        /* The list area has no height of its own; the state keeps the old floor. */
+        .media-picker-state {
             min-height: 180px;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            gap: 8px;
-            color: var(--cms-text-muted);
-            padding: 32px 16px;
-            font-size: .8125rem;
-            text-align: center;
-        }
-        .media-picker-empty__icon {
-            font-size: 2rem;
-            color: var(--cms-text-muted);
-            opacity: .6;
-        }
-        .media-picker-empty__error {
-            color: var(--cms-danger-text);
-            font-size: .8125rem;
-            margin: 0;
         }
 
         /* -- Recent strip -- */

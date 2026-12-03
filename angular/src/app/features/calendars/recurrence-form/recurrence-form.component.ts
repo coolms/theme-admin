@@ -17,7 +17,7 @@ import { FormsModule } from '@angular/forms';
 import { Subject, debounceTime, distinctUntilChanged, switchMap } from 'rxjs';
 
 import { CalendarsApiService } from '../calendars-api.service';
-import { DateTimeFormatService } from '@coolms/ui-angular';
+import { DateTimeFormatService, StateComponent } from '@coolms/ui-angular';
 import {
     type EndMode,
     MONTHS,
@@ -59,7 +59,7 @@ import {
     selector: 'app-recurrence-form',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [FormsModule],
+    imports: [FormsModule, StateComponent],
     template: `
         <div class="rrule-form">
 
@@ -275,7 +275,7 @@ import {
                     @if (previewError()) {
                         <p class="error">{{ previewError() }}</p>
                     } @else if (preview().length === 0 && !previewLoading()) {
-                        <p class="hint">No occurrences inside the {{ horizonYears }}-year preview window.</p>
+                        <cms-state kind="empty" placement="block" [title]="'No occurrences inside the ' + horizonYears + '-year preview window.'" />
                     } @else {
                         <ul class="preview__list">
                             @for (iso of preview(); track iso) {

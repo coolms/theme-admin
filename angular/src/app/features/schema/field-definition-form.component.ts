@@ -9,7 +9,7 @@ import {
     ViewChild,
 } from '@angular/core';
 import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
-import { DynamicFormComponent, MultiselectSearchComponent, ToastService } from '@coolms/ui-angular';
+import { DynamicFormComponent, MultiselectSearchComponent, StateComponent, ToastService } from '@coolms/ui-angular';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, of } from 'rxjs';
@@ -25,7 +25,7 @@ type TabIndex = 0 | 1 | 2;
     selector: 'app-field-definition-form',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [CmsLoaderComponent, DynamicFormComponent, ReactiveFormsModule, MultiselectSearchComponent],
+    imports: [CmsLoaderComponent, DynamicFormComponent, ReactiveFormsModule, MultiselectSearchComponent, StateComponent],
     template: `
         <div class="cms-dialog fdf-dialog">
             <div class="cms-dialog-header">
@@ -169,10 +169,7 @@ type TabIndex = 0 | 1 | 2;
                                         placeholder="— No restrictions (all users) —"
                                         (valueChange)="staticForm.controls['securityRead'].setValue($event)" />
                                 } @else {
-                                    <div class="cms-field-hint fdf-no-roles">
-                                        <i class="bi bi-exclamation-circle"></i>
-                                        No groups defined. Create groups in Identity → Groups to set role restrictions.
-                                    </div>
+                                    <cms-state kind="empty" placement="block" title="No groups defined. Create groups in Identity → Groups to set role restrictions." />
                                 }
                             </div>
 
@@ -188,10 +185,7 @@ type TabIndex = 0 | 1 | 2;
                                         placeholder="— No restrictions (all users) —"
                                         (valueChange)="staticForm.controls['securityWrite'].setValue($event)" />
                                 } @else {
-                                    <div class="cms-field-hint fdf-no-roles">
-                                        <i class="bi bi-exclamation-circle"></i>
-                                        No groups defined. Create groups in Identity → Groups to set role restrictions.
-                                    </div>
+                                    <cms-state kind="empty" placement="block" title="No groups defined. Create groups in Identity → Groups to set role restrictions." />
                                 }
                             </div>
 
@@ -531,17 +525,6 @@ type TabIndex = 0 | 1 | 2;
             font-size: .8125rem;
             font-weight: 500;
             color: var(--cms-text-secondary);
-        }
-
-        .fdf-no-roles {
-            display: flex;
-            align-items: center;
-            gap: 6px;
-            padding: 10px 12px;
-            border: 1px solid var(--cms-border);
-            border-radius: var(--cms-radius);
-            color: var(--cms-text-muted);
-            font-size: .8125rem;
         }
 
         /* -- Server error ------------------------------------------------- */

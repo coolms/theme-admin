@@ -144,7 +144,7 @@ const CHANNEL_LABELS: Record<LeadChannel, string> = {
                     </header>
                     <div class="card__body">
                         @if (leads().length === 0) {
-                            <p class="hint">No leads linked to this contact.</p>
+                            <cms-state kind="empty" placement="block" title="No leads linked to this contact." />
                         } @else {
                             <ul class="leads">
                                 @for (l of leads(); track l.id) {
@@ -189,7 +189,7 @@ const CHANNEL_LABELS: Record<LeadChannel, string> = {
                                 }
                             </dl>
                         } @else {
-                            <p class="hint">No CDP profile linked (the contact has no platform user, or no analytics subject exists yet).</p>
+                            <cms-state kind="empty" placement="block" title="No CDP profile linked (the contact has no platform user, or no analytics subject exists yet)." />
                         }
                     </div>
                 </section>
@@ -266,7 +266,6 @@ const CHANNEL_LABELS: Record<LeadChannel, string> = {
         .lead__date { flex: 0 0 auto; font-size: .8rem; }
         .lead__chevron { color: var(--cms-text-muted, #4b5563); font-size: .8rem; }
 
-        .hint { color: var(--cms-text-muted, #4b5563); font-size: .85rem; margin: 0; }
         .mono { font-family: var(--cms-font-mono, monospace); }
         .muted { color: var(--cms-text-muted, #4b5563); }
     `],

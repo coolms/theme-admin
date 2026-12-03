@@ -8,7 +8,7 @@ import {
     output,
     signal,
 } from '@angular/core';
-import { DateTimePipe } from '@coolms/ui-angular';
+import { DateTimePipe, StateComponent } from '@coolms/ui-angular';
 
 import type { DocumentInstanceDto } from '../documents.types';
 
@@ -25,7 +25,7 @@ export type InstanceFilterTab = 'all' | 'failed' | 'pending' | 'done';
     selector: 'cms-instance-grid',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [DateTimePipe, CommonModule, ScrollingModule],
+    imports: [DateTimePipe, CommonModule, ScrollingModule, StateComponent],
     template: `
         <div class="cms-instance-grid">
             <div class="cms-instance-grid__tabs" role="tablist" aria-label="Filter instances by status">
@@ -53,9 +53,9 @@ export type InstanceFilterTab = 'all' | 'failed' | 'pending' | 'done';
             </div>
 
             @if (loading() && items().length === 0) {
-                <div class="cms-instance-grid__empty">Loading instances…</div>
+                <cms-state kind="loading" placement="page" title="Loading instances" />
             } @else if (items().length === 0) {
-                <div class="cms-instance-grid__empty">No instances match this filter.</div>
+                <cms-state kind="empty" placement="page" title="No instances match this filter." iconName="funnel" />
             } @else {
                 <cdk-virtual-scroll-viewport
                     [itemSize]="ROW_HEIGHT"
@@ -235,13 +235,6 @@ export type InstanceFilterTab = 'all' | 'failed' | 'pending' | 'done';
             background: var(--cms-danger-light, #fef2f2);
             white-space: pre-wrap;
             word-break: break-word;
-        }
-
-        .cms-instance-grid__empty {
-            padding: 2rem 1rem;
-            text-align: center;
-            color: var(--cms-text-secondary);
-            font-size: .9rem;
         }
     `],
 })

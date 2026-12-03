@@ -13,7 +13,7 @@ import { SiteSectionDto } from '../sections/sections.types';
 import { SectionsApiService } from '../sections/sections-api.service';
 import { PageService } from '../content/page.service';
 import { PageDto } from '../content/page.types';
-import { VfsDirectoryPage, VfsNodeDto } from '@coolms/ui-angular';
+import { StateComponent, VfsDirectoryPage, VfsNodeDto } from '@coolms/ui-angular';
 import { LinkPickerRecentService } from './services/link-picker-recent.service';
 import type { LinkTargetType } from './types/link-widget.types';
 import type {
@@ -49,7 +49,7 @@ const ALLOWED_EXTERNAL_SCHEMES = new Set(['http', 'https', 'mailto', 'tel']);
     selector: 'app-link-picker-host',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [FormsModule],
+    imports: [FormsModule, StateComponent],
     templateUrl: './link-picker-host.component.html',
     styleUrls: ['./link-picker-host.component.scss'],
 })

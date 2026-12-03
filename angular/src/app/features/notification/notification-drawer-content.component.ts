@@ -20,6 +20,7 @@ import {
     DateTimePipe,
     DrawerService,
     PageToolbarComponent,
+    StateComponent,
     ToastService,
 } from '@coolms/ui-angular';
 import {
@@ -69,7 +70,7 @@ import { NotificationStore } from './notification-store.service';
     selector: 'app-notification-drawer-content',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [DateTimePipe, CmsItemInteractionsDirective, PageToolbarComponent],
+    imports: [DateTimePipe, CmsItemInteractionsDirective, PageToolbarComponent, StateComponent],
     template: `
         <div class="cms-notification-drawer">
 
@@ -89,12 +90,11 @@ import { NotificationStore } from './notification-store.service';
             </app-page-toolbar>
 
             <div class="cms-notification-drawer__list"
+                 [class.cms-notification-drawer__list--empty]="store.notifications().length === 0"
                  #listContainer
                  (scroll)="onListScroll()">
                 @if (store.notifications().length === 0) {
-                    <div class="cms-notification-drawer__empty">
-                        No notifications
-                    </div>
+                    <cms-state kind="empty" placement="page" title="No notifications" iconName="bell" />
                 } @else {
                     @for (n of store.notifications(); track n.id) {
                         @let rowAction = rowActionTarget(n);
@@ -251,11 +251,10 @@ import { NotificationStore } from './notification-store.service';
             /* Tight coupling to the hairline above the list. */
             margin-top: .25rem;
         }
-        .cms-notification-drawer__empty {
-            text-align: center;
-            color: var(--cms-text-muted, #4b5563);
-            font-size: .8rem;
-            padding: 2rem 1rem;
+        /* With no rows the list is a column, so the empty state fills it. */
+        .cms-notification-drawer__list--empty {
+            display: flex;
+            flex-direction: column;
         }
         .cms-notification-row {
             cursor: pointer;

@@ -14,6 +14,7 @@ import {
     groupByDay,
     UserAvatarComponent,
     UserSearchSelectComponent,
+    StateComponent,
 } from '@coolms/ui-angular';
 import { chatCommands } from './chat-address';
 import { ChatAvatarUser } from './chat-avatar.util';
@@ -42,7 +43,7 @@ import { ChatConversationDto, ChatMessageDto } from './messages.types';
     selector: 'app-messages-quick-panel',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [UserSearchSelectComponent, UserAvatarComponent, DateTimePipe],
+    imports: [UserSearchSelectComponent, UserAvatarComponent, DateTimePipe, StateComponent],
     template: `
         <div class="mqp">
             @if (openId()) {
@@ -63,9 +64,9 @@ import { ChatConversationDto, ChatMessageDto } from './messages.types';
                         <p class="mqp__hint mqp__hint--older">Loading earlier…</p>
                     }
                     @if (threadLoading()) {
-                        <p class="mqp__hint">Loading…</p>
+                        <cms-state kind="loading" placement="page" title="Loading messages" />
                     } @else if (threadMessages().length === 0) {
-                        <p class="mqp__hint">No messages yet. Say hello 👋</p>
+                        <cms-state kind="empty" placement="page" title="No messages yet" description="Say hello 👋" iconName="chat-left-dots" />
                     }
                     @for (g of dayGroups(); track g.key) {
                         <div class="mqp__daysep">{{ g.label }}</div>
@@ -117,9 +118,9 @@ import { ChatConversationDto, ChatMessageDto } from './messages.types';
                 }
 
                 @if (loading()) {
-                    <p class="mqp__hint">Loading…</p>
+                    <cms-state kind="loading" placement="page" title="Loading conversations" />
                 } @else if (conversations().length === 0) {
-                    <p class="mqp__hint">No conversations yet. Start one with ＋ New message.</p>
+                    <cms-state kind="empty" placement="page" title="No conversations yet" description="Start one with ＋ New message." iconName="chat-left-dots" />
                 } @else {
                     <ul class="mqp__rows">
                         @for (c of listed(); track c.id) {

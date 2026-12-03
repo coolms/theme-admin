@@ -20,6 +20,7 @@ import {
     groupByDay,
     PageTitleService,
     PageToolbarComponent,
+    StateComponent,
     ToastService,
     ToolbarAction,
     UserAvatarComponent,
@@ -67,7 +68,7 @@ const QUEUE_POLL_MS = 12_000;
     selector: 'coolms-admin-dynamic-chat',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [CmsPageHeaderComponent, PageToolbarComponent, UserAvatarComponent],
+    imports: [CmsPageHeaderComponent, PageToolbarComponent, StateComponent, UserAvatarComponent],
     template: `
         <div class="lc-page">
             <cms-page-header
@@ -119,12 +120,9 @@ const QUEUE_POLL_MS = 12_000;
 
                     <div class="lc-queue-list">
                         @if (loadingQueue()) {
-                            <div class="lc-empty lc-empty--sm">Loading…</div>
+                            <cms-state kind="loading" placement="page" title="Loading conversations" />
                         } @else if (filteredConversations().length === 0) {
-                            <div class="lc-empty lc-empty--sm">
-                                <i class="bi bi-inbox"></i>
-                                <span>{{ emptyQueueLabel() }}</span>
-                            </div>
+                            <cms-state kind="empty" placement="page" [title]="emptyQueueLabel()" iconName="inbox" />
                         } @else {
                             @for (conv of filteredConversations(); track conv.id) {
                                 <button
@@ -201,9 +199,9 @@ const QUEUE_POLL_MS = 12_000;
 
                         <div class="lc-thread" #thread>
                             @if (loadingThread()) {
-                                <div class="lc-empty">Loading conversation…</div>
+                                <cms-state kind="loading" placement="page" title="Loading conversation" />
                             } @else if (messages().length === 0) {
-                                <div class="lc-empty">No messages yet</div>
+                                <cms-state kind="empty" placement="page" title="No messages yet" iconName="chat-left-dots" />
                             } @else {
                                 @for (g of dayGroups(); track g.key) {
                                     <div class="lc-daysep">{{ g.label }}</div>
@@ -306,10 +304,9 @@ const QUEUE_POLL_MS = 12_000;
                             </div>
                         </form>
                     } @else {
-                        <div class="lc-empty lc-empty--placeholder">
-                            <i class="bi bi-chat-left-dots"></i>
-                            <span>Select a conversation to read its history and reply.</span>
-                        </div>
+                        <cms-state kind="empty" placement="page"
+                                   title="Select a conversation to read its history and reply."
+                                   iconName="chat-left-dots" />
                     }
                 </section>
             </div>
@@ -693,23 +690,6 @@ const QUEUE_POLL_MS = 12_000;
         }
         .lc-composer__input:disabled { background: var(--cms-bg); cursor: not-allowed; }
         .lc-composer__send { flex-shrink: 0; }
-
-        /* - Empty states - */
-        .lc-empty {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            gap: 10px;
-            flex: 1;
-            color: var(--cms-text-muted);
-            font-size: .9375rem;
-            padding: 24px;
-            text-align: center;
-        }
-        .lc-empty .bi { font-size: 1.75rem; opacity: .7; }
-        .lc-empty--sm { flex: none; padding: 28px 14px; }
-        .lc-empty--placeholder { margin: auto; }
     `],
 })
 export class DynamicChatPageComponent implements OnInit {

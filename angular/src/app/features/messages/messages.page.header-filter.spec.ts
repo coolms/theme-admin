@@ -239,7 +239,7 @@ describe('MessagesPageComponent -- the header and the list\'s filter', () => {
         expect(filterButton()!.textContent!.trim()).toBe('Unread');
         expect(openFilter().items.map(i => i.label)).toEqual(['All', 'Direct', 'Groups', 'Unread']);
         expect(names().length).toBe(0);
-        expect(part('[data-test="chat-filter-empty"]').textContent!.trim()).toBe('No conversations under Unread.');
+        expect(part('[data-test="chat-filter-empty"] .cms-state__title').textContent!.trim()).toBe('No conversations under Unread.');
 
         choose('all');
         expect(openFilter().items.map(i => i.label)).toEqual(['All', 'Direct', 'Groups']);
@@ -267,7 +267,7 @@ describe('MessagesPageComponent -- the header and the list\'s filter', () => {
         fixture.componentInstance.conversations.set(ROWS.filter(c => c.kind !== 'group'));
         fixture.detectChanges();
         choose('group');
-        expect(part('[data-test="chat-filter-empty"]').textContent!.trim()).toBe('No conversations under Groups.');
+        expect(part('[data-test="chat-filter-empty"] .cms-state__title').textContent!.trim()).toBe('No conversations under Groups.');
     });
 
     it('a tree with fewer than two filters shown has no filter button', () => {

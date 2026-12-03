@@ -68,13 +68,8 @@ import { ExperimentFormDialogComponent } from './experiment-form-dialog.componen
             } @else if (loadFailure() !== null) {
                 <cms-state kind="error" title="Failed to load experiments" [error]="loadFailure()" actionLabel="Retry" (acted)="load()" />
             } @else if (experiments().length === 0) {
-                <div class="cms-exp__empty">
-                    <i class="bi bi-signpost-split"></i>
-                    <p>No experiments yet.</p>
-                    <button type="button" class="cms-btn cms-btn-primary" (click)="openCreate()">
-                        <i class="bi bi-plus-lg"></i> New experiment
-                    </button>
-                </div>
+                <cms-state kind="empty" placement="page" title="No experiments yet." iconName="signpost-split"
+                           actionLabel="New experiment" (acted)="openCreate()" />
             } @else {
                 @for (exp of experiments(); track exp.key) {
                     <section class="cms-exp__card">
@@ -119,9 +114,8 @@ import { ExperimentFormDialogComponent } from './experiment-form-dialog.componen
                                 <span>{{ v.text }}</span>
                             </p>
                         } @else if (exp.totalExposures === 0) {
-                            <p class="cms-exp__hint cms-exp__hint--inset">
-                                No exposures recorded yet — rates appear once visitors are bucketed.
-                            </p>
+                            <cms-state class="cms-exp__hint--inset" kind="empty" placement="block"
+                                       title="No exposures recorded yet. Rates appear once visitors are bucketed." />
                         }
 
                         <ol class="cms-exp__variants">
@@ -181,17 +175,7 @@ import { ExperimentFormDialogComponent } from './experiment-form-dialog.componen
             overflow-y: auto;
         }
         .cms-exp__hint { color: var(--cms-text-muted, #4b5563); }
-        .cms-exp__hint--inset { margin: 0 0 0.6rem; font-size: 0.82rem; }
-        .cms-exp__empty {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            gap: 0.6rem;
-            padding: 3rem 1rem;
-            text-align: center;
-            color: var(--cms-text-muted, #4b5563);
-        }
-        .cms-exp__empty .bi { font-size: 2rem; }
+        .cms-exp__hint--inset { margin: 0 0 0.6rem; }
         .cms-exp__card {
             border: 1px solid var(--cms-border, #e5e7eb);
             border-radius: var(--cms-radius, 6px);

@@ -16,6 +16,7 @@ import {
     CentrifugoAdminService,
     CmsPageHeaderComponent,
     ConfirmDialogService,
+    StateComponent,
     ToastService,
     type CentrifugoChannelHistoryDto,
     type CentrifugoChannelPresenceDto,
@@ -49,6 +50,7 @@ import {
         RouterLink,
         DecimalPipe,
         CmsPageHeaderComponent,
+        StateComponent,
     ],
     template: `
         <cms-page-header
@@ -73,20 +75,14 @@ import {
                 </header>
 
                 @if (presenceLoading() && !presence()) {
-                    <div class="cms-centrifugo-channel__placeholder">Loading…</div>
+                    <cms-state kind="loading" placement="block" title="Loading presence" />
                 } @else if (presenceError()) {
-                    <div class="cms-centrifugo-channel__empty">
-                        Presence is unavailable for this channel.
-                        <p class="cms-centrifugo-channel__hint">
-                            Centrifugo only tracks presence when the channel's namespace has
-                            <code>presence: true</code>. If this channel is not under a registered
-                            namespace, this panel will stay empty.
-                        </p>
-                    </div>
+                    <cms-state kind="empty" placement="block"
+                               title="Presence is unavailable for this channel. Centrifugo only tracks presence when the channel's namespace has presence: true, so a channel outside a registered namespace stays empty here." />
                 } @else {
                     @if (presence(); as p) {
                         @if (p.count === 0) {
-                            <div class="cms-centrifugo-channel__empty">No subscribers right now.</div>
+                            <cms-state kind="empty" placement="block" title="No subscribers right now." />
                         } @else {
                             <table class="cms-centrifugo-channel__table">
                                 <thead>
@@ -146,20 +142,14 @@ import {
                 </header>
 
                 @if (historyLoading() && !history()) {
-                    <div class="cms-centrifugo-channel__placeholder">Loading…</div>
+                    <cms-state kind="loading" placement="block" title="Loading history" />
                 } @else if (historyError()) {
-                    <div class="cms-centrifugo-channel__empty">
-                        History is unavailable for this channel.
-                        <p class="cms-centrifugo-channel__hint">
-                            Centrifugo only stores history when the channel's namespace has
-                            <code>history_size</code> and <code>history_ttl</code> set. If this
-                            channel is not under a registered namespace, this panel will stay empty.
-                        </p>
-                    </div>
+                    <cms-state kind="empty" placement="block"
+                               title="History is unavailable for this channel. Centrifugo only stores history when the channel's namespace sets history_size and history_ttl, so a channel outside a registered namespace stays empty here." />
                 } @else {
                     @if (history(); as h) {
                         @if (h.count === 0) {
-                            <div class="cms-centrifugo-channel__empty">No publications in the history window.</div>
+                            <cms-state kind="empty" placement="block" title="No publications in the history window." />
                         } @else {
                             <ul class="cms-centrifugo-channel__history">
                                 @for (pub of h.publications; track $index) {
@@ -241,16 +231,6 @@ import {
             margin-left: .3rem;
         }
         .cms-centrifugo-channel__toggle { display: inline-flex; align-items: center; gap: .3rem; }
-        .cms-centrifugo-channel__placeholder, .cms-centrifugo-channel__empty {
-            color: var(--cms-text-secondary);
-            text-align: center;
-            padding: 1rem;
-        }
-        .cms-centrifugo-channel__hint {
-            margin: .5rem 0 0;
-            font-size: .8rem;
-            color: var(--cms-text-muted);
-        }
         .cms-centrifugo-channel__table {
             width: 100%; border-collapse: collapse; font-size: .85rem;
         }

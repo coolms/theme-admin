@@ -14,6 +14,7 @@ import {
     CmsPageHeaderComponent,
     LayoutActionsService,
     PageTitleService,
+    StateComponent,
     TabStripComponent,
     TabStripItem,
     ToastService,
@@ -54,7 +55,7 @@ const ROW_LIMIT = 20;
     selector: 'coolms-admin-analytics',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [CmsPageHeaderComponent, TabStripComponent],
+    imports: [CmsPageHeaderComponent, StateComponent, TabStripComponent],
     template: `
         <cms-page-header
             icon="bar-chart-line"
@@ -89,10 +90,7 @@ const ROW_LIMIT = 20;
                 } @else if (eventsError()) {
                     <p class="cms-analytics__error"><i class="bi bi-exclamation-circle"></i> Couldn't load the event stream.</p>
                 } @else if (events().length === 0) {
-                    <div class="cms-analytics__empty">
-                        <i class="bi bi-activity"></i>
-                        <p>No analytics events recorded in this window yet.</p>
-                    </div>
+                    <cms-state kind="empty" placement="block" title="No analytics events recorded in this window yet." />
                 } @else {
                     <ol class="cms-analytics__list">
                         @for (e of events(); track e.type) {
@@ -123,10 +121,7 @@ const ROW_LIMIT = 20;
                 } @else if (pagesError()) {
                     <p class="cms-analytics__error"><i class="bi bi-exclamation-circle"></i> Couldn't load page views.</p>
                 } @else if (pages().length === 0) {
-                    <div class="cms-analytics__empty">
-                        <i class="bi bi-graph-up"></i>
-                        <p>No page views recorded in this window yet.</p>
-                    </div>
+                    <cms-state kind="empty" placement="block" title="No page views recorded in this window yet." />
                 } @else {
                     <ol class="cms-analytics__list">
                         @for (p of pages(); track p.path) {
@@ -157,10 +152,7 @@ const ROW_LIMIT = 20;
                 } @else if (queriesError()) {
                     <p class="cms-analytics__error"><i class="bi bi-exclamation-circle"></i> Couldn't load search queries.</p>
                 } @else if (topQueries().length === 0) {
-                    <div class="cms-analytics__empty">
-                        <i class="bi bi-search"></i>
-                        <p>No on-site searches recorded in this window yet.</p>
-                    </div>
+                    <cms-state kind="empty" placement="block" title="No on-site searches recorded in this window yet." />
                 } @else {
                     <ol class="cms-analytics__list">
                         @for (q of topQueries(); track q.term) {
@@ -196,10 +188,7 @@ const ROW_LIMIT = 20;
                 } @else if (zeroError()) {
                     <p class="cms-analytics__error"><i class="bi bi-exclamation-circle"></i> Couldn't load content gaps.</p>
                 } @else if (zeroQueries().length === 0) {
-                    <div class="cms-analytics__empty">
-                        <i class="bi bi-check2-circle"></i>
-                        <p>No empty searches — every query found something.</p>
-                    </div>
+                    <cms-state kind="empty" placement="block" title="No empty searches: every query found something." />
                 } @else {
                     <ol class="cms-analytics__list">
                         @for (q of zeroQueries(); track q.term) {
@@ -271,18 +260,8 @@ const ROW_LIMIT = 20;
             color: var(--cms-text-muted, #4b5563);
         }
         .cms-analytics__total { font-size: 0.8rem; color: var(--cms-text-muted, #4b5563); }
-        .cms-analytics__hint,
-        .cms-analytics__empty { color: var(--cms-text-muted, #4b5563); }
+        .cms-analytics__hint { color: var(--cms-text-muted, #4b5563); }
         .cms-analytics__error { color: var(--cms-danger, #b91c1c); font-size: 0.88rem; }
-        .cms-analytics__empty {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            gap: 0.5rem;
-            padding: 3rem 1rem;
-            text-align: center;
-        }
-        .cms-analytics__empty .bi { font-size: 2rem; }
         .cms-analytics__list {
             list-style: none;
             margin: 0;

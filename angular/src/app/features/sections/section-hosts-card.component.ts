@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, effect, inject, input, 
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ErrorHandlerService } from '@coolms/core-angular';
-import { ToastService } from '@coolms/ui-angular';
+import { StateComponent, ToastService } from '@coolms/ui-angular';
 import { SectionsApiService } from './sections-api.service';
 import { SectionHostDto, SiteSectionDto } from './sections.types';
 
@@ -25,7 +25,7 @@ interface HostRow {
 @Component({
     selector: 'app-section-hosts-card',
     standalone: true,
-    imports: [FormsModule],
+    imports: [FormsModule, StateComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
         <section class="card">
@@ -41,7 +41,7 @@ interface HostRow {
                     </p>
                 }
                 @if (rows().length === 0) {
-                    <p class="hosts__empty">This site answers under its own host only.</p>
+                    <cms-state kind="empty" placement="block" title="This site answers under its own host only." />
                 }
                 @for (row of rows(); track $index) {
                     <div class="hosts__row">
@@ -90,7 +90,7 @@ interface HostRow {
     styles: [`
         .hosts__row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
         .hosts__host { flex: 1; min-width: 0; }
-        .hosts__hint, .hosts__empty { color: var(--cms-text-muted); font-size: .85rem; }
+        .hosts__hint { color: var(--cms-text-muted); font-size: .85rem; }
         .hosts__warning { color: var(--cms-warning-text); }
         .hosts__error { color: var(--cms-danger-text); }
         .hosts__actions { display: flex; gap: 8px; }

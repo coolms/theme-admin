@@ -15,7 +15,7 @@ import { filter, switchMap } from 'rxjs/operators';
 import { CalendarShareDto, CalendarShareRoleCode, CreateCalendarShareDto } from './calendars.types';
 import { CalendarsApiService } from './calendars-api.service';
 import { AppConfigState, ErrorHandlerService } from '@coolms/core-angular';
-import { ConfirmDialogService, ToastService, UserSearchSelectComponent } from '@coolms/ui-angular';
+import { ConfirmDialogService, StateComponent, ToastService, UserSearchSelectComponent } from '@coolms/ui-angular';
 
 type ShareeKind = 'user' | 'group';
 
@@ -38,7 +38,7 @@ type ShareeKind = 'user' | 'group';
     selector: 'app-calendar-shares-card',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [UserSearchSelectComponent],
+    imports: [StateComponent, UserSearchSelectComponent],
     template: `
         <section class="card">
             <header class="card__head">
@@ -49,16 +49,14 @@ type ShareeKind = 'user' | 'group';
             </header>
             <div class="card__body">
                 @if (loading()) {
-                    <p class="empty">Loading shares…</p>
+                    <cms-state kind="loading" placement="block" title="Loading shares" />
                 } @else if (loadError()) {
                     <p class="error">{{ loadError() }}</p>
                 } @else {
 
                     @if (shares().length === 0) {
-                        <p class="empty">
-                            This calendar isn't shared with anyone yet.
-                            Add a user or group below to grant view or edit access.
-                        </p>
+                        <cms-state kind="empty" placement="block"
+                                   title="This calendar isn't shared with anyone yet. Add a user or group below to grant view or edit access." />
                     } @else {
                         <ul class="list">
                             @for (s of shares(); track s.id) {
@@ -226,7 +224,6 @@ type ShareeKind = 'user' | 'group';
         .mono { font-family: var(--cms-font-mono, monospace); font-size: .8rem; }
         .mono--muted { color: var(--cms-text-muted, #4b5563); }
 
-        .empty { color: var(--cms-text-muted, #4b5563); margin: 0 0 8px; }
         .error { color: var(--cms-danger, #b91c1c); margin: 0 0 8px; }
         .hint {
             margin: 8px 0 0;

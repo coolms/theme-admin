@@ -68,8 +68,8 @@ describe('PageEditorComponent -- a page that could not be read', () => {
         f.detectChanges();
         const root: HTMLElement = f.nativeElement;
 
-        expect(root.querySelector('cms-state')).withContext('the failure state').not.toBeNull();
-        expect(root.textContent).not.toContain('No variants yet');
+        expect(root.querySelector('cms-state[kind="error"]')).withContext('the failure state').not.toBeNull();
+        expect(root.querySelector('cms-state[kind="empty"]')).withContext('not "No variants yet"').toBeNull();
         expect(f.componentInstance.loadFailure()).toBe(REFUSED);
         expect(pages['listVariants']).not.toHaveBeenCalled();
     });

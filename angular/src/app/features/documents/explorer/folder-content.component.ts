@@ -1,5 +1,5 @@
 
-import { CmsDropzoneDirective, CmsItemInteractionsDirective, ContextMenuService, DataGridComponent, DataGridData, FileEditorRegistry, PageFooterService, type CmsDropzoneConfig, type CmsSelectionChange } from '@coolms/ui-angular';
+import { CmsDropzoneDirective, CmsItemInteractionsDirective, ContextMenuService, DataGridComponent, DataGridData, FileEditorRegistry, PageFooterService, StateComponent, type CmsDropzoneConfig, type CmsSelectionChange } from '@coolms/ui-angular';
 import { type DocumentTemplate } from '../shared/document-explorer.types';
 import {
     ChangeDetectionStrategy,
@@ -52,7 +52,8 @@ const DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingm
     CmsItemInteractionsDirective,
     CmsDropzoneDirective,
     DataGridComponent,
-    CmsLoaderComponent
+    CmsLoaderComponent,
+    StateComponent
 ],
     template: `
         <div class="cms-folder-content"
@@ -68,13 +69,9 @@ const DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingm
                     {{ folderError() }}
                 </div>
             } @else if (visibleTemplates().length === 0) {
-                <div class="cms-folder-content__empty">
-                    <i class="bi bi-file-earmark-text"></i>
-                    <p>No templates in this folder.</p>
-                    <p class="cms-folder-content__empty-hint">
-                        Click <strong>Upload</strong> or <strong>New Template</strong> to add one here.
-                    </p>
-                </div>
+                <cms-state kind="empty" placement="page" title="No templates in this folder"
+                           description="Upload a template, or create one with New Template."
+                           iconName="file-earmark-text" />
             } @else if (viewMode() === 'details') {
                 <!-- — the platform DataGrid, config at
                      /api/v1/datagrids/document:templates. Replaces a
@@ -183,19 +180,6 @@ const DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingm
         }
         .cms-folder-content__status--error {
             color: var(--cms-danger, #b91c1c);
-        }
-        .cms-folder-content__empty {
-            padding: 2rem;
-            text-align: center;
-            color: var(--cms-text-muted);
-        }
-        .cms-folder-content__empty i {
-            font-size: 2rem;
-            display: block;
-            margin-bottom: 0.5rem;
-        }
-        .cms-folder-content__empty-hint {
-            font-size: 0.85rem;
         }
         .cms-folder-content__grid {
             /* Owns the scroll now that :host is a flex column: tiles

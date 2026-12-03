@@ -12,7 +12,7 @@ import { forkJoin, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 import { PageService } from './page.service';
 import { PageDto, PagePlacementDto, PageSurfaceDto } from './page.types';
-import { SpaceDto, ToastService } from '@coolms/ui-angular';
+import { SpaceDto, StateComponent, ToastService } from '@coolms/ui-angular';
 
 export interface PlacePageDialogData {
     readonly page: PageDto;
@@ -43,7 +43,7 @@ export interface PlacePageDialogData {
     selector: 'app-place-page-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [FormsModule],
+    imports: [FormsModule, StateComponent],
     template: `
         <div class="cms-dialog" style="width: 520px; max-width: 92vw;">
             <!-- Same fix as the metadata dialog: cms-dialog-title is
@@ -64,15 +64,13 @@ export interface PlacePageDialogData {
                 </div>
 
                 @if (loading()) {
-                    <div class="cms-field-hint">Loading…</div>
+                    <cms-state kind="loading" placement="block" title="Loading placements" />
                 } @else {
                     <!-- Current placements -->
                     <div>
                         <label class="cms-label">Currently placed on</label>
                         @if (placements().length === 0) {
-                            <div class="cms-field-hint">
-                                Nowhere yet — this page is reachable only at its own URL.
-                            </div>
+                            <cms-state kind="empty" placement="block" title="Nowhere yet: this page is reachable only at its own URL." />
                         } @else {
                             <ul class="place-list">
                                 @for (p of placements(); track p.linkPath) {
@@ -95,9 +93,7 @@ export interface PlacePageDialogData {
 
                     <!-- Add a placement -->
                     @if (sites().length === 0) {
-                        <div class="cms-field-hint">
-                            You have no site space to place this page into.
-                        </div>
+                        <cms-state kind="empty" placement="block" title="You have no site space to place this page into." />
                     } @else {
                         <div style="display: flex; gap: 8px; align-items: flex-end;">
                             <div style="flex: 1;">

@@ -87,7 +87,7 @@ import type { DrawnByDto } from './drawn-by-notice.component';
                 [saveFn]="saveBlocks"
                 [embedded]="embedded()"
                 paletteLabel="Add section"
-                emptyText="No sections yet — add one from the palette above (click or drag)."
+                emptyText="No sections yet. Add one from the palette above, or drag it onto the list."
                 saveLabel="Save sections"
                 savedMessage="Sections saved"
                 (saved)="saved.emit()">

@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 
-import { ModalComponent } from '@coolms/ui-angular';
+import { ModalComponent, StateComponent } from '@coolms/ui-angular';
 
 /** One addable card, as the dashboard page describes it. */
 export interface PickableWidget {
@@ -44,13 +44,12 @@ interface WidgetGroup {
     selector: 'app-widget-picker-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [ModalComponent],
+    imports: [ModalComponent, StateComponent],
     template: `
         <app-modal title="Add a widget">
             @if (groups().length === 0) {
-                <p class="picker__empty">
-                    Every widget the installed modules offer is already on the dashboard.
-                </p>
+                <cms-state kind="empty" placement="page" iconName="grid-1x2"
+                           title="Every widget the installed modules offer is already on the dashboard." />
             } @else {
                 @for (group of groups(); track group.name) {
                     <div class="picker__group">{{ group.name }}</div>
@@ -69,8 +68,6 @@ interface WidgetGroup {
         </app-modal>
     `,
     styles: [`
-        .picker__empty { margin: 0; color: var(--cms-text-muted); }
-
         .picker__group {
             margin: 12px 0 4px;
             color: var(--cms-text-muted);

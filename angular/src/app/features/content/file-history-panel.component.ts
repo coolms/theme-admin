@@ -17,7 +17,7 @@ import {
     FileRevisionDiff,
     FileRevisionView,
 } from './file-history.types';
-import { ConfirmDialogService, DateTimePipe, ToastService } from '@coolms/ui-angular';
+import { ConfirmDialogService, DateTimePipe, StateComponent, ToastService } from '@coolms/ui-angular';
 import { personLabel } from '../identity/person-label';
 
 type HistoryTab = 'revisions' | 'diff' | 'blame';
@@ -37,7 +37,7 @@ type HistoryTab = 'revisions' | 'diff' | 'blame';
     selector: 'app-file-history-panel',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [DateTimePipe, FormsModule],
+    imports: [DateTimePipe, FormsModule, StateComponent],
     template: `
         <div class="fh">
             <div class="fh__tabs">
@@ -64,16 +64,16 @@ type HistoryTab = 'revisions' | 'diff' | 'blame';
             </div>
 
             @if (loading()) {
-                <div class="fh__msg">Loading…</div>
+                <cms-state kind="loading" placement="block" title="Loading history" />
             } @else if (error()) {
-                <div class="fh__msg fh__msg--error">{{ error() }}</div>
+                <cms-state kind="error" placement="block" [title]="error()" />
             } @else {
                 @switch (tab()) {
 
                     <!-- -- Revisions timeline -------------------------------- -->
                     @case ('revisions') {
                         @if (revisions().length === 0) {
-                            <div class="fh__msg">No history yet — each save records a revision.</div>
+                            <cms-state kind="empty" placement="block" title="No history yet: each save records a revision." />
                         } @else {
                             <ul class="fh__list">
                                 @for (r of revisions(); track r.id) {
@@ -137,7 +137,7 @@ type HistoryTab = 'revisions' | 'diff' | 'blame';
                         </div>
 
                         @if (diffLoading()) {
-                            <div class="fh__msg">Comparing…</div>
+                            <cms-state kind="loading" placement="block" title="Comparing" />
                         } @else {
                             @if (diff(); as d) {
                                 <div class="fh__diff-summary">
@@ -156,7 +156,7 @@ type HistoryTab = 'revisions' | 'diff' | 'blame';
                                     }
                                 </div>
                             } @else {
-                                <div class="fh__msg">Pick two points and press Compare.</div>
+                                <cms-state kind="empty" placement="block" title="Pick two points and press Compare." />
                             }
                         }
                     }
@@ -164,11 +164,11 @@ type HistoryTab = 'revisions' | 'diff' | 'blame';
                     <!-- -- Blame --------------------------------------------- -->
                     @case ('blame') {
                         @if (blameLoading()) {
-                            <div class="fh__msg">Computing blame…</div>
+                            <cms-state kind="loading" placement="block" title="Computing blame" />
                         } @else {
                             @if (blame(); as b) {
                                 @if (b.lines.length === 0) {
-                                    <div class="fh__msg">No content to attribute.</div>
+                                    <cms-state kind="empty" placement="block" title="No content to attribute." />
                                 } @else {
                                     <div class="fh__blame">
                                         @for (l of b.lines; track $index) {
@@ -201,8 +201,6 @@ type HistoryTab = 'revisions' | 'diff' | 'blame';
         .fh__tab--active { background: var(--cms-selected-light); color: var(--cms-selected-text); border-color: var(--cms-selected); }
         .fh__refresh { margin-left: auto; }
 
-        .fh__msg { padding: 12px; color: var(--cms-text-muted); }
-        .fh__msg--error { color: var(--cms-danger-text); }
 
         /* Revisions list */
         .fh__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; max-height: 320px; overflow-y: auto; }

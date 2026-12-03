@@ -137,9 +137,9 @@ import { formatCallDuration } from './call-format';
                     <header class="card__head"><h2 class="card__title">Recording</h2></header>
                     <div class="card__body recording">
                         @if (!c.recordingNodeRef) {
-                            <p class="hint">No recording is attached to this call.</p>
+                            <cms-state kind="empty" placement="block" title="No recording is attached to this call." />
                         } @else if (audioLoading()) {
-                            <p class="hint">Loading recording…</p>
+                            <cms-state kind="loading" placement="block" title="Loading recording" />
                         } @else if (audioError()) {
                             <p class="error">{{ audioError() }}</p>
                         } @else {
@@ -206,7 +206,6 @@ import { formatCallDuration } from './call-format';
         .recording { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
         .recording audio { width: 100%; max-width: 480px; }
 
-        .hint { color: var(--cms-text-muted, #4b5563); font-size: .85rem; margin: 0; }
         .error { color: var(--cms-danger, #b91c1c); font-size: .85rem; margin: 0; }
         .mono { font-family: var(--cms-font-mono, monospace); }
 

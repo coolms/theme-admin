@@ -12,7 +12,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Store } from '@ngxs/store';
 import { filter, switchMap } from 'rxjs/operators';
 import { AppConfigState, ErrorHandlerService } from '@coolms/core-angular';
-import { ConfirmDialogService, ToastService, UserSearchSelectComponent } from '@coolms/ui-angular';
+import { ConfirmDialogService, StateComponent, ToastService, UserSearchSelectComponent } from '@coolms/ui-angular';
 import { EmailService } from './email.service';
 import { MailboxDelegationDto } from './email.types';
 
@@ -28,7 +28,7 @@ import { MailboxDelegationDto } from './email.types';
     selector: 'app-email-delegations-card',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [UserSearchSelectComponent],
+    imports: [StateComponent, UserSearchSelectComponent],
     template: `
         <section class="card">
             <header class="card__head">
@@ -39,16 +39,14 @@ import { MailboxDelegationDto } from './email.types';
             </header>
             <div class="card__body">
                 @if (loading()) {
-                    <p class="empty">Loading delegates…</p>
+                    <cms-state class="empty" kind="loading" placement="block" title="Loading delegates" />
                 } @else if (loadError()) {
                     <p class="error">{{ loadError() }}</p>
                 } @else {
 
                     @if (delegations().length === 0) {
-                        <p class="empty">
-                            No one has delegate access to this mailbox yet.
-                            Add a user below to let them read and send mail on its behalf.
-                        </p>
+                        <cms-state class="empty" kind="empty" placement="block"
+                                   title="No one has delegate access to this mailbox yet. Add a user below to let them read and send mail on its behalf." />
                     } @else {
                         <ul class="list">
                             @for (d of delegations(); track d.id) {
@@ -185,7 +183,7 @@ import { MailboxDelegationDto } from './email.types';
         .mono { font-family: var(--cms-font-mono, monospace); font-size: .8rem; }
         .mono--muted { color: var(--cms-text-muted, #4b5563); }
 
-        .empty { color: var(--cms-text-muted, #4b5563); margin: 0 0 8px; }
+        .empty { margin: 0 0 8px; }
         .error { color: var(--cms-danger, #b91c1c); margin: 0 0 8px; }
         .hint {
             margin: 8px 0 0;
