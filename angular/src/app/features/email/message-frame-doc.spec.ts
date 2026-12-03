@@ -104,7 +104,7 @@ describe('linksOpenApart', () => {
 describe('a message wider than its frame', () => {
     const PIXEL = 'data:image/gif;base64,R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==';
     const NEWSLETTER =
-        '<div align="left"><font color="#5a3a1a" face="Arial"><font size="4"><strong>Northwind Orchards</strong> '
+        '<div align="left"><font color="#5a3a1a" face="Arial"><font size="4"><strong>Larkwell Meridian Ltd</strong> '
         + 'seasonal letter</font></font></div>'
         + `<p><img id="photo" src="${PIXEL}" width="900" height="300" alt=""></p>`
         + '<hr id="rule" style="HEIGHT: 2px; WIDTH: 1893px" size="2">'
