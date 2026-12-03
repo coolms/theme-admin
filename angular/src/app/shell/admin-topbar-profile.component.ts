@@ -88,7 +88,7 @@ interface AccountEntry {
                                     Elevated until {{ until }}
                                 </span>
                                 <button type="button"
-                                        class="btn btn-link btn-sm p-0 text-decoration-none small"
+                                        class="cms-btn cms-btn-sm cms-btn-link p-0 small"
                                         (click)="endElevation()">End elevation</button>
                             </div>
                         } @else if (offerElevation()) {
@@ -96,7 +96,7 @@ interface AccountEntry {
                                  2026-10-12), not only from a refused page. Whether this account may elevate is the
                                  server's answer (mayElevate), never read from membership here. -->
                             <button type="button"
-                                    class="btn btn-link btn-sm p-0 mt-2 text-decoration-none small
+                                    class="cms-btn cms-btn-sm cms-btn-link p-0 mt-2 small
                                            d-flex align-items-center gap-1"
                                     (click)="elevateSession()">
                                 <i class="bi bi-shield-lock" style="font-size:.8rem"></i>

@@ -38,7 +38,14 @@ interface RegionMeta {
     originalCode?: string;
 }
 
-const REGION_STYLE = { fill: 'rgba(37, 99, 235, 0.20)', stroke: '#2563eb', strokeWidth: 2 };
+/**
+ * A region's look on the canvas: the theme's primary colour, read from its token when a shape is drawn, so a theme or
+ * dark mode recolours it. The canvas takes colour strings, not custom properties; color-mix gives the fill its alpha.
+ */
+function regionStyle(): { fill: string; stroke: string; strokeWidth: number } {
+    const primary = getComputedStyle(document.documentElement).getPropertyValue('--cms-primary').trim() || 'currentColor';
+    return { fill: `color-mix(in srgb, ${primary} 20%, transparent)`, stroke: primary, strokeWidth: 2 };
+}
 
 /**
  * ImageMap region authoring (`/admin/image-maps/:slug/regions`) -- the
@@ -225,7 +232,7 @@ const REGION_STYLE = { fill: 'rgba(37, 99, 235, 0.20)', stroke: '#2563eb', strok
             pointer-events: none; z-index: 2;
         }
         .draw-preview rect, .draw-preview circle, .draw-preview polyline {
-            fill: rgba(37, 99, 235, 0.12); stroke: #2563eb; stroke-width: 1.5; stroke-dasharray: 4 3;
+            fill: color-mix(in srgb, var(--cms-primary) 12%, transparent); stroke: var(--cms-primary); stroke-width: 1.5; stroke-dasharray: 4 3;
         }
         .draw-preview polyline { fill: none; }
         .region-panel {
@@ -557,7 +564,7 @@ export class ImageMapRegionsPageComponent implements AfterViewInit, OnDestroy {
             if (rect.width < 4 || rect.height < 4) return;
             const layerId = engine.addShapeAt(
                 { kind: 'rect', rect },
-                { ...REGION_STYLE, name: this.nextCode(), lockRotation: true },
+                { ...regionStyle(), name: this.nextCode(), lockRotation: true },
             );
             this.registerNew(layerId);
         } else {
@@ -565,7 +572,7 @@ export class ImageMapRegionsPageComponent implements AfterViewInit, OnDestroy {
             if (r < 4) return;
             const layerId = engine.addShapeAt(
                 { kind: 'ellipse', center: a, rx: r, ry: r },
-                { ...REGION_STYLE, name: this.nextCode(), lockRotation: true, lockNonUniformScaling: true },
+                { ...regionStyle(), name: this.nextCode(), lockRotation: true, lockNonUniformScaling: true },
             );
             this.registerNew(layerId);
         }
@@ -582,7 +589,7 @@ export class ImageMapRegionsPageComponent implements AfterViewInit, OnDestroy {
         if (pts.length < 3 || this.engine === null) return;
         const layerId = this.engine.addShapeAt(
             { kind: 'polygon', points: pts },
-            { ...REGION_STYLE, name: this.nextCode(), lockRotation: true },
+            { ...regionStyle(), name: this.nextCode(), lockRotation: true },
         );
         this.registerNew(layerId);
         this.setMode('select');
@@ -662,7 +669,7 @@ export class ImageMapRegionsPageComponent implements AfterViewInit, OnDestroy {
             const geometry = this.denormalize(region, bounds);
             if (geometry === null) continue;
             const layerId = engine.addShapeAt(geometry, {
-                ...REGION_STYLE,
+                ...regionStyle(),
                 name: region.code,
                 lockRotation: true,
                 lockNonUniformScaling: region.shape === 'circle',

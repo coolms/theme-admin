@@ -199,7 +199,7 @@ const STATUSES: ReadonlyArray<{ value: CalendarItemStatusCode; label: string }> 
                         <div class="recurrence-summary">
                             <span class="recurrence-summary__text">{{ recurrenceSummary() }}</span>
                             @if (editable) {
-                                <button type="button" class="btn-link recurrence-summary__edit"
+                                <button type="button" class="cms-btn cms-btn-sm cms-btn-link recurrence-summary__edit"
                                         (click)="openRecurrenceDialog()">Edit</button>
                             }
                         </div>
@@ -299,7 +299,10 @@ export class CalendarEventEditorComponent {
      * user's profile color is available. Accent blue, matches the
      * platform's primary action color.
      */
-    static readonly FALLBACK_COLOR = '#2563eb';
+    /** The theme's primary colour, read from its token: the colour picker needs the value, not the custom property. */
+    static get FALLBACK_COLOR(): string {
+        return getComputedStyle(document.documentElement).getPropertyValue('--cms-primary').trim() || '#000000';
+    }
 
     readonly data: CalendarEventEditorData = inject(DIALOG_DATA);
     readonly dialogRef: DialogRef<CalendarEventEditorResult> = inject(DialogRef);
@@ -376,7 +379,7 @@ export class CalendarEventEditorComponent {
      *  1. Existing item color (edit mode).
      *  2. Current user's profile avatarColor (create mode, populated by
      *     {@see loadDefaultColorFromProfile} on init).
-     *  3. Hardcoded `#2563eb` (accent blue) as the last-resort fallback
+     *  3. The theme's primary colour (FALLBACK_COLOR) as the last-resort fallback
      *     when the user has no avatar color set or the /me fetch fails.
      * The initial value is the existing-item-or-blue pair; the profile
      * color overwrites blue once /me resolves (only when no item color

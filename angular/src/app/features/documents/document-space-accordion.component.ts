@@ -80,7 +80,7 @@ interface AvailableSitesResponse {
         @if (canAddSpace()) {
             <div class="cms-add-space">
                 @if (!picking()) {
-                    <button type="button" class="btn btn-sm btn-link cms-add-space__toggle"
+                    <button type="button" class="cms-btn cms-btn-sm cms-btn-ghost cms-add-space__toggle"
                             (click)="openPicker()" [disabled]="busy()">
                         <i class="bi bi-plus-lg" aria-hidden="true"></i> Add space
                     </button>
@@ -88,7 +88,7 @@ interface AvailableSitesResponse {
                     <div class="cms-add-space__panel">
                         <div class="cms-add-space__head">
                             <span class="text-secondary small">Turn documents on for</span>
-                            <button type="button" class="btn btn-sm btn-link p-0" (click)="closePicker()">
+                            <button type="button" class="cms-btn cms-btn-sm cms-btn-ghost p-0" (click)="closePicker()" aria-label="Close" title="Close">
                                 <i class="bi bi-x-lg" aria-hidden="true"></i>
                             </button>
                         </div>
