@@ -63,6 +63,8 @@ import { personInSentence } from './person-label';
                 } @else {
                     <cms-state class="mb-1" kind="empty" placement="block"
                                title="No deletion is pending." />
+                    <!-- What Delete does, beside the action: a field hint, not part of the empty state. -->
+                    <p class="cms-field-hint mb-1">Deleting the user requests one: access ends at once and the account is deleted when the grace period ends.</p>
                 }
 
                 <h6 class="udp-heading mt-3"><i class="bi bi-shield-lock me-1"></i>Legal holds</h6>
