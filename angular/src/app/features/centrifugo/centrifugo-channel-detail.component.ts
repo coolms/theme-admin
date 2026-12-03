@@ -77,7 +77,7 @@ import {
                 @if (presenceLoading() && !presence()) {
                     <cms-state kind="loading" placement="block" title="Loading presence" />
                 } @else if (presenceError()) {
-                    <cms-state kind="error" placement="block" title="Presence could not be read. It needs presence: true on the channel's namespace." [error]="presenceFailure()" [action]="{ label: 'Retry', run: retryPresence }" />
+                    <cms-state kind="error" placement="block" title="Presence could not be read. One reason is a namespace without presence: true." [error]="presenceFailure()" [action]="{ label: 'Retry', run: retryPresence }" />
                 } @else {
                     @if (presence(); as p) {
                         @if (p.count === 0) {
@@ -143,7 +143,7 @@ import {
                 @if (historyLoading() && !history()) {
                     <cms-state kind="loading" placement="block" title="Loading history" />
                 } @else if (historyError()) {
-                    <cms-state kind="error" placement="block" title="History could not be read. It needs history_size and history_ttl on the namespace." [error]="historyFailure()" [action]="{ label: 'Retry', run: retryHistory }" />
+                    <cms-state kind="error" placement="block" title="History could not be read. One reason is a namespace without history_size and history_ttl." [error]="historyFailure()" [action]="{ label: 'Retry', run: retryHistory }" />
                 } @else {
                     @if (history(); as h) {
                         @if (h.count === 0) {
