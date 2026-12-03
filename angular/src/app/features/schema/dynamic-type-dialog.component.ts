@@ -116,7 +116,7 @@ export interface DynamicTypeDialogData {
                             <div>
                                 <label class="cms-label">Parent type <span class="cms-field-optional">(optional)</span></label>
                                 <select class="cms-select" formControlName="parentId">
-                                    <option value="">— None (root type) —</option>
+                                    <option value="">None (root type)</option>
                                     @for (t of parentOptions(); track t.id) {
                                         <option [value]="t.id">
                                             {{ indent(t.depth) }}{{ t.name || t.slug }}

@@ -56,7 +56,7 @@ export interface PageMetadataDialogData {
                  text. It also had no way out but the footer. -->
             <div class="cms-dialog-header">
                 <i class="bi bi-tags"></i>
-                <span>Metadata — {{ data.page.slug }}</span>
+                <span>Metadata: {{ data.page.slug }}</span>
                 <button type="button" class="cms-dialog-close" (click)="close()" aria-label="Close">
                     <i class="bi bi-x-lg"></i>
                 </button>

@@ -90,7 +90,7 @@ type TabIndex = 0 | 1 | 2;
                             <div>
                                 <label class="cms-label" for="so-form-type">Form Type</label>
                                 <select id="so-form-type" class="cms-input" formControlName="formType">
-                                    <option value="">— default (auto-detected) —</option>
+                                    <option value="">Default (auto-detected)</option>
                                     @for (ft of formTypes(); track ft.value) {
                                         <option [value]="ft.value">{{ ft.label }}</option>
                                     }
@@ -166,7 +166,7 @@ type TabIndex = 0 | 1 | 2;
                                     <app-multiselect-search
                                         [options]="roles()"
                                         [value]="staticForm.controls['securityRead'].value ?? []"
-                                        placeholder="— No restrictions (all users) —"
+                                        placeholder="No restrictions (all users)"
                                         (valueChange)="staticForm.controls['securityRead'].setValue($event)" />
                                 } @else {
                                     <div class="cms-field-hint fdf-no-roles">
@@ -185,7 +185,7 @@ type TabIndex = 0 | 1 | 2;
                                     <app-multiselect-search
                                         [options]="roles()"
                                         [value]="staticForm.controls['securityWrite'].value ?? []"
-                                        placeholder="— No restrictions (all users) —"
+                                        placeholder="No restrictions (all users)"
                                         (valueChange)="staticForm.controls['securityWrite'].setValue($event)" />
                                 } @else {
                                     <div class="cms-field-hint fdf-no-roles">

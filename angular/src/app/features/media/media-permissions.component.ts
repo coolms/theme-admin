@@ -103,7 +103,7 @@ import { MediaAssetDto } from './media.types';
                                             [apiUrl]="groupsApiUrl()"
                                             [value]="selectedGroup()"
                                             entityLabel="group"
-                                            placeholder="— None —"
+                                            placeholder="None"
                                             (valueChange)="selectedGroup.set($event)" />
                                     </div>
                                     <button type="button"

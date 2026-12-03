@@ -255,7 +255,7 @@ export function connectionStatusOf(mailbox: EmailMailboxDto): { tone: 'ok' | 'wa
                         <label class="col-12 col-md-6">
                             <span class="cms-label">Password</span>
                             <input type="password" class="cms-input w-100" name="password" autocomplete="new-password"
-                                   [placeholder]="mailbox().hasCredential ? 'Stored -- leave empty to keep it' : 'None stored'"
+                                   [placeholder]="mailbox().hasCredential ? 'Stored. Leave empty to keep it.' : 'None stored'"
                                    [ngModel]="password()" (ngModelChange)="password.set($event)" />
                         </label>
                     </div>
