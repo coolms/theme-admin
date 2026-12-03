@@ -95,7 +95,7 @@ export class CategoryEditorDialogComponent {
 
     /** Root + every node indented by depth (create mode's parent picker). */
     readonly parentOptions: ParentOption[] = [
-        { id: '', label: '— Root (no parent) —' },
+        { id: '', label: 'Root (no parent)' },
         ...[...this.data.nodes]
             .sort((a, b) => a.lft - b.lft)
             .map(n => ({

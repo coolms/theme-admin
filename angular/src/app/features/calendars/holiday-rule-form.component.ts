@@ -85,7 +85,7 @@ const WEEKDAYS = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'] as const;
                     </label>
                     <label class="field">Weekend adjustment
                         <select [(ngModel)]="weekendAdjustment">
-                            <option [ngValue]="null">— None —</option>
+                            <option [ngValue]="null">None</option>
                             <option [ngValue]="-1">-1 (previous workday)</option>
                             <option [ngValue]="0">0 (no shift)</option>
                             <option [ngValue]="1">+1 (next workday)</option>

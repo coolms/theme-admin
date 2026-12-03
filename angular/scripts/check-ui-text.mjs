@@ -6,11 +6,14 @@
 // stands between two values (1–5, Mon–Fri).
 //
 // WHAT IT READS: only text a person sees, in every component template under src/ (a `template:` literal, or an .html
-// file): the text between tags, and the static attributes a person reads (title, placeholder, alt, aria-label, and any
-// input named like a label, a title, a text, a hint, a help or a description). Never code, CSS or comments: an
-// interpolation {{ ... }}, a bound attribute [x]="...", an Angular block (@if, @for ...), an HTML comment and a
-// <style> are left out, so a custom property such as --cms-space-4 cannot trip it. theme-admin holds no translation
-// files; the words live in the templates.
+// file): the text between tags, the static attributes a person reads (title, placeholder, alt, aria-label, and any
+// input named like a label, a title, a text, a hint, a help or a description), the quoted strings inside an
+// interpolation {{ ... }} or inside such an attribute bound ([placeholder]="'Any ' + label"), and, in the code, the
+// default of an input named that way (placeholder = input('Select')). Never other code, CSS or comments: an Angular
+// block (@if, @for ...), an HTML comment and a <style> are left out, so a custom property such as --cms-space-4 cannot
+// trip it. The words live in the templates and the inputs' defaults; there are no translation files.
+//
+// A string that is only a dash (an empty cell's mark) separates nothing, and passes.
 //
 // WHAT FAILS (FOUND), in a string not on the grandfather list: an em dash; "--"; a spaced hyphen (" - "); an en dash
 // anywhere but between two values with no spaces.
@@ -32,11 +35,33 @@ const ROOT = join(HERE, '..');
 const SRC = join(ROOT, 'src');
 /** A start tag, its quoted attribute values allowed to hold < and >. */
 const TAG = /<[a-zA-Z](?:[^<>"'`]|"[^"]*"|'[^']*')*>/g;
-const READ_ATTRS = /^(title|label|placeholder|alt|aria-label|[a-z][a-zA-Z]*(Label|Title|Text|Hint|Help|Description))$/;
+const READ_ATTRS = /^(title|label|placeholder|alt|aria-label|[a-z][a-zA-Z]*(Label|Title|Text|Hint|Help|Description|Placeholder))$/;
+/** A bound attribute a person reads: [title], [attr.aria-label], [placeholder] ... */
+const BOUND_READ_ATTR = /^\[(?:attr\.)?([a-zA-Z][\w-]*)\]$/;
+/** The quoted strings in an expression, each with letters in it. */
+function literals(expr) {
+    const out = [];
+    for (const m of expr.matchAll(/'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)"/g)) {
+        const v = (m[1] ?? m[2]).trim();
+        if (/[A-Za-z]/.test(v) || /^[—–-]+$/.test(v) === false && /[—–]|--/.test(v)) out.push(v);
+    }
+    return out;
+}
+/** The defaults of the inputs a person reads, in a component's code: placeholder = input<string>('Select'). */
+export function inputDefaults(code) {
+    const out = [];
+    for (const m of code.matchAll(/\b([a-zA-Z_]\w*)\s*=\s*input(?:<[^>()]*>)?\(\s*(?:'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)")/g)) {
+        if (!READ_ATTRS.test(m[1])) continue;
+        const v = (m[2] ?? m[3]).trim();
+        if (v !== '') out.push({ text: v, line: code.slice(0, m.index).split('\n').length });
+    }
+    return out;
+}
 
 /** What breaks the rule in one string: the reasons, empty when none. */
 export function breaks(text) {
     const out = [];
+    if (/^\s*[—–-]\s*$/.test(text)) return out;
     if (text.includes('—')) out.push('an em dash');
     if (text.includes('--')) out.push('"--"');
     if (/\s-\s|^-\s|\s-$/.test(text)) out.push('a spaced hyphen');
@@ -55,14 +80,22 @@ export function visibleStrings(template) {
     const blank = (s) => s.replace(/[^\n]/g, ' ');
     t = t.replace(/<!--[\s\S]*?-->/g, blank);
     t = t.replace(/<style[\s\S]*?<\/style>/gi, blank);
-    t = t.replace(/\{\{[\s\S]*?\}\}/g, blank);
     const out = [];
     const lineAt = (i) => t.slice(0, i).split('\n').length;
+    // The quoted strings inside each interpolation, then the interpolations left out.
+    for (const m of t.matchAll(/\{\{([\s\S]*?)\}\}/g)) {
+        for (const v of literals(m[1])) out.push({ text: v, line: lineAt(m.index) });
+    }
+    t = t.replace(/\{\{[\s\S]*?\}\}/g, blank);
     // Static attributes a person reads, inside each tag.
     for (const tag of t.matchAll(TAG)) {
         for (const a of tag[0].matchAll(/\s([a-zA-Z][\w.-]*)=(?:"([^"]*)"|'([^']*)')/g)) {
             const value = (a[2] ?? a[3]).trim();
             if (READ_ATTRS.test(a[1]) && value !== '') out.push({ text: value, line: lineAt(tag.index) });
+        }
+        for (const a of tag[0].matchAll(/\s(\[[a-zA-Z][\w.-]*\])="([^"]*)"/g)) {
+            const name = a[1].match(BOUND_READ_ATTR);
+            if (name && READ_ATTRS.test(name[1])) for (const v of literals(a[2])) out.push({ text: v, line: lineAt(tag.index) });
         }
     }
     // The text between tags, Angular blocks taken out.
@@ -88,6 +121,7 @@ export function templates(src = SRC) {
             else if (name.endsWith('.ts')) {
                 const code = readFileSync(p, 'utf8');
                 for (const m of code.matchAll(/\btemplate:\s*`((?:[^`\\]|\\[\s\S])*)`/g)) out.push([p, m[1]]);
+                out.push([p, code, 'code']);
             }
         }
     };
@@ -98,8 +132,8 @@ export function templates(src = SRC) {
 /** The strings that break the rule, as `file<TAB>text` keys, each with where it stands. */
 export function findings(src = SRC, root = ROOT) {
     const out = new Map();
-    for (const [file, tpl] of templates(src)) {
-        for (const s of visibleStrings(tpl)) {
+    for (const [file, tpl, kind] of templates(src)) {
+        for (const s of kind === 'code' ? inputDefaults(tpl) : visibleStrings(tpl)) {
             const why = breaks(s.text);
             if (why.length) out.set(`${relative(root, file)}\t${s.text}`, why.join(', '));
         }
@@ -122,7 +156,7 @@ function main(argv) {
     const src = join(root, 'src');
     const list = join(root, 'scripts', 'check-ui-text.baseline.json');
     const found = findings(src, root);
-    if (templates(src).length === 0) { console.log('UNEVALUABLE -- no template read under src/'); return 2; }
+    if (templates(src).filter(([, , kind]) => kind !== 'code').length === 0) { console.log('UNEVALUABLE -- no template read under src/'); return 2; }
     if (write) {
         writeFileSync(list, JSON.stringify([...found.keys()].sort(), null, 1) + '\n');
         console.log(`baseline written: ${found.size} grandfathered string(s)`);
@@ -135,6 +169,15 @@ function main(argv) {
     let added = [];
     let begins = false;
     const git = (args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+    let listInGit = null;
+    if (base) {
+        try {
+            listInGit = relative(git(['rev-parse', '--show-toplevel']).trim(), list).split('\\').join('/');
+        } catch {
+            console.log('UNEVALUABLE -- not inside a git work tree');
+            return 2;
+        }
+    }
     if (base) {
         try {
             git(['rev-parse', '--verify', `${base}^{commit}`]);
@@ -143,7 +186,7 @@ function main(argv) {
             return 2;
         }
         try {
-            git(['cat-file', '-e', `${base}:angular/scripts/check-ui-text.baseline.json`]);
+            git(['cat-file', '-e', `${base}:${listInGit}`]);
         } catch {
             begins = true;
         }
@@ -151,7 +194,7 @@ function main(argv) {
     if (base && !begins) {
         let before;
         try {
-            before = new Set(readBaseline(git(['show', `${base}:angular/scripts/check-ui-text.baseline.json`])));
+            before = new Set(readBaseline(git(['show', `${base}:${listInGit}`])));
         } catch {
             console.log(`UNEVALUABLE -- the grandfather list at ${base} could not be read`);
             return 2;

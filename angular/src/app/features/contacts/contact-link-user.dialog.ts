@@ -30,7 +30,7 @@ export interface LinkUserDialogResult {
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [ModalComponent, UserSearchSelectComponent],
     template: `
-        <app-modal [title]="'Link platform user — ' + data.contactName" [width]="440">
+        <app-modal [title]="'Link platform user: ' + data.contactName" [width]="440">
             <p style="margin: 0 0 12px 0; color: var(--cms-text-muted, #4b5563);">
                 Associate this contact with an existing platform user account.
             </p>
@@ -42,7 +42,7 @@ export interface LinkUserDialogResult {
                 [apiUrl]="usersApiUrl"
                 [value]="picked()"
                 entityLabel="user"
-                placeholder="— Search by username or email —"
+                placeholder="Search by username or email"
                 (valueChange)="picked.set($event)" />
 
             <ng-container footer>

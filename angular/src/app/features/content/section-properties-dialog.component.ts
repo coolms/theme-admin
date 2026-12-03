@@ -95,7 +95,7 @@ const TABS: readonly TabStripItem[] = [
         <div class="cms-dialog spd">
             <div class="cms-dialog-header">
                 <i class="bi bi-folder2-open"></i>
-                <span>Section — {{ label }}</span>
+                <span>Section: {{ label }}</span>
                 <button type="button" class="cms-dialog-close" (click)="close()" aria-label="Close">
                     <i class="bi bi-x-lg"></i>
                 </button>
@@ -221,7 +221,7 @@ const TABS: readonly TabStripItem[] = [
                             <app-multi-option-select
                                 [values]="enabledChannels()"
                                 [apiUrl]="channelsApiUrl"
-                                placeholder="— No distribution —"
+                                placeholder="No distribution"
                                 entityLabel="channel"
                                 (valuesChange)="onChannelsChange($event)" />
                             <div class="cms-field-hint">

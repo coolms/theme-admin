@@ -79,7 +79,7 @@ export class MoveCategoryDialogComponent {
     /** Root + every node OUTSIDE the moving node's own subtree (cycle guard). */
     readonly parentOptions: ParentOption[] = (() => {
         const moving = this.data.node;
-        const opts: ParentOption[] = [{ id: '', label: '— Root (no parent) —' }];
+        const opts: ParentOption[] = [{ id: '', label: 'Root (no parent)' }];
         for (const n of [...this.data.nodes].sort((a, b) => a.lft - b.lft)) {
             // Nested-set: a node in [moving.lft, moving.rgt] is the node itself or
             // a descendant -- excluding it prevents creating a cycle.

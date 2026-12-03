@@ -65,7 +65,7 @@ function rowsToOctal(rows: [PermRow, PermRow, PermRow], special = 0): string {
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [ModalComponent],
     template: `
-        <app-modal [title]="'Permissions — ' + data.nodeName">
+        <app-modal [title]="'Permissions: ' + data.nodeName">
 
             <!-- Permission matrix -->
             <table class="perm-table">

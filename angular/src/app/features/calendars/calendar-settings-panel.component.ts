@@ -148,7 +148,7 @@ const WEEKDAYS: ReadonlyArray<{ day: WeekdayHoursDto['day']; label: string }> = 
                                     [value]="settingsParentId"
                                     [allowClear]="true"
                                     [entityLabel]="'calendar'"
-                                    [placeholder]="'— None —'"
+                                    [placeholder]="'None'"
                                     (valueChange)="settingsParentId = $event" />
                         </label>
                         <div class="tab-actions">

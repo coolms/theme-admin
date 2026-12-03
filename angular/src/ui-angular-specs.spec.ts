@@ -18,7 +18,9 @@
  */
 import '../../../ui-angular/src/context-menu/context-menu.component.spec';
 import '../../../ui-angular/src/context-menu/context-menu.service.spec';
+import '../../../ui-angular/src/datagrid/any-of.spec';
 import '../../../ui-angular/src/datagrid/column-chooser.component.spec';
+import '../../../ui-angular/src/datagrid/datagrid-dates-never-cut.spec';
 import '../../../ui-angular/src/datagrid/datagrid-declared-rows.spec';
 import '../../../ui-angular/src/datagrid/datagrid-empty-state.spec';
 import '../../../ui-angular/src/datagrid/datagrid-group-by.spec';

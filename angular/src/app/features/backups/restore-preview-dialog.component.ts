@@ -27,7 +27,7 @@ import { BackupService, RestorePreviewResult } from './backup.service';
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [ModalComponent],
     template: `
-        <app-modal [title]="'Restore preview — ' + name" [width]="580">
+        <app-modal [title]="'Restore preview: ' + name" [width]="580">
             @if (preview(); as p) {
                 <p class="hint">
                     <strong>Dry run — nothing is written.</strong> This is what
