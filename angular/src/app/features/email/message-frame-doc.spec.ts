@@ -1,4 +1,4 @@
-import { linksOpenApart, writeMessage } from './message-frame-doc';
+import { WIDE_BOX_CLASS, linksOpenApart, writeMessage } from './message-frame-doc';
 
 /** An empty page like the admin's mail-frame page, in a frame of this width, with the message written into it. */
 function drawn(html: string, width: number, into: (frame: HTMLIFrameElement) => void): Promise<Document> {
@@ -92,5 +92,52 @@ describe('linksOpenApart', () => {
         const doc = parse('<!doctype html><html><head></head><body></body></html>');
         writeMessage(doc, '<a id="x" href="https://example.com/" rel="opener">x</a>');
         expect(doc.getElementById('x')!.getAttribute('rel')).toBe('noopener noreferrer');
+    });
+});
+
+/**
+ * A newsletter's structure as it arrives from an office mail program, reconstructed with made-up content (no real
+ * sender): a rule and an inline image wider than the pane, a fixed-width table, and the text around them. Nothing wider
+ * than the frame shrinks the message (decided 2026-12-03): the image and the rule fit the frame, the table scrolls in its
+ * own box, and the text keeps its size.
+ */
+describe('a message wider than its frame', () => {
+    const PIXEL = 'data:image/gif;base64,R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==';
+    const NEWSLETTER =
+        '<div align="left"><font color="#5a3a1a" face="Arial"><font size="4"><strong>Northwind Orchards</strong> '
+        + 'seasonal letter</font></font></div>'
+        + `<p><img id="photo" src="${PIXEL}" width="900" height="300" alt=""></p>`
+        + '<hr id="rule" style="HEIGHT: 2px; WIDTH: 1893px" size="2">'
+        + '<table id="prices" width="980" style="border-collapse:collapse"><tr><td width="490">Apples</td>'
+        + '<td width="490">Pears</td></tr></table>'
+        + '<p id="text" style="MARGIN: 0cm 0cm 0pt">Thank you for reading.</p>';
+
+    for (const width of [643, 360]) {
+        it(`at ${width}px the image and the rule fit, the table scrolls in its own box, and the text keeps its size`, async () => {
+            const doc = await drawn(NEWSLETTER, width, () => undefined);
+            const body = doc.body;
+            const fits = (id: string): boolean => (doc.getElementById(id) as HTMLElement).getBoundingClientRect().right <= body.clientWidth + 1;
+
+            expect(fits('photo')).withContext('the 900px image').toBeTrue();
+            expect(fits('rule')).withContext('the 1893px rule').toBeTrue();
+            const table = doc.getElementById('prices') as HTMLElement;
+            const box = table.parentElement as HTMLElement;
+            expect(box.classList).toContain(WIDE_BOX_CLASS);
+            expect(box.scrollWidth).withContext('the table wider than its box').toBeGreaterThan(box.clientWidth);
+            expect(box.getBoundingClientRect().right).withContext('the box within the frame').toBeLessThanOrEqual(body.clientWidth + 1);
+            expect(doc.documentElement.scrollWidth).withContext('nothing widens the page').toBeLessThanOrEqual(width + 1);
+            expect(getComputedStyle(doc.getElementById('text') as HTMLElement).fontSize).withContext('never scaled').toBe('14px');
+            expect(getComputedStyle(body).transform).toBe('none');
+            (doc.defaultView?.frameElement as HTMLElement | null)?.remove();
+        });
+    }
+
+    it('a table inside a table is not boxed again, and writing twice boxes each table once', async () => {
+        const nested = '<table id="outer"><tr><td><table id="inner"><tr><td>x</td></tr></table></td></tr></table>';
+        const doc = await drawn(nested, 600, () => undefined);
+        writeMessage(doc, nested);
+        expect(doc.querySelectorAll(`.${WIDE_BOX_CLASS}`).length).toBe(1);
+        expect((doc.getElementById('inner') as HTMLElement).parentElement?.classList.contains(WIDE_BOX_CLASS)).toBeFalse();
+        (doc.defaultView?.frameElement as HTMLElement | null)?.remove();
     });
 });

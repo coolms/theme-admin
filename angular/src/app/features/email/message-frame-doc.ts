@@ -6,11 +6,18 @@
  * Long words and URLs still wrap (`overflow-wrap: break-word`), but nothing makes every character a break opportunity
  * when a table works out its column widths. `overflow-wrap: anywhere` and `word-break: break-word` both do: a
  * notification's narrow "Status" column then shrank to one letter per line.
+ *
+ * Nothing wider than the frame shrinks the message (decided 2026-12-03): an image or a horizontal rule is limited to
+ * the frame's width, and a table scrolls sideways in its own box (WIDE_BOX_CLASS); the text keeps its size.
  */
 export const MESSAGE_FRAME_STYLE =
     'html,body{margin:0;padding:8px;overflow:hidden;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;'
     + 'font-size:14px;line-height:1.5;color:#1f2937;overflow-wrap:break-word;}'
-    + 'img{max-width:100%;height:auto;}a{color:#2563eb;}';
+    + 'img{max-width:100%;height:auto;}hr{max-width:100%;box-sizing:border-box;}a{color:#2563eb;}'
+    + '.cms-mail-wide{max-width:100%;overflow-x:auto;overflow-y:hidden;}';
+
+/** The box each top-level table is drawn in: as wide as the frame, scrolling sideways when the table is wider. */
+export const WIDE_BOX_CLASS = 'cms-mail-wide';
 
 /** The id of the style element the page writes into the frame page, once. */
 export const MESSAGE_FRAME_STYLE_ID = 'cms-mail-frame-style';
@@ -28,6 +35,22 @@ export function writeMessage(doc: Document, html: string): void {
         (doc.head ?? doc.documentElement).appendChild(style);
     }
     doc.body.innerHTML = linksOpenApart(html);
+    tablesInTheirOwnBox(doc);
+}
+
+/**
+ * Every table not inside another table is drawn in a box of its own, as wide as the frame, that scrolls sideways when
+ * the table is wider: a fixed-width newsletter table never widens the message or cuts it off, and nothing is scaled.
+ * Every such table, not only the ones too wide now, so a narrower frame later (a resize) scrolls rather than clips.
+ */
+function tablesInTheirOwnBox(doc: Document): void {
+    for (const table of Array.from(doc.body.querySelectorAll('table'))) {
+        if (table.parentElement?.closest('table') || table.parentElement?.classList.contains(WIDE_BOX_CLASS)) continue;
+        const box = doc.createElement('div');
+        box.className = WIDE_BOX_CLASS;
+        table.replaceWith(box);
+        box.appendChild(table);
+    }
 }
 
 /**
