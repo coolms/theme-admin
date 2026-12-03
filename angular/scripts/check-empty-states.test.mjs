@@ -49,3 +49,10 @@ test('the misses the review named are found: bare phrases, lower case, split lin
 test('control flow around text is not read as words', () => {
     assert.deepEqual(whats('@if (rows().length === 0) { <cms-state kind="empty" title="No rows yet" /> }'), []);
 });
+
+test('more ways around it are read: [innerHTML], [attr.class], @let and a non-breaking space', () => {
+    assert.ok(whats("<div [innerHTML]=\"'Nothing here'\"></div>").length === 1, '[innerHTML]');
+    assert.ok(whats("<div [attr.class]=\"'x__empty'\"></div>").includes('class x__empty'), '[attr.class]');
+    assert.ok(whats("@let words = 'No results'; <p>{{ words }}</p>").length === 1, '@let');
+    assert.ok(whats('<p>No&nbsp;results</p>').length === 1, 'a non-breaking space');
+});

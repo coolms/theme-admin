@@ -189,7 +189,7 @@ const CHANNEL_LABELS: Record<LeadChannel, string> = {
                                 }
                             </dl>
                         } @else {
-                            <cms-state kind="empty" placement="block" title="No CDP profile linked (the contact has no platform user, or no analytics subject exists yet)." />
+                            <cms-state kind="empty" placement="block" title="No CDP profile is linked to this contact." />
                         }
                     </div>
                 </section>

@@ -14,10 +14,11 @@
 //     An inline label or value (a menu item, a count) that says so stays on the grandfather list.
 //
 // THE GRANDFATHER LIST (scripts/check-empty-states.baseline.json) may only shrink: an entry no longer found is FOUND
-// as stale.
+// as stale, and with --base <git ref> an entry the base's list does not hold is FOUND as added.
 //
 // Exit: 0 CLEAR, 1 FOUND, 2 UNEVALUABLE (no template read).
-// Run:  node scripts/check-empty-states.mjs [--write-baseline] [--root <a folder holding src/>]
+// Run:  node scripts/check-empty-states.mjs [--base origin/develop] [--write-baseline] [--root <a folder holding src/>]
+import { execFileSync } from 'node:child_process';
 import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -43,7 +44,7 @@ export function withoutKitStates(t) {
 /** What breaks the rule in one template: each with its line. */
 export function findings(template) {
     const blank = (m) => m.replace(/[^\n]/g, ' ');
-    let t = template.replace(/<!--[\s\S]*?-->/g, blank).replace(/<style[\s\S]*?<\/style>/gi, blank);
+    let t = template.replace(/<!--[\s\S]*?-->/g, blank).replace(/<style[\s\S]*?<\/style>/gi, blank).replace(/&nbsp;|&#160;/g, '      ');
     const out = [];
     const lineAt = (i) => t.slice(0, i).split('\n').length;
     // 2. @empty blocks.
@@ -58,13 +59,13 @@ export function findings(template) {
     }
     t = withoutKitStates(t);
     // 1. Classes: static, one bound class, and the quoted names inside [class] and [ngClass].
-    for (const m of t.matchAll(/\bclass="([^"]*)"|\[class\.([\w-]+)\]|\[(?:class|ngClass)\]="([^"]*)"/g)) {
+    for (const m of t.matchAll(/\bclass="([^"]*)"|\[class\.([\w-]+)\]|\[(?:class|ngClass|attr\.class)\]="([^"]*)"/g)) {
         const names = m[3] !== undefined ? [...m[3].matchAll(/'([^']*)'/g)].flatMap((q) => q[1].split(/\s+/)) : (m[1] ?? m[2]).split(/\s+/);
         for (const c of names) if (c && isEmptyClass(c)) out.push({ what: `class ${c}`, line: lineAt(m.index) });
     }
     // 3a. Quoted words inside an interpolation or a bound text property.
-    for (const m of t.matchAll(/\{\{([\s\S]*?)\}\}|\[(?:textContent|innerText)\]="([^"]*)"/g)) {
-        for (const q of (m[1] ?? m[2]).matchAll(/'([^']*)'|"([^"]*)"/g)) {
+    for (const m of t.matchAll(/\{\{([\s\S]*?)\}\}|\[(?:textContent|innerText|innerHTML)\]="([^"]*)"|@let\s+\w+\s*=\s*([^;]*);/g)) {
+        for (const q of (m[1] ?? m[2] ?? m[3]).matchAll(/'([^']*)'|"([^"]*)"/g)) {
             const v = (q[1] ?? q[2]).replace(/\s+/g, ' ').trim();
             if (NOTHING.test(v)) out.push({ what: `"${v.slice(0, 80)}"`, line: lineAt(m.index) });
         }
@@ -120,13 +121,42 @@ function main(argv) {
     const held = new Set(baseline);
     const fresh = [...found.keys()].filter((k) => !held.has(k));
     const stale = baseline.filter((k) => !found.has(k));
-    if (fresh.length || stale.length) {
+    let added = [];
+    let begins = false;
+    const b = argv.indexOf('--base');
+    if (b !== -1) {
+        const base = argv[b + 1];
+        const git = (args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+        let inGit;
+        try {
+            git(['rev-parse', '--verify', `${base}^{commit}`]);
+            inGit = relative(git(['rev-parse', '--show-toplevel']).trim(), list).split('\\').join('/');
+        } catch {
+            console.log(`UNEVALUABLE -- the base ${base} is not a commit here`);
+            return 2;
+        }
+        try {
+            git(['cat-file', '-e', `${base}:${inGit}`]);
+        } catch {
+            begins = true;
+        }
+        if (!begins) {
+            let before;
+            try { before = new Set(JSON.parse(git(['show', `${base}:${inGit}`]))); } catch {
+                console.log(`UNEVALUABLE -- the grandfather list at ${base} could not be read`);
+                return 2;
+            }
+            added = baseline.filter((k) => !before.has(k));
+        }
+    }
+    if (fresh.length || stale.length || added.length) {
         console.log('FOUND -- an empty state not drawn by <cms-state>:');
         for (const k of fresh) { const [f, w] = k.split('\t'); console.log(`  ${f}:${found.get(k)}: ${w}; use <cms-state kind="empty" placement="page|block">`); }
         for (const k of stale) console.log(`  stale on the grandfather list (remove it): ${k.replace('\t', ': ')}`);
+        for (const k of added) console.log(`  added to the grandfather list, which may only shrink: ${k.replace('\t', ': ')}`);
         return 1;
     }
-    console.log(`CLEAR -- every empty state in ${tpls.length} templates is the kit's; ${baseline.length} grandfathered inline label(s)`);
+    console.log(`CLEAR -- every empty state in ${tpls.length} templates is the kit's; ${baseline.length} grandfathered inline label(s)${begins ? ' (the list begins here)' : ''}`);
     return 0;
 }
 

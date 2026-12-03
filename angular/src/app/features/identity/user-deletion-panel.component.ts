@@ -62,7 +62,7 @@ import { personInSentence } from './person-label';
                     </button>
                 } @else {
                     <cms-state class="mb-1" kind="empty" placement="block"
-                               title="No deletion is pending. Deleting the user requests one: access ends at once and the account is deleted when the grace period ends." />
+                               title="No deletion is pending." />
                 }
 
                 <h6 class="udp-heading mt-3"><i class="bi bi-shield-lock me-1"></i>Legal holds</h6>

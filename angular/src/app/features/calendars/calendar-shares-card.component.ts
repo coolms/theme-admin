@@ -56,7 +56,7 @@ type ShareeKind = 'user' | 'group';
 
                     @if (shares().length === 0) {
                         <cms-state kind="empty" placement="block"
-                                   title="This calendar isn't shared with anyone yet. Add a user or group below to grant view or edit access." />
+                                   title="Not shared with anyone yet. Add a user or group below." />
                     } @else {
                         <ul class="list">
                             @for (s of shares(); track s.id) {

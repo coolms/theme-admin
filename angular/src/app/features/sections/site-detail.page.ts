@@ -224,9 +224,7 @@ Status / role chips project into the header-meta
                                     Browse files <i class="bi bi-box-arrow-up-right"></i>
                                 </a>
                             } @else {
-                                <p class="empty">
-                                    Content root not minted yet.
-                                </p>
+                                <cms-state kind="empty" placement="block" title="The site has no content root yet." />
                             }
                         </div>
                     </section>
@@ -419,7 +417,6 @@ Status / role chips project into the header-meta
         .badge--owner  { background: var(--cms-warning-subtle); color: var(--cms-warning-text); }
         .badge--editor { background: var(--cms-info-subtle); color: var(--cms-info-text); }
 
-        .empty { color: var(--cms-text-muted, #4b5563); margin: 0 0 8px 0; }
     `],
 })
 export class SiteDetailPageComponent implements OnInit {

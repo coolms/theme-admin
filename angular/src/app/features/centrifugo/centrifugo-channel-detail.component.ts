@@ -77,8 +77,7 @@ import {
                 @if (presenceLoading() && !presence()) {
                     <cms-state kind="loading" placement="block" title="Loading presence" />
                 } @else if (presenceError()) {
-                    <cms-state kind="empty" placement="block"
-                               title="Presence is unavailable for this channel. Centrifugo only tracks presence when the channel's namespace has presence: true, so a channel outside a registered namespace stays empty here." />
+                    <cms-state kind="error" placement="block" title="Presence could not be read for this channel." [error]="presenceFailure()" [action]="{ label: 'Retry', run: retryPresence }" />
                 } @else {
                     @if (presence(); as p) {
                         @if (p.count === 0) {
@@ -144,8 +143,7 @@ import {
                 @if (historyLoading() && !history()) {
                     <cms-state kind="loading" placement="block" title="Loading history" />
                 } @else if (historyError()) {
-                    <cms-state kind="empty" placement="block"
-                               title="History is unavailable for this channel. Centrifugo only stores history when the channel's namespace sets history_size and history_ttl, so a channel outside a registered namespace stays empty here." />
+                    <cms-state kind="error" placement="block" title="History could not be read for this channel." [error]="historyFailure()" [action]="{ label: 'Retry', run: retryHistory }" />
                 } @else {
                     @if (history(); as h) {
                         @if (h.count === 0) {
@@ -286,10 +284,15 @@ export class CentrifugoChannelDetailComponent implements OnInit {
     protected readonly presence = signal<CentrifugoChannelPresenceDto | null>(null);
     protected readonly presenceLoading = signal<boolean>(false);
     protected readonly presenceError = signal<string | null>(null);
+    /** The failed read itself: a refusal is drawn as denied or as the elevation it needs. */
+    protected readonly presenceFailure = signal<unknown>(null);
+    protected readonly retryPresence = (): void => this.loadPresence();
 
     protected readonly history = signal<CentrifugoChannelHistoryDto | null>(null);
     protected readonly historyLoading = signal<boolean>(false);
     protected readonly historyError = signal<string | null>(null);
+    protected readonly historyFailure = signal<unknown>(null);
+    protected readonly retryHistory = (): void => this.loadHistory();
     protected readonly limit = signal<number>(50);
     protected readonly reverse = signal<boolean>(true);
 
@@ -314,6 +317,7 @@ export class CentrifugoChannelDetailComponent implements OnInit {
             .subscribe({
                 next: p => { this.presence.set(p); this.presenceLoading.set(false); },
                 error: (err: Error) => {
+                    this.presenceFailure.set(err);
                     this.presenceError.set(err.message ?? 'Failed to fetch presence.');
                     this.presenceLoading.set(false);
                 },
@@ -330,6 +334,7 @@ export class CentrifugoChannelDetailComponent implements OnInit {
             .subscribe({
                 next: h => { this.history.set(h); this.historyLoading.set(false); },
                 error: (err: Error) => {
+                    this.historyFailure.set(err);
                     this.historyError.set(err.message ?? 'Failed to fetch history.');
                     this.historyLoading.set(false);
                 },

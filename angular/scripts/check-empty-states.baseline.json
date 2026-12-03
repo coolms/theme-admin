@@ -1,13 +1,10 @@
 [
  "src/app/features/analytics/analytics.page.ts\t\"No results\"",
- "src/app/features/cockpit/cockpit-diagram.component.ts\tclass diag-empty",
  "src/app/features/dashboard/dashboard.page.ts\t\"Nothing left to add\"",
  "src/app/features/designer/dmn-editor.page.ts\t\"has no decision table yet. It is a decision requirements diagram.\"",
- "src/app/features/documents/explorer/document-detail.component.ts\t\"No detail UI registered for format .\"",
  "src/app/features/documents/word/word-detail.component.ts\t\"No suffix configured — generated instances inherit the template name. Set a DTMP\"",
  "src/app/features/identity/deletion-detail-panel.component.ts\t@empty draws something other than <cms-state>",
  "src/app/features/messages/messages.page.ts\t\"No channel matches that.\"",
- "src/app/features/sections/site-detail.page.ts\tclass empty",
  "src/app/features/sync/edge-register-dialog.component.ts\t\"No sections selected — this edge receives shared trees only, no site content.\"",
  "src/app/features/sync/edge-register-dialog.component.ts\t\"No tiers selected — this edge will receive NOTHING.\"",
  "src/app/features/translations/translation-detail.component.ts\tclass editor__empty",

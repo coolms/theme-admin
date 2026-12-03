@@ -79,7 +79,7 @@ import type { CockpitElementTimingDto, CockpitTimingReportDto } from './cockpit.
                     <div class="card__body">
                         @if (r.elements.length === 0) {
                             <cms-state kind="empty" placement="block"
-                                       title="No timing data yet. An element accrues dwell only once a token has advanced through it: run some instances of this process to populate." />
+                                       title="No timing data yet: run some instances of this process." />
                         } @else {
                             <table class="tbl">
                                 <thead>

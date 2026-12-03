@@ -289,7 +289,8 @@ jobs:
         working-directory: sources/theme-admin/angular
         run: |
           node --test scripts/check-empty-states.test.mjs
-          npm run lint:empty
+          git fetch --no-tags --depth=1 origin develop:refs/remotes/origin/develop
+          npm run lint:empty -- --base origin/develop
 
       - name: UI text uses no dash as a separator
         working-directory: sources/theme-admin/angular

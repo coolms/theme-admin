@@ -46,7 +46,7 @@ import { MailboxDelegationDto } from './email.types';
 
                     @if (delegations().length === 0) {
                         <cms-state class="empty" kind="empty" placement="block"
-                                   title="No one has delegate access to this mailbox yet. Add a user below to let them read and send mail on its behalf." />
+                                   title="No one has delegate access yet. Add a user below." />
                     } @else {
                         <ul class="list">
                             @for (d of delegations(); track d.id) {
