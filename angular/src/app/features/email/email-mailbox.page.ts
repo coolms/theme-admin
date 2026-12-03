@@ -224,7 +224,7 @@ type PhonePane = 'folders' | 'message';
                    (change)="onImportFileSelected(importInput)" />
 
             @if (!loadingMailboxes() && mailboxesFailure() === null && mailboxes().length === 0) {
-                <div class="mbx__empty-wrap mbx__empty-wrap--col">
+                <div class="mbx__state-wrap mbx__state-wrap--col">
                     <app-empty-state icon="envelope"
                                      title="No mailboxes configured"
                                      hint="Add an IMAP/SMTP mailbox to read and send mail from here." />
@@ -528,7 +528,7 @@ type PhonePane = 'folders' | 'message';
                         <div class="mbx__detail-scroll" data-test="detail-scroll" (keydown.escape)="leaveOriginal($event)">
                         @if (manyChecked()) {
                             <!-- From two checked rows the pane says how many, in place of a message. -->
-                            <div class="mbx__empty-wrap" data-test="checked-count">
+                            <div class="mbx__state-wrap" data-test="checked-count">
                                 <app-empty-state icon="check2-square" [title]="selectedCount() + ' selected'"
                                                  hint="The bar above the list acts on them all." />
                             </div>
@@ -680,7 +680,7 @@ type PhonePane = 'folders' | 'message';
                         } @else {
                             <!-- The empty pane as the message tree declares it; these words until the node is served. -->
                             @let declaredEmpty = emptyPane();
-                            <div class="mbx__empty-wrap" data-test="empty-pane">
+                            <div class="mbx__state-wrap" data-test="empty-pane">
                                 <app-empty-state [icon]="declaredEmpty?.icon ?? 'envelope-open'"
                                                  [title]="declaredEmpty?.title ?? 'No message selected'"
                                                  [hint]="declaredEmpty?.hint ?? 'Pick a message from the list to read it.'" />
@@ -1201,7 +1201,7 @@ type PhonePane = 'folders' | 'message';
         }
         .mbx__top-title { display: flex; align-items: center; gap: 8px; }
         .mbx__top-title h1 { margin: 0; font-size: 1.125rem; }
-        .mbx__empty-wrap { flex: 1; display: flex; align-items: center; justify-content: center; }
+        .mbx__state-wrap { flex: 1; display: flex; align-items: center; justify-content: center; }
         /* The page's own spacing between the section header and the grid: the content inset the shell keeps above
            the header. */
         .mbx__body { flex: 1; display: flex; min-height: 0; margin-top: var(--cms-content-padding); }
@@ -1683,7 +1683,7 @@ type PhonePane = 'folders' | 'message';
         .mbx__compose-head-actions { display: flex; align-items: center; gap: 2px; }
 
         .mbx__top-actions { display: flex; align-items: center; gap: 8px; }
-        .mbx__empty-wrap--col { flex-direction: column; gap: 16px; }
+        .mbx__state-wrap--col { flex-direction: column; gap: 16px; }
 
         .mbx__compose--wide { width: 640px; }
         .mbx__fieldset { border: 1px solid var(--cms-border); border-radius: var(--cms-radius-md, 8px); padding: 12px; margin: 0; display: flex; flex-direction: column; gap: 12px; }

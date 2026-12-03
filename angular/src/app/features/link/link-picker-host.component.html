@@ -78,9 +78,13 @@
                                 </div>
                             }
                             @if (pageNodes() === null) {
-                                <div class="link-picker__empty">Loading…</div>
+                                <cms-state kind="loading" placement="page" title="Loading pages" />
                             } @else if (pageNodes()!.length === 0) {
-                                <div class="link-picker__empty">{{ pageSearchMode() ? 'No pages match.' : 'No pages here.' }}</div>
+                                @if (pageSearchMode()) {
+                                    <cms-state kind="empty" placement="page" title="No pages match." iconName="search" />
+                                } @else {
+                                    <cms-state kind="empty" placement="page" title="No pages here." iconName="file-earmark" />
+                                }
                             } @else {
                                 @for (p of pageNodes(); track p.id) {
                                     <button type="button"
@@ -104,9 +108,9 @@
                         }
                         @case ('sections') {
                             @if (sectionList() === null) {
-                                <div class="link-picker__empty">Loading sections…</div>
+                                <cms-state kind="loading" placement="page" title="Loading sections" />
                             } @else if (filteredSections().length === 0) {
-                                <div class="link-picker__empty">No sections match.</div>
+                                <cms-state kind="empty" placement="page" title="No sections match." iconName="search" />
                             } @else {
                                 @for (s of filteredSections(); track s.id) {
                                     <button type="button"
@@ -136,9 +140,9 @@
                                 <span class="link-picker__vfs-path">{{ vfsPath() }}</span>
                             </div>
                             @if (vfsNodes() === null) {
-                                <div class="link-picker__empty">Loading…</div>
+                                <cms-state kind="loading" placement="page" title="Loading files" />
                             } @else if (vfsNodes()!.length === 0) {
-                                <div class="link-picker__empty">Empty directory.</div>
+                                <cms-state kind="empty" placement="page" title="Empty directory." iconName="folder2-open" />
                             } @else {
                                 @for (n of vfsNodes(); track n.id) {
                                     <button type="button"
@@ -195,7 +199,7 @@
             @case ('recent') {
                 <div class="link-picker__list">
                     @if (recentList().length === 0) {
-                        <div class="link-picker__empty">No recent links yet.</div>
+                        <cms-state kind="empty" placement="page" title="No recent links yet." iconName="clock-history" />
                     } @else {
                         @for (r of recentList(); track r.identifier) {
                             <button type="button"

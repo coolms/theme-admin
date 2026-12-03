@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { CmsDropzoneDirective, CmsItemInteractionsDirective, ContextMenuService, DataGridComponent, DataGridData, PageFooterService, type CmsDropzoneConfig, type CmsSelectionChange } from '@coolms/ui-angular';
+import { CmsDropzoneDirective, CmsItemInteractionsDirective, ContextMenuService, DataGridComponent, DataGridData, PageFooterService, StateComponent, type CmsDropzoneConfig, type CmsSelectionChange } from '@coolms/ui-angular';
 import { type DocumentTemplate } from '../shared/document-explorer.types';
 import {
     AfterViewInit,
@@ -65,6 +65,7 @@ type SortDir = 'asc' | 'desc';
         CmsDropzoneDirective,
         DataGridComponent,
         CmsLoaderComponent,
+        StateComponent,
     ],
     template: `
         <!-- — the documents file zone is a real file zone: it takes
@@ -119,32 +120,22 @@ type SortDir = 'asc' | 'desc';
                     {{ errorMessage() }}
                 </div>
             } @else if (instances().length === 0 && hasFilters()) {
-                <div class="cms-instances-zone__empty" [attr.data-selectable]="''">
-                    <i class="bi bi-funnel cms-instances-zone__empty-icon"></i>
-                    <h3>No instances match the filters</h3>
-                    <button type="button" class="cms-btn" (click)="clearFilters()">Clear filters</button>
-                </div>
+                <cms-state class="cms-instances-zone__state" [attr.data-selectable]="''"
+                           kind="empty" placement="page" title="No instances match the filters"
+                           iconName="funnel" actionLabel="Clear filters" (acted)="clearFilters()" />
             } @else if (instances().length === 0 && pathScope()) {
-                <div class="cms-instances-zone__empty" [attr.data-selectable]="''">
-                    <i class="bi bi-file-earmark-text cms-instances-zone__empty-icon"></i>
-                    <h3>No documents in this folder yet</h3>
-                    <!-- No Generate button here: generating needs a template,
-                         and in the space scope none is selected. Open
-                         Templates, pick one, generate from there. -->
-                    <p>Upload one, or open Templates and generate from one of them.</p>
-                </div>
+                <!-- No Generate action here: generating needs a template,
+                     and in the space scope none is selected. Open
+                     Templates, pick one, generate from there. -->
+                <cms-state class="cms-instances-zone__state" [attr.data-selectable]="''"
+                           kind="empty" placement="page" title="No documents in this folder yet"
+                           description="Upload one, or open Templates and generate from one of them."
+                           iconName="file-earmark-text" />
             } @else if (instances().length === 0) {
-                <div class="cms-instances-zone__empty" [attr.data-selectable]="''">
-                    <i class="bi bi-file-earmark-text cms-instances-zone__empty-icon"></i>
-                    <h3>No instances yet</h3>
-                    <p>Generate your first document from this template.</p>
-                    <div class="cms-instances-zone__empty-actions">
-                        <button type="button" class="cms-btn cms-btn-primary" (click)="onGenerate()">
-                            <i class="bi bi-file-earmark-arrow-down"></i>
-                            <span>Generate</span>
-                        </button>
-                    </div>
-                </div>
+                <cms-state class="cms-instances-zone__state" [attr.data-selectable]="''"
+                           kind="empty" placement="page" title="No instances yet"
+                           description="Generate your first document from this template."
+                           iconName="file-earmark-text" actionLabel="Generate" (acted)="onGenerate()" />
             } @else if (viewMode() === 'details') {
                 <!-- — the platform DataGrid, config at
                      /api/v1/datagrids/document:instances. Replaces a table
@@ -237,30 +228,11 @@ type SortDir = 'asc' | 'desc';
         .cms-instances-zone__status--error {
             color: var(--cms-danger, #b91c1c);
         }
-        .cms-instances-zone__empty {
-            text-align: center;
-            padding: 48px 16px;
-            color: var(--cms-text-muted);
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            gap: 8px;
-        }
-        .cms-instances-zone__empty-icon {
-            font-size: 3rem;
-            color: var(--cms-text-muted);
-        }
-        .cms-instances-zone__empty h3 {
-            margin: 8px 0 4px;
-            color: var(--cms-text);
-            font-size: 1.05rem;
-        }
-        .cms-instances-zone__empty-actions {
-            display: inline-flex;
-            gap: 8px;
-            margin-top: 4px;
-            flex-wrap: wrap;
-            justify-content: center;
+        /* Fills the zone the way the loading row does: the zone is a block,
+           so min-height:100% gives the page state a height to centre in. */
+        .cms-instances-zone__state {
+            box-sizing: border-box;
+            min-height: 100%;
         }
 
         /* -- Tile views ------------------------------------------- */

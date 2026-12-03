@@ -85,9 +85,7 @@ import { DomainExplorerStateService } from './domain-explorer-state.service';
                 }
 
                 @if (st.filteredModules().length === 0 && st.filterText()) {
-                    <div class="de-loading" style="font-size:.8rem;">
-                        No entities match "<em>{{ st.filterText() }}</em>".
-                    </div>
+                    <cms-state class="de-state" kind="empty" placement="block" title='No entities match "{{ st.filterText() }}".' />
                 }
 
                 } <!-- end @if (showEntities()) -->
@@ -112,7 +110,7 @@ import { DomainExplorerStateService } from './domain-explorer-state.service';
                     @if (st.dynamicTypesFailure() !== null) {
                         <cms-state kind="error" title="Failed to load dynamic types" [error]="st.dynamicTypesFailure()" actionLabel="Retry" (acted)="st.loadRoot()" />
                     } @else if (st.flatTypes().length === 0 && !st.filterText()) {
-                        <div class="de-empty-section">No runtime types yet.</div>
+                        <cms-state class="de-state" kind="empty" placement="block" title="No runtime types yet." />
                     }
 
                     <!-- Flat depth-first tree render (lazy-loaded) -->
@@ -140,9 +138,7 @@ import { DomainExplorerStateService } from './domain-explorer-state.service';
                     }
 
                     @if (st.searchResults() !== null && st.flatTypes().length === 0 && st.filterText()) {
-                        <div class="de-loading" style="font-size:.8rem; padding: 8px 16px;">
-                            No types match "<em>{{ st.filterText() }}</em>".
-                        </div>
+                        <cms-state class="de-state" kind="empty" placement="block" title='No types match "{{ st.filterText() }}".' />
                     }
                 }
 
@@ -344,12 +340,8 @@ import { DomainExplorerStateService } from './domain-explorer-state.service';
             flex-shrink: 0;
         }
 
-        .de-empty-section {
-            padding: 8px 16px;
-            font-size: .8rem;
-            color: var(--cms-text-muted);
-            font-style: italic;
-        }
+        /* A state in the tree lines up with the rows' text. */
+        .de-state { padding: 8px 16px; }
 
         /* Utility */
         .text-muted { color: var(--cms-text-muted) !important; }

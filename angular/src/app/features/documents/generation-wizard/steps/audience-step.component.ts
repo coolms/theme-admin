@@ -1,6 +1,7 @@
 import {
     ChangeDetectionStrategy, Component, inject, computed, input, model,
 } from '@angular/core';
+import { StateComponent } from '@coolms/ui-angular';
 import { variableLabel } from '../variable-label';
 
 import { DocumentPersonFieldComponent } from '../../document-person-field.component';
@@ -31,7 +32,7 @@ import { callerFillablePaths } from '../caller-fillable.helpers';
     selector: 'cms-wizard-audience-step',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [DocumentPersonFieldComponent, ContextInputFormComponent],
+    imports: [DocumentPersonFieldComponent, ContextInputFormComponent, StateComponent],
     template: `
         <div class="cms-audience-step">
             @if (entityRefs().length > 0) {
@@ -72,9 +73,7 @@ import { callerFillablePaths } from '../caller-fillable.helpers';
             }
 
             @if (entityRefs().length === 0 && plainVariableInputs().length === 0) {
-                <p class="cms-audience-step__empty">
-                    This template needs nothing more from you.
-                </p>
+                <cms-state kind="empty" placement="block" title="This template needs nothing more from you." />
             }
         </div>
     `,
@@ -110,11 +109,6 @@ import { callerFillablePaths } from '../caller-fillable.helpers';
             font-weight: 500;
             font-size: .9rem;
             color: var(--cms-text);
-        }
-        .cms-audience-step__empty {
-            margin: 0;
-            color: var(--cms-text-secondary);
-            font-size: .9rem;
         }
     `],
 })

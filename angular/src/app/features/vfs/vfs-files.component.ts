@@ -10,7 +10,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { HttpClient } from '@angular/common/http';
-import { capabilityContext, CmsDropzoneDirective, CmsItemInteractionsDirective, ContextMenuService, DateTimePipe, DrawerService, FileEditorRegistry, ToastService, VfsNodeDto, type CmsRangeSelectionRequest, type CmsSelectionChange } from '@coolms/ui-angular';
+import { capabilityContext, CmsDropzoneDirective, CmsItemInteractionsDirective, ContextMenuService, DateTimePipe, DrawerService, FileEditorRegistry, StateComponent, ToastService, VfsNodeDto, type CmsRangeSelectionRequest, type CmsSelectionChange } from '@coolms/ui-angular';
 import { Dialog } from '@angular/cdk/dialog';
 import {
     CdkDrag,
@@ -64,6 +64,7 @@ import { ViewerModalComponent, type ViewerModalData } from '@coolms/document-vie
         ScrollingModule,
         CmsItemInteractionsDirective,
         CmsDropzoneDirective,
+        StateComponent,
     ],
     template: `
         <div class="position-relative" style="flex: 1; min-height: 0; overflow: auto;"
@@ -94,12 +95,8 @@ import { ViewerModalComponent, type ViewerModalData } from '@coolms/document-vie
             } @else if (error()) {
                 <div class="alert alert-danger m-3">{{ error() }}</div>
             } @else if (nodes().length === 0 && !parentPath() && !isDragging()) {
-                <div class="d-flex align-items-center justify-content-center h-100 text-muted">
-                    <div class="text-center">
-                        <i class="bi bi-folder" style="font-size: 2.5rem"></i>
-                        <div class="mt-2 small">Empty directory</div>
-                        <div class="mt-1 small text-muted">Drop files here to upload</div>
-                    </div>
+                <div class="vfs-files__state">
+                    <cms-state kind="empty" placement="page" title="Empty directory" description="Drop files here to upload." iconName="folder" />
                 </div>
             } @else {
                 @if (viewMode() === 'grid') {
@@ -294,6 +291,8 @@ import { ViewerModalComponent, type ViewerModalData } from '@coolms/document-vie
     `,
     styles: [`
         :host { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+        /* The empty state fills the file pane, so it is centred in it. */
+        .vfs-files__state { display: flex; flex-direction: column; height: 100%; }
 
         /* -- Grid ----------------------------------------------------------- */
 

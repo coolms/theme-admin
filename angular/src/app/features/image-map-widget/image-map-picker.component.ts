@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } 
 
 import { FormsModule } from '@angular/forms';
 import { DialogRef } from '@angular/cdk/dialog';
+import { StateComponent } from '@coolms/ui-angular';
 import { ImageMapService } from '../image-maps/image-map.service';
 import type { ImageMapDto } from '../image-maps/image-map.types';
 
@@ -29,7 +30,7 @@ export interface ImageMapPick {
     selector: 'app-image-map-picker',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [FormsModule],
+    imports: [FormsModule, StateComponent],
     template: `
         <div class="imp">
             <header class="imp__head">
@@ -41,17 +42,14 @@ export interface ImageMapPick {
                    [(ngModel)]="query" autocomplete="off" />
 
             @if (loading()) {
-                <div class="imp__msg">Loading image maps…</div>
-            } @else if (error()) {
-                <div class="imp__msg imp__msg--err">{{ error() }}</div>
+                <cms-state kind="loading" placement="page" title="Loading image maps" />
+            } @else if (error(); as message) {
+                <cms-state kind="error" placement="page" [title]="message" />
+            } @else if (all().length === 0) {
+                <cms-state kind="empty" placement="page" title="No image maps yet"
+                           description="Create one under Image Maps first." iconName="image" />
             } @else if (filtered().length === 0) {
-                <div class="imp__msg">
-                    @if (all().length === 0) {
-                        No image maps yet — create one under Image Maps first.
-                    } @else {
-                        No maps match.
-                    }
-                </div>
+                <cms-state kind="empty" placement="page" title="No maps match." iconName="search" />
             } @else {
                 <ul class="imp__list">
                     @for (m of filtered(); track m.slug) {
@@ -116,8 +114,6 @@ export interface ImageMapPick {
             border-radius: 20px; padding: 2px 8px; white-space: nowrap;
         }
         .imp__badge--off { color: var(--cms-danger-text); background: var(--cms-danger-subtle); }
-        .imp__msg { padding: 18px 16px; color: var(--cms-text-secondary); font-size: 13px; }
-        .imp__msg--err { color: var(--cms-danger-text); }
         .imp__foot { padding: 10px 16px; border-top: 1px solid var(--cms-border); text-align: right; }
     `],
 })

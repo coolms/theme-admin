@@ -108,6 +108,8 @@ import {
                 }
                 @if (catalogueLoading()) {
                     <p class="hint">Loading&hellip;</p>
+                } @else if (catalogue().length === 0) {
+                    <cms-state kind="empty" placement="page" title="Nothing matches that." iconName="search" />
                 } @else {
                     <ul>
                         @for (entry of catalogue(); track entry.family) {
@@ -125,8 +127,6 @@ import {
                                     </button>
                                 }
                             </li>
-                        } @empty {
-                            <li class="hint">Nothing matches that.</li>
                         }
                     </ul>
                 }

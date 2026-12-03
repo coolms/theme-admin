@@ -6,7 +6,7 @@ import { FormsModule } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { map } from 'rxjs';
 
-import { ModalComponent } from '@coolms/ui-angular';
+import { ModalComponent, StateComponent } from '@coolms/ui-angular';
 
 /** One row of `GET /document/templates`, narrowed to what the picker needs. */
 export interface DocumentTemplateDto {
@@ -41,7 +41,7 @@ export interface DocumentPickerResult {
     selector: 'app-document-picker',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [FormsModule, ModalComponent],
+    imports: [FormsModule, ModalComponent, StateComponent],
     template: `
         <app-modal title="Insert document" [width]="560">
             <p class="hint">
@@ -54,9 +54,8 @@ export interface DocumentPickerResult {
             } @else if (error()) {
                 <p class="note note--error">{{ error() }}</p>
             } @else if (templates().length === 0) {
-                <p class="note">
-                    No document templates exist yet. Create one in <strong>Documents</strong> first.
-                </p>
+                <cms-state kind="empty" placement="page" title="No document templates exist yet."
+                           description="Create one in Documents first." iconName="file-earmark-text" />
             } @else {
                 <div class="list" role="listbox">
                     @for (tpl of templates(); track tpl.slug) {

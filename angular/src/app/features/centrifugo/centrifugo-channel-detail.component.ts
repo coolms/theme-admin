@@ -16,6 +16,7 @@ import {
     CentrifugoAdminService,
     CmsPageHeaderComponent,
     ConfirmDialogService,
+    StateComponent,
     ToastService,
     type CentrifugoChannelHistoryDto,
     type CentrifugoChannelPresenceDto,
@@ -49,6 +50,7 @@ import {
         RouterLink,
         DecimalPipe,
         CmsPageHeaderComponent,
+        StateComponent,
     ],
     template: `
         <cms-page-header
@@ -73,20 +75,13 @@ import {
                 </header>
 
                 @if (presenceLoading() && !presence()) {
-                    <div class="cms-centrifugo-channel__placeholder">Loading…</div>
+                    <cms-state kind="loading" placement="block" title="Loading presence" />
                 } @else if (presenceError()) {
-                    <div class="cms-centrifugo-channel__empty">
-                        Presence is unavailable for this channel.
-                        <p class="cms-centrifugo-channel__hint">
-                            Centrifugo only tracks presence when the channel's namespace has
-                            <code>presence: true</code>. If this channel is not under a registered
-                            namespace, this panel will stay empty.
-                        </p>
-                    </div>
+                    <cms-state kind="error" placement="block" title="Presence could not be read. One reason is a namespace without presence: true." [error]="presenceFailure()" [action]="{ label: 'Retry', run: retryPresence }" />
                 } @else {
                     @if (presence(); as p) {
                         @if (p.count === 0) {
-                            <div class="cms-centrifugo-channel__empty">No subscribers right now.</div>
+                            <cms-state kind="empty" placement="block" title="No subscribers right now." />
                         } @else {
                             <table class="cms-centrifugo-channel__table">
                                 <thead>
@@ -146,20 +141,13 @@ import {
                 </header>
 
                 @if (historyLoading() && !history()) {
-                    <div class="cms-centrifugo-channel__placeholder">Loading…</div>
+                    <cms-state kind="loading" placement="block" title="Loading history" />
                 } @else if (historyError()) {
-                    <div class="cms-centrifugo-channel__empty">
-                        History is unavailable for this channel.
-                        <p class="cms-centrifugo-channel__hint">
-                            Centrifugo only stores history when the channel's namespace has
-                            <code>history_size</code> and <code>history_ttl</code> set. If this
-                            channel is not under a registered namespace, this panel will stay empty.
-                        </p>
-                    </div>
+                    <cms-state kind="error" placement="block" title="History could not be read. One reason is a namespace without history_size and history_ttl." [error]="historyFailure()" [action]="{ label: 'Retry', run: retryHistory }" />
                 } @else {
                     @if (history(); as h) {
                         @if (h.count === 0) {
-                            <div class="cms-centrifugo-channel__empty">No publications in the history window.</div>
+                            <cms-state kind="empty" placement="block" title="No publications in the history window." />
                         } @else {
                             <ul class="cms-centrifugo-channel__history">
                                 @for (pub of h.publications; track $index) {
@@ -241,16 +229,6 @@ import {
             margin-left: .3rem;
         }
         .cms-centrifugo-channel__toggle { display: inline-flex; align-items: center; gap: .3rem; }
-        .cms-centrifugo-channel__placeholder, .cms-centrifugo-channel__empty {
-            color: var(--cms-text-secondary);
-            text-align: center;
-            padding: 1rem;
-        }
-        .cms-centrifugo-channel__hint {
-            margin: .5rem 0 0;
-            font-size: .8rem;
-            color: var(--cms-text-muted);
-        }
         .cms-centrifugo-channel__table {
             width: 100%; border-collapse: collapse; font-size: .85rem;
         }
@@ -306,10 +284,15 @@ export class CentrifugoChannelDetailComponent implements OnInit {
     protected readonly presence = signal<CentrifugoChannelPresenceDto | null>(null);
     protected readonly presenceLoading = signal<boolean>(false);
     protected readonly presenceError = signal<string | null>(null);
+    /** The failed read itself: a refusal is drawn as denied or as the elevation it needs. */
+    protected readonly presenceFailure = signal<unknown>(null);
+    protected readonly retryPresence = (): void => this.loadPresence();
 
     protected readonly history = signal<CentrifugoChannelHistoryDto | null>(null);
     protected readonly historyLoading = signal<boolean>(false);
     protected readonly historyError = signal<string | null>(null);
+    protected readonly historyFailure = signal<unknown>(null);
+    protected readonly retryHistory = (): void => this.loadHistory();
     protected readonly limit = signal<number>(50);
     protected readonly reverse = signal<boolean>(true);
 
@@ -334,6 +317,7 @@ export class CentrifugoChannelDetailComponent implements OnInit {
             .subscribe({
                 next: p => { this.presence.set(p); this.presenceLoading.set(false); },
                 error: (err: Error) => {
+                    this.presenceFailure.set(err);
                     this.presenceError.set(err.message ?? 'Failed to fetch presence.');
                     this.presenceLoading.set(false);
                 },
@@ -350,6 +334,7 @@ export class CentrifugoChannelDetailComponent implements OnInit {
             .subscribe({
                 next: h => { this.history.set(h); this.historyLoading.set(false); },
                 error: (err: Error) => {
+                    this.historyFailure.set(err);
                     this.historyError.set(err.message ?? 'Failed to fetch history.');
                     this.historyLoading.set(false);
                 },

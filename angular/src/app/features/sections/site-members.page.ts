@@ -144,7 +144,7 @@ import {
                                 }
                             </div>
                         } @else {
-                            <p class="empty">No owner resolved.</p>
+                            <cms-state kind="empty" placement="block" title="No owner resolved." />
                         }
                         @if (canAdminister() && isSystemSite()) {
                             <p class="hint">
@@ -165,7 +165,7 @@ import {
                     </header>
                     <div class="card__body">
                         @if (editors().length === 0) {
-                            <p class="empty">No editors yet.</p>
+                            <cms-state kind="empty" placement="block" title="No editors yet." />
                         } @else {
                             <ul class="list">
                                 @for (m of editors(); track m.userId) {
@@ -401,7 +401,6 @@ import {
         .mono { font-family: var(--cms-font-mono, monospace); font-size: .8rem; }
         .mono--muted { color: var(--cms-text-muted, #4b5563); }
 
-        .empty { color: var(--cms-text-muted, #4b5563); margin: 0 0 8px 0; }
 
         .add-row {
             display: flex;

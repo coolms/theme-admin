@@ -1,7 +1,7 @@
 import { CommonModule, NgComponentOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { ComponentRegistry } from '@coolms/core-angular';
-import { CmsRightPanelComponent } from '@coolms/ui-angular';
+import { CmsRightPanelComponent, StateComponent } from '@coolms/ui-angular';
 import { DocumentPageStateService } from './document-page-state.service';
 import { InstanceDetailComponent } from './instance-detail.component';
 import { TemplateVariablesComponent } from './template-variables.component';
@@ -34,6 +34,7 @@ import { TemplateVariablesComponent } from './template-variables.component';
         InstanceDetailComponent,
         CmsRightPanelComponent,
         TemplateVariablesComponent,
+        StateComponent,
     ],
     template: `
         <cms-right-panel [node]="panelNode()" (closed)="onClose()">
@@ -41,34 +42,24 @@ import { TemplateVariablesComponent } from './template-variables.component';
                 @if (instance(); as i) {
                     <cms-instance-detail [instance]="i" />
                 } @else {
-                    <div class="cms-document-detail__empty">
-                        <p>Select an instance to see its details.</p>
-                    </div>
+                    <cms-state kind="empty" placement="page" title="Select an instance to see its details."
+                               iconName="cursor" />
                 }
             } @else {
                 @if (template(); as t) {
                     @if (detailComponent(); as cmp) {
                         <ng-container *ngComponentOutlet="cmp; inputs: detailInputs()" />
                     } @else {
-                        <div class="cms-document-detail__no-handler">
-                            <p>
-                                No detail UI registered for format
-                                <code>{{ t.format }}</code>.
-                            </p>
-                            <p class="cms-document-detail__no-handler-hint">
-                                Register a format module in <code>app.config.ts</code> via
-                                <code>ComponentRegistry.register('document-detail-{{ t.format }}', …)</code>.
-                            </p>
-                        </div>
+                        <cms-state kind="empty" placement="block"
+                                   [title]="'This format (' + t.format + ') has no detail panel; its variables are below.'" />
                         <!-- Every format's author can switch variables on, with or without a panel of its own. -->
                         <div class="cms-document-detail__variables">
                             <cms-template-variables [template]="t" />
                         </div>
                     }
                 } @else {
-                    <div class="cms-document-detail__empty">
-                        <p>Select a template to see its details.</p>
-                    </div>
+                    <cms-state kind="empty" placement="page" title="Select a template to see its details."
+                               iconName="cursor" />
                 }
             }
         </cms-right-panel>
@@ -80,25 +71,9 @@ import { TemplateVariablesComponent } from './template-variables.component';
             height: 100%;
             overflow: hidden;
         }
-        .cms-document-detail__empty,
-        .cms-document-detail__no-handler {
-            padding: 2rem;
-            text-align: center;
-            color: var(--cms-text-muted);
-            overflow: auto;
-        }
-        .cms-document-detail__no-handler code {
-            background: var(--cms-border-light);
-            padding: 1px 4px;
-            border-radius: var(--cms-radius-sm);
-        }
         .cms-document-detail__variables {
             padding: 0 var(--cms-panel-padding) var(--cms-panel-padding);
             overflow: auto;
-        }
-        .cms-document-detail__no-handler-hint {
-            font-size: 0.85rem;
-            margin-top: 0.5rem;
         }
     `],
 })

@@ -136,7 +136,7 @@ import type {
                     </header>
                     <div class="card__body">
                         @if (i.tokens.length === 0) {
-                            <p class="empty">No execution tokens.</p>
+                            <cms-state kind="empty" placement="block" title="No execution tokens." />
                         } @else {
                             <table class="tbl">
                                 <thead>
@@ -219,7 +219,7 @@ import type {
                     </header>
                     <div class="card__body">
                         @if (i.history.length === 0) {
-                            <p class="empty">No history events.</p>
+                            <cms-state kind="empty" placement="block" title="No history events." />
                         } @else {
                             <ol class="timeline">
                                 @for (h of i.history; track h.id) {
@@ -253,7 +253,7 @@ import type {
                     </header>
                     <div class="card__body">
                         @if (variableCount(i) === 0) {
-                            <p class="empty">No variables.</p>
+                            <cms-state kind="empty" placement="block" title="No variables." />
                         } @else {
                             <table class="tbl">
                                 <thead>
@@ -310,7 +310,6 @@ import type {
         }
         .card__body { padding: 12px 16px; }
 
-        .empty { color: var(--cms-text-muted, #4b5563); font-size: .85rem; margin: 0; }
         .mono { font-family: var(--cms-font-mono, monospace); font-size: .82rem; }
 
         .kv {

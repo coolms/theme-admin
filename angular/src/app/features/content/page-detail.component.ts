@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 
-import { CmsRightPanelComponent, DateTimePipe } from '@coolms/ui-angular';
+import { CmsRightPanelComponent, DateTimePipe, StateComponent } from '@coolms/ui-angular';
 import { PageSpaceStateService } from './page-space-state.service';
 import { PagePlacementDto, PageVariantSummaryDto } from './page.types';
 import { displayUrlFor } from '../media/display-urls';
@@ -26,7 +26,7 @@ import { displayUrlFor } from '../media/display-urls';
     selector: 'app-page-detail',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [DateTimePipe, CmsRightPanelComponent],
+    imports: [DateTimePipe, CmsRightPanelComponent, StateComponent],
     template: `
         <cms-right-panel
             defaultIcon="file-earmark-text"
@@ -133,7 +133,7 @@ import { displayUrlFor } from '../media/display-urls';
                                 }
                             </ul>
                         } @else {
-                            <p class="pd__muted">No variants yet — this page has no content in any locale.</p>
+                            <cms-state kind="empty" placement="block" title="No variants yet: this page has no content in any locale." />
                         }
                     </section>
 
@@ -153,10 +153,8 @@ import { displayUrlFor } from '../media/display-urls';
                                 }
                             </ul>
                         } @else {
-                            <p class="pd__muted">
-                                Nowhere — reachable only at its own URL. Use
-                                <strong>Place</strong> in the toolbar to add it to a surface.
-                            </p>
+                            <cms-state kind="empty" placement="block"
+                                       title="Nowhere: reachable only at its own URL. Use Place in the toolbar to add it to a surface." />
                         }
                     </section>
 
@@ -175,8 +173,8 @@ import { displayUrlFor } from '../media/display-urls';
                     </div>
                 </div>
             } @else {
-                <div class="pd__empty">
-                    <p>Select a page to see its properties.</p>
+                <div class="pd__state">
+                    <cms-state kind="empty" placement="page" iconName="file-earmark-text" title="Select a page to see its properties." />
                 </div>
             }
         </cms-right-panel>
@@ -307,7 +305,8 @@ import { displayUrlFor } from '../media/display-urls';
         .pd__place-path { color: var(--cms-text-muted); }
 
         .pd__actions { display: flex; gap: 8px; }
-        .pd__empty { padding: 2rem; text-align: center; color: var(--cms-text-muted); }
+        /* The panel body's full height, for the nothing-selected state to centre in. */
+        .pd__state { display: flex; flex-direction: column; height: 100%; }
     `],
 })
 export class PageDetailComponent {

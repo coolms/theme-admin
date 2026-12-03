@@ -20,6 +20,7 @@ import {
     ConfirmDialogService,
     LazySelectComponent,
     LazySelectOption,
+    StateComponent,
     TimeOfDayPickerComponent,
     ToastService,
     UserCalendarPreferencesService,
@@ -85,7 +86,7 @@ const WEEKDAYS: ReadonlyArray<{ day: WeekdayHoursDto['day']; label: string }> = 
     selector: 'app-calendar-settings-panel',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [FormsModule, CalendarSharesCardComponent, LazySelectComponent, TimeOfDayPickerComponent],
+    imports: [FormsModule, CalendarSharesCardComponent, LazySelectComponent, StateComponent, TimeOfDayPickerComponent],
     template: `
         <div class="panel">
             <nav class="tabs" role="tablist">
@@ -265,7 +266,7 @@ const WEEKDAYS: ReadonlyArray<{ day: WeekdayHoursDto['day']; label: string }> = 
                             </button>
                         </div>
                         @if (rules().length === 0) {
-                            <p class="empty">No holiday rules defined.</p>
+                            <cms-state kind="empty" placement="block" title="No holiday rules defined." />
                         } @else {
                             <ul class="list">
                                 @for (rule of rules(); track rule.id) {
@@ -371,7 +372,6 @@ const WEEKDAYS: ReadonlyArray<{ day: WeekdayHoursDto['day']; label: string }> = 
 
         .hint { color: var(--cms-text-muted, #4b5563); font-size: .75rem; margin: 0; }
         .error { color: var(--cms-danger, #b91c1c); margin: 4px 0 0; font-size: .8rem; }
-        .empty { color: var(--cms-text-muted, #4b5563); margin: 0; font-size: .8rem; }
 
         .hours-list { display: flex; flex-direction: column; gap: 6px; }
         .day-block {

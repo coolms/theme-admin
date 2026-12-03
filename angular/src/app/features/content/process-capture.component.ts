@@ -12,6 +12,7 @@ import {
     viewChild,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { StateComponent } from '@coolms/ui-angular';
 // !! The PUBLIC entry only. An earlier version of this control reached for
 // `@coolms/designer/bpmn-lite` -- which the package's own docblock puts outside
 // its stability contract, and which `package.json` does not export at all: it
@@ -68,7 +69,7 @@ interface CatalogResponse {
 @Component({
     selector: 'app-process-capture',
     standalone: true,
-    imports: [FormsModule],
+    imports: [FormsModule, StateComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
         <div class="pcap">
@@ -113,7 +114,7 @@ interface CatalogResponse {
                     </p>
                 }
             } @else if (selectedKey()) {
-                <p class="pcap__dim">No diagram captured yet.</p>
+                <cms-state kind="empty" placement="block" title="No diagram captured yet." />
             }
 
             <div class="pcap__canvas" #host [class.pcap__canvas--empty]="!selectedKey()"></div>

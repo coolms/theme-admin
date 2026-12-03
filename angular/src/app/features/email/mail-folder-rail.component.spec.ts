@@ -68,7 +68,7 @@ describe('MailFolderRailComponent', () => {
 
         expect(el.querySelector('cms-state')).not.toBeNull();
         expect(el.querySelectorAll('.mbx__folder').length).toBe(0);
-        expect(el.querySelector('.mbx__rail-note')).toBeNull();
+        expect(el.querySelector('.cms-state[data-kind="empty"]')).toBeNull();
 
         const retry = Array.from(el.querySelectorAll<HTMLButtonElement>('cms-state button'))
             .find(b => (b.textContent ?? '').includes('Retry'));
@@ -78,9 +78,10 @@ describe('MailFolderRailComponent', () => {
     });
 
     it('says there are no folders only once the tree has answered', () => {
-        expect(render([], null, false).querySelector('.mbx__rail-note')).toBeNull();
+        expect(render([], null, false).querySelector('.cms-state[data-kind="empty"]')).toBeNull();
         TestBed.resetTestingModule();
-        expect(render([], null, true).querySelector('.mbx__rail-note')).not.toBeNull();
+        const empty = render([], null, true).querySelector('.cms-state[data-kind="empty"] .cms-state__title');
+        expect(empty?.textContent?.trim()).toBe('No folders yet.');
     });
 
     /**

@@ -20,7 +20,7 @@ import {
 } from '@coolms/image-editor-angular';
 import { ErrorHandlerService } from '@coolms/core-angular';
 import { MediaService } from '../media/media.service';
-import { CmsPageHeaderComponent, ToastService, UnsavedChangesService } from '@coolms/ui-angular';
+import { CmsPageHeaderComponent, StateComponent, ToastService, UnsavedChangesService } from '@coolms/ui-angular';
 import { ImageMapService } from './image-map.service';
 import type { ImageMapDto, ImageMapRegionDto, UpdateRegionRequest } from './image-map.types';
 
@@ -60,7 +60,7 @@ const REGION_STYLE = { fill: 'rgba(37, 99, 235, 0.20)', stroke: '#2563eb', strok
     selector: 'coolms-admin-image-map-regions',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [CmsPageHeaderComponent, FormsModule],
+    imports: [CmsPageHeaderComponent, FormsModule, StateComponent],
     template: `
         <cms-page-header [title]="headerTitle()">
             <div header-actions class="header-actions">
@@ -178,7 +178,8 @@ const REGION_STYLE = { fill: 'rgba(37, 99, 235, 0.20)', stroke: '#2563eb', strok
                                (ngModelChange)="patchMeta('sortOrder', $event)">
                     </div>
                 } @else {
-                    <p class="panel-empty">Select a region on the canvas — or pick a draw tool and drag on the image.</p>
+                    <cms-state kind="empty" placement="block"
+                               title="Select a region on the canvas, or pick a draw tool and drag on the image." />
                 }
                 <h3 class="panel-title">All regions ({{ regionCount() }})</h3>
                 <ul class="region-list">
@@ -234,7 +235,6 @@ const REGION_STYLE = { fill: 'rgba(37, 99, 235, 0.20)', stroke: '#2563eb', strok
             padding: 12px 16px; background: var(--cms-surface, #fff);
         }
         .panel-title { font-size: 13px; font-weight: 600; margin: 8px 0; }
-        .panel-empty { font-size: 12px; color: var(--cms-text-muted, #4b5563); }
         .field { margin-bottom: 10px; }
         .region-list { list-style: none; margin: 0; padding: 0; }
         .region-list li {

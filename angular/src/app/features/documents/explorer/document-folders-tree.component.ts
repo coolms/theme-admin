@@ -17,7 +17,7 @@ import { Store } from '@ngxs/store';
 import { VfsApiService } from '../../vfs/vfs-api.service';
 import { NodeDto } from '../../vfs/vfs.types';
 import { AuthState } from '@coolms/core-angular';
-import { ContextMenuService } from '@coolms/ui-angular';
+import { ContextMenuService, StateComponent } from '@coolms/ui-angular';
 import { DocumentPageStateService } from './document-page-state.service';
 import { transformVfsToTree, type VfsTreeNode } from './vfs-tree.helpers';
 
@@ -47,7 +47,7 @@ import { transformVfsToTree, type VfsTreeNode } from './vfs-tree.helpers';
     selector: 'cms-document-folders-tree',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [CommonModule],
+    imports: [CommonModule, StateComponent],
     template: `
         <div class="cms-document-folders-tree">
             @for (root of roots(); track root.path) {
@@ -69,7 +69,7 @@ import { transformVfsToTree, type VfsTreeNode } from './vfs-tree.helpers';
                     }
 
                     @if (rootError(root.path); as err) {
-                        <p class="cms-document-folders-tree__empty">{{ err }}</p>
+                        <cms-state class="cms-document-folders-tree__state" kind="error" placement="block" [title]="err" />
                     } @else {
                         @if (rootNode(root.path)?.children; as children) {
                             @for (child of children; track child.path) {
@@ -78,7 +78,8 @@ import { transformVfsToTree, type VfsTreeNode } from './vfs-tree.helpers';
                                 />
                             }
                             @if (children.length === 0) {
-                                <p class="cms-document-folders-tree__empty">No subfolders.</p>
+                                <cms-state class="cms-document-folders-tree__state" kind="empty" placement="block"
+                                           title="No subfolders." />
                             }
                         }
                     }
@@ -122,10 +123,8 @@ import { transformVfsToTree, type VfsTreeNode } from './vfs-tree.helpers';
                         />
                     }
                     @if (node.children.length === 0) {
-                        <p class="cms-document-folders-tree__empty"
-                           [style.paddingLeft.px]="(depth + 1) * 14 + 4">
-                            No subfolders.
-                        </p>
+                        <cms-state class="cms-document-folders-tree__state" kind="empty" placement="block"
+                                   title="No subfolders." [style.paddingLeft.px]="(depth + 1) * 14 + 4" />
                     }
                 }
             }
@@ -217,12 +216,8 @@ import { transformVfsToTree, type VfsTreeNode } from './vfs-tree.helpers';
             overflow: hidden;
             text-overflow: ellipsis;
         }
-        .cms-document-folders-tree__empty {
+        .cms-document-folders-tree__state {
             padding: 4px 8px;
-            color: var(--cms-text-muted);
-            font-size: 0.85rem;
-            font-style: italic;
-            margin: 0;
         }
     `],
 })

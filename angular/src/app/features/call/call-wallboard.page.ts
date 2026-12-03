@@ -13,7 +13,7 @@ import { interval } from 'rxjs';
 import { CallRecordDto } from './call.types';
 import { CallApiService } from './call-api.service';
 import { CallLiveEvent, CallLiveEventsService } from './call-live-events.service';
-import { CmsPageHeaderComponent, PageTitleService } from '@coolms/ui-angular';
+import { CmsPageHeaderComponent, PageTitleService, StateComponent } from '@coolms/ui-angular';
 import { formatCallDuration } from './call-format';
 
 /** A call currently on the board (live, or briefly lingering after it ended). */
@@ -51,7 +51,7 @@ const ENDED_LINGER_MS = 6_000;
     selector: 'coolms-admin-call-wallboard',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [CmsPageHeaderComponent],
+    imports: [CmsPageHeaderComponent, StateComponent],
     template: `
         <cms-page-header title="Live calls" icon="telephone-inbound" [actions]="[]">
             <div header-meta class="conn">
@@ -63,19 +63,8 @@ const ENDED_LINGER_MS = 6_000;
         <div class="board">
             @let calls = activeCalls();
             @if (calls.length === 0) {
-                <div class="empty" [class.empty--live]="live()">
-                    <div class="empty__badge">
-                        <i class="bi bi-telephone-inbound"></i>
-                    </div>
-                    <h2 class="empty__title">No active calls</h2>
-                    <p class="empty__sub">
-                        Calls appear here the moment they ring, connect, and hang up — live, with no refresh.
-                    </p>
-                    <div class="empty__status" [class.empty__status--on]="live()">
-                        <span class="empty__pulse"></span>
-                        {{ live() ? 'Listening for calls…' : 'Realtime connection offline' }}
-                    </div>
-                </div>
+                <cms-state kind="empty" placement="page" iconName="telephone-inbound" title="No active calls"
+                           description="Calls appear here the moment they ring, connect, and hang up, with no refresh." />
             } @else {
                 <div class="grid">
                     @for (c of calls; track c.id) {
@@ -102,65 +91,12 @@ const ENDED_LINGER_MS = 6_000;
     `,
     styles: [`
         :host { display: flex; flex-direction: column; flex: 1; min-height: 0; }
-        .board { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 0 32px; }
+        .board { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 0 32px; display: flex; flex-direction: column; }
 
         .conn { display: inline-flex; align-items: center; gap: 6px; font-size: .8rem; color: var(--cms-text-muted, #4b5563); }
         .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--cms-text-muted); }
         .dot--on { background: var(--cms-success); }
 
-        /* Centered, deliberate empty state — fills the board and sits dead-centre. */
-        .empty {
-            min-height: 100%;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            text-align: center;
-            padding: 48px 24px;
-            color: var(--cms-text-muted, #4b5563);
-        }
-        .empty__badge {
-            position: relative;
-            width: 76px; height: 76px;
-            display: grid; place-items: center;
-            border-radius: 50%;
-            background: var(--cms-success-light);
-            color: var(--cms-success);
-            margin-bottom: 18px;
-        }
-        .empty__badge .bi { font-size: 2rem; }
-        /* A soft ring that ripples outward while the board is listening,
-           conveying "connected + waiting" without a spinner. */
-        .empty__badge::after {
-            content: '';
-            position: absolute; inset: -8px;
-            border-radius: 50%;
-            border: 2px solid var(--cms-success-subtle-border);
-            opacity: 0;
-        }
-        .empty--live .empty__badge::after { animation: wb-ring 2.4s ease-out infinite; }
-
-        .empty__title { margin: 0; font-size: 1.05rem; font-weight: 600; color: var(--cms-text, #111827); }
-        .empty__sub { margin: 8px 0 0; max-width: 340px; font-size: .85rem; line-height: 1.5; }
-
-        .empty__status {
-            margin-top: 20px;
-            display: inline-flex; align-items: center; gap: 7px;
-            padding: 5px 13px;
-            border-radius: 999px;
-            font-size: .75rem;
-            background: var(--cms-surface-muted, #f3f4f6);
-            color: var(--cms-text-muted, #4b5563);
-        }
-        .empty__pulse { width: 7px; height: 7px; border-radius: 50%; background: var(--cms-text-muted); }
-        .empty__status--on { background: var(--cms-success-light); color: var(--cms-success-text); }
-        .empty__status--on .empty__pulse { background: var(--cms-success); animation: wb-blink 1.4s ease-in-out infinite; }
-
-        @keyframes wb-ring {
-            0%   { transform: scale(.9); opacity: .7; }
-            70%  { transform: scale(1.3); opacity: 0; }
-            100% { opacity: 0; }
-        }
         @keyframes wb-blink { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
 
         .grid {

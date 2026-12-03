@@ -283,6 +283,15 @@ jobs:
       # The words a person sees use no dash as a separator (2026-11-27): an em dash, "--" or a spaced hyphen in a
       # template's text or a read attribute fails, unless the string is on the grandfather list, which may only shrink
       # against develop's. An en dash passes only between two values with no spaces.
+      # One empty state (2026-12-03): a class, an @empty block or words that make a hand-made empty state fail;
+      # the kit's <cms-state> draws them all. The grandfather list (inline labels) may only shrink.
+      - name: Empty states are the kit's
+        working-directory: sources/theme-admin/angular
+        run: |
+          node --test scripts/check-empty-states.test.mjs
+          git fetch --no-tags --depth=1 origin develop:refs/remotes/origin/develop
+          npm run lint:empty -- --base origin/develop
+
       - name: UI text uses no dash as a separator
         working-directory: sources/theme-admin/angular
         run: |

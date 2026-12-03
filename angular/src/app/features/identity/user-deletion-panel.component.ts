@@ -12,7 +12,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Dialog } from '@angular/cdk/dialog';
 import { filter, forkJoin, switchMap } from 'rxjs';
 import { ErrorHandlerService } from '@coolms/core-angular';
-import { ConfirmDialogService, DateTimeFormatService, ToastService } from '@coolms/ui-angular';
+import { ConfirmDialogService, DateTimeFormatService, StateComponent, ToastService } from '@coolms/ui-angular';
 import { IdentityApiService } from './identity-api.service';
 import { AccountDeletionDto, LegalHoldDto } from './identity.types';
 import { DELETION_STATE_LABELS } from './deletion-detail-panel.component';
@@ -32,6 +32,7 @@ import { personInSentence } from './person-label';
     selector: 'app-user-deletion-panel',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [StateComponent],
     template: `
         @if (identityApi.hasDeletionScreens) {
             <div class="udp">
@@ -60,13 +61,16 @@ import { personInSentence } from './person-label';
                         <i class="bi bi-arrow-counterclockwise me-1"></i>Cancel the deletion
                     </button>
                 } @else {
-                    <p class="text-muted small mb-1">No deletion is pending. Deleting the user requests one: access ends at once and the account is deleted when the grace period ends.</p>
+                    <cms-state class="mb-1" kind="empty" placement="block"
+                               title="No deletion is pending." />
+                    <!-- What Delete does, beside the action: a field hint, not part of the empty state. -->
+                    <p class="cms-field-hint mb-1">Deleting the user requests one: access ends at once and the account is deleted when the grace period ends.</p>
                 }
 
                 <h6 class="udp-heading mt-3"><i class="bi bi-shield-lock me-1"></i>Legal holds</h6>
                 @if (!loading()) {
                     @if (holds().length === 0) {
-                        <p class="text-muted small mb-1">None ever placed.</p>
+                        <cms-state class="mb-1" kind="empty" placement="block" title="None ever placed." />
                     }
                     <ul class="udp-holds">
                         @for (h of holds(); track h.id) {

@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, input, output, signal, viewChild } from '@angular/core';
 import type { Observable, Subscription } from 'rxjs';
+import { StateComponent } from '@coolms/ui-angular';
 
 import type { ServerMessageOpenedDto, ServerSearchHitDto } from './email.types';
 import { MailHitRowComponent } from './mail-hit-row.component';
@@ -73,7 +74,7 @@ export interface ServerHitFailed {
 @Component({
     selector: 'app-mail-server-search',
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [MailHitRowComponent],
+    imports: [MailHitRowComponent, StateComponent],
     template: `
         <section class="mss" data-test="server-search" [attr.aria-label]="heading()">
             <div class="mss__head">
@@ -110,7 +111,8 @@ export interface ServerHitFailed {
                     <!-- Said at the end only: while a page remains, the pages so far are not the whole answer. -->
                     @if (search().next() === null) {
                         @if (search().hits().length === 0) {
-                            <p class="mss__note" data-test="server-search-empty">{{ words().empty }}</p>
+                            <cms-state class="mss__empty" data-test="server-search-empty" kind="empty" placement="block"
+                                       [title]="words().empty" />
                         } @else if (rows().length === 0) {
                             <p class="mss__note" data-test="server-search-all-local">{{ words().allLocal }}</p>
                         }
@@ -187,6 +189,7 @@ export interface ServerHitFailed {
         .mss__matches { font-size: .6875rem; color: var(--cms-text-muted); }
         .mss__note { margin: 0; padding: 8px 12px; font-size: .75rem; color: var(--cms-text-muted); }
         .mss__note--row { padding-top: 4px; border-bottom: 1px solid var(--cms-border); }
+        .mss__empty { padding: 8px 12px; }
         .mss__state {
             display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 8px 12px; padding: 8px 10px;
             border: 1px solid var(--cms-border); border-radius: var(--cms-radius-md); font-size: .8125rem;

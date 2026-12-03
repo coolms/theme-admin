@@ -105,7 +105,7 @@ type DiffState =
                     <cms-state kind="error" title="Who changed the sections could not be read" [error]="blameFailure()" actionLabel="Retry" (acted)="loadBlame()" />
                 } @else if (blame(); as b) {
                     @if (b.blocks.length === 0) {
-                        <p class="ph__msg" data-test="blame-empty">This page has no sections.</p>
+                        <cms-state kind="empty" placement="block" data-test="blame-empty" title="This page has no sections." />
                     } @else {
                         <ol class="ph__groups">
                             @for (block of b.blocks; track block.id ?? block.index) {
@@ -135,15 +135,15 @@ type DiffState =
                         }
                     }
                 } @else {
-                    <p class="ph__msg">Loading…</p>
+                    <cms-state kind="loading" placement="block" title="Loading who changed the sections" />
                 }
             } @else if (failure() !== null && versions().length === 0) {
                 <!-- Nothing read yet: the failure stands in place of the list. -->
                 <cms-state kind="error" title="The history could not be read" [error]="failure()" actionLabel="Retry" (acted)="reload()" />
             } @else if (loading() && versions().length === 0) {
-                <p class="ph__msg">Loading…</p>
+                <cms-state kind="loading" placement="block" title="Loading versions" />
             } @else if (versions().length === 0) {
-                <p class="ph__msg" data-test="history-empty">No versions yet: each save records one.</p>
+                <cms-state kind="empty" placement="block" data-test="history-empty" title="No versions yet: each save records one." />
             } @else {
                 <ol class="ph__groups">
                     @for (group of shownGroups(); track group.versions[0].id) {
@@ -230,7 +230,7 @@ type DiffState =
                                       [showRetry]="true" (retry)="loadDiff(version.seq)" />
                 }
                 @default {
-                    <p class="ph__msg">Loading…</p>
+                    <cms-state kind="loading" placement="block" title="Loading the changes" />
                 }
             }
         </ng-template>

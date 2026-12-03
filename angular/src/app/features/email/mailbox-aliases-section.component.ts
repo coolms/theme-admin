@@ -1,3 +1,4 @@
+import { StateComponent } from '@coolms/ui-angular';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -38,7 +39,7 @@ interface Notice {
     selector: 'app-mailbox-aliases-section',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [DateTimePipe, FormsModule],
+    imports: [StateComponent, DateTimePipe, FormsModule],
     template: `
         @if (!unoffered()) {
             <p class="cms-field-hint">
@@ -50,7 +51,7 @@ interface Notice {
         @if (unoffered()) {
             <!-- Not the caller's to read. -->
         } @else if (loading()) {
-            <p class="sfa__empty">Loading addresses…</p>
+            <cms-state kind="loading" placement="block" title="Loading addresses" />
         } @else if (loadError(); as message) {
             <p class="sfa__error" role="alert">{{ message }}</p>
         } @else {
@@ -153,7 +154,7 @@ interface Notice {
     `,
     styles: [`
         :host { display: block; }
-        .sfa__empty, .sfa__hint, .sfa__meta { color: var(--cms-text-muted); }
+        .sfa__hint, .sfa__meta { color: var(--cms-text-muted); }
         .sfa__error { color: var(--cms-danger); }
         .sfa__list { list-style: none; margin: 0 0 12px; padding: 0; border: 1px solid var(--cms-border); border-radius: var(--cms-radius-md); }
         .sfa__row { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 10px 12px; border-bottom: 1px solid var(--cms-border); }

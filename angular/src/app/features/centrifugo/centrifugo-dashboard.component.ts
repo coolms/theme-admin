@@ -21,6 +21,7 @@ import {
     CmsPageHeaderComponent,
     DataGridComponent,
     LayoutActionsService,
+    StateComponent,
     type CentrifugoChannelsListDto,
     type CentrifugoNamespacesListDto,
     type CentrifugoNodeInfoDto,
@@ -55,6 +56,7 @@ import { CentrifugoPublishDialogComponent } from './centrifugo-publish-dialog.co
         DecimalPipe,
         CmsPageHeaderComponent,
         DataGridComponent,
+        StateComponent,
     ],
     template: `
         <cms-page-header
@@ -74,7 +76,7 @@ import { CentrifugoPublishDialogComponent } from './centrifugo-publish-dialog.co
                     </button>
                 </header>
                 @if (infoLoading() && !info()) {
-                    <div class="cms-centrifugo__placeholder">Loading…</div>
+                    <cms-state kind="loading" placement="block" title="Loading node info" />
                 } @else if (infoError()) {
                     <div class="cms-centrifugo__error" role="alert">
                         {{ infoError() }}
@@ -102,13 +104,13 @@ import { CentrifugoPublishDialogComponent } from './centrifugo-publish-dialog.co
                     </span>
                 </header>
                 @if (namespacesLoading() && !namespaces()) {
-                    <div class="cms-centrifugo__placeholder">Loading…</div>
+                    <cms-state kind="loading" placement="block" title="Loading namespaces" />
                 } @else if (namespacesError()) {
                     <div class="cms-centrifugo__error" role="alert">{{ namespacesError() }}</div>
                 } @else {
                     @if (namespaces(); as ns) {
                         @if (ns.count === 0) {
-                            <div class="cms-centrifugo__empty">No namespaces declared.</div>
+                            <cms-state kind="empty" placement="block" title="No namespaces declared." />
                         } @else {
                             <coolms-datagrid
                                 gridId="centrifugo:namespaces"
@@ -142,16 +144,14 @@ import { CentrifugoPublishDialogComponent } from './centrifugo-publish-dialog.co
                 </div>
 
                 @if (channelsLoading() && !channels()) {
-                    <div class="cms-centrifugo__placeholder">Loading…</div>
+                    <cms-state kind="loading" placement="block" title="Loading channels" />
                 } @else if (channelsError()) {
                     <div class="cms-centrifugo__error" role="alert">{{ channelsError() }}</div>
                 } @else {
                     @if (channels(); as ch) {
                         @if (ch.count === 0) {
-                            <div class="cms-centrifugo__empty">
-                                No channels match
-                                @if (ch.pattern) { <code>{{ ch.pattern }}</code> } @else { the empty pattern }.
-                            </div>
+                            <cms-state kind="empty" placement="block"
+                                       [title]="ch.pattern ? 'No channels match ' + ch.pattern + '.' : 'No channels match the empty pattern.'" />
                         } @else {
                             <ul class="cms-centrifugo__channels">
                                 @for (name of ch.channels; track name) {
@@ -206,11 +206,6 @@ import { CentrifugoPublishDialogComponent } from './centrifugo-publish-dialog.co
         .cms-centrifugo__hint {
             font-size: .8rem;
             color: var(--cms-text-secondary);
-        }
-        .cms-centrifugo__placeholder, .cms-centrifugo__empty {
-            color: var(--cms-text-secondary);
-            text-align: center;
-            padding: 1rem;
         }
         .cms-centrifugo__error {
             color: var(--cms-danger-text);

@@ -5,7 +5,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { EMPTY, catchError, filter, interval, merge, startWith, switchMap } from 'rxjs';
 
-import { UserAvatarComponent } from '@coolms/ui-angular';
+import { StateComponent, UserAvatarComponent } from '@coolms/ui-angular';
 import { avatarUserFor, ChatAvatarUser } from '../messages/chat-avatar.util';
 import { sortQueue } from './agent-queue.util';
 import { DynamicChatService } from './dynamic-chat.service';
@@ -34,16 +34,13 @@ import { personLabel } from '../identity/person-label';
     selector: 'app-dynamic-chat-quick-panel',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [UserAvatarComponent],
+    imports: [StateComponent, UserAvatarComponent],
     template: `
         <div class="dcqp">
             @if (loading() && conversations().length === 0) {
                 <p class="dcqp__hint">Loading the visitor queue…</p>
             } @else if (conversations().length === 0) {
-                <div class="dcqp__empty">
-                    <i class="bi bi-inbox"></i>
-                    <span>No open conversations</span>
-                </div>
+                <cms-state kind="empty" placement="page" title="No open conversations" iconName="inbox" />
             } @else {
                 <div class="dcqp__list">
                     @for (conv of sorted(); track conv.id) {
@@ -86,11 +83,6 @@ import { personLabel } from '../identity/person-label';
     styles: [`
         .dcqp { display: flex; flex-direction: column; height: 100%; min-height: 0; }
         .dcqp__hint { padding: 16px; color: var(--cms-text-muted); font-size: .875rem; }
-        .dcqp__empty {
-            display: flex; flex-direction: column; align-items: center; justify-content: center;
-            gap: 8px; padding: 32px 16px; color: var(--cms-text-muted); text-align: center;
-        }
-        .dcqp__empty .bi { font-size: 1.75rem; opacity: .7; }
 
         .dcqp__list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; }
         .dcqp__row {

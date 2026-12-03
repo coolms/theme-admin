@@ -1,3 +1,4 @@
+import { StateComponent } from '@coolms/ui-angular';
 import {
     AfterViewInit,
     ChangeDetectionStrategy,
@@ -43,9 +44,10 @@ import type { CockpitTokenDto } from './cockpit.types';
     selector: 'app-cockpit-diagram',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [StateComponent],
     template: `
         @if (renderError()) {
-            <p class="diag-empty">Diagram unavailable for this instance.</p>
+            <cms-state kind="error" placement="block" title="The diagram could not be drawn for this instance." />
         }
         <div #host class="diag-host" [class.d-none]="renderError()"></div>
         @if (!renderError()) {
@@ -59,7 +61,6 @@ import type { CockpitTokenDto } from './cockpit.types';
     styles: [`
         :host { display: block; }
         .diag-host { position: relative; width: 100%; height: 360px; display: flex; min-height: 0; }
-        .diag-empty { color: var(--cms-text-muted, #4b5563); font-size: .85rem; margin: 0; padding: 8px 0; }
         .d-none { display: none !important; }
 
         .diag-legend {

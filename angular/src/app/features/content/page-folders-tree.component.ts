@@ -12,7 +12,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NgTemplateOutlet } from '@angular/common';
 import { of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
-import { ContextMenuService } from '@coolms/ui-angular';
+import { ContextMenuService, StateComponent } from '@coolms/ui-angular';
 import { PageService } from './page.service';
 import { PageSpaceStateService } from './page-space-state.service';
 import { PageDto } from './page.types';
@@ -58,7 +58,7 @@ interface FolderNode {
     // `NgTemplateOutlet` is what makes the recursive `branch` template work.
     // Without it the build still passes and the tree renders NOTHING --
     // the outlet is just an unknown attribute on an `<ng-container>`.
-    imports: [NgTemplateOutlet],
+    imports: [NgTemplateOutlet, StateComponent],
     template: `
         <div class="page-folders">
             @for (node of roots(); track node.id) {
@@ -66,9 +66,9 @@ interface FolderNode {
                     *ngTemplateOutlet="branch; context: { node: node, depth: 0 }" />
             }
             @if (loadingRoots()) {
-                <p class="page-folders__note">Loading…</p>
+                <cms-state class="page-folders__note" kind="loading" placement="block" title="Loading sections" />
             } @else if (roots().length === 0) {
-                <p class="page-folders__note">No sections.</p>
+                <cms-state class="page-folders__note" kind="empty" placement="block" title="No sections." />
             }
         </div>
 
@@ -159,12 +159,8 @@ interface FolderNode {
             text-overflow: ellipsis;
             white-space: nowrap;
         }
-        .page-folders__note {
-            margin: 2px 0;
-            padding: 2px 8px;
-            font-size: .75rem;
-            color: var(--cms-text-muted);
-        }
+        /* Lines the state up with the rows' text. */
+        .page-folders__note { padding: 2px 8px; }
     `],
 })
 export class PageFoldersTreeComponent {

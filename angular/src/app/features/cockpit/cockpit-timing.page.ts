@@ -78,10 +78,8 @@ import type { CockpitElementTimingDto, CockpitTimingReportDto } from './cockpit.
                     </header>
                     <div class="card__body">
                         @if (r.elements.length === 0) {
-                            <p class="empty">
-                                No timing data yet — an element accrues dwell only once a token has
-                                advanced through it. Run some instances of this process to populate.
-                            </p>
+                            <cms-state kind="empty" placement="block"
+                                       title="No timing data yet: run some instances of this process." />
                         } @else {
                             <table class="tbl">
                                 <thead>
@@ -148,7 +146,6 @@ import type { CockpitElementTimingDto, CockpitTimingReportDto } from './cockpit.
             background: var(--cms-border, #e5e7eb); color: var(--cms-text-muted, #4b5563);
         }
         .card__body { padding: 12px 16px; }
-        .empty { color: var(--cms-text-muted, #4b5563); font-size: .85rem; margin: 0; }
         .mono { font-family: var(--cms-font-mono, monospace); font-size: .82rem; }
 
         .kv { display: grid; grid-template-columns: 160px 1fr; gap: 6px 12px; font-size: .9rem; margin: 0; }

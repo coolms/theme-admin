@@ -68,16 +68,15 @@ interface TemplateGroup {
                        subtitle="Which theme skins each site, and what it overrides">
 
             @if (loading()) {
-                <p class="state">Loading themes…</p>
+                <cms-state kind="loading" placement="page" title="Loading themes" />
             } @else if (loadFailure() !== null) {
                 <!-- A failed load is shown in place of the list: the failure itself goes to the banner, so a refusal
                      for want of elevation is the Elevate state and anything else the message with Retry. -->
                 <cms-state kind="error" title="Could not load themes." [error]="loadFailure()" actionLabel="Retry" (acted)="load()" />
             } @else if (themes().length === 0) {
-                <p class="state">
-                    No themes installed. Themes are installed from the command line:
-                    <code>php bin/console coolms:theme:install &lt;slug&gt;</code>
-                </p>
+                <cms-state kind="empty" placement="page" title="No themes installed"
+                           description="Themes are installed from the command line: php bin/console coolms:theme:install &lt;slug&gt;"
+                           iconName="palette" />
             } @else {
                 <div class="themes">
                     @for (t of themes(); track t.id) {
@@ -188,9 +187,9 @@ interface TemplateGroup {
                             @if (expanded() === t.manifest.slug) {
                                 <section class="tpl">
                                     @if (templatesLoading()) {
-                                        <p class="state">Loading templates…</p>
+                                        <cms-state kind="loading" placement="block" title="Loading templates" />
                                     } @else if (groups().length === 0) {
-                                        <p class="state">This theme ships no templates.</p>
+                                        <cms-state kind="empty" placement="block" title="This theme ships no templates." />
                                     } @else {
                                         @for (g of groups(); track g.dir) {
                                             <div class="tpl__group">

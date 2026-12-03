@@ -15,6 +15,7 @@ import {
     DateTimePipe,
     LayoutActionsService,
     PageTitleService,
+    StateComponent,
     ToastService,
     ToolbarAction,
 } from '@coolms/ui-angular';
@@ -36,7 +37,7 @@ import { EdgeRegisterDialogComponent } from './edge-register-dialog.component';
     selector: 'coolms-admin-sync-fleet',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [DateTimePipe, CmsListPageComponent],
+    imports: [DateTimePipe, CmsListPageComponent, StateComponent],
     template: `
         <cms-list-page
             title="Sync Fleet"
@@ -47,15 +48,9 @@ import { EdgeRegisterDialogComponent } from './edge-register-dialog.component';
             (actionClick)="onHeaderAction($event)">
             <div class="cms-sf">
             @if (loading()) {
-                <p class="cms-sf__hint">Loading fleet…</p>
+                <cms-state kind="loading" placement="page" title="Loading fleet" />
             } @else if (edges().length === 0) {
-                <div class="cms-sf__empty">
-                    <i class="bi bi-diagram-3"></i>
-                    <p>No edge nodes registered.</p>
-                    <button type="button" class="cms-btn cms-btn-primary" (click)="openRegister()">
-                        <i class="bi bi-plus-lg"></i> Register edge
-                    </button>
-                </div>
+                <cms-state kind="empty" placement="page" title="No edge nodes registered." iconName="diagram-3" actionLabel="Register edge" (acted)="openRegister()" />
             } @else {
                 <table class="cms-sf__table">
                     <thead>
@@ -130,12 +125,6 @@ import { EdgeRegisterDialogComponent } from './edge-register-dialog.component';
     styles: [`
         :host { display: flex; flex-direction: column; flex: 1; min-height: 0; }
         .cms-sf { display: flex; flex-direction: column; flex: 1; min-height: 0; padding: 1rem; overflow-y: auto; }
-        .cms-sf__hint { color: var(--cms-text-muted, #4b5563); }
-        .cms-sf__empty {
-            display: flex; flex-direction: column; align-items: center; gap: 0.6rem;
-            padding: 3rem 1rem; text-align: center; color: var(--cms-text-muted, #4b5563);
-        }
-        .cms-sf__empty .bi { font-size: 2rem; }
         .cms-sf__table { width: 100%; border-collapse: collapse; font-size: 0.88rem; background: var(--cms-surface, #fff); }
         .cms-sf__table th, .cms-sf__table td {
             text-align: left; padding: 0.5rem 0.75rem;

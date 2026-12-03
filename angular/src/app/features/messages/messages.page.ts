@@ -23,7 +23,7 @@ import { Store } from '@ngxs/store';
 import { EMPTY, Subject, catchError, debounceTime, distinctUntilChanged, filter, fromEvent, interval, map, merge, switchMap } from 'rxjs';
 import { CoolmsEditorComponent } from '@coolms/editor-angular';
 import { AppConfigState, AuthState, CmsLoaderComponent, FloatingMenus, NaviGraphService, refusalWords, type NaviGraphNode } from '@coolms/core-angular';
-import { CmsFilterMenuComponent, CmsPageHeaderComponent, CmsPaneSplitterComponent, ContextMenuService, type ContextMenuItem, DateTimeFormatService, DateTimePipe, DayGroup, FLOATING_BELOW_THEN_ABOVE, FLOATING_BELOW_THEN_ABOVE_END, groupByDay, PageToolbarComponent, ToastService, ToolbarAction, UserAvatarComponent, UserSearchSelectComponent } from '@coolms/ui-angular';
+import { CmsFilterMenuComponent, CmsPageHeaderComponent, CmsPaneSplitterComponent, ContextMenuService, type ContextMenuItem, DateTimeFormatService, DateTimePipe, DayGroup, FLOATING_BELOW_THEN_ABOVE, FLOATING_BELOW_THEN_ABOVE_END, groupByDay, PageToolbarComponent, StateComponent, ToastService, ToolbarAction, UserAvatarComponent, UserSearchSelectComponent } from '@coolms/ui-angular';
 import { VfsSecureImgDirective } from '../vfs/vfs-secure-img.directive';
 import { avatarUserFor, ChatAvatarUser } from './chat-avatar.util';
 import { ChatPresenceLiveService } from './chat-presence-live.service';
@@ -97,7 +97,7 @@ const BROWSE_CHANNELS = 'browse-channels';
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
     encapsulation: ViewEncapsulation.None,
-    imports: [UserSearchSelectComponent, CoolmsEditorComponent, VfsSecureImgDirective, UserAvatarComponent, DateTimePipe, NgTemplateOutlet, CmsPageHeaderComponent, CmsFilterMenuComponent, PageToolbarComponent, CmsPaneSplitterComponent, CmsLoaderComponent, CdkConnectedOverlay, CdkOverlayOrigin],
+    imports: [UserSearchSelectComponent, CoolmsEditorComponent, VfsSecureImgDirective, UserAvatarComponent, DateTimePipe, NgTemplateOutlet, CmsPageHeaderComponent, CmsFilterMenuComponent, PageToolbarComponent, CmsPaneSplitterComponent, CmsLoaderComponent, CdkConnectedOverlay, CdkOverlayOrigin, StateComponent],
     template: `
         <!-- The page header: the tree's title; the status control, then the tree's header nodes -- its primary (New
              chat) filled, the others (Browse channels) under More. -->
@@ -234,7 +234,7 @@ const BROWSE_CHANNELS = 'browse-channels';
                         @if (loadingChannels()) {
                             <div class="msg__loading"><cms-loader label="Loading channels" /></div>
                         } @else if (channels().length === 0) {
-                            <p class="msg__hint">No public channels yet. Create one with New chat → Channel.</p>
+                            <cms-state kind="empty" placement="page" title="No public channels yet" description="Create one with New chat → Channel." iconName="hash" />
                         } @else {
                             <ul class="msg__channels-list">
                                 @for (ch of channels(); track ch.id) {
@@ -255,7 +255,7 @@ const BROWSE_CHANNELS = 'browse-channels';
                 } @else if (loadingList()) {
                     <div class="msg__loading"><cms-loader label="Loading conversations" /></div>
                 } @else if (conversations().length === 0) {
-                    <p class="msg__hint">No conversations yet. Start one with New chat.</p>
+                    <cms-state kind="empty" placement="page" title="No conversations yet" description="Start one with New chat." iconName="chat-left-dots" />
                 } @else {
                     <div class="msg__search-row">
                         <div class="msg__search cms-field-box">
@@ -275,9 +275,9 @@ const BROWSE_CHANNELS = 'browse-channels';
                     </div>
                     @if (filteredConversations().length === 0) {
                         @if (convQuery().trim() !== '') {
-                            <p class="msg__hint">No conversations match "{{ convQuery() }}".</p>
+                            <cms-state kind="empty" placement="page" title='No conversations match "{{ convQuery() }}".' iconName="search" />
                         } @else {
-                            <p class="msg__hint" data-test="chat-filter-empty">No conversations under {{ listFilterLabel() }}.</p>
+                            <cms-state kind="empty" placement="page" data-test="chat-filter-empty" title="No conversations under {{ listFilterLabel() }}." iconName="funnel" />
                         }
                     } @else {
                     <ul #convRows class="msg__rows">
@@ -348,7 +348,7 @@ const BROWSE_CHANNELS = 'browse-channels';
                 }
 
                 @if (!selectedId()) {
-                    <div class="msg__empty">Select a conversation, or start a new one.</div>
+                    <cms-state kind="empty" placement="page" data-test="msg-no-conversation" title="Select a conversation, or start a new one." iconName="chat-left-dots" />
                 } @else {
                     <header class="msg__thread-head">
                         <!-- On a phone the conversation fills the screen; the header's first action returns to the list,
@@ -647,7 +647,7 @@ const BROWSE_CHANNELS = 'browse-channels';
                                 <ng-container [ngTemplateOutlet]="msgBubble" [ngTemplateOutletContext]="{ $implicit: m, inThread: true, prev: i > 0 ? threadMessages()[i - 1] : null }" />
                             }
                             @if (threadMessages().length <= 1) {
-                                <p class="msg__tp-empty">No replies yet — start the discussion below.</p>
+                                <cms-state kind="empty" placement="block" title="No replies yet. Start the discussion below." />
                             }
                         }
                     </div>
@@ -943,7 +943,6 @@ const BROWSE_CHANNELS = 'browse-channels';
         .msg__tp-title { display: inline-flex; align-items: center; gap: .4rem; font-size: .9rem; }
         .msg__tp-close { border: 0; background: transparent; cursor: pointer; font-size: 1.3rem; line-height: 1; color: var(--cms-text-secondary, #525a66); padding: 0 .2rem; }
         .msg__tp-body { flex: 1 1 auto; overflow-y: auto; padding: 2.25rem 1rem .7rem; display: flex; flex-direction: column; gap: .5rem; }
-        .msg__tp-empty { color: var(--cms-text-secondary, #525a66); font-size: .8rem; font-style: italic; margin: .2rem 0; }
         .msg__tp-composer { flex-shrink: 0; display: flex; align-items: flex-end; gap: .4rem; padding: .6rem .8rem; border-top: 1px solid var(--cms-border, #e5e7eb); background: var(--cms-surface); }
         .msg__tp-input { flex: 1 1 auto; resize: none; border: 1px solid var(--cms-border-input); border-radius: var(--cms-radius-lg, 10px); padding: .5rem .7rem; font: inherit; font-size: .85rem; min-height: 38px; max-height: 140px; }
         .msg__tp-send { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; border: 0; border-radius: var(--cms-radius-lg, 10px); background: var(--cms-primary, #2563eb); color: var(--cms-text-inverse); cursor: pointer; font-size: 1rem; }
@@ -952,7 +951,6 @@ const BROWSE_CHANNELS = 'browse-channels';
            --cms-danger-text is #991b1b, so it darkens a shade; that is the point,
            since it now follows a theme instead of pinning one snapshot of it. */
         .msg__err { margin: 0; padding: .5rem 1rem; background: var(--cms-danger-light); color: var(--cms-danger-text); font-size: .82rem; cursor: pointer; }
-        .msg__empty { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; color: var(--cms-text-secondary, #525a66); }
         .msg__thread-head { display: flex; align-items: center; gap: .6rem; padding: .7rem 1.1rem; border-bottom: 1px solid var(--cms-border, #e5e7eb); font-weight: 600; flex-shrink: 0; }
         .msg__thread-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1 1 auto; min-width: 0; }
         /* Audio / video call actions in the thread header. These carried NO

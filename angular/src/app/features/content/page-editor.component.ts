@@ -409,7 +409,7 @@ type RailTab = string;
                                                         </div>
                                                     }
                                                 } @else {
-                                                    <p class="page-editor__rail-hint">No SEO fields are configured.</p>
+                                                    <cms-state kind="empty" placement="block" title="No SEO fields are configured." />
                                                 }
                                             }
                                             @case ('schedule') {
@@ -544,14 +544,13 @@ type RailTab = string;
                     </div>
                 </div>
             } @else if (loading()) {
-                <div class="page-editor__loading">Loading…</div>
+                <cms-state kind="loading" placement="page" title="Loading page" />
             } @else if (loadFailure() !== null) {
                 <!-- A refused or failed read: the Elevate state when the page needs an elevated session, else the message with Retry. -->
                 <cms-state kind="error" title="The page could not be read" [error]="loadFailure()" actionLabel="Retry" (acted)="retryLoad()" />
             } @else if (variants().length === 0) {
-                <div class="page-editor__empty">
-                    No variants yet. Add a locale with the + button.
-                </div>
+                <cms-state kind="empty" placement="page" iconName="translate" title="No variants yet"
+                           description="Add a locale with the + button." />
             }
 
         </div>
@@ -771,12 +770,6 @@ type RailTab = string;
             font-size: .75rem; color: var(--cms-text-muted);
         }
         .page-editor__footer-actions { display: flex; gap: 6px; align-items: center; margin-left: auto; }
-
-        /* States */
-        .page-editor__loading, .page-editor__empty {
-            flex: 1; display: flex; align-items: center; justify-content: center;
-            color: var(--cms-text-muted); font-size: .875rem;
-        }
 
         /* Rotated chevron for meta toggle */
         .rotated { transform: rotate(180deg); transition: transform 200ms; }

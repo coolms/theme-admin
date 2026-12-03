@@ -1,6 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, Component, Input, computed, inject, signal } from '@angular/core';
-import { DateTimePipe } from '@coolms/ui-angular';
+import { DateTimePipe, StateComponent } from '@coolms/ui-angular';
 
 import { DocumentPageStateService } from '../explorer/document-page-state.service';
 import { TemplateVariablesComponent } from '../explorer/template-variables.component';
@@ -30,7 +30,7 @@ import { type ContextSchemaConditional, type DocumentTemplate } from '../shared/
     selector: 'cms-word-detail',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [DateTimePipe, CommonModule, TemplateVariablesComponent],
+    imports: [DateTimePipe, CommonModule, TemplateVariablesComponent, StateComponent],
     template: `
         @if (templateValue(); as t) {
             <div class="cms-document-detail">
@@ -104,9 +104,8 @@ import { type ContextSchemaConditional, type DocumentTemplate } from '../shared/
                             }
                         </section>
                     } @else {
-                        <p class="cms-document-detail__no-schema">
-                            No DTMPL schema extracted yet — re-upload the source to populate it.
-                        </p>
+                        <cms-state kind="empty" placement="block"
+                                   title="No DTMPL schema extracted yet. Re-upload the source to populate it." />
                     }
 
                 <section class="cms-document-detail__actions">
@@ -118,14 +117,14 @@ import { type ContextSchemaConditional, type DocumentTemplate } from '../shared/
                 </section>
             </div>
         } @else {
-            <div class="cms-document-detail__empty">
-                <p>Select a Word template to see its details.</p>
-            </div>
+            <cms-state kind="empty" placement="page" title="Select a Word template to see its details."
+                       iconName="cursor" />
         }
     `,
     styles: [`
         :host {
-            display: block;
+            display: flex;
+            flex-direction: column;
             height: 100%;
             overflow: auto;
             padding: var(--cms-panel-padding);
@@ -194,10 +193,6 @@ import { type ContextSchemaConditional, type DocumentTemplate } from '../shared/
             padding: 1px 4px;
             border-radius: var(--cms-radius-sm);
         }
-        .cms-document-detail__no-schema {
-            color: var(--cms-text-muted);
-            font-style: italic;
-        }
         .cms-document-detail__actions {
             display: flex;
             justify-content: flex-end;
@@ -205,11 +200,6 @@ import { type ContextSchemaConditional, type DocumentTemplate } from '../shared/
             margin-top: var(--cms-content-padding);
             padding-top: var(--cms-panel-padding);
             border-top: 1px solid var(--cms-border-light);
-        }
-        .cms-document-detail__empty {
-            padding: 2rem;
-            text-align: center;
-            color: var(--cms-text-muted);
         }
     `],
 })

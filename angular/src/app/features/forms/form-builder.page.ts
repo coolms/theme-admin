@@ -21,6 +21,7 @@ import {
     LayoutTreeEditorComponent,
     OrderedBuilderComponent,
     PageTitleService,
+    StateComponent,
     ToastService,
     UnsavedChangesService,
     type LayoutNode,
@@ -78,7 +79,7 @@ type FieldModel = Record<string, unknown>;
     selector: 'coolms-admin-form-builder',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [FormsModule, CmsPageHeaderComponent, CmsDetailFooterComponent, OrderedBuilderComponent, DynamicFormComponent, LayoutTreeEditorComponent],
+    imports: [FormsModule, CmsPageHeaderComponent, CmsDetailFooterComponent, OrderedBuilderComponent, DynamicFormComponent, LayoutTreeEditorComponent, StateComponent],
     template: `
         <div class="fb">
             <cms-page-header
@@ -125,7 +126,7 @@ type FieldModel = Record<string, unknown>;
                         [labelOf]="labelOfField"
                         [embedded]="true"
                         paletteLabel="Add field"
-                        emptyText="No fields yet — add one from the palette above (click or drag).">
+                        emptyText="No fields yet. Add one from the palette above.">
                         <ng-template let-field let-i="index">
                             <div class="fb__field">
                                 <div class="fb__row">
@@ -354,16 +355,12 @@ type FieldModel = Record<string, unknown>;
                             context="create"
                             [declaredActions]="true"
                             [submitDisabled]="true" />
+                    } @else if (previewError(); as err) {
+                        <cms-state kind="error" placement="page" [title]="err" />
+                    } @else if (fields().length === 0) {
+                        <cms-state kind="empty" placement="page" title="Add a field to see it rendered here." iconName="eye" />
                     } @else {
-                        <div class="fb__preview-empty">
-                            @if (previewError()) {
-                                {{ previewError() }}
-                            } @else if (fields().length === 0) {
-                                Add a field to see it rendered here.
-                            } @else {
-                                Rendering…
-                            }
-                        </div>
+                        <cms-state kind="loading" placement="page" title="Rendering" />
                     }
                     @if (draftDefinition() && previewError(); as err) {
                         <div class="fb__preview-error" role="status">{{ err }}</div>
@@ -393,11 +390,6 @@ type FieldModel = Record<string, unknown>;
         .fb__pane-title {
             margin: 0 0 4px; font-size: .8125rem; font-weight: 600;
             color: var(--cms-text-secondary); display: flex; align-items: center; gap: 6px;
-        }
-        .fb__preview-empty {
-            padding: 18px; text-align: center; font-size: .8125rem;
-            color: var(--cms-text-muted); border: 1px dashed var(--cms-border);
-            border-radius: var(--cms-radius, 6px);
         }
         /* The last good render stays up; the reason the newest one failed sits under it. */
         .fb__preview-error {

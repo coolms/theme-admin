@@ -3,7 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { filter, switchMap } from 'rxjs';
 import { ErrorHandlerService } from '@coolms/core-angular';
-import { ConfirmDialogService, ToastService } from '@coolms/ui-angular';
+import { ConfirmDialogService, StateComponent, ToastService } from '@coolms/ui-angular';
 import { SectionsApiService } from './sections-api.service';
 import { AddSiteScriptSourceDto, SiteScriptSourceDto } from './sections.types';
 
@@ -21,7 +21,7 @@ import { AddSiteScriptSourceDto, SiteScriptSourceDto } from './sections.types';
 @Component({
     selector: 'app-site-script-sources-card',
     standalone: true,
-    imports: [FormsModule],
+    imports: [FormsModule, StateComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
         <section class="card">
@@ -31,7 +31,7 @@ import { AddSiteScriptSourceDto, SiteScriptSourceDto } from './sections.types';
             </header>
             <div class="card__body">
                 @if (sources().length === 0) {
-                    <p class="sources__empty">This site's pages load no script or style sheet from outside the site.</p>
+                    <cms-state kind="empty" placement="block" title="This site's pages load no script or style sheet from outside the site." />
                 }
                 @for (s of sources(); track s.id) {
                     <div class="sources__row" data-test="script-source">
@@ -76,7 +76,7 @@ import { AddSiteScriptSourceDto, SiteScriptSourceDto } from './sections.types';
             color: var(--cms-text-muted); font-size: .85rem; }
         .sources__add { display: flex; gap: 8px; align-items: center; margin-top: 8px; flex-wrap: wrap; }
         .sources__input { flex: 1 1 14rem; min-width: 0; }
-        .sources__hint, .sources__empty { color: var(--cms-text-muted); font-size: .85rem; }
+        .sources__hint { color: var(--cms-text-muted); font-size: .85rem; }
         .sources__error { color: var(--cms-danger-text); }
     `],
 })
