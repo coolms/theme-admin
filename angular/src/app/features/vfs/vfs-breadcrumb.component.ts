@@ -14,8 +14,7 @@ import { VfsBreadcrumb } from '@coolms/ui-angular';
              style="font-size: .875rem" aria-label="Path">
             @for (crumb of breadcrumbs(); track crumb.path; let last = $last) {
                 @if (!last) {
-                    <button class="btn btn-link btn-sm p-0 text-decoration-none"
-                            style="color: var(--cms-text-secondary)"
+                    <button type="button" class="cms-btn cms-btn-sm cms-btn-ghost p-0"
                             (click)="navigate(crumb.path)">
                         {{ crumb.label }}
                     </button>

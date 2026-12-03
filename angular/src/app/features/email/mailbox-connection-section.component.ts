@@ -151,9 +151,9 @@ export function connectionStatusOf(mailbox: EmailMailboxDto): { tone: 'ok' | 'wa
         @if (part() === 'connection') {
             <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
                 <span class="cms-badge"
-                      [class.text-success]="'ok' === status().tone"
-                      [class.text-warning]="'warn' === status().tone"
-                      [class.text-danger]="'stop' === status().tone">{{ status().text }}</span>
+                      [class.mcs-tone-success]="'ok' === status().tone"
+                      [class.mcs-tone-warning]="'warn' === status().tone"
+                      [class.mcs-tone-danger]="'stop' === status().tone">{{ status().text }}</span>
                 @if ('stop' === status().tone && authorizeAccess() !== 'denied') {
                     <button type="button" class="cms-btn cms-btn-sm" data-test="mailbox-retry"
                             [disabled]="retrying()" (click)="retry()">
@@ -294,11 +294,11 @@ export function connectionStatusOf(mailbox: EmailMailboxDto): { tone: 'ok' | 'wa
             <p class="cms-field-hint mt-3">Test connection signs in with what is typed here; nothing is saved.</p>
             @if (testResult(); as r) {
                 <ul class="list-unstyled mb-0">
-                    <li data-test="test-imap" [class.text-success]="r.imap?.ok" [class.text-danger]="r.imap && !r.imap.ok">Incoming (IMAP): {{ outcomeText(r.imap) }}</li>
+                    <li data-test="test-imap" [class.mcs-tone-success]="r.imap?.ok" [class.mcs-tone-danger]="r.imap && !r.imap.ok">Incoming (IMAP): {{ outcomeText(r.imap) }}</li>
                     @if (r.sending; as s) {
                         <!-- Sending's line is the server's sentence, coloured by the server's severity. -->
-                        <li data-test="test-sending" [class.text-success]="'ok' === s.severity"
-                            [class.text-warning]="'warning' === s.severity" [class.text-danger]="'error' === s.severity">
+                        <li data-test="test-sending" [class.mcs-tone-success]="'ok' === s.severity"
+                            [class.mcs-tone-warning]="'warning' === s.severity" [class.mcs-tone-danger]="'error' === s.severity">
                             <i class="bi" aria-hidden="true" [class.bi-check-circle-fill]="'ok' === s.severity"
                                [class.bi-exclamation-triangle-fill]="'warning' === s.severity"
                                [class.bi-x-circle-fill]="'error' === s.severity"></i>
@@ -311,9 +311,15 @@ export function connectionStatusOf(mailbox: EmailMailboxDto): { tone: 'ok' | 'wa
                     }
                 </ul>
             }
-            @if (testRefused(); as why) { <p class="text-danger mb-0" role="alert">{{ why }}</p> }
+            @if (testRefused(); as why) { <p class="mcs-tone-danger mb-0" role="alert">{{ why }}</p> }
         }
     `,
+    styles: [`
+        /* A line or badge coloured by how the mailbox is doing; the text tone of each state. */
+        .mcs-tone-success { color: var(--cms-success-text); }
+        .mcs-tone-warning { color: var(--cms-warning-text); }
+        .mcs-tone-danger  { color: var(--cms-danger-text); }
+    `],
 })
 export class MailboxConnectionSectionComponent {
     /** The mailbox as read, with the version this section saves against. */

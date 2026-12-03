@@ -140,7 +140,7 @@ import { NotificationStore } from './notification-store.service';
 
                                 @if (hasExpandable(n)) {
                                     <button type="button"
-                                            class="btn btn-sm btn-link text-muted p-0 flex-shrink-0 me-2"
+                                            class="cms-btn cms-btn-sm cms-btn-ghost p-0 flex-shrink-0 me-2"
                                             [attr.title]="chevronTitle(n)"
                                             [attr.aria-label]="chevronTitle(n)"
                                             (click)="onChevronClick(n, $event)">
@@ -149,7 +149,7 @@ import { NotificationStore } from './notification-store.service';
                                 }
 
                                 <button type="button"
-                                        class="btn btn-sm btn-link text-muted p-0 flex-shrink-0 me-2"
+                                        class="cms-btn cms-btn-sm cms-btn-ghost p-0 flex-shrink-0 me-2"
                                         [attr.title]="n.isRead ? 'Mark as unread' : 'Mark as read'"
                                         [attr.aria-label]="n.isRead ? 'Mark as unread' : 'Mark as read'"
                                         (click)="onEnvelopeClick(n, $event)">
@@ -157,7 +157,7 @@ import { NotificationStore } from './notification-store.service';
                                        style="font-size: 1rem"></i>
                                 </button>
                                 <button type="button"
-                                        class="btn btn-sm btn-link text-muted p-0 flex-shrink-0"
+                                        class="cms-btn cms-btn-sm cms-btn-ghost p-0 flex-shrink-0"
                                         title="Dismiss"
                                         (click)="onDismissClick(n, $event)">
                                     <i class="bi bi-x" style="font-size: 1rem"></i>

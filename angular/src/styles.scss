@@ -1910,6 +1910,41 @@ figure > figcaption {
     --bs-light:     var(--cms-bg);
 }
 
+// Mechanism 3: Bootstrap's own blue, where nothing above reaches it (decided 2026-12-03). Bootstrap 5.3 writes its
+// primary blue into the link colour (every plain <a>, through --bs-link-color-rgb) and into the variables of
+// .btn-link, the dropdown's active item, the progress bar, nav links and pagination, each set on the component's own
+// class. Each is given the theme's colour here, so none of them shows Bootstrap's blue in a themed or dark admin.
+// scripts/check-unthemed-blue.mjs fails when a component that carries that blue is used and not mapped here.
+:root {
+    --bs-link-color:       var(--cms-accent-text);
+    --bs-link-hover-color: var(--cms-accent-hover);
+}
+a { color: var(--cms-accent-text); }
+a:hover { color: var(--cms-accent-hover); }
+.btn-link {
+    --bs-btn-color: var(--cms-accent-text);
+    --bs-btn-hover-color: var(--cms-accent-hover);
+    --bs-btn-active-color: var(--cms-accent-hover);
+    --bs-btn-disabled-color: var(--cms-text-muted);
+}
+.dropdown-menu {
+    --bs-dropdown-link-active-bg: var(--cms-selected-light);
+    --bs-dropdown-link-active-color: var(--cms-selected-text);
+}
+.progress, .progress-stacked { --bs-progress-bar-bg: var(--cms-primary); }
+.nav {
+    --bs-nav-link-color: var(--cms-accent-text);
+    --bs-nav-link-hover-color: var(--cms-accent-hover);
+}
+.pagination {
+    --bs-pagination-color: var(--cms-accent-text);
+    --bs-pagination-hover-color: var(--cms-accent-hover);
+    --bs-pagination-focus-color: var(--cms-accent-hover);
+    --bs-pagination-active-bg: var(--cms-selected-light);
+    --bs-pagination-active-color: var(--cms-selected-text);
+    --bs-pagination-active-border-color: var(--cms-selected-text);
+}
+
 // Mechanism 2: the `-rgb` compositors. Overridden class-side so each reads its
 // token directly. `!important` matches Bootstrap's own utilities, which carry it.
 .bg-success  { background-color: var(--cms-success) !important; }
@@ -1976,6 +2011,18 @@ figure > figcaption {
     --bs-alert-color:        var(--cms-info-text);
     --bs-alert-bg:           var(--cms-info-subtle);
     --bs-alert-border-color: var(--cms-info-subtle-border);
+}
+
+.alert-success {
+    --bs-alert-color:        var(--cms-success-text);
+    --bs-alert-bg:           var(--cms-success-subtle);
+    --bs-alert-border-color: var(--cms-success-subtle-border);
+}
+
+.alert-warning {
+    --bs-alert-color:        var(--cms-warning-text);
+    --bs-alert-bg:           var(--cms-warning-subtle);
+    --bs-alert-border-color: var(--cms-warning-subtle-border);
 }
 
 // Both uses are `<thead class="table-light">`, including the datagrid's sticky

@@ -32,9 +32,9 @@ import { FootprintDto } from './identity.types';
             </p>
 
             @if (loading()) {
-                <p class="text-muted small">Loading&hellip;</p>
+                <p class="hr-muted small">Loading&hellip;</p>
             } @else {
-                <h6 class="hr-heading">Categories that can hold <span class="text-muted">({{ holdable().length }})</span></h6>
+                <h6 class="hr-heading">Categories that can hold <span class="hr-muted">({{ holdable().length }})</span></h6>
                 <table class="table table-sm hr-table">
                     <thead>
                         <tr><th>Category</th><th>Module</th><th>What</th><th>On deletion</th><th>Obligation</th><th class="text-end">Days after deletion</th></tr>
@@ -47,19 +47,19 @@ import { FootprintDto } from './identity.types';
                                 <td class="hr-label">{{ f.label }}</td>
                                 <td><span class="badge" [class]="'badge text-bg-' + actionVariant(f.action)">{{ f.action }}</span></td>
                                 <td class="hr-obligation">
-                                    @if (f.obligation) { {{ f.obligation }} } @else { <span class="text-muted">not stated</span> }
+                                    @if (f.obligation) { {{ f.obligation }} } @else { <span class="hr-muted">not stated</span> }
                                 </td>
                                 <td class="text-end">
-                                    @if (f.durationDays) { {{ f.durationDays }} } @else { <span class="text-muted">no period decided</span> }
+                                    @if (f.durationDays) { {{ f.durationDays }} } @else { <span class="hr-muted">no period decided</span> }
                                 </td>
                             </tr>
                         } @empty {
-                            <tr><td colspan="6" class="text-muted">No module declares a category that can hold.</td></tr>
+                            <tr><td colspan="6" class="hr-muted">No module declares a category that can hold.</td></tr>
                         }
                     </tbody>
                 </table>
 
-                <h6 class="hr-heading mt-3">Every other category <span class="text-muted">({{ others().length }})</span></h6>
+                <h6 class="hr-heading mt-3">Every other category <span class="hr-muted">({{ others().length }})</span></h6>
                 <table class="table table-sm hr-table">
                     <thead>
                         <tr><th>Category</th><th>Module</th><th>What</th><th>Tables</th><th>On deletion</th></tr>
@@ -88,6 +88,9 @@ import { FootprintDto } from './identity.types';
         .hr-label { max-width: 34ch; }
         .hr-obligation { max-width: 30ch; white-space: pre-wrap; }
         .hr-tables code { display: block; font-size: 0.78rem; }
+        /* Secondary text. --cms-text-secondary, not --cms-text-muted: it is what
+           Bootstrap's muted utility rendered here through the bridge, so nothing moves. */
+        .hr-muted { color: var(--cms-text-secondary); }
     `],
 })
 export class HoldsRegisterComponent implements OnInit {
