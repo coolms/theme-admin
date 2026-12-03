@@ -533,7 +533,7 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
         const isViewer = versionNumber !== null;
         this.title.set(
             isViewer
-                ? `Workflow: ${key} — v${versionNumber} (read-only)`
+                ? `Workflow: ${key}, v${versionNumber} (read-only)`
                 : `Workflow: ${key}`,
         );
 

@@ -328,7 +328,7 @@ export class NewsletterListComponent implements OnInit {
             takeUntilDestroyed(this.destroyRef),
         ).subscribe({
             next: results => this.downloadCsv(results.flatMap(r => r.items), status),
-            error: () => this.toast.error('Export failed — please retry'),
+            error: () => this.toast.error('Export failed. Please retry.'),
         });
     }
 

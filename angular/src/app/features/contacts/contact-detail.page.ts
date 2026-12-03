@@ -295,7 +295,7 @@ export class ContactDetailComponent implements OnInit {
 
     readonly headerTitle = computed(() => {
         const c = this.contact();
-        return c ? `Contact — ${c.displayName || c.primaryEmail || c.id}` : 'Contact';
+        return c ? `${c.displayName || c.primaryEmail || c.id}` : 'Contact';
     });
 
     /** Read-only page -- Back only (edit/link live on the list's modal + toolbar). */

@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Dialog } from '@angular/cdk/dialog';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
+import { CrumbNamesService } from '../shell/crumb-names.service';
 import { Component, NO_ERRORS_SCHEMA, type ProviderToken, input, signal } from '@angular/core';
 import { Store } from '@ngxs/store';
 import { NEVER, Observable, of, throwError } from 'rxjs';
@@ -166,6 +167,8 @@ describe('List pages show a failed load in the error banner', () => {
                 { provide: ConfirmDialogService, useValue: {} },
                 { provide: ErrorHandlerService, useValue: { humanize: (): string => 'refused' } },
                 { provide: Router, useValue: {} },
+                // The nodes page names its tree's crumb; the shell's breadcrumb is not under test here.
+                { provide: CrumbNamesService, useValue: { name: (): void => {}, setTail: (): void => {} } },
                 {
                     provide: ActivatedRoute,
                     useValue: {

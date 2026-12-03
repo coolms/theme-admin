@@ -3,20 +3,24 @@
 //
 // WHY. The Generate document wizard said "Upload CSV -- Coming soon." and "This template has no user references -- only
 // Single mode is available." UI text joins its parts with two short sentences, a comma or a colon; an en dash only
-// stands between two values (1–5, Mon–Fri).
+// stands in an unspaced numeric range (1–5).
 //
 // WHAT IT READS: only text a person sees, in every component template under src/ (a `template:` literal, or an .html
 // file): the text between tags, the static attributes a person reads (title, placeholder, alt, aria-label, and any
 // input named like a label, a title, a text, a hint, a help or a description), the quoted strings inside an
 // interpolation {{ ... }} or inside such an attribute bound ([placeholder]="'Any ' + label"), and, in the code, the
-// default of an input named that way (placeholder = input('Select')). Never other code, CSS or comments: an Angular
+// default of an input named that way (placeholder = input('Select')), and a page's title set in code (the
+// breadcrumb's leaf and the tab: titleSvc.set('Segments'), title.set(`Decision: ${key}`)) or computed for the header
+// (readonly subtitle = computed(() => `...`), any computed named like a title, a subtitle, a label or a heading). Never
+// other code, CSS or comments: an Angular
 // block (@if, @for ...), an HTML comment and a <style> are left out, so a custom property such as --cms-space-4 cannot
 // trip it. The words live in the templates and the inputs' defaults; there are no translation files.
 //
 // A string that is only a dash (an empty cell's mark) separates nothing, and passes.
 //
-// WHAT FAILS (FOUND), in a string not on the grandfather list: an em dash; "--"; a spaced hyphen (" - "); an en dash
-// anywhere but between two values with no spaces.
+// WHAT FAILS (FOUND), in a string not on the grandfather list (widened 2026-12-03: mid-sentence too, not only as a
+// separator): an em dash, spaced or not; "--"; a spaced hyphen (" - "); an en dash anywhere but in an unspaced
+// numeric range (1–5). Allowed: hyphens in words, unspaced numeric ranges, a lone dash in an empty cell.
 //
 // THE GRANDFATHER LIST (scripts/check-ui-text.baseline.json): the strings that broke the rule when the check began,
 // fixed as they are touched. It may only shrink: an entry whose string no longer breaks the rule is FOUND as stale
@@ -58,16 +62,57 @@ export function inputDefaults(code) {
     return out;
 }
 
+/** The string and template literals in a piece of code, a template literal's ${...} parts written as `${…}`. */
+function codeLiterals(expr) {
+    const out = [];
+    for (const m of expr.matchAll(/'((?:[^'\\\n]|\\.)*)'|"((?:[^"\\\n]|\\.)*)"|`((?:[^`\\]|\\[\s\S])*)`/g)) {
+        const v = (m[1] ?? m[2] ?? m[3].replace(/\$\{[^}]*\}/g, '${…}')).trim();
+        if (/[A-Za-z]/.test(v.replace(/\$\{…\}/g, ''))) out.push({ text: v, at: m.index });
+    }
+    return out;
+}
+
+/** From `open` (an opening parenthesis) to its closing one, quotes and template literals skipped. */
+function balanced(code, open) {
+    let depth = 0;
+    for (let i = open; i < code.length; i++) {
+        const c = code[i];
+        if (c === "'" || c === '"' || c === '`') {
+            for (i++; i < code.length && code[i] !== c; i++) if (code[i] === '\\') i++;
+            continue;
+        }
+        if (c === '(') depth++;
+        else if (c === ')' && --depth === 0) return code.slice(open + 1, i);
+    }
+    return code.slice(open + 1);
+}
+
+/** A page's titles set or computed in its code: the title service's set(...) and title-like computed(...) bodies. */
+export function codeTitles(code) {
+    const out = [];
+    const lineAt = (i) => code.slice(0, i).split('\n').length;
+    const calls = /\b(?:titleSvc|pageTitle|pageTitleSvc|title)\.set\(|\breadonly\s+\w*(?:[Tt]itle|[Ll]abel|[Hh]eading)\w*\s*=\s*computed\(/g;
+    for (const m of code.matchAll(calls)) {
+        const open = m.index + m[0].length - 1;
+        const body = balanced(code, open);
+        for (const v of codeLiterals(body)) out.push({ text: v.text, line: lineAt(open + 1 + v.at) });
+    }
+    return out;
+}
+
 /** What breaks the rule in one string: the reasons, empty when none. */
-export function breaks(text) {
+export function breaks(raw) {
+    // A dash written as its escape in the source ('\u2014') is the same dash on screen.
+    const text = raw.replace(/\\u2014/gi, '—').replace(/\\u2013/gi, '–');
     const out = [];
     if (/^\s*[—–-]\s*$/.test(text)) return out;
     if (text.includes('—')) out.push('an em dash');
     if (text.includes('--')) out.push('"--"');
     if (/\s-\s|^-\s|\s-$/.test(text)) out.push('a spaced hyphen');
+    // An en dash only as an unspaced numeric range (1–5, 09:00–17:00); anywhere else it is a dash in a sentence.
     for (let i = text.indexOf('–'); i !== -1; i = text.indexOf('–', i + 1)) {
-        if (!(i > 0 && /\S/.test(text[i - 1]) && i + 1 < text.length && /\S/.test(text[i + 1]))) {
-            out.push('an en dash not between two values');
+        if (!(i > 0 && /[0-9]/.test(text[i - 1]) && i + 1 < text.length && /[0-9]/.test(text[i + 1]))) {
+            out.push('an en dash not in a numeric range');
             break;
         }
     }
@@ -133,7 +178,7 @@ export function templates(src = SRC) {
 export function findings(src = SRC, root = ROOT) {
     const out = new Map();
     for (const [file, tpl, kind] of templates(src)) {
-        for (const s of kind === 'code' ? inputDefaults(tpl) : visibleStrings(tpl)) {
+        for (const s of kind === 'code' ? [...inputDefaults(tpl), ...codeTitles(tpl)] : visibleStrings(tpl)) {
             const why = breaks(s.text);
             if (why.length) out.set(`${relative(root, file)}\t${s.text}`, why.join(', '));
         }

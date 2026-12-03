@@ -20,7 +20,6 @@
  "src/app/features/cdp/rule-editor-dialog.component.ts\tLower runs first — the client applies the first matching rule per slot.",
  "src/app/features/cdp/rule-editor-dialog.component.ts\tTheme placeholder id — a data-perso-slot on the rendered page.",
  "src/app/features/cdp/segment-editor-dialog.component.ts\tEnabled — evaluated on the next membership recompute",
- "src/app/features/cdp/subject-detail.page.ts\tActivity — by event type",
  "src/app/features/centrifugo/centrifugo-publish-dialog.component.ts\tCentrifugo -- Debug publish",
  "src/app/features/centrifugo/centrifugo-publish-dialog.component.ts\tuser. The publication is synchronous -- a 2xx response means Centrifugo",
  "src/app/features/cockpit/cockpit-timing.page.ts\tNo timing data yet — an element accrues dwell only once a token has",

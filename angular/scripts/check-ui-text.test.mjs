@@ -2,7 +2,7 @@
 // Run: node --test scripts/check-ui-text.test.mjs
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { breaks, inputDefaults, visibleStrings } from './check-ui-text.mjs';
+import { breaks, codeTitles, inputDefaults, visibleStrings } from './check-ui-text.mjs';
 
 const texts = (tpl) => visibleStrings(tpl).map((s) => s.text);
 
@@ -12,12 +12,20 @@ test('an em dash, "--" and a spaced hyphen break the rule', () => {
     assert.deepEqual(breaks('Germany - Berlin'), ['a spaced hyphen']);
     assert.deepEqual(breaks('- None'), ['a spaced hyphen']);
     assert.deepEqual(breaks('Thumbnails -'), ['a spaced hyphen']);
+    // Mid-sentence too, spaced or not (widened 2026-12-03).
+    assert.deepEqual(breaks('Nothing is lost — the current version stays in history.'), ['an em dash']);
+    assert.deepEqual(breaks('Frozen—this page has been published'), ['an em dash']);
+    // Written as its escape in the source, the same dash on screen.
+    assert.deepEqual(breaks("Mail \\u2014 needs an elevated session"), ['an em dash']);
+    assert.deepEqual(breaks("Open 9\\u201317"), []);
 });
 
-test('an en dash passes only between two values with no spaces', () => {
-    assert.deepEqual(breaks('Open Mon–Fri, 9–17'), []);
-    assert.deepEqual(breaks('9 – 17'), ['an en dash not between two values']);
-    assert.deepEqual(breaks('– none'), ['an en dash not between two values']);
+test('an en dash passes only in an unspaced numeric range', () => {
+    assert.deepEqual(breaks('Open 9–17, pages 1–5, 09:00–17:00'), []);
+    assert.deepEqual(breaks('9 – 17'), ['an en dash not in a numeric range']);
+    assert.deepEqual(breaks('– none'), ['an en dash not in a numeric range']);
+    assert.deepEqual(breaks('Open Mon–Fri'), ['an en dash not in a numeric range']);
+    assert.deepEqual(breaks('Saved – reload to see it'), ['an en dash not in a numeric range']);
 });
 
 test('two sentences, a comma, a colon and a hyphenated word pass', () => {
@@ -65,4 +73,18 @@ test('reads the default of an input a person reads, never of another input', () 
 test('a string that is only a dash separates nothing and passes', () => {
     assert.deepEqual(breaks('—'), []);
     assert.deepEqual(breaks(' – '), []);
+});
+
+test('reads a page title set in code and a title-like computed, never other code', () => {
+    const code = [
+        "this.titleSvc.set('Customer Data — Segments');",
+        'this.title.set(\u0060Decision: \u0024{key}\u0060);',
+        'readonly subtitle = computed(() => { const s = on ? \u0060 in \u0024{seg}\u0060 : \'\'; return \u0060Derived\u0024{s} — counts only\u0060; });',
+        "readonly mode = computed(() => 'a — b');",
+        "this.cache.set('k — v');",
+        "console.log('trace — here');",
+    ].join('\n');
+    assert.deepEqual(codeTitles(code).map((s) => s.text),
+        ['Customer Data — Segments', 'Decision: \u0024{…}', 'in \u0024{…}', 'Derived\u0024{…} — counts only']);
+    assert.deepEqual(codeTitles(code).filter((s) => breaks(s.text).length).map((s) => s.line), [1, 3]);
 });

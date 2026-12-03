@@ -128,7 +128,7 @@ export class SubjectsListPageComponent implements OnInit {
     /** Subtitle notes the active segment scope (from the "View members" deep-link). */
     readonly subtitle = computed(() => {
         const scope = this.segment() ? ` in "${this.segment()}"` : '';
-        return `Derived profiles${scope} — counts only, no PII`;
+        return `Derived profiles${scope}: counts only, no PII`;
     });
 
     /**
@@ -145,7 +145,7 @@ export class SubjectsListPageComponent implements OnInit {
     });
 
     ngOnInit(): void {
-        this.titleSvc.set('Customer Data — Subjects');
+        this.titleSvc.set('Subjects');
 
         // Re-fetch when the "View members" deep-link changes. The FIRST load is
         // the grid's own `(loadMore)` on mount, so skip the initial emission
