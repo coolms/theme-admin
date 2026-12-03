@@ -3,7 +3,7 @@
 //
 // WHY. The Generate document wizard said "Upload CSV -- Coming soon." and "This template has no user references -- only
 // Single mode is available." UI text joins its parts with two short sentences, a comma or a colon; an en dash only
-// stands between two values (1–5, Mon–Fri).
+// stands in an unspaced numeric range (1–5).
 //
 // WHAT IT READS: only text a person sees, in every component template under src/ (a `template:` literal, or an .html
 // file): the text between tags, the static attributes a person reads (title, placeholder, alt, aria-label, and any
@@ -18,8 +18,9 @@
 //
 // A string that is only a dash (an empty cell's mark) separates nothing, and passes.
 //
-// WHAT FAILS (FOUND), in a string not on the grandfather list: an em dash; "--"; a spaced hyphen (" - "); an en dash
-// anywhere but between two values with no spaces.
+// WHAT FAILS (FOUND), in a string not on the grandfather list (widened 2026-12-03: mid-sentence too, not only as a
+// separator): an em dash, spaced or not; "--"; a spaced hyphen (" - "); an en dash anywhere but in an unspaced
+// numeric range (1–5). Allowed: hyphens in words, unspaced numeric ranges, a lone dash in an empty cell.
 //
 // THE GRANDFATHER LIST (scripts/check-ui-text.baseline.json): the strings that broke the rule when the check began,
 // fixed as they are touched. It may only shrink: an entry whose string no longer breaks the rule is FOUND as stale
@@ -106,9 +107,10 @@ export function breaks(text) {
     if (text.includes('—')) out.push('an em dash');
     if (text.includes('--')) out.push('"--"');
     if (/\s-\s|^-\s|\s-$/.test(text)) out.push('a spaced hyphen');
+    // An en dash only as an unspaced numeric range (1–5, 09:00–17:00); anywhere else it is a dash in a sentence.
     for (let i = text.indexOf('–'); i !== -1; i = text.indexOf('–', i + 1)) {
-        if (!(i > 0 && /\S/.test(text[i - 1]) && i + 1 < text.length && /\S/.test(text[i + 1]))) {
-            out.push('an en dash not between two values');
+        if (!(i > 0 && /[0-9]/.test(text[i - 1]) && i + 1 < text.length && /[0-9]/.test(text[i + 1]))) {
+            out.push('an en dash not in a numeric range');
             break;
         }
     }

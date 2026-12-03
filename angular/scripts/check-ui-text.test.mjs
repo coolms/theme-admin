@@ -12,12 +12,17 @@ test('an em dash, "--" and a spaced hyphen break the rule', () => {
     assert.deepEqual(breaks('Germany - Berlin'), ['a spaced hyphen']);
     assert.deepEqual(breaks('- None'), ['a spaced hyphen']);
     assert.deepEqual(breaks('Thumbnails -'), ['a spaced hyphen']);
+    // Mid-sentence too, spaced or not (widened 2026-12-03).
+    assert.deepEqual(breaks('Nothing is lost — the current version stays in history.'), ['an em dash']);
+    assert.deepEqual(breaks('Frozen—this page has been published'), ['an em dash']);
 });
 
-test('an en dash passes only between two values with no spaces', () => {
-    assert.deepEqual(breaks('Open Mon–Fri, 9–17'), []);
-    assert.deepEqual(breaks('9 – 17'), ['an en dash not between two values']);
-    assert.deepEqual(breaks('– none'), ['an en dash not between two values']);
+test('an en dash passes only in an unspaced numeric range', () => {
+    assert.deepEqual(breaks('Open 9–17, pages 1–5, 09:00–17:00'), []);
+    assert.deepEqual(breaks('9 – 17'), ['an en dash not in a numeric range']);
+    assert.deepEqual(breaks('– none'), ['an en dash not in a numeric range']);
+    assert.deepEqual(breaks('Open Mon–Fri'), ['an en dash not in a numeric range']);
+    assert.deepEqual(breaks('Saved – reload to see it'), ['an en dash not in a numeric range']);
 });
 
 test('two sentences, a comma, a colon and a hyphenated word pass', () => {
