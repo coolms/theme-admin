@@ -223,7 +223,7 @@ describe('a link the message does not colour', () => {
         if (theme === null) root.removeAttribute('data-theme'); else root.setAttribute('data-theme', theme);
     });
 
-    it('is always underlined, as a default only: the message's own stylesheet wins, and an anchor without an address is text', async () => {
+    it("is always underlined, as a default only: the message's own stylesheet wins, and an anchor without an address is text", async () => {
         const doc = await drawn('<p><a id="plain" href="https://example.test/">plain</a> <a id="bare">no address</a></p>', 600, () => undefined);
         const deco = (id: string): string => getComputedStyle(doc.getElementById(id) as HTMLElement).textDecorationLine;
         expect(deco('plain')).toBe('underline');
