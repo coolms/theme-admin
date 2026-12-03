@@ -201,14 +201,19 @@ describe('a signature made by Word or Outlook', () => {
 });
 
 describe('a link the message does not colour', () => {
-    it("takes the admin's link colour from its token, never a fixed blue", async () => {
+    it("takes the admin's LIGHT scheme link colour, in the dark scheme too: the frame's paper is light", async () => {
         const root = document.documentElement;
-        const before = root.style.getPropertyValue('--cms-accent-text');
-        root.style.setProperty('--cms-accent-text', 'rgb(124, 77, 0)');
+        const sheet = document.createElement('style');
+        sheet.textContent = ":root { --cms-accent-text: rgb(124, 77, 0); } :root[data-theme='dark'] { --cms-accent-text: rgb(245, 193, 115); }";
+        document.head.appendChild(sheet);
+        const theme = root.getAttribute('data-theme');
+        root.setAttribute('data-theme', 'dark');
+        expect(getComputedStyle(root).getPropertyValue('--cms-accent-text').trim()).withContext('the control: the admin shows dark').toBe('rgb(245, 193, 115)');
         const doc = await drawn('<p><a id="plain" href="https://example.test/">plain</a> <a id="own" href="https://example.test/" style="color: rgb(1, 2, 3)">own</a></p>', 600, () => undefined);
         expect(getComputedStyle(doc.getElementById('plain') as HTMLElement).color).toBe('rgb(124, 77, 0)');
         expect(getComputedStyle(doc.getElementById('own') as HTMLElement).color).withContext("the message's own colour wins").toBe('rgb(1, 2, 3)');
         (doc.defaultView?.frameElement as HTMLElement | null)?.remove();
-        if (before === '') root.style.removeProperty('--cms-accent-text'); else root.style.setProperty('--cms-accent-text', before);
+        sheet.remove();
+        if (theme === null) root.removeAttribute('data-theme'); else root.setAttribute('data-theme', theme);
     });
 });

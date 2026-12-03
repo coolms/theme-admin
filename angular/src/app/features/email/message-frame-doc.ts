@@ -17,7 +17,7 @@
 export const MESSAGE_FRAME_STYLE =
     'html,body{margin:0;padding:8px;overflow:hidden;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;'
     + 'font-size:14px;line-height:1.5;color:#1f2937;overflow-wrap:break-word;}'
-    + 'img{max-width:100%;height:auto;}hr{max-width:100%;box-sizing:border-box;}a{color:var(--cms-mail-link);}'
+    + 'img{max-width:100%;height:auto;}hr{max-width:100%;box-sizing:border-box;}a{color:var(--cms-mail-link, LinkText);}'
     + '.cms-mail-wide{max-width:100%;overflow-x:auto;overflow-y:hidden;}'
     + ':where(.cms-mail-word p){margin:0;}';
 
@@ -47,13 +47,34 @@ export function writeMessage(doc: Document, html: string, options: MessageWriteO
         style.textContent = MESSAGE_FRAME_STYLE;
         (doc.head ?? doc.documentElement).appendChild(style);
     }
-    // A link the message does not colour takes the admin's link colour, read from its token: the frame page is a
-    // document of its own and does not see the admin's custom properties.
-    const link = getComputedStyle(document.documentElement).getPropertyValue('--cms-accent-text').trim();
+    // A link the message does not colour takes the admin's link colour as the LIGHT scheme has it: the frame's paper is
+    // light in both schemes (a message is drawn on white), so the dark scheme's link colour would be unreadable on it.
+    // The frame page is a document of its own and does not see the admin's custom properties; without a value the
+    // browser's own link colour stands.
+    const link = lightSchemeToken('--cms-accent-text');
     if (link !== '') doc.documentElement.style.setProperty('--cms-mail-link', link);
     doc.body.classList.toggle(WORD_CLASS, options.word === true);
     doc.body.innerHTML = linksOpenApart(html);
     tablesInTheirOwnBox(doc);
+}
+
+/**
+ * A token's value as the light scheme declares it: the last plain :root rule that sets it, in the admin's own style
+ * sheets, whatever scheme the admin shows now. '' when no readable sheet sets it.
+ */
+export function lightSchemeToken(name: string): string {
+    let value = '';
+    for (const sheet of Array.from(document.styleSheets)) {
+        let rules: CSSRuleList;
+        try { rules = sheet.cssRules; } catch { continue; }
+        for (const rule of Array.from(rules)) {
+            if (rule instanceof CSSStyleRule && rule.selectorText.trim() === ':root') {
+                const v = rule.style.getPropertyValue(name).trim();
+                if (v !== '') value = v;
+            }
+        }
+    }
+    return value;
 }
 
 /** A table set beside the text: align left or right, or a float in its own style. */
