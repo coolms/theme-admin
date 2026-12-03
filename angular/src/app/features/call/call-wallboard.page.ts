@@ -183,7 +183,7 @@ const ENDED_LINGER_MS = 6_000;
         .card:hover { transform: translateY(-2px); box-shadow: var(--cms-shadow-md, 0 4px 12px rgba(0,0,0,.10)); }
         .card[data-state="ringing"]  { border-left-color: var(--cms-warning); }
         .card[data-state="answered"] { border-left-color: var(--cms-success); }
-        .card[data-state="on_hold"]  { border-left-color: var(--cms-meta); }
+        .card[data-state="on_hold"]  { border-left-color: var(--cms-warning); }
         .card[data-state="ended"]    { border-left-color: var(--cms-text-muted); opacity: .6; }
 
         .card__top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
@@ -194,7 +194,7 @@ const ENDED_LINGER_MS = 6_000;
         .livedot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin-right: 5px; background: var(--cms-text-muted); }
         .livedot[data-state="ringing"]  { background: var(--cms-warning); animation: wb-blink 1s   ease-in-out infinite; }
         .livedot[data-state="answered"] { background: var(--cms-success); animation: wb-blink 1.6s ease-in-out infinite; }
-        .livedot[data-state="on_hold"]  { background: var(--cms-meta); }
+        .livedot[data-state="on_hold"]  { background: var(--cms-warning); }
 
         .card__nums { display: flex; gap: 8px; align-items: baseline; font-size: .8rem; color: var(--cms-text-muted, #4b5563); }
         .dir { text-transform: capitalize; }

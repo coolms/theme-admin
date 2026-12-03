@@ -178,7 +178,7 @@ const CHANNEL_LABELS: Record<LeadChannel, string> = {
             padding: 1px 6px;
             border-radius: var(--cms-radius-sm, 4px);
             font-size: .7rem;
-            background: var(--cms-meta-subtle); color: var(--cms-meta-text);
+            background: var(--cms-border-light); color: var(--cms-text-secondary);
         }
         .chip--channel { background: var(--cms-surface-muted); color: var(--cms-text-body); }
         .chip--new { background: var(--cms-info-subtle); color: var(--cms-info-text); }

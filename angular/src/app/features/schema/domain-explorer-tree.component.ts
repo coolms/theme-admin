@@ -317,7 +317,7 @@ import { DomainExplorerStateService } from './domain-explorer-state.service';
             color: var(--cms-selected-text);
             font-weight: 500;
         }
-        .de-type-row__icon { font-size: .65rem; flex-shrink: 0; color: var(--cms-meta); }
+        .de-type-row__icon { font-size: .65rem; flex-shrink: 0; color: var(--cms-text-muted); }
         .de-type-row__name { flex: 1; overflow: hidden; text-overflow: ellipsis; }
 
         /* Chevron for expandable type nodes */
