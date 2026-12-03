@@ -278,6 +278,12 @@ jobs:
       # A component's inline styles and template are each a plain literal, and the styles hold no line comment.
       # No unthemed blue (2026-12-03): a hard-coded primary blue, a Bootstrap class that is only its blue (btn-link,
       # btn-primary ...), or a Bootstrap component carrying its blue with no theme colour in styles.scss fails.
+      # Colours come from the theme (2026-12-03): hard-coded colour literals and Bootstrap colour class references
+      # may only go down, and every Bootstrap colour class in use is bridged to a --cms-* token.
+      - name: Colours come from the theme
+        working-directory: sources/theme-admin/angular
+        run: npm run lint:colors
+
       - name: No unthemed blue
         working-directory: sources/theme-admin/angular
         run: |

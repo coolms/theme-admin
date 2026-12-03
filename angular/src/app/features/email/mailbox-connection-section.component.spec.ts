@@ -225,7 +225,7 @@ describe('MailboxConnectionSectionComponent -- a section saved on its own, at th
             const UNREACHABLE = 'The server did not answer: check the host, the port and the security.';
             const AUTH_REFUSED = 'The server refused the sign-in: check the username and password.';
             const SMTP_DOWN = { ok: false, errorKind: 'unreachable' as const, message: UNREACHABLE };
-            const severityClasses = ['text-success', 'text-warning', 'text-danger'];
+            const severityClasses = ['mcs-tone-success', 'mcs-tone-warning', 'mcs-tone-danger'];
             const icons = ['bi-check-circle-fill', 'bi-exclamation-triangle-fill', 'bi-x-circle-fill'];
 
             function tested(result: MailboxTestResult): HTMLElement {
@@ -252,7 +252,7 @@ describe('MailboxConnectionSectionComponent -- a section saved on its own, at th
                             api: { ok: true, name: GMAIL_API },
                         },
                     },
-                    text: 'Sending: through Gmail API, works.', colour: 'text-success', icon: 'bi-check-circle-fill', smtp: null,
+                    text: 'Sending: through Gmail API, works.', colour: 'mcs-tone-success', icon: 'bi-check-circle-fill', smtp: null,
                 },
                 {
                     name: 'auto, the API unavailable and SMTP works: amber',
@@ -265,7 +265,7 @@ describe('MailboxConnectionSectionComponent -- a section saved on its own, at th
                         },
                     },
                     text: 'Sending works through SMTP; Gmail API unavailable: the mailbox\'s sign-in does not include sending; connect the mailbox again.',
-                    colour: 'text-warning', icon: 'bi-exclamation-triangle-fill', smtp: 'Outgoing (SMTP): connected',
+                    colour: 'mcs-tone-warning', icon: 'bi-exclamation-triangle-fill', smtp: 'Outgoing (SMTP): connected',
                 },
                 {
                     name: 'auto, the API unavailable and SMTP fails too: red, path null, SMTP\'s reason shown uncoloured',
@@ -281,7 +281,7 @@ describe('MailboxConnectionSectionComponent -- a section saved on its own, at th
                     },
                     text: 'Sending fails: Gmail API unavailable (it is not switched on for this installation; an administrator enables it)'
                         + ', and through SMTP: the server did not answer: check the host, the port and the security.',
-                    colour: 'text-danger', icon: 'bi-x-circle-fill', smtp: `Outgoing (SMTP): ${UNREACHABLE}`,
+                    colour: 'mcs-tone-danger', icon: 'bi-x-circle-fill', smtp: `Outgoing (SMTP): ${UNREACHABLE}`,
                 },
                 {
                     name: 'auto, the API refuses: red, no fall back, no SMTP line',
@@ -297,7 +297,7 @@ describe('MailboxConnectionSectionComponent -- a section saved on its own, at th
                     },
                     text: 'Sending fails through Gmail API: it refused the last message at 2026-11-11 09:30 UTC (403), and none has gone'
                         + ' through since; it does not fall back to SMTP.',
-                    colour: 'text-danger', icon: 'bi-x-circle-fill', smtp: null,
+                    colour: 'mcs-tone-danger', icon: 'bi-x-circle-fill', smtp: null,
                 },
                 {
                     name: 'SMTP mode, SMTP works: green',
@@ -306,7 +306,7 @@ describe('MailboxConnectionSectionComponent -- a section saved on its own, at th
                         smtp: { ok: true },
                         sending: { severity: 'ok', message: 'Sending: through SMTP, works.', mode: 'smtp', path: 'smtp', api: null },
                     },
-                    text: 'Sending: through SMTP, works.', colour: 'text-success', icon: 'bi-check-circle-fill', smtp: 'Outgoing (SMTP): connected',
+                    text: 'Sending: through SMTP, works.', colour: 'mcs-tone-success', icon: 'bi-check-circle-fill', smtp: 'Outgoing (SMTP): connected',
                 },
                 {
                     name: 'SMTP mode, SMTP fails: red, path null, SMTP\'s reason shown uncoloured',
@@ -318,7 +318,7 @@ describe('MailboxConnectionSectionComponent -- a section saved on its own, at th
                             mode: 'smtp', path: null, api: null,
                         },
                     },
-                    text: 'Sending fails through SMTP: the server refused the sign-in: check the username and password.', colour: 'text-danger',
+                    text: 'Sending fails through SMTP: the server refused the sign-in: check the username and password.', colour: 'mcs-tone-danger',
                     icon: 'bi-x-circle-fill', smtp: `Outgoing (SMTP): ${AUTH_REFUSED}`,
                 },
                 {
@@ -335,7 +335,7 @@ describe('MailboxConnectionSectionComponent -- a section saved on its own, at th
                     },
                     text: 'Sending fails: Gmail API is unavailable (it is not switched on for this installation; an administrator enables'
                         + ' it), and the platform\'s own mail is sent only through it.',
-                    colour: 'text-danger', icon: 'bi-x-circle-fill', smtp: null,
+                    colour: 'mcs-tone-danger', icon: 'bi-x-circle-fill', smtp: null,
                 },
             ];
 
@@ -368,8 +368,8 @@ describe('MailboxConnectionSectionComponent -- a section saved on its own, at th
                     },
                 });
 
-                expect(coloursOf(host.querySelector('[data-test=test-sending]'))).toEqual(['text-success']);
-                expect(host.querySelectorAll('ul .text-danger').length).toBe(0);
+                expect(coloursOf(host.querySelector('[data-test=test-sending]'))).toEqual(['mcs-tone-success']);
+                expect(host.querySelectorAll('ul .mcs-tone-danger').length).toBe(0);
                 expect(coloursOf(host.querySelector('[data-test=test-smtp]'))).toEqual([]);
             });
         });

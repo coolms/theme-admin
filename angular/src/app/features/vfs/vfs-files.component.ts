@@ -94,11 +94,11 @@ import { ViewerModalComponent, type ViewerModalData } from '@coolms/document-vie
             } @else if (error()) {
                 <div class="alert alert-danger m-3">{{ error() }}</div>
             } @else if (nodes().length === 0 && !parentPath() && !isDragging()) {
-                <div class="d-flex align-items-center justify-content-center h-100 text-muted">
+                <div class="d-flex align-items-center justify-content-center h-100 vfs-muted">
                     <div class="text-center">
                         <i class="bi bi-folder" style="font-size: 2.5rem"></i>
                         <div class="mt-2 small">Empty directory</div>
-                        <div class="mt-1 small text-muted">Drop files here to upload</div>
+                        <div class="mt-1 small vfs-muted">Drop files here to upload</div>
                     </div>
                 </div>
             } @else {
@@ -114,7 +114,7 @@ import { ViewerModalComponent, type ViewerModalData } from '@coolms/document-vie
                                 <div class="vfs-grid-icon">
                                     <i class="bi bi-folder vfs-icon--directory"></i>
                                 </div>
-                                <div class="vfs-grid-name small text-muted">..</div>
+                                <div class="vfs-grid-name small vfs-muted">..</div>
                             </div>
                         }
                         @for (node of nodes(); track node.id) {
@@ -166,9 +166,9 @@ import { ViewerModalComponent, type ViewerModalData } from '@coolms/document-vie
                                 </div>
                                 <div class="vfs-grid-name text-truncate small">{{ nodeLabel(node) }}</div>
                                 @if (nodeSecondaryLabel(node); as owner) {
-                                    <div class="vfs-grid-owner text-truncate text-muted" style="font-size:.7rem">{{ owner }}</div>
+                                    <div class="vfs-grid-owner text-truncate vfs-muted" style="font-size:.7rem">{{ owner }}</div>
                                 }
-                                <div class="vfs-grid-meta text-muted" style="font-size:.7rem">
+                                <div class="vfs-grid-meta vfs-muted" style="font-size:.7rem">
                                     {{ node.type === 'file' ? node.humanSize : '' }}
                                 </div>
                             </div>
@@ -210,10 +210,10 @@ import { ViewerModalComponent, type ViewerModalData } from '@coolms/document-vie
                              (dblclick)="navigateUp()">
                             <div class="vfs-list-col vfs-list-col--name d-flex align-items-center gap-2">
                                 <i class="bi bi-folder vfs-icon--directory"></i>
-                                <span class="text-muted small">..</span>
+                                <span class="vfs-muted small">..</span>
                             </div>
-                            <div class="vfs-list-col vfs-list-col--type text-muted small">directory</div>
-                            <div class="vfs-list-col vfs-list-col--size text-muted small">—</div>
+                            <div class="vfs-list-col vfs-list-col--type vfs-muted small">directory</div>
+                            <div class="vfs-list-col vfs-list-col--size vfs-muted small">—</div>
                             <div class="vfs-list-col vfs-list-col--perm"></div>
                             <div class="vfs-list-col vfs-list-col--date"></div>
                         </div>
@@ -262,24 +262,24 @@ import { ViewerModalComponent, type ViewerModalData } from '@coolms/document-vie
                                     {{ nodeLabel(node) }}
                                 </span>
                                 @if (nodeSecondaryLabel(node); as owner) {
-                                    <span class="vfs-list-owner text-truncate text-muted small">{{ owner }}</span>
+                                    <span class="vfs-list-owner text-truncate vfs-muted small">{{ owner }}</span>
                                 }
                             </div>
-                            <div class="vfs-list-col vfs-list-col--type text-muted small">{{ node.type }}</div>
-                            <div class="vfs-list-col vfs-list-col--size text-end text-muted small">
+                            <div class="vfs-list-col vfs-list-col--type vfs-muted small">{{ node.type }}</div>
+                            <div class="vfs-list-col vfs-list-col--size text-end vfs-muted small">
                                 {{ node.type === 'file' ? node.humanSize : '—' }}
                             </div>
                             <div class="vfs-list-col vfs-list-col--perm">
-                                <code class="small text-muted">{{ node.modeString }}</code>
+                                <code class="small vfs-muted">{{ node.modeString }}</code>
                             </div>
-                            <div class="vfs-list-col vfs-list-col--date text-muted small">
+                            <div class="vfs-list-col vfs-list-col--date vfs-muted small">
                                 {{ node.updatedAt | appDateTime:'date' }}
                             </div>
                         </div>
 
                         <!-- Loading indicator inside viewport -->
                         @if (loading()) {
-                            <div class="vfs-list-row text-muted d-flex align-items-center justify-content-center gap-2">
+                            <div class="vfs-list-row vfs-muted d-flex align-items-center justify-content-center gap-2">
                                 <cms-loader [inline]="true" /> Loading…
                             </div>
                         }
@@ -356,6 +356,10 @@ import { ViewerModalComponent, type ViewerModalData } from '@coolms/document-vie
         .vfs-list-col--date          { width: 110px; flex-shrink: 0; }
 
         /* -- Shared --------------------------------------------------------- */
+
+        /* Secondary text. --cms-text-secondary, not --cms-text-muted: it is what
+           Bootstrap's muted utility rendered here through the bridge, so nothing moves. */
+        .vfs-muted              { color: var(--cms-text-secondary); }
 
         .vfs-hidden-node        { opacity: .6; }
         .vfs-hidden-node .vfs-grid-name { font-style: italic; }
