@@ -46,7 +46,7 @@ import { personLabel } from '../identity/person-label';
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [StateComponent, DataGridComponent, CmsListPageComponent],
     template: `
-        <cms-list-page
+        <cms-list-page #listPage
             title="Schedules"
             icon="alarm"
             toolbarTreeSlug="navi.toolbar.scheduler.schedules"
@@ -59,7 +59,7 @@ import { personLabel } from '../identity/person-label';
             @if (loadFailure() !== null) {
                 <cms-state kind="error" title="Failed to load schedules" [error]="loadFailure()" actionLabel="Retry" (acted)="retryLoad()" />
             }
-            <coolms-datagrid
+            <coolms-datagrid [rowMenu]="listPage"
                 [hidden]="loadFailure() !== null"
                 gridId="scheduler:schedules"
                 [configBaseUrl]="configBaseUrl()"

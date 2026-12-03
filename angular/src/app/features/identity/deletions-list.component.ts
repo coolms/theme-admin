@@ -53,7 +53,7 @@ type DeletionsTab = 'deletions' | 'holds';
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [DataGridComponent, CmsListPageComponent, TabStripComponent, HoldsRegisterComponent],
     template: `
-        <cms-list-page
+        <cms-list-page #listPage
             title="Account deletions"
             icon="person-x"
             toolbarTreeSlug="navi.toolbar.identity.deletions"
@@ -67,7 +67,7 @@ type DeletionsTab = 'deletions' | 'holds';
                 (selected)="switchTab($any($event))" />
 
             @if (tab() === 'deletions') {
-                <coolms-datagrid
+                <coolms-datagrid [rowMenu]="listPage"
                     gridId="identity:deletions"
                     entityAlias="accountDeletion"
                     [configBaseUrl]="configBaseUrl()"

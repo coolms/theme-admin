@@ -60,7 +60,7 @@ interface SubjectRow {
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [CmsListPageComponent, DataGridComponent],
     template: `
-        <cms-list-page
+        <cms-list-page #listPage
             title="Subjects"
             icon="person-bounding-box"
             [subtitle]="subtitle()"
@@ -68,7 +68,7 @@ interface SubjectRow {
             [toolbarContext]="toolbarContext()"
             [footerCount]="footerLabel()"
             (actionClick)="onToolbarAction($event)">
-            <coolms-datagrid
+            <coolms-datagrid [rowMenu]="listPage"
                 gridId="analytics:subjects"
                 [configBaseUrl]="configBaseUrl()"
                 [externalData]="gridData()"

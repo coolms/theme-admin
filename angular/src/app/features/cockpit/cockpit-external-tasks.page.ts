@@ -79,14 +79,14 @@ interface CockpitExternalTaskRow {
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [CmsListPageComponent, DataGridComponent],
     template: `
-        <cms-list-page
+        <cms-list-page #listPage
             title="External Tasks"
             icon="cpu"
             subtitle="Camunda-style external worker tasks"
             toolbarTreeSlug="navi.toolbar.cockpit.external-tasks"
             [footerCount]="footerLabel()"
             (actionClick)="onToolbarAction($event)">
-            <coolms-datagrid
+            <coolms-datagrid [rowMenu]="listPage"
                 gridId="cockpit:external-tasks"
                 [configBaseUrl]="configBaseUrl()"
                 [externalData]="gridData()"

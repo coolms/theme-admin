@@ -75,7 +75,7 @@ interface CockpitRow {
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [CmsListPageComponent, DataGridComponent],
     template: `
-        <cms-list-page
+        <cms-list-page #listPage
             title="Process Cockpit"
             icon="speedometer2"
             subtitle="Running and finished workflow process instances"
@@ -83,7 +83,7 @@ interface CockpitRow {
             [toolbarContext]="toolbarContext()"
             [footerCount]="footerLabel()"
             (actionClick)="onToolbarAction($event)">
-            <coolms-datagrid
+            <coolms-datagrid [rowMenu]="listPage"
                 gridId="cockpit:instances"
                 [configBaseUrl]="configBaseUrl()"
                 [externalData]="gridData()"
