@@ -17,7 +17,7 @@
 export const MESSAGE_FRAME_STYLE =
     'html,body{margin:0;padding:8px;overflow:hidden;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;'
     + 'font-size:14px;line-height:1.5;color:#1f2937;overflow-wrap:break-word;}'
-    + 'img{max-width:100%;height:auto;}hr{max-width:100%;box-sizing:border-box;}a{color:var(--cms-mail-link, LinkText);}'
+    + 'img{max-width:100%;height:auto;}hr{max-width:100%;box-sizing:border-box;}:where(a[href]){color:var(--cms-mail-link, LinkText);text-decoration:underline;}'
     + '.cms-mail-wide{max-width:100%;overflow-x:auto;overflow-y:hidden;}'
     + ':where(.cms-mail-word p){margin:0;}';
 

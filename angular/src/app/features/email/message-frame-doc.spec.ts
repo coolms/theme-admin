@@ -222,4 +222,20 @@ describe('a link the message does not colour', () => {
         sheet.remove();
         if (theme === null) root.removeAttribute('data-theme'); else root.setAttribute('data-theme', theme);
     });
+
+    it('is always underlined, as a default only: the message's own stylesheet wins, and an anchor without an address is text', async () => {
+        const doc = await drawn('<p><a id="plain" href="https://example.test/">plain</a> <a id="bare">no address</a></p>', 600, () => undefined);
+        const deco = (id: string): string => getComputedStyle(doc.getElementById(id) as HTMLElement).textDecorationLine;
+        expect(deco('plain')).toBe('underline');
+        expect(deco('bare')).withContext('an anchor the sanitiser left without href').toBe('none');
+        expect(getComputedStyle(doc.getElementById('bare') as HTMLElement).color).toBe(getComputedStyle(doc.body).color);
+        (doc.defaultView?.frameElement as HTMLElement | null)?.remove();
+
+        // A newsletter's own <style>, as plain an "a" selector as can be: it beats the frame's default.
+        const own = await drawn('<style>a{color:rgb(9, 9, 9);text-decoration:none}</style><p><a id="styled" href="https://example.test/">styled</a></p>', 600, () => undefined);
+        const styled = getComputedStyle(own.getElementById('styled') as HTMLElement);
+        expect(styled.color).toBe('rgb(9, 9, 9)');
+        expect(styled.textDecorationLine).toBe('none');
+        (own.defaultView?.frameElement as HTMLElement | null)?.remove();
+    });
 });
