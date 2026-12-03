@@ -34,3 +34,18 @@ test('an @empty that draws a kit state passes, even through control flow; one th
 test('ordinary text and comments are not found', () => {
     assert.deepEqual(whats('<p>Notes about the page.</p><!-- No templates yet -->'), []);
 });
+
+test('the misses the review named are found: bare phrases, lower case, split lines, interpolation, bound text and classes', () => {
+    for (const t of ['<div>No results</div>', '<div>No matches</div>', '<div>No actions available</div>', '<p>nothing here</p>']) {
+        assert.ok(whats(t).length === 1, t);
+    }
+    assert.ok(whats('<p>No templates\n        in this folder yet.</p>').length === 1, 'split over lines');
+    assert.ok(whats("<p>{{ busy ? 'Loading' : 'No results' }}</p>").length === 1, 'inside an interpolation');
+    assert.ok(whats("<p [textContent]=\"'No matches'\"></p>").length === 1, 'a bound text');
+    assert.ok(whats("<div [class]=\"'x__empty'\"></div>").includes('class x__empty'), 'through [class]');
+    assert.ok(whats("<div [ngClass]=\"{ 'lc-empty': on }\"></div>").includes('class lc-empty'), 'through [ngClass]');
+});
+
+test('control flow around text is not read as words', () => {
+    assert.deepEqual(whats('@if (rows().length === 0) { <cms-state kind="empty" title="No rows yet" /> }'), []);
+});

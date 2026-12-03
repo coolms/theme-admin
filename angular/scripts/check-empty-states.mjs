@@ -31,7 +31,7 @@ export function isEmptyClass(name) {
 }
 
 /** Words that say there is nothing to show. */
-export const NOTHING = /\b(No [A-Za-z][\w ,.'()-]{0,60}?\b(yet|found|match(es)?|defined|configured|declared|installed|registered|selected)\b|Nothing (here|to show|matches|to add|left)|Empty directory|This folder is empty)/;
+export const NOTHING = /\b(no (results|matches|items|entries|data|actions available)\b|no [a-z][\w ,.'()-]{0,60}?\b(yet|found|match(es)?|defined|configured|declared|installed|registered|selected)\b|nothing (here|to show|matches|to add|left|yet)|empty (directory|folder|list)|this (folder|list) is empty)/i;
 
 /** A template with every <cms-state ...> (and <app-empty-state ...>...</app-empty-state>) taken out. */
 export function withoutKitStates(t) {
@@ -57,17 +57,26 @@ export function findings(template) {
         if (rest !== '' || (body.trim() !== '' && !/<cms-state\b/.test(body))) out.push({ what: '@empty draws something other than <cms-state>', line: lineAt(m.index) });
     }
     t = withoutKitStates(t);
-    // 1. Classes.
-    for (const m of t.matchAll(/\bclass="([^"]*)"|\[class\.([\w-]+)\]/g)) {
-        for (const c of (m[1] ?? m[2]).split(/\s+/)) if (c && isEmptyClass(c)) out.push({ what: `class ${c}`, line: lineAt(m.index) });
+    // 1. Classes: static, one bound class, and the quoted names inside [class] and [ngClass].
+    for (const m of t.matchAll(/\bclass="([^"]*)"|\[class\.([\w-]+)\]|\[(?:class|ngClass)\]="([^"]*)"/g)) {
+        const names = m[3] !== undefined ? [...m[3].matchAll(/'([^']*)'/g)].flatMap((q) => q[1].split(/\s+/)) : (m[1] ?? m[2]).split(/\s+/);
+        for (const c of names) if (c && isEmptyClass(c)) out.push({ what: `class ${c}`, line: lineAt(m.index) });
+    }
+    // 3a. Quoted words inside an interpolation or a bound text property.
+    for (const m of t.matchAll(/\{\{([\s\S]*?)\}\}|\[(?:textContent|innerText)\]="([^"]*)"/g)) {
+        for (const q of (m[1] ?? m[2]).matchAll(/'([^']*)'|"([^"]*)"/g)) {
+            const v = (q[1] ?? q[2]).replace(/\s+/g, ' ').trim();
+            if (NOTHING.test(v)) out.push({ what: `"${v.slice(0, 80)}"`, line: lineAt(m.index) });
+        }
     }
     // 3. Words, between tags (interpolations, bindings and blocks left out).
     const text = t.replace(/\{\{[\s\S]*?\}\}/g, blank).replace(/<[a-zA-Z](?:[^<>"']|"[^"]*"|'[^']*')*>/g, blank)
-        .replace(/<\/[a-zA-Z][^<>]*>/g, blank);
-    for (const m of text.matchAll(/[^\n]+/g)) {
+        .replace(/<\/[a-zA-Z][^<>]*>/g, blank)
+        .replace(/@(if|else if|else|for|switch|case|default|empty|defer|placeholder|loading|error|let)\b(\s*\((?:[^()]|\([^()]*\))*\))?[^{\n;]*[{;]?/g, blank).replace(/[{}]/g, ' ');
+    // One text between two tags, its lines joined, so a phrase split over lines is read whole.
+    for (const m of text.matchAll(/\S[\s\S]*?(?=\s{2,}\n|\n\s*\n|$)/g)) {
         const s = m[0].replace(/\s+/g, ' ').trim();
-        const w = s.match(NOTHING);
-        if (w) out.push({ what: `"${s.slice(0, 80)}"`, line: lineAt(m.index) });
+        if (s !== '' && NOTHING.test(s)) out.push({ what: `"${s.slice(0, 80)}"`, line: lineAt(m.index) });
     }
     return out;
 }
@@ -79,9 +88,12 @@ function templates(src) {
             const p = join(dir, name);
             if (statSync(p).isDirectory()) { walk(p); continue; }
             if (name.endsWith('.spec.ts') || /[\\/]ui[\\/]state[\\/]/.test(p)) continue;
-            if (name.endsWith('.html')) out.push([p, readFileSync(p, 'utf8')]);
+            if (name.endsWith('.html')) out.push([p, readFileSync(p, 'utf8'), 0]);
             else if (name.endsWith('.ts')) {
-                for (const m of readFileSync(p, 'utf8').matchAll(/\btemplate:\s*`((?:[^`\\]|\\[\s\S])*)`/g)) out.push([p, m[1]]);
+                const code = readFileSync(p, 'utf8');
+                for (const m of code.matchAll(/\btemplate:\s*`((?:[^`\\]|\\[\s\S])*)`/g)) {
+                    out.push([p, m[1], code.slice(0, m.index + m[0].indexOf('`') + 1).split('\n').length - 1]);
+                }
             }
         }
     };
@@ -97,7 +109,7 @@ function main(argv) {
     const tpls = templates(src);
     if (tpls.length === 0) { console.log('UNEVALUABLE -- no template read under src/'); return 2; }
     const found = new Map();
-    for (const [file, tpl] of tpls) for (const f of findings(tpl)) found.set(`${relative(root, file)}\t${f.what}`, f.line);
+    for (const [file, tpl, offset] of tpls) for (const f of findings(tpl)) found.set(`${relative(root, file)}\t${f.what}`, f.line + offset);
     if (argv.includes('--write-baseline')) {
         writeFileSync(list, JSON.stringify([...found.keys()].sort(), null, 1) + '\n');
         console.log(`baseline written: ${found.size} grandfathered`);
