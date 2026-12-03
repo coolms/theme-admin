@@ -41,12 +41,12 @@ describe('DesignerEditorDialogComponent -- an older draft opens on the deployed 
         return fixture.componentInstance;
     }
 
-    const older: DefinitionCatalogDto = { definitionKey: 'demo.discount_tier', draftState: 'older_draft', draftBaseVersion: 2, latestVersion: 3 };
+    const older: DefinitionCatalogDto = { definitionKey: 'demo.discount_tier', draftState: 'older_draft', draftBaseVersion: 2, latestVersion: 3, deployedAt: '2026-09-24T00:50:00+00:00' };
 
     it('an older draft: opens version 3 as deployed, naming the version the draft came from', async () => {
         const d = await dialog(older);
         expect(d.checking()).toBeFalse();
-        expect(d.deployed()).toEqual({ version: 3, base: 2 });
+        expect(d.deployed()).toEqual({ version: 3, base: 2, deployedAt: '2026-09-24T00:50:00+00:00' });
     });
 
     it('the control: changes not deployed open the draft', async () => {
@@ -73,7 +73,7 @@ describe('DesignerEditorDialogComponent -- an older draft opens on the deployed 
         const d = await dialog(older, undefined, false);
         await d.discardDraft();
         expect(designer.discardDraft).not.toHaveBeenCalled();
-        expect(d.deployed()).toEqual({ version: 3, base: 2 });
+        expect(d.deployed()).toEqual({ version: 3, base: 2, deployedAt: '2026-09-24T00:50:00+00:00' });
     });
 
     it('a workflow discards through the workflow route; a refused discard says so and stays on the deployed version', async () => {
