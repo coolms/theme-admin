@@ -16,6 +16,7 @@ import { catchError, filter, of, switchMap } from 'rxjs';
 import { AppConfigState } from '@coolms/core-angular';
 import { NaviNodeDto } from './navi.types';
 import { NaviApiService } from './navi-api.service';
+import { CrumbNamesService } from '../../shell/crumb-names.service';
 import {
     CmsListPageComponent,
     ConfirmDialogService,
@@ -76,6 +77,7 @@ export class NaviNodesListComponent implements OnInit {
     private readonly confirmSvc = inject(ConfirmDialogService);
     private readonly toast      = inject(ToastService);
     private readonly titleSvc   = inject(PageTitleService);
+    private readonly crumbs     = inject(CrumbNamesService);
     private readonly destroyRef = inject(DestroyRef);
     private lastLoad: Parameters<NaviNodesListComponent['onLoadMore']>[0] | null = null;
 
@@ -118,7 +120,9 @@ export class NaviNodesListComponent implements OnInit {
         this.treeSlug.set(slug);
         // The cms-list-page header title binds to pageTitle() (computed from
         // treeSlug); only the browser tab title still needs a manual push.
-        this.titleSvc.set(`Nodes: ${slug}`);
+        // The tree is its own crumb (leading to its nodes), so the leaf is the page's name alone: "<tree> / Nodes".
+        this.crumbs.name(`/navi/${slug}`, slug, ['/navi', slug, 'nodes']);
+        this.titleSvc.set('Nodes');
     }
 
     /**
