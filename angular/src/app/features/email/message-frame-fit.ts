@@ -127,9 +127,19 @@ export function openableUrl(href: string): string | null {
 }
 
 /**
- * The height the frame's document takes: its root element's own box, which an auto height sizes to the content and
- * never to the frame (`scrollHeight` would never come down below the frame's current height). Whole pixels, up.
+ * The height the frame's document takes. In standards mode: its root element's own box, which an auto height sizes to
+ * the content and never to the frame (`scrollHeight` would never come down below the frame's current height). In
+ * quirks mode (a message made by Word) the root and the body are at least as tall as the frame itself, so a frame grown
+ * once would never shrink: there it is the bottom of the body's content (a Range over it) plus the body's own bottom
+ * padding. Whole pixels, up.
  */
 export function frameContentHeight(doc: Document): number {
+    if (doc.compatMode === 'BackCompat' && doc.body !== null) {
+        const range = doc.createRange();
+        range.selectNodeContents(doc.body);
+        const bottom = range.getBoundingClientRect().bottom + (doc.defaultView?.scrollY ?? 0);
+        const padding = parseFloat(getComputedStyle(doc.body).paddingBottom) || 0;
+        return Math.ceil(bottom + padding);
+    }
     return Math.ceil(doc.documentElement.getBoundingClientRect().height);
 }

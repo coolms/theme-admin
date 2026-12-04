@@ -1,5 +1,5 @@
 import {
-    ChangeDetectionStrategy, Component, DestroyRef, effect, inject, input, signal, untracked,
+    ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, signal, untracked,
 } from '@angular/core';
 import { writeMessage } from './message-frame-doc';
 import { MessageFrameFit } from './message-frame-fit';
@@ -8,6 +8,9 @@ import { MessageFrameFit } from './message-frame-fit';
 export const MAIL_FRAME_PAGE = '/admin/mail-frame.html';
 /** The same page once the person chose Load images for the message: remote https images too. */
 export const MAIL_FRAME_IMAGES_PAGE = '/admin/mail-frame-images.html';
+/** The same two pages with no doctype, for a message the server says Word or Outlook made: quirks mode, Outlook's lines. */
+export const MAIL_FRAME_WORD_PAGE = '/admin/mail-frame-word.html';
+export const MAIL_FRAME_WORD_IMAGES_PAGE = '/admin/mail-frame-word-images.html';
 
 /**
  * The frame a message body is drawn in. Its document is the admin's own mail frame page, never srcdoc, so
@@ -21,14 +24,28 @@ export const MAIL_FRAME_IMAGES_PAGE = '/admin/mail-frame-images.html';
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
-        @if (images()) {
-            <iframe #frame class="mbx__body-frame" src="/admin/mail-frame-images.html"
-                    sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
-                    referrerpolicy="no-referrer" [title]="label()" (load)="loaded(frame)"></iframe>
-        } @else {
-            <iframe #frame class="mbx__body-frame" src="/admin/mail-frame.html"
-                    sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
-                    referrerpolicy="no-referrer" [title]="label()" (load)="loaded(frame)"></iframe>
+        <!-- One frame per page, so a change of page is a new frame: its policy and its mode (Word: quirks) are its page's. -->
+        @switch (page()) {
+            @case ('/admin/mail-frame-images.html') {
+                <iframe #frame class="mbx__body-frame" src="/admin/mail-frame-images.html"
+                        sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
+                        referrerpolicy="no-referrer" [title]="label()" (load)="loaded(frame)"></iframe>
+            }
+            @case ('/admin/mail-frame-word.html') {
+                <iframe #frame class="mbx__body-frame" src="/admin/mail-frame-word.html"
+                        sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
+                        referrerpolicy="no-referrer" [title]="label()" (load)="loaded(frame)"></iframe>
+            }
+            @case ('/admin/mail-frame-word-images.html') {
+                <iframe #frame class="mbx__body-frame" src="/admin/mail-frame-word-images.html"
+                        sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
+                        referrerpolicy="no-referrer" [title]="label()" (load)="loaded(frame)"></iframe>
+            }
+            @default {
+                <iframe #frame class="mbx__body-frame" src="/admin/mail-frame.html"
+                        sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
+                        referrerpolicy="no-referrer" [title]="label()" (load)="loaded(frame)"></iframe>
+            }
         }
     `,
     styles: [`
@@ -49,6 +66,11 @@ export class MessageFrameComponent {
     readonly word = input(false);
     /** The frame's accessible name. */
     readonly label = input('Message body');
+
+    /** The frame page this message is drawn in: Word or not (its mode), images or not (its policy). */
+    protected readonly page = computed(() => this.word()
+        ? (this.images() ? MAIL_FRAME_WORD_IMAGES_PAGE : MAIL_FRAME_WORD_PAGE)
+        : (this.images() ? MAIL_FRAME_IMAGES_PAGE : MAIL_FRAME_PAGE));
     readonly fit = new MessageFrameFit();
 
     /** The frame whose page has loaded, ready to be written into. */

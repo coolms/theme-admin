@@ -108,6 +108,10 @@ final class AdminController
     public const array MAIL_FRAME_PAGES = [
         'mail-frame.html' => self::MAIL_FRAME_POLICY,
         'mail-frame-images.html' => self::MAIL_FRAME_IMAGES_POLICY,
+        // A message made by Word or Outlook is drawn in a page with no doctype (quirks mode), so its lines take
+        // Outlook's spacing (decided 2026-12-04); the same policies, the same rules otherwise.
+        'mail-frame-word.html' => self::MAIL_FRAME_POLICY,
+        'mail-frame-word-images.html' => self::MAIL_FRAME_IMAGES_POLICY,
     ];
 
     /** Everything under this prefix comes from coolms/document-engine. */

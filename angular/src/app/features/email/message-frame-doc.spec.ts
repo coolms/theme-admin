@@ -1,4 +1,5 @@
 import { WIDE_BOX_CLASS, WORD_CLASS, linksOpenApart, writeMessage } from './message-frame-doc';
+import { frameContentHeight } from './message-frame-fit';
 
 /** An empty page like the admin's mail-frame page, in a frame of this width, with the message written into it. */
 function drawn(html: string, width: number, into: (frame: HTMLIFrameElement) => void, word = false): Promise<Document> {
@@ -13,7 +14,10 @@ function drawn(html: string, width: number, into: (frame: HTMLIFrameElement) => 
             writeMessage(doc, html, { word });
             resolve(doc);
         };
-        frame.srcdoc = '<!doctype html><html><head><meta charset="utf-8"><base target="_blank"></head><body></body></html>';
+        // As the admin's pages are: a message made by Word or Outlook in the page with no doctype (quirks mode), any
+        // other in the page with one (standards mode).
+        const page = '<html><head><meta charset="utf-8"><base target="_blank"></head><body></body></html>';
+        frame.srcdoc = word ? page : '<!doctype html>' + page;
     });
 }
 
@@ -126,7 +130,7 @@ describe('a message wider than its frame', () => {
             expect(box.scrollWidth).withContext('the table wider than its box').toBeGreaterThan(box.clientWidth);
             expect(box.getBoundingClientRect().right).withContext('the box within the frame').toBeLessThanOrEqual(body.clientWidth + 1);
             expect(doc.documentElement.scrollWidth).withContext('nothing widens the page').toBeLessThanOrEqual(width + 1);
-            expect(getComputedStyle(doc.getElementById('text') as HTMLElement).fontSize).withContext('never scaled').toBe('14px');
+            expect(getComputedStyle(doc.getElementById('text') as HTMLElement).fontSize).withContext('never scaled: the frame\'s 15px, as Workspace\'s').toBe('15px');
             expect(getComputedStyle(body).transform).toBe('none');
             // The box says it scrolls: a thin scrollbar that stays in view, and a shade at the edge that hides more.
             const boxStyle = getComputedStyle(box);
@@ -242,5 +246,85 @@ describe('a link the message does not colour', () => {
         expect(styled.color).toBe('rgb(9, 9, 9)');
         expect(styled.textDecorationLine).toBe('none');
         (own.defaultView?.frameElement as HTMLElement | null)?.remove();
+    });
+});
+
+describe('a message made by Word or Outlook: Outlook\'s lines (quirks mode)', () => {
+    const NEWSLETTER =
+        '<p><img id="photo" src="data:image/gif;base64,R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==" width="900" height="300" alt=""></p>'
+        + '<hr id="rule" style="HEIGHT: 2px; WIDTH: 1893px" size="2">'
+        + '<table id="prices" width="980"><tr><td width="490">Apples</td><td width="490">Pears</td></tr></table>'
+        + '<p id="text" style="MARGIN: 0cm 0cm 0pt">Thank you for reading. <a id="link" href="https://example.test/">The list</a></p>';
+    // A line holding only smaller text: standards mode keeps the paragraph's own strut (its 16px line), quirks mode
+    // draws the line as tall as what is on it, as Outlook does.
+    const LINE = '<p id="line" style="font-size:16px;margin:0"><span style="font-size:8px">small print</span></p>';
+    const remove = (doc: Document): void => { (doc.defaultView?.frameElement as HTMLElement | null)?.remove(); };
+
+    it('is drawn in quirks mode; any other message in standards mode', async () => {
+        const word = await drawn(LINE, 600, () => undefined, true);
+        const other = await drawn(LINE, 600, () => undefined, false);
+        expect(word.compatMode).toBe('BackCompat');
+        expect(other.compatMode).toBe('CSS1Compat');
+        remove(word); remove(other);
+    });
+
+    it('every line of a Word body is at most 1.5 x its own text size + 1.5px; the same body in standards mode breaks it', async () => {
+        // As Word writes it: the paragraph's size larger than the words, which sit in a span of their own size.
+        const WORD = [1, 2, 3].map(i => `<p id="w${i}" style="font-size:24pt;margin:0"><span style="font-size:11pt">Kind regards, line ${i}</span></p>`).join('');
+        const over = (doc: Document): string[] => [1, 2, 3].flatMap(i => {
+            const p = doc.getElementById(`w${i}`) as HTMLElement;
+            const size = parseFloat(getComputedStyle(p.firstElementChild as HTMLElement).fontSize);
+            const height = p.getBoundingClientRect().height;
+            return height <= 1.5 * size + 1.5 ? [] : [`w${i}: ${height.toFixed(1)}px for ${size}px text`];
+        });
+        const word = await drawn(WORD, 600, () => undefined, true);
+        expect(over(word)).withContext('quirks mode: Outlook\'s lines').toEqual([]);
+        const standards = await drawn(WORD, 600, () => undefined, false);
+        expect(over(standards).length).withContext('the teeth: with a doctype the gaps come back').toBe(3);
+        remove(word); remove(standards);
+    });
+
+    it('a Word frame is measured by its content, so it shrinks again: never the page, which quirks mode makes the frame\'s height', async () => {
+        const doc = await drawn('<p>Short.</p>', 600, () => undefined, true);
+        expect(doc.compatMode).toBe('BackCompat');
+        expect(doc.documentElement.getBoundingClientRect().height).withContext('the control: the page is the frame\'s 600px').toBeGreaterThanOrEqual(590);
+        expect(frameContentHeight(doc)).withContext('the content, not the frame').toBeLessThan(100);
+        remove(doc);
+    });
+
+    it('a line of only smaller text takes the height of its text, as in Outlook; the control keeps the paragraph\'s strut', async () => {
+        const word = await drawn(LINE, 600, () => undefined, true);
+        const other = await drawn(LINE, 600, () => undefined, false);
+        const height = (doc: Document): number => (doc.getElementById('line') as HTMLElement).getBoundingClientRect().height;
+        expect(height(word)).withContext('quirks: the 8px text\'s line').toBeLessThan(height(other));
+        remove(word); remove(other);
+    });
+
+    it('every frame rule still holds: the image and rule fit, the table scrolls in its box and says so, links underlined, text 15px', async () => {
+        const doc = await drawn(NEWSLETTER, 643, () => undefined, true);
+        const body = doc.body;
+        const fits = (id: string): boolean => (doc.getElementById(id) as HTMLElement).getBoundingClientRect().right <= body.clientWidth + 1;
+        expect(fits('photo')).toBeTrue();
+        expect(fits('rule')).toBeTrue();
+        const box = (doc.getElementById('prices') as HTMLElement).parentElement as HTMLElement;
+        expect(box.classList).toContain(WIDE_BOX_CLASS);
+        expect(box.scrollWidth).toBeGreaterThan(box.clientWidth);
+        expect(getComputedStyle(box).scrollbarWidth).toBe('thin');
+        expect(doc.documentElement.scrollWidth).withContext('nothing widens the page').toBeLessThanOrEqual(643 + 1);
+        expect(getComputedStyle(doc.getElementById('link') as HTMLElement).textDecorationLine).toBe('underline');
+        expect(getComputedStyle(doc.getElementById('text') as HTMLElement).fontSize).toBe('15px');
+        remove(doc);
+    });
+
+    it('a message not made by Word draws exactly as before: the same layout as in the standards page', async () => {
+        const a = await drawn(NEWSLETTER, 643, () => undefined, false);
+        const b = await drawn(NEWSLETTER, 643, () => undefined, false);
+        const boxes = (doc: Document): string => JSON.stringify([...doc.body.querySelectorAll('*')].map(e => {
+            const r = e.getBoundingClientRect();
+            return [e.tagName, Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)];
+        }));
+        expect(a.compatMode).toBe('CSS1Compat');
+        expect(boxes(a)).toBe(boxes(b));
+        remove(a); remove(b);
     });
 });

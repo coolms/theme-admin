@@ -16,7 +16,7 @@
  */
 export const MESSAGE_FRAME_STYLE =
     'html,body{margin:0;padding:8px;overflow:hidden;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;'
-    + 'font-size:14px;line-height:1.5;color:#1f2937;overflow-wrap:break-word;}'
+    + 'font-size:15px;line-height:1.5;color:#1f2937;overflow-wrap:break-word;}'
     + 'img{max-width:100%;height:auto;}hr{max-width:100%;box-sizing:border-box;}:where(a[href]){color:var(--cms-mail-link, LinkText);text-decoration:underline;}'
     // A table wider than the frame scrolls in its own box, and says so: a thin scrollbar that stays in view, and a shade at
     // each edge that hides more (local covers that travel with the content over fixed shades), in system colours.
