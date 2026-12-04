@@ -1,3 +1,4 @@
+import { WIDE_BOX_CLASS, WIDE_FRAME_CLASS } from './message-frame-doc';
 /**
  * The message frame grows to its document's height and never scrolls itself, so the message pane keeps one scroll
  * region (contract `pane-toolbar`, mail "message pane scroll", form (a)).
@@ -34,6 +35,8 @@ export class MessageFrameFit {
             if (frame.contentDocument !== doc) {
                 return;
             }
+            // Which table boxes overflow, and where each one is scrolled to: the shared CSS draws the shades from these.
+            markWideBoxes(doc);
             // The frame's own border (and padding), whatever its box-sizing: its content box must hold the document.
             const height = frameContentHeight(doc) + (frame.offsetHeight - frame.clientHeight);
             // Written only when it moves by a whole pixel, so the observer settles instead of chasing subpixels.
@@ -127,9 +130,52 @@ export function openableUrl(href: string): string | null {
 }
 
 /**
- * The height the frame's document takes: its root element's own box, which an auto height sizes to the content and
- * never to the frame (`scrollHeight` would never come down below the frame's current height). Whole pixels, up.
+ * The height the frame's document takes. In standards mode: its root element's own box, which an auto height sizes to
+ * the content and never to the frame (`scrollHeight` would never come down below the frame's current height). In
+ * quirks mode (a message made by Word) the root and the body are at least as tall as the frame itself, so a frame grown
+ * once would never shrink: there it is the bottom of the body's content (a Range over it) plus the body's own bottom
+ * padding. Whole pixels, up.
  */
 export function frameContentHeight(doc: Document): number {
+    if (doc.compatMode === 'BackCompat' && doc.body !== null) {
+        const range = doc.createRange();
+        range.selectNodeContents(doc.body);
+        const bottom = range.getBoundingClientRect().bottom + (doc.defaultView?.scrollY ?? 0);
+        const padding = parseFloat(getComputedStyle(doc.body).paddingBottom) || 0;
+        return Math.ceil(bottom + padding);
+    }
     return Math.ceil(doc.documentElement.getBoundingClientRect().height);
 }
+
+/** The marks the shared frame CSS draws a wide table's shades from, set on the box's frame. */
+export const OVERFLOWS_MARK = 'cms-mail-overflows';
+export const AT_START_MARK = 'cms-mail-at-start';
+export const AT_END_MARK = 'cms-mail-at-end';
+
+const followed = new WeakSet<Element>();
+
+/**
+ * Marks every table box's frame: whether the table is wider than its box, and whether the box is scrolled to its
+ * start or its end, so the shades show only at an edge that hides more and never on a box that fits. Run on every fit
+ * (a resize changes what overflows) and on each box's own scroll; a box is listened to once.
+ */
+export function markWideBoxes(doc: Document): void {
+    for (const box of Array.from(doc.querySelectorAll<HTMLElement>(`.${WIDE_BOX_CLASS}`))) {
+        const frame = box.parentElement;
+        if (frame === null || !frame.classList.contains(WIDE_FRAME_CLASS)) continue;
+        const mark = (): void => {
+            const room = box.scrollWidth - box.clientWidth;
+            const overflows = room > 1;
+            const at = Math.abs(box.scrollLeft);
+            frame.classList.toggle(OVERFLOWS_MARK, overflows);
+            frame.classList.toggle(AT_START_MARK, !overflows || at <= 1);
+            frame.classList.toggle(AT_END_MARK, !overflows || at >= room - 1);
+        };
+        mark();
+        if (!followed.has(box)) {
+            followed.add(box);
+            box.addEventListener('scroll', mark, { passive: true });
+        }
+    }
+}
+

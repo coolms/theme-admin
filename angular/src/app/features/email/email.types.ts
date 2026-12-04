@@ -456,7 +456,7 @@ export interface EmailComposeDto {
     to: EmailComposeRecipientDto[];
     cc: EmailComposeRecipientDto[];
     subject: string;
-    quote: { text: string; html: string | null; attribution: string | null } | null;
+    quote: { text: string; html: string | null; attribution: string | null; htmlFrom?: string | null } | null;
     inReplyTo: string | null;
     references: string[];
     /** A forward's parts of the original, as references: nothing is copied until it is sent. */
@@ -477,6 +477,8 @@ export interface EmailArchiveResultDto {
 export interface EmailMessageDetailDto extends EmailMessageDto {
     /** Server-sanitised HTML body for safe display in a sandboxed iframe. */
     bodyHtml?: string | null;
+    /** Who made the HTML, as the server read it before cleaning: 'word' for Word or Outlook. */
+    bodyHtmlFrom?: string | null;
     /** Plain-text body alternative, shown when there is no HTML. */
     bodyText?: string | null;
     /** Whether the sanitised HTML still references remote content (gated behind "Load images"). */
