@@ -139,9 +139,10 @@ export class IdentityApiService {
         return this.http.delete<void>(url);
     }
 
-    assignUserGroups(id: string, groupIds: string[]): Observable<void> {
+    /** The person's groups and, chosen explicitly among them, the primary one (null: the server keeps its rule). */
+    assignUserGroups(id: string, groupIds: string[], primaryGroupId: string | null = null): Observable<void> {
         const url = resolvePattern(this.manifest.identity!.assignGroupsUrl, { id });
-        return this.http.post<void>(url, { groups: groupIds });
+        return this.http.post<void>(url, { groupIds, primaryGroupId });
     }
 
     // -- Account deletions and legal holds ----------------------------------

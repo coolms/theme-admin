@@ -144,7 +144,8 @@ export interface IdentityUserDto {
     lastLoginAt:   string | null;
     createdAt:     string;
     primaryGroup:  { id: string; name: string; label: string | null } | null;
-    groups:        Array<{ id: string; name: string; role: string }>;
+    /** The person's groups; `label` is the name people read (a group without one is "Unknown group", never its key). */
+    groups:        Array<{ id: string; name: string; role: string; label?: string | null }>;
     groupsCount:   number;
     uiPrefs:       Record<string, unknown>;
 }
@@ -153,6 +154,8 @@ export interface UpdateUserDto {
     firstName?: string | null;
     lastName?:  string | null;
     isActive?:  boolean;
+    /** Why the account is made inactive: the server requires it then, and records it with who and when. */
+    deactivatedReason?: string | null;
 }
 
 export interface CreateUserDto {
@@ -161,6 +164,8 @@ export interface CreateUserDto {
     firstName?:  string | null;
     lastName?:   string | null;
     isActive?:   boolean;
+    /** Why the account is created inactive: required by the server when isActive is false. */
+    deactivatedReason?: string | null;
 }
 
 export interface CreateGroupDto {

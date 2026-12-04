@@ -25,6 +25,7 @@ import {
     ToastService,
     type DataGridChangeEvent,
     type DataGridLoadRequest,
+    UNNAMED_GROUP,
 } from '@coolms/ui-angular';
 import { ConsoleSettingsService } from '../settings/console-settings.service';
 import { UserEditDialogComponent } from './user-edit-dialog.component';
@@ -227,12 +228,13 @@ export class UsersListComponent implements OnInit {
 }
 
 /** A user as the grid draws it: the DTO, its display name joined, its primary group by label. */
-function userRow(u: IdentityUserDto): Record<string, unknown> {
+export function userRow(u: IdentityUserDto): Record<string, unknown> {
     return {
         ...u,
         // 'identifier' matches the logical YAML column ID.
         identifier:   u.identifier,
         displayName:  [u.firstName, u.lastName].filter(Boolean).join(' ') || u.identifier,
-        primaryGroup: (u.primaryGroup?.label || u.primaryGroup?.name) ?? '—',
+        // By label; a group without one is 'Unnamed group', never its key. No primary group: the empty cell's dash.
+        primaryGroup: u.primaryGroup == null ? '—' : (u.primaryGroup.label?.trim() || UNNAMED_GROUP),
     };
 }

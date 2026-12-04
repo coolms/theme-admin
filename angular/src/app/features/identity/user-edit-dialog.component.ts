@@ -14,6 +14,7 @@ import {
     DynamicFormComponent,
     ElevationRequiredComponent,
     ToastService,
+    UNNAMED_GROUP,
 } from '@coolms/ui-angular';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { Store } from '@ngxs/store';
@@ -22,6 +23,19 @@ import { IdentityApiService } from './identity-api.service';
 import { CreateUserDto, IdentityUserDto } from './identity.types';
 import { AppConfigState, CmsLoaderComponent, ErrorHandlerService, isElevationRefusal } from '@coolms/core-angular';
 import { UserDeletionPanelComponent } from './user-deletion-panel.component';
+
+/** The memberships field's value; a plain list of ids (the older relation field) reads as no primary chosen. */
+function membershipsOf(v: unknown): { groupIds: readonly string[]; primaryGroupId: string | null } {
+    if (Array.isArray(v)) return { groupIds: v.filter((x): x is string => typeof x === 'string'), primaryGroupId: null };
+    if (v !== null && typeof v === 'object') {
+        const o = v as { groupIds?: unknown; primaryGroupId?: unknown };
+        return {
+            groupIds: Array.isArray(o.groupIds) ? o.groupIds.filter((x): x is string => typeof x === 'string') : [],
+            primaryGroupId: typeof o.primaryGroupId === 'string' ? o.primaryGroupId : null,
+        };
+    }
+    return { groupIds: [], primaryGroupId: null };
+}
 
 interface UserEditDialogData {
     readonly userId?:       string;
@@ -155,6 +169,8 @@ export class UserEditDialogComponent implements OnInit {
             firstName:        u.firstName ?? '',
             lastName:         u.lastName  ?? '',
             rolesDisplay:     u.roles.join(', '),
+            // The person's groups by label, for the Security tab: never a key, an id or a role name.
+            groupsDisplay:    u.groups.map(g => g.label || UNNAMED_GROUP).join(', '),
             isActive:         u.isActive,
             lastLoginDisplay: u.lastLoginAt
                 ? this.dtf.dateTime(u.lastLoginAt)
@@ -162,7 +178,8 @@ export class UserEditDialogComponent implements OnInit {
             createdAtDisplay: u.createdAt
                 ? this.dtf.date(u.createdAt)
                 : '',
-            groups:           u.groups.map(g => g.id),
+            // The memberships field: the groups, and which one is primary (chosen explicitly there).
+            groups:           { groupIds: u.groups.map(g => g.id), primaryGroupId: u.primaryGroup?.id ?? null },
         };
     });
 
@@ -215,6 +232,10 @@ export class UserEditDialogComponent implements OnInit {
             lastName:   (value['lastName']  as string) || null,
             isActive:   (value['isActive']  as boolean) ?? true,
         };
+        if (dto.isActive === false) {
+            // Asked only while "Account active" is off; the server requires it then.
+            dto.deactivatedReason = ((value['deactivatedReason'] as string) ?? '').trim() || null;
+        }
 
         this.identityApi.createUser(dto).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
             next: created => {
@@ -236,13 +257,15 @@ export class UserEditDialogComponent implements OnInit {
         const nextFirstName = (value['firstName'] as string | null | undefined) ?? '';
         const nextLastName  = (value['lastName']  as string | null | undefined) ?? '';
         const nextIsActive  = value['isActive'] as boolean;
-        const submittedGroupIds = (value['groups'] as string[] | undefined) ?? [];
+        const submitted = membershipsOf(value['groups']);
+        const submittedGroupIds = submitted.groupIds;
 
         const profileChanged =
             nextFirstName !== (u.firstName ?? '') ||
             nextLastName  !== (u.lastName  ?? '');
         const activeChanged  = nextIsActive !== u.isActive;
-        const groupsChanged  = this.groupsListChangedFromValue(u, submittedGroupIds);
+        const groupsChanged  = this.groupsListChangedFromValue(u, submittedGroupIds)
+            || (submitted.primaryGroupId !== null && submitted.primaryGroupId !== (u.primaryGroup?.id ?? null));
 
         const ops: Array<ReturnType<typeof this.identityApi.updateUser | typeof this.identityApi.assignUserGroups>> = [];
 
@@ -251,11 +274,15 @@ export class UserEditDialogComponent implements OnInit {
                 firstName: nextFirstName || null,
                 lastName:  nextLastName  || null,
                 isActive:  nextIsActive,
+                // Made inactive here: why, as the field asked (shown only while "Account active" is off).
+                ...(activeChanged && !nextIsActive
+                    ? { deactivatedReason: ((value['deactivatedReason'] as string) ?? '').trim() || null }
+                    : {}),
             }));
         }
 
         if (groupsChanged) {
-            ops.push(this.identityApi.assignUserGroups(u.id, submittedGroupIds));
+            ops.push(this.identityApi.assignUserGroups(u.id, [...submittedGroupIds], submitted.primaryGroupId));
         }
 
         if (ops.length === 0) {
@@ -280,7 +307,7 @@ export class UserEditDialogComponent implements OnInit {
 
     close(): void { this.dialogRef.close(this.deletionChanged ? true : null); }
 
-    private groupsListChangedFromValue(u: IdentityUserDto, submitted: string[]): boolean {
+    private groupsListChangedFromValue(u: IdentityUserDto, submitted: readonly string[]): boolean {
         const original = new Set(u.groups.map(g => g.id));
         if (original.size !== submitted.length) return true;
         for (const id of submitted) {
