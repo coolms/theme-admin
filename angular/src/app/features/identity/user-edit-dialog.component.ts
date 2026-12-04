@@ -1,8 +1,10 @@
 import {
+    AfterViewInit,
     ChangeDetectionStrategy,
     Component,
     computed,
     DestroyRef,
+    ElementRef,
     inject,
     OnInit,
     signal,
@@ -14,7 +16,6 @@ import {
     DynamicFormComponent,
     ElevationRequiredComponent,
     ToastService,
-    UNNAMED_GROUP,
 } from '@coolms/ui-angular';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { Store } from '@ngxs/store';
@@ -119,7 +120,7 @@ interface UserEditDialogData {
         .ued-deletion { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--cms-border, #e5e7eb); }
     `],
 })
-export class UserEditDialogComponent implements OnInit {
+export class UserEditDialogComponent implements OnInit, AfterViewInit {
     @ViewChild('dynamicForm') dynamicForm!: DynamicFormComponent;
 
     private readonly dialogRef  = inject(DialogRef);
@@ -130,6 +131,8 @@ export class UserEditDialogComponent implements OnInit {
     private readonly store      = inject(Store);
     private readonly destroyRef = inject(DestroyRef);
     private readonly dtf        = inject(DateTimeFormatService);
+    /** The dialog's element; absent only where the dialog is built without a view (its specs build it directly). */
+    private readonly host       = inject<ElementRef<HTMLElement>>(ElementRef, { optional: true });
 
     readonly isCreateMode = !this.dialogData.userId;
 
@@ -168,9 +171,6 @@ export class UserEditDialogComponent implements OnInit {
                 .join(', '),
             firstName:        u.firstName ?? '',
             lastName:         u.lastName  ?? '',
-            rolesDisplay:     u.roles.join(', '),
-            // The person's groups by label, for the Security tab: never a key, an id or a role name.
-            groupsDisplay:    u.groups.map(g => g.label || UNNAMED_GROUP).join(', '),
             isActive:         u.isActive,
             lastLoginDisplay: u.lastLoginAt
                 ? this.dtf.dateTime(u.lastLoginAt)
@@ -182,6 +182,30 @@ export class UserEditDialogComponent implements OnInit {
             groups:           { groupIds: u.groups.map(g => g.id), primaryGroupId: u.primaryGroup?.id ?? null },
         };
     });
+
+    /**
+     * The first place to type or choose, once the form has drawn it: New User's first field (Email / Username), Edit
+     * User's first tab. Never the close button. The form arrives after the dialog opens (its definition is read), so the
+     * dialog watches its own content until that place appears, and stops watching then, or when it closes.
+     */
+    static readonly FIRST_FIELD = 'app-dynamic-form input:not([type=hidden]), app-dynamic-form select, app-dynamic-form textarea';
+    static readonly FIRST_TAB = 'app-dynamic-form .form-tabs__btn';
+
+    ngAfterViewInit(): void {
+        const root = this.host?.nativeElement;
+        if (root === undefined) return;
+        const target = this.isCreateMode ? UserEditDialogComponent.FIRST_FIELD : UserEditDialogComponent.FIRST_TAB;
+        const tryFocus = (): boolean => {
+            const el = root.querySelector<HTMLElement>(target);
+            if (el === null) return false;
+            el.focus();
+            return true;
+        };
+        if (tryFocus()) return;
+        const watch = new MutationObserver(() => { if (tryFocus()) watch.disconnect(); });
+        watch.observe(root, { childList: true, subtree: true });
+        this.destroyRef.onDestroy(() => watch.disconnect());
+    }
 
     ngOnInit(): void {
         if (this.isCreateMode) {

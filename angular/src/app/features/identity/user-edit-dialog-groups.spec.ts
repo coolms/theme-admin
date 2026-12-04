@@ -3,7 +3,7 @@ import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { Store } from '@ngxs/store';
 import { of } from 'rxjs';
 import { ErrorHandlerService } from '@coolms/core-angular';
-import { DateTimeFormatService, ToastService, UNNAMED_GROUP } from '@coolms/ui-angular';
+import { DateTimeFormatService, ToastService } from '@coolms/ui-angular';
 import { UserEditDialogComponent } from './user-edit-dialog.component';
 import { IdentityApiService } from './identity-api.service';
 import { type CreateUserDto, type IdentityUserDto, type UpdateUserDto } from './identity.types';
@@ -58,13 +58,6 @@ describe('UserEditDialogComponent -- groups by label, the primary group, the rea
         dialog.ngOnInit();
         return dialog;
     }
-
-    it('the Security tab names the groups by label; one without a label is "Unnamed group", never its key', () => {
-        const value = build('u1').editInitialValue() as Record<string, unknown>;
-        expect(value['groupsDisplay']).toBe(`Editors, Marketing, ${UNNAMED_GROUP}`);
-        expect(String(value['groupsDisplay'])).not.toContain('gone-key');
-        expect(String(value['groupsDisplay'])).not.toContain('ROLE_');
-    });
 
     it('the Groups tab starts from the memberships and the primary group', () => {
         const value = build('u1').editInitialValue() as Record<string, unknown>;

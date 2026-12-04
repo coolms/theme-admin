@@ -189,6 +189,8 @@ export class UsersListComponent implements OnInit {
 
     private openCreate(): void {
         this.dialog.open(UserEditDialogComponent, {
+            // The dialog itself first, never its close button; the dialog then moves to its first field once drawn.
+            autoFocus: 'dialog',
             data: {
                 triggerIcon:  'person-plus-fill',
                 triggerLabel: 'New User',
@@ -199,6 +201,8 @@ export class UsersListComponent implements OnInit {
 
     private openEdit(user: IdentityUserDto): void {
         this.dialog.open(UserEditDialogComponent, {
+            // The dialog itself first, never its close button; the dialog then moves to its first tab once drawn.
+            autoFocus: 'dialog',
             data: {
                 userId:       user.id,
                 triggerIcon:  'pencil-fill',
