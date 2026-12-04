@@ -18,7 +18,13 @@ export const MESSAGE_FRAME_STYLE =
     'html,body{margin:0;padding:8px;overflow:hidden;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;'
     + 'font-size:14px;line-height:1.5;color:#1f2937;overflow-wrap:break-word;}'
     + 'img{max-width:100%;height:auto;}hr{max-width:100%;box-sizing:border-box;}:where(a[href]){color:var(--cms-mail-link, LinkText);text-decoration:underline;}'
-    + '.cms-mail-wide{max-width:100%;overflow-x:auto;overflow-y:hidden;}'
+    // A table wider than the frame scrolls in its own box, and says so: a thin scrollbar that stays in view, and a shade at
+    // each edge that hides more (local covers that travel with the content over fixed shades), in system colours.
+    + '.cms-mail-wide{max-width:100%;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;'
+    + 'background:linear-gradient(to right,Canvas 30%,transparent) left center/40px 100% no-repeat local,'
+    + 'linear-gradient(to left,Canvas 30%,transparent) right center/40px 100% no-repeat local,'
+    + 'radial-gradient(farthest-side at 0 50%,color-mix(in srgb,CanvasText 22%,transparent),transparent) left center/14px 100% no-repeat scroll,'
+    + 'radial-gradient(farthest-side at 100% 50%,color-mix(in srgb,CanvasText 22%,transparent),transparent) right center/14px 100% no-repeat scroll;}'
     + ':where(.cms-mail-word p){margin:0;}';
 
 /** The box each top-level table is drawn in: as wide as the frame, scrolling sideways when the table is wider. */

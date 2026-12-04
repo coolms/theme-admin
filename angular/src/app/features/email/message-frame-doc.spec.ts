@@ -128,6 +128,11 @@ describe('a message wider than its frame', () => {
             expect(doc.documentElement.scrollWidth).withContext('nothing widens the page').toBeLessThanOrEqual(width + 1);
             expect(getComputedStyle(doc.getElementById('text') as HTMLElement).fontSize).withContext('never scaled').toBe('14px');
             expect(getComputedStyle(body).transform).toBe('none');
+            // The box says it scrolls: a thin scrollbar that stays in view, and a shade at the edge that hides more.
+            const boxStyle = getComputedStyle(box);
+            expect(boxStyle.scrollbarWidth).toBe('thin');
+            expect(boxStyle.backgroundImage).withContext('the edge shades').toContain('radial-gradient');
+            expect(boxStyle.backgroundAttachment).withContext('covers travel with the table, shades stay').toContain('local');
             (doc.defaultView?.frameElement as HTMLElement | null)?.remove();
         });
     }
