@@ -151,7 +151,7 @@ type RailTab = string;
                                 (change)="confirmAddVariant(newLocaleSelect.value)"
                                 (keydown.escape)="addingVariant.set(false)"
                                 (blur)="addingVariant.set(false)">
-                            <option value="">— Pick a locale —</option>
+                            <option value="">Pick a locale</option>
                             @for (l of availableLocales(); track l.code) {
                                 <option [value]="l.code">{{ l.label }} ({{ l.code }})</option>
                             }

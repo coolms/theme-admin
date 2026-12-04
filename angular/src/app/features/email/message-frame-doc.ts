@@ -18,17 +18,23 @@ export const MESSAGE_FRAME_STYLE =
     'html,body{margin:0;padding:8px;overflow:hidden;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;'
     + 'font-size:15px;line-height:1.5;color:#1f2937;overflow-wrap:break-word;}'
     + 'img{max-width:100%;height:auto;}hr{max-width:100%;box-sizing:border-box;}:where(a[href]){color:var(--cms-mail-link, LinkText);text-decoration:underline;}'
-    // A table wider than the frame scrolls in its own box, and says so: a thin scrollbar that stays in view, and a shade at
-    // each edge that hides more (local covers that travel with the content over fixed shades), in system colours.
-    + '.cms-mail-wide{max-width:100%;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;'
-    + 'background:linear-gradient(to right,Canvas 30%,transparent) left center/40px 100% no-repeat local,'
-    + 'linear-gradient(to left,Canvas 30%,transparent) right center/40px 100% no-repeat local,'
-    + 'radial-gradient(farthest-side at 0 50%,color-mix(in srgb,CanvasText 22%,transparent),transparent) left center/14px 100% no-repeat scroll,'
-    + 'radial-gradient(farthest-side at 100% 50%,color-mix(in srgb,CanvasText 22%,transparent),transparent) right center/14px 100% no-repeat scroll;}'
+    // A table wider than the frame scrolls in its own box, and says so: a thin scrollbar, and a white shade over the
+    // table at each edge that hides more (an overlay above the table, so a table's own background, the common case in
+    // mail, never covers it; the paper is white in every scheme). The host's measuring code marks the box's frame:
+    // cms-mail-overflows when the table is wider than the box, cms-mail-at-start / cms-mail-at-end as it scrolls. The
+    // bottom 12px, where the scrollbar sits, is never shaded.
+    + '.cms-mail-wide-frame{position:relative;max-width:100%;}'
+    + '.cms-mail-wide{max-width:100%;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;}'
+    + '.cms-mail-wide-frame::before,.cms-mail-wide-frame::after{content:"";position:absolute;top:0;bottom:12px;width:24px;pointer-events:none;opacity:0;}'
+    + '.cms-mail-wide-frame::before{left:0;background:linear-gradient(to right,#fff,rgba(255,255,255,0));}'
+    + '.cms-mail-wide-frame::after{right:0;background:linear-gradient(to left,#fff,rgba(255,255,255,0));}'
+    + '.cms-mail-overflows:not(.cms-mail-at-start)::before,.cms-mail-overflows:not(.cms-mail-at-end)::after{opacity:1;}'
     + ':where(.cms-mail-word p){margin:0;}';
 
 /** The box each top-level table is drawn in: as wide as the frame, scrolling sideways when the table is wider. */
 export const WIDE_BOX_CLASS = 'cms-mail-wide';
+/** The box's frame, which holds the shades and the marks: position relative, never scrolling itself. */
+export const WIDE_FRAME_CLASS = 'cms-mail-wide-frame';
 
 /** The body's class when the server says Word or Outlook made the message's HTML. */
 export const WORD_CLASS = 'cms-mail-word';
@@ -99,9 +105,12 @@ function tablesInTheirOwnBox(doc: Document): void {
         if (table.parentElement?.closest('table') || table.parentElement?.classList.contains(WIDE_BOX_CLASS)) continue;
         // A floated table stays in place: text wraps around it, and a box would stop that.
         if (floats(table)) continue;
+        const frame = doc.createElement('div');
+        frame.className = WIDE_FRAME_CLASS;
         const box = doc.createElement('div');
         box.className = WIDE_BOX_CLASS;
-        table.replaceWith(box);
+        table.replaceWith(frame);
+        frame.appendChild(box);
         box.appendChild(table);
     }
 }

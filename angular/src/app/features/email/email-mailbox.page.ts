@@ -1141,7 +1141,7 @@ type PhonePane = 'folders' | 'message';
                                 <label class="mbx__field">
                                     <span>Start workflow on new email (optional)</span>
                                     <select [(ngModel)]="mbForm.inboundWorkflowKey">
-                                        <option value="">— None (disabled) —</option>
+                                        <option value="">None (disabled)</option>
                                         @for (opt of workflowChoices(); track opt.key) {
                                             <option [value]="opt.key">{{ opt.label }}</option>
                                         }

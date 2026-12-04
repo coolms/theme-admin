@@ -136,7 +136,7 @@ import {
                                             class="cms-btn cms-btn-sm"
                                             [disabled]="busy() || isSystemSite()"
                                             [title]="isSystemSite()
-                                                ? 'The default site is system-managed — ownership is fixed.'
+                                                ? 'The default site is managed by the system, so its ownership is fixed.'
                                                 : 'Pick a new owner for this site'"
                                             (click)="openTransferOwnership()">
                                         <i class="bi bi-arrow-left-right"></i> Transfer ownership
@@ -187,7 +187,7 @@ import {
                                                     class="cms-btn cms-btn-danger cms-btn-sm"
                                                     [disabled]="busy() || isCurrentUser(m.userId)"
                                                     [title]="isCurrentUser(m.userId)
-                                                        ? 'You cannot remove yourself — ask another admin'
+                                                        ? 'You cannot remove yourself. Ask another admin.'
                                                         : 'Remove from editors'"
                                                     (click)="confirmRemoveEditor(m)">
                                                 <i class="bi bi-x-lg"></i> Remove

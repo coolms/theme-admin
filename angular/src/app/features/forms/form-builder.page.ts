@@ -197,7 +197,7 @@ type FieldModel = Record<string, unknown>;
                                                 <select class="cms-input cms-input-sm"
                                                         [ngModel]="relTargetFormId(field)"
                                                         (ngModelChange)="setRelTargetFormId(i, $event)">
-                                                    <option value="">— none —</option>
+                                                    <option value="">None</option>
                                                     @for (fid of formIds(); track fid) {
                                                         <option [value]="fid">{{ fid }}</option>
                                                     }
@@ -215,7 +215,7 @@ type FieldModel = Record<string, unknown>;
                                                 <select class="cms-input cms-input-sm"
                                                         [ngModel]="subFormId(field)"
                                                         (ngModelChange)="setSubFormId(i, $event)">
-                                                    <option value="">— select a form —</option>
+                                                    <option value="">Select a form</option>
                                                     @for (fid of formIds(); track fid) {
                                                         <option [value]="fid">{{ fid }}</option>
                                                     }

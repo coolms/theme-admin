@@ -1,5 +1,5 @@
-import { WIDE_BOX_CLASS, WORD_CLASS, linksOpenApart, writeMessage } from './message-frame-doc';
-import { frameContentHeight } from './message-frame-fit';
+import { WIDE_BOX_CLASS, WIDE_FRAME_CLASS, WORD_CLASS, linksOpenApart, writeMessage } from './message-frame-doc';
+import { OVERFLOWS_MARK, frameContentHeight, markWideBoxes } from './message-frame-fit';
 
 /** An empty page like the admin's mail-frame page, in a frame of this width, with the message written into it. */
 function drawn(html: string, width: number, into: (frame: HTMLIFrameElement) => void, word = false): Promise<Document> {
@@ -8,17 +8,17 @@ function drawn(html: string, width: number, into: (frame: HTMLIFrameElement) => 
     frame.style.height = '600px';
     document.body.appendChild(frame);
     into(frame);
-    return new Promise(resolve => {
-        frame.onload = () => {
-            const doc = frame.contentDocument as Document;
-            writeMessage(doc, html, { word });
-            resolve(doc);
-        };
-        // As the admin's pages are: a message made by Word or Outlook in the page with no doctype (quirks mode), any
-        // other in the page with one (standards mode).
-        const page = '<html><head><meta charset="utf-8"><base target="_blank"></head><body></body></html>';
-        frame.srcdoc = word ? page : '<!doctype html>' + page;
-    });
+    // As the admin's pages are: a message made by Word or Outlook in the page with no doctype (quirks mode), any other
+    // in the page with one (standards mode). Written into the frame's own document, whose parser decides the mode from
+    // the doctype as a loaded page's does; a srcdoc document is never in quirks mode, whatever it holds (measured
+    // 2026-12-04 in headless Chrome: srcdoc without a doctype CSS1Compat, document.write without one BackCompat).
+    const page = '<html><head><meta charset="utf-8"><base target="_blank"></head><body></body></html>';
+    const doc = frame.contentDocument as Document;
+    doc.open();
+    doc.write(word ? page : '<!doctype html>' + page);
+    doc.close();
+    writeMessage(doc, html, { word });
+    return new Promise(resolve => requestAnimationFrame(() => resolve(doc)));
 }
 
 /**
@@ -132,11 +132,10 @@ describe('a message wider than its frame', () => {
             expect(doc.documentElement.scrollWidth).withContext('nothing widens the page').toBeLessThanOrEqual(width + 1);
             expect(getComputedStyle(doc.getElementById('text') as HTMLElement).fontSize).withContext('never scaled: the frame\'s 15px, as Workspace\'s').toBe('15px');
             expect(getComputedStyle(body).transform).toBe('none');
-            // The box says it scrolls: a thin scrollbar that stays in view, and a shade at the edge that hides more.
+            // The box says it scrolls: a thin scrollbar, and the content fading at the edge that hides more.
             const boxStyle = getComputedStyle(box);
             expect(boxStyle.scrollbarWidth).toBe('thin');
-            expect(boxStyle.backgroundImage).withContext('the edge shades').toContain('radial-gradient');
-            expect(boxStyle.backgroundAttachment).withContext('covers travel with the table, shades stay').toContain('local');
+            expect(box.parentElement?.classList).withContext('the box in its frame, which holds the shades').toContain(WIDE_FRAME_CLASS);
             (doc.defaultView?.frameElement as HTMLElement | null)?.remove();
         });
     }
@@ -328,3 +327,64 @@ describe('a message made by Word or Outlook: Outlook\'s lines (quirks mode)', ()
         remove(a); remove(b);
     });
 });
+
+/**
+ * The scroll cue shows over a table that paints its own background (decided 2026-12-04: the earlier shades were the
+ * box's background, under the table, and an opaque table, the common case in mail, hid them). The measuring code marks
+ * the box's frame; the shared CSS draws a white shade above the table at each edge that hides more. Asserted as the
+ * shades' computed opacity: pixel shots cannot see a scrollbar, and the shade sits above the table either way.
+ */
+describe('a wide table says it scrolls, above its own background', () => {
+    const OPAQUE = '<table id="wide" width="1200" style="background:#ffffff;border-collapse:collapse">'
+        + '<tr style="background:#f5a623"><td width="600">Spring offers</td><td width="600">Order by Friday</td></tr></table>'
+        + '<table id="narrow" width="200" style="background:#ffffff"><tr><td>Short</td></tr></table>';
+    const frames = (n: number): Promise<void> => new Promise(done => {
+        const step = (k: number): void => { if (k === 0) { done(); } else { requestAnimationFrame(() => step(k - 1)); } };
+        step(n);
+    });
+    const shades = (frame: HTMLElement): [string, string] => {
+        const view = frame.ownerDocument.defaultView as Window;
+        return [view.getComputedStyle(frame, '::before').opacity, view.getComputedStyle(frame, '::after').opacity];
+    };
+
+    for (const word of [false, true]) {
+        it(`${word ? 'Word (quirks)' : 'standards'}: the end shade before a scroll, both in the middle, the start shade at the end; none on a box that fits`, async () => {
+            const doc = await drawn(OPAQUE, 400, () => undefined, word);
+            markWideBoxes(doc);
+            const box = (doc.getElementById('wide') as HTMLElement).parentElement as HTMLElement;
+            const frame = box.parentElement as HTMLElement;
+            const narrow = ((doc.getElementById('narrow') as HTMLElement).parentElement as HTMLElement).parentElement as HTMLElement;
+            expect(frame.classList).toContain(WIDE_FRAME_CLASS);
+            const view = doc.defaultView as Window;
+            expect(view.getComputedStyle(frame, '::after').pointerEvents).withContext('a shade never takes a click').toBe('none');
+            expect(view.getComputedStyle(frame, '::after').position).withContext('above the table, not its background').toBe('absolute');
+            expect(shades(frame)).withContext('at the start: the end shade only').toEqual(['0', '1']);
+
+            box.scrollLeft = (box.scrollWidth - box.clientWidth) / 2;
+            await frames(2);
+            expect(shades(frame)).withContext('in the middle: both shades').toEqual(['1', '1']);
+
+            box.scrollLeft = box.scrollWidth;
+            await frames(2);
+            expect(shades(frame)).withContext('at the end: the start shade only').toEqual(['1', '0']);
+
+            expect(narrow.classList).not.toContain(OVERFLOWS_MARK);
+            expect(shades(narrow)).withContext('a box that fits: no shade').toEqual(['0', '0']);
+            (doc.defaultView?.frameElement as HTMLElement | null)?.remove();
+        });
+    }
+
+    it('a narrower frame later: the box that now overflows is marked on the next fit', async () => {
+        const doc = await drawn('<table id="t" width="300"><tr><td>Fits at 400</td></tr></table>', 400, () => undefined);
+        markWideBoxes(doc);
+        const frame = ((doc.getElementById('t') as HTMLElement).parentElement as HTMLElement).parentElement as HTMLElement;
+        expect(frame.classList).not.toContain(OVERFLOWS_MARK);
+        ((doc.defaultView as Window).frameElement as HTMLElement).style.width = '260px';
+        await frames(2);
+        markWideBoxes(doc);
+        expect(frame.classList).toContain(OVERFLOWS_MARK);
+        expect(shades(frame)).toEqual(['0', '1']);
+        (doc.defaultView?.frameElement as HTMLElement | null)?.remove();
+    });
+});
+

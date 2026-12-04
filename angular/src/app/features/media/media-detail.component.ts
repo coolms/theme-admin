@@ -125,7 +125,7 @@ import {
                             <button type="button" class="cms-btn"
                                     (click)="openImageEditor()"
                                     [disabled]="editorOpening() || asset()!.status !== 'ready'"
-                                    [title]="asset()!.status === 'ready' ? 'Edit image' : 'Image is still ' + asset()!.status + ' — editing disabled'">
+                                    [title]="asset()!.status === 'ready' ? 'Edit image' : 'Image is still ' + asset()!.status + '. Editing is off until it is ready.'">
                                 <i class="bi bi-pencil-square"></i>
                                 {{ editorOpening() ? 'Opening…' : 'Edit image' }}
                             </button>

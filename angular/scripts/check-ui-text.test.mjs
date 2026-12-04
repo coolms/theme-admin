@@ -2,7 +2,7 @@
 // Run: node --test scripts/check-ui-text.test.mjs
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { breaks, visibleStrings } from './check-ui-text.mjs';
+import { breaks, inputDefaults, visibleStrings } from './check-ui-text.mjs';
 
 const texts = (tpl) => visibleStrings(tpl).map((s) => s.text);
 
@@ -50,4 +50,19 @@ test('a single-quoted attribute a person reads is read too', () => {
 test('an attribute value holding > does not end its tag early', () => {
     const tpl = '<cms-x [prev]="i > 0 ? items[i - 1] : null" label="Fine">Words</cms-x>';
     assert.deepEqual(texts(tpl).sort(), ['Fine', 'Words']);
+});
+
+test('reads the quoted strings inside an interpolation and inside a bound attribute a person reads', () => {
+    const tpl = '<cms-modal [title]="\'Ownership — \' + name" [class.x]="\'a -- b\'">{{ placeholder ?? \'— Select —\' }}</cms-modal>';
+    assert.deepEqual(texts(tpl).sort(), ['Ownership —', '— Select —'].sort());
+});
+
+test('reads the default of an input a person reads, never of another input', () => {
+    const code = "readonly placeholder = input<string>('— Any —');\nreadonly emptyText = input('Nothing yet -- add one');\nreadonly mode = input('a -- b');";
+    assert.deepEqual(inputDefaults(code).map((s) => s.text), ['— Any —', 'Nothing yet -- add one']);
+});
+
+test('a string that is only a dash separates nothing and passes', () => {
+    assert.deepEqual(breaks('—'), []);
+    assert.deepEqual(breaks(' – '), []);
 });

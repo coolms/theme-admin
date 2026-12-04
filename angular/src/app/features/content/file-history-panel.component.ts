@@ -333,7 +333,7 @@ export class FileHistoryPanelComponent {
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe({
                 next: res => { this.viewContent.set(res.content); this.cdr.markForCheck(); },
-                error: () => { this.viewContent.set('— content unavailable —'); this.cdr.markForCheck(); },
+                error: () => { this.viewContent.set('Content unavailable'); this.cdr.markForCheck(); },
             });
     }
 
