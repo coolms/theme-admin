@@ -67,24 +67,26 @@ export function remoteContentFacts(content: RemoteContentDto, hasSender: boolean
     styles: [`
         :host { display: block; }
         .mrb {
-            display: flex; align-items: center; gap: var(--cms-space-2) var(--cms-space-3); margin: 0 0 var(--cms-space-3);
+            /* The sentence keeps a readable width; where the pane is too narrow for it and the actions on one line, the
+               actions wrap below it instead of squeezing it into a column of single words. */
+            display: flex; flex-wrap: wrap; align-items: center; gap: var(--cms-space-2) var(--cms-space-3); margin: 0 0 var(--cms-space-3);
             padding: var(--cms-space-2) var(--cms-space-4); border-radius: var(--cms-radius-control);
             background: var(--cms-surface-muted); color: var(--cms-text); font-size: var(--cms-font-size-meta);
         }
         .mrb[data-remote='blocked'] { background: var(--cms-warning-subtle); color: var(--cms-warning-text); }
         .mrb__icon { flex: none; }
-        .mrb__text { flex: 1 1 0; min-width: 0; }
+        .mrb__text { flex: 1 1 16rem; min-width: 0; }
         .mrb__said { flex: 1 1 100%; color: var(--cms-text-muted); }
         .mrb__actions { display: flex; flex: none; gap: var(--cms-space-2); margin-inline-start: auto; }
         .mrb__close { flex: none; }
         @media (max-width: 599.98px) {
-            .mrb { flex-wrap: nowrap; min-height: var(--cms-touch-target-min); padding-block: 0; border-radius: 0; }
-            .mrb__text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+            /* On a phone the sentence is read whole: it wraps, and the action goes below it when both do not fit. */
+            .mrb { min-height: var(--cms-touch-target-min); padding-block: var(--cms-space-2); border-radius: 0; }
             .mrb__actions > :not(:first-child) { display: none; }
             .mrb__actions [data-short] .mrb__label { display: none; }
             .mrb__actions [data-short]::after { content: attr(data-short); }
             .mrb[data-said] .mrb__text { display: none; }
-            .mrb[data-said] .mrb__said { flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+            .mrb[data-said] .mrb__said { flex: 1 1 12rem; min-width: 0; }
         }
     `],
 })

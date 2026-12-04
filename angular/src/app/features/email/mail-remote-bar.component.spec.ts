@@ -125,4 +125,17 @@ describe('MailRemoteBarComponent: the server\'s image bar in one row', () => {
         buttons(el)[1].click();
         expect(acted).toEqual([]);
     });
+
+    it("in a reading pane too narrow for both on one line, the actions wrap below; the sentence keeps a readable width", () => {
+        const el = render(BLOCKED);
+        // The admin's reading pane in a 1440px window with the folders and the list open: about 520px of message width.
+        el.style.display = 'block';
+        el.style.width = '520px';
+        document.body.appendChild(el);
+        const text = el.querySelector('.mrb__text') as HTMLElement;
+        const actions = el.querySelector('.mrb__actions') as HTMLElement;
+        expect(text.getBoundingClientRect().width).withContext('not a column of single words').toBeGreaterThan(200);
+        expect(actions.getBoundingClientRect().top).withContext('the actions on a line of their own').toBeGreaterThan(text.getBoundingClientRect().top);
+        el.remove();
+    });
 });
