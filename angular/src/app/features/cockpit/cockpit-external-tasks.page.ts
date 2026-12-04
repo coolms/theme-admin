@@ -84,6 +84,7 @@ interface CockpitExternalTaskRow {
             icon="cpu"
             subtitle="Camunda-style external worker tasks"
             toolbarTreeSlug="navi.toolbar.cockpit.external-tasks"
+            [toolbarContext]="toolbarContext()"
             [footerCount]="footerLabel()"
             (actionClick)="onToolbarAction($event)">
             <coolms-datagrid [rowMenu]="listPage"
@@ -91,6 +92,7 @@ interface CockpitExternalTaskRow {
                 [configBaseUrl]="configBaseUrl()"
                 [externalData]="gridData()"
                 (loadMore)="onLoadMore($event)"
+                (rowSelected)="selectedRow.set($event)"
                 (rowActionTriggered)="onRowAction($event)">
             </coolms-datagrid>
         </cms-list-page>
@@ -239,7 +241,25 @@ export class CockpitExternalTasksPageComponent implements OnInit {
         return out;
     }
 
+    /** The row the bar and the row menu act on (the grid's selection, one row). */
+    readonly selectedRow = signal<Record<string, unknown> | null>(null);
+
+    /**
+     * The facts the action tree's conditions read: a row is selected, and its state, so Retry shows on a failed task
+     * only (`{and: [_selected eq true, state eq failed]}`).
+     */
+    readonly toolbarContext = computed((): Record<string, unknown> => {
+        const row = this.selectedRow();
+        return { _selected: row !== null, state: row === null ? null : row['state'] ?? null };
+    });
+
     onToolbarAction(id: string): void {
+        // Retry from the bar or the row menu: the selected row, as the row's own action did.
+        if (id === 'retry') {
+            const row = this.selectedRow();
+            if (row !== null) this.onRowAction({ action: 'retry', row });
+            return;
+        }
         if (id === 'reload') { this.load(); return; }
     }
 
