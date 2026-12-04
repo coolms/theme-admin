@@ -10,7 +10,7 @@ import {
     provideCoolmsEditor,
     provideCoolmsEditorFormField,
 } from '@coolms/editor-angular';
-import { CentrifugoNotificationStreamService, CheckboxFieldWidgetComponent, CodeEditorComponent, DateFieldWidgetComponent, DynamicRecordListComponent, FileEditorRegistry, NOTIFICATION_STREAM, OptionSourceFilterWidgetComponent, provideDataGridFilterWidget, provideDialogsCloseOnNavigation, provideFloatingScroll, provideFieldWidget, TagFieldWidgetComponent, TaxonomyFieldWidgetComponent, TextareaFieldWidgetComponent, TextFieldWidgetComponent } from '@coolms/ui-angular';
+import { CentrifugoNotificationStreamService, CheckboxFieldWidgetComponent, CodeEditorComponent, DateFieldWidgetComponent, DynamicRecordListComponent, FileEditorRegistry, NOTIFICATION_STREAM, OptionSourceFilterWidgetComponent, provideDataGridFilterWidget, provideDialogsCloseOnNavigation, provideFloatingScroll, provideFieldWidget, MembershipsFieldWidgetComponent, TagFieldWidgetComponent, TaxonomyFieldWidgetComponent, TextareaFieldWidgetComponent, TextFieldWidgetComponent } from '@coolms/ui-angular';
 import { provideVfsNodeWatch } from './features/vfs/vfs-node-watch.provider';
 import { provideImageEditorRailMode } from './features/image-editor/image-editor-rail-mode.provider';
 import { SHEET_DOCUMENT_MIME, SheetEditorDialogComponent } from '@coolms/sheet-editor-angular';
@@ -151,6 +151,8 @@ export const appConfig: ApplicationConfig = {
         // and FieldTypeMap stores both as `bool`. Both must resolve to the switch
         // or a field created from the dropdown renders no control at all.
         provideFieldWidget('checkbox', CheckboxFieldWidgetComponent),
+        // A person's groups: by label, the admin group apart, an explicit primary (Edit User, Groups).
+        provideFieldWidget('memberships', MembershipsFieldWidgetComponent),
         provideFieldWidget('boolean', CheckboxFieldWidgetComponent),
         // Tag module's field-widget: a field declared `type: tags` renders the
         // `<app-tag-input>` badge/search input (field-widget registry). Gated on
