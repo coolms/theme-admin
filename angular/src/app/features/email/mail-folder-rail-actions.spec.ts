@@ -21,13 +21,14 @@ describe('MailFolderRailComponent -- folder actions', () => {
     let chosen: string[];
     let created: number;
 
-    function render(rows: readonly FolderRow[] = ROWS, newFolderLabel: string | null = null): HTMLElement {
+    function render(rows: readonly FolderRow[] = ROWS, newFolderLabel: string | null = null, blockedBecause: string | null = null): HTMLElement {
         TestBed.configureTestingModule({ imports: [MailFolderRailComponent] });
         fixture = TestBed.createComponent(MailFolderRailComponent);
         fixture.componentRef.setInput('rows', rows);
         fixture.componentRef.setInput('selected', 'INBOX');
         fixture.componentRef.setInput('answered', true);
         fixture.componentRef.setInput('newFolderLabel', newFolderLabel);
+        fixture.componentRef.setInput('newFolderDisabledReason', blockedBecause);
         asks = [];
         chosen = [];
         created = 0;
@@ -135,5 +136,26 @@ describe('MailFolderRailComponent -- folder actions', () => {
         expect(all[all.length - 1]).withContext('after every row').toBe(button as Element);
         button?.click();
         expect(created).toBe(1);
+        expect(button?.getAttribute('aria-disabled')).toBeNull();
+    });
+
+    it('New folder blocked: shown in place, saying the server\'s reason, and pressing it does nothing', () => {
+        const el = render(ROWS, 'New folder', 'This mailbox is shared with you to read only.');
+        const button = el.querySelector<HTMLButtonElement>('[data-test="new-folder"]');
+
+        expect(button?.getAttribute('aria-disabled')).toBe('true');
+        expect(button?.title).toBe('This mailbox is shared with you to read only.');
+        const why = el.querySelector(`#${button?.getAttribute('aria-describedby') ?? 'none'}`);
+        expect(why?.textContent?.trim()).withContext('said as its description').toBe('This mailbox is shared with you to read only.');
+        button?.click();
+        expect(created).toBe(0);
+    });
+
+    it('a row whose menu shows only blocked actions is still a menu row: its offers count, not what it may run', () => {
+        const blocked = row('Shared', 'Shared', { flags: { ...NO_FLAGS, offers: { createChild: false, rename: true, delete: false, empty: false, markRead: false }, readOnly: true } });
+        const el = render([blocked]);
+        rowEl(el, 'Shared').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+
+        expect(asks.map(a => a.folder)).toEqual(['Shared']);
     });
 });

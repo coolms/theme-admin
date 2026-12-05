@@ -59,6 +59,27 @@ const isVisible = (n: NaviGraphNode, record: Record<string, unknown>): boolean =
     const when = n.meta['showWhen'] as { field: string; value: unknown } | undefined;
     return when === undefined || (when.field in record && record[when.field] === when.value);
 };
+/** One condition's evaluation, for `eq`: what the NaviGraph service does with disabledWhen and disabledBy. */
+const matchesShowWhen = (when: Record<string, unknown> | null | undefined, record: Record<string, unknown>): boolean =>
+    when !== null && when !== undefined && typeof when['field'] === 'string' && record[when['field']] === when['value'];
+
+/** The read-only reason as the folder tree's nodes serve it (navi.toolbar.email.folder, disabledBy). */
+const READ_ONLY_TEXT = 'This mailbox is shared with you to read only.';
+
+/**
+ * A mailbox shared to read only, as the tree answers it to that delegate: every can* false, each folder's offers what
+ * its owner may do, offersCreateTop true and readOnly.
+ */
+const READ_ONLY_TREE: EmailFolderTreeDto = {
+    folders: [
+        node('INBOX', { name: 'Inbox', role: 'inbox', system: true, offers: { markRead: true } }),
+        node('Projects', { offers: { createChild: true, rename: true, delete: true } }),
+    ],
+    canCreateTop: false,
+    held: false,
+    readOnly: true,
+    offersCreateTop: true,
+};
 
 /**
  * Folder actions on the mail page: a row's menu offers exactly what the tree's flags say; Mark all as read runs as a
@@ -83,7 +104,7 @@ describe('EmailMailboxPageComponent -- folder actions', () => {
     let confirms: unknown[];
     let confirmAnswer: boolean;
 
-    function build(): EmailMailboxPageComponent {
+    function build(tree: EmailFolderTreeDto = TREE): EmailMailboxPageComponent {
         treeAsked = 0;
         marks = [];
         jobReads = [];
@@ -106,7 +127,7 @@ describe('EmailMailboxPageComponent -- folder actions', () => {
                         listFolders: () => of([]),
                         folderTree: () => {
                             treeAsked++;
-                            return of(TREE);
+                            return of(tree);
                         },
                         listMessages: () => of([]),
                         markFolderRead: (mailboxId: string, folder: string) => {
@@ -157,7 +178,7 @@ describe('EmailMailboxPageComponent -- folder actions', () => {
                 { provide: ContactsService, useValue: {} },
                 { provide: DateTimeFormatService, useValue: {} },
                 { provide: EmailLiveEventsService, useValue: { watch: () => NEVER, connected: () => realtime, reconnects: () => NEVER } },
-                { provide: NaviGraphService, useValue: { isVisible } },
+                { provide: NaviGraphService, useValue: { isVisible, matchesShowWhen } },
                 {
                     provide: ContextMenuService,
                     useValue: {
@@ -242,6 +263,61 @@ describe('EmailMailboxPageComponent -- folder actions', () => {
 
         page.onFolderAction('new-folder', 'Projects');
         expect(dialogs.length).withContext('New folder inside opens its dialog').toBe(1);
+    });
+
+    /** The tree as seeded with the offers: each action shown by its offer, disabled while the mailbox is read only. */
+    const blocked = { disabledBy: [{ when: { field: '_mailboxReadOnly', op: 'eq', value: true }, reason: 'mailbox-read-only', reasonText: READ_ONLY_TEXT }] };
+    const OFFERS_TREE: NaviGraphNode[] = [
+        served('new-folder', 'New folder inside', '_offersCreateChild', 10, blocked),
+        served('rename', 'Rename', '_offersRename', 20, blocked),
+        served('move', 'Move', '_offersRename', 30, blocked),
+        served('mark-read', 'Mark all as read', '_offersMarkRead', 40, blocked),
+        served('empty', 'Empty', '_offersEmpty', 50, { danger: true, ...blocked }),
+        served('delete', 'Delete folder', '_offersDelete', 60, { danger: true, ...blocked }),
+        served('new-top-folder', 'New folder', '_offersCreateTop', 70, { surface: 'list', icon: 'folder-plus', ...blocked }),
+    ];
+
+    it('a mailbox shared to read only: the owner\'s actions are shown disabled with the served reason, and none runs', () => {
+        const page = build(READ_ONLY_TREE);
+        page.folderActionNodes.set(OFFERS_TREE);
+
+        expect(menuOf(page, 'Projects')).toEqual(['new-folder', 'rename', 'move', 'delete']);
+        const items = menus[menus.length - 1];
+        expect(items.every(i => i.disabled === true)).withContext('every item disabled').toBeTrue();
+        expect(items.map(i => i.refusal)).withContext('each says the served reason')
+            .toEqual([READ_ONLY_TEXT, READ_ONLY_TEXT, READ_ONLY_TEXT, READ_ONLY_TEXT]);
+        expect(menuOf(page, 'INBOX')).toEqual(['mark-read']);
+        expect(page.topFolder()).toEqual({ label: 'New folder', disabledReason: READ_ONLY_TEXT });
+
+        page.onFolderAction('rename', 'Projects');
+        page.onFolderAction('new-folder', 'Projects');
+        page.onFolderAction('mark-read', 'INBOX');
+        page.onFolderAction('delete', 'Projects');
+        page.createTopFolder();
+        expect(dialogs).withContext('no dialog opens').toEqual([]);
+        expect(marks).withContext('no job starts').toEqual([]);
+        expect(previewsAsked).withContext('no preview is asked').toEqual([]);
+    });
+
+    it('an owner sees the offers tree exactly as before: every item enabled, New folder pressable', () => {
+        const page = build();
+        page.folderActionNodes.set(OFFERS_TREE);
+
+        expect(menuOf(page, 'Projects')).toEqual(['new-folder', 'rename', 'move']);
+        expect(menus[menus.length - 1].some(i => i.disabled === true)).toBeFalse();
+        expect(page.topFolder()).toEqual({ label: 'New folder', disabledReason: null });
+
+        page.onFolderAction('rename', 'Projects');
+        expect(dialogs.length).toBe(1);
+    });
+
+    it('read only under the tree seeded before the offers: nothing is shown, so nothing is offered that would be refused', () => {
+        const page = build(READ_ONLY_TREE);
+        page.folderActionNodes.set(SERVED_TREE);
+
+        expect(menuOf(page, 'Projects')).toBeNull();
+        expect(menuOf(page, 'INBOX')).toBeNull();
+        expect(page.newFolderLabel()).toBeNull();
     });
 
     it('no tree served: no row opens a menu and there is no New folder; the page has no tree of its own', () => {
