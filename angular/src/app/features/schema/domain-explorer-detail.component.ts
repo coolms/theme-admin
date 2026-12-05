@@ -351,7 +351,7 @@ import { AppConfigState, CmsLoaderComponent } from '@coolms/core-angular';
         .domain-badge--aggregate  { background: var(--cms-info-subtle); color: var(--cms-info-text); }
         .domain-badge--dynamic    { background: var(--cms-warning-subtle); color: var(--cms-warning-text); }
         .domain-badge--embeddable { background: var(--cms-success-light); color: var(--cms-success-text); }
-        .domain-badge--runtime    { background: var(--cms-meta-subtle); color: var(--cms-meta); }
+        .domain-badge--runtime    { background: var(--cms-border-light); color: var(--cms-text-secondary); }
 
         /* -- Fields scroll area ------------------------------------------- */
         .de-fields-scroll {

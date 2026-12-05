@@ -230,7 +230,7 @@ import { MediaService } from './media.service';
             font-size: .8125rem; flex-shrink: 0;
         }
         .perm-avatar--key   { background: var(--cms-warning-subtle); color: var(--cms-warning-text); }
-        .perm-avatar--group { background: var(--cms-meta-subtle); color: var(--cms-meta); }
+        .perm-avatar--group { background: var(--cms-border-light); color: var(--cms-text-secondary); }
         .perm-avatar--globe { background: var(--cms-success-subtle); color: var(--cms-success-text); }
         .perm-name  { font-size: .8125rem; font-weight: 500; color: var(--cms-text); }
         .perm-sub   { font-size: .7rem; color: var(--cms-text-muted); }
