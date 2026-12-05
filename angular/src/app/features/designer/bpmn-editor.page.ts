@@ -550,6 +550,9 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
         this.shellEditor = createEditor(this.hostRef.nativeElement, {
             t: this.i18n.translate,
             surface: 'bpmn-lite',
+            // The element palette on the left of the canvas, the properties on the right (an editor has a palette;
+            // a pinned version is display-only and gets none).
+            paletteRail: !isViewer,
             // Save / Deploy are NOT wired into the shell toolbar -- they
             // live in the page footer (Image-Editor chrome). Fit is wired
             // in both modes (a read-only viewer benefits from re-fit too).
@@ -597,14 +600,13 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
         // change emit.
         this.xrefs = new XRefs();
 
-        // F-8 redesign -- the Palette mounts into the Toolbar's
-        // `paletteHost` (creation subgroup) so Connect + element
-        // palette items cluster as create-tools in the action bar
-        // (Figma / Camunda Modeler convention). The Sidebar is now
-        // property-panel-only + auto-toggles based on selection.
-        if (!isViewer && this.shellEditor.toolbar !== undefined) {
+        // The Palette mounts into the shell's palette rail, on the left of the canvas, its tiles each showing their
+        // element's shape and name; the toolbar's create-tools cluster stays the place for a shell without a rail.
+        // The Sidebar is property-panel-only, on the right, and auto-toggles based on selection.
+        const paletteHost = this.shellEditor.paletteRail?.host ?? this.shellEditor.toolbar?.paletteHost;
+        if (!isViewer && paletteHost !== undefined) {
             this.palette = new Palette({
-                host: this.shellEditor.toolbar.paletteHost,
+                host: paletteHost,
                 editor: this.bpmnEditor,
             });
         }
