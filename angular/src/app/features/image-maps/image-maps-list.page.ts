@@ -39,14 +39,14 @@ import type { ImageMapDto } from './image-map.types';
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [CmsListPageComponent, DataGridComponent],
     template: `
-        <cms-list-page
+        <cms-list-page #listPage
             title="Image Maps"
             icon="map"
             toolbarTreeSlug="navi.toolbar.imagemap.list"
             [toolbarContext]="toolbarContext()"
             [footerCount]="footerLabel()"
             (actionClick)="onToolbarAction($event)">
-            <coolms-datagrid
+            <coolms-datagrid [rowMenu]="listPage"
                 gridId="imagemap:list"
                 [configBaseUrl]="configBaseUrl()"
                 [externalData]="gridData()"

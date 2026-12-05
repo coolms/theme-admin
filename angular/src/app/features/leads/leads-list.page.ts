@@ -62,7 +62,7 @@ interface StatusTab {
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [CmsListPageComponent, DataGridComponent, DeclaredRowsNoticeComponent, TabStripComponent],
     template: `
-        <cms-list-page
+        <cms-list-page #listPage
             title="Leads"
             icon="inbox"
             subtitle="Triage incoming contact-form submissions"
@@ -76,7 +76,7 @@ interface StatusTab {
                 (selected)="selectTab($any($event))" />
 
             <cms-declared-rows-notice [source]="rows" />
-            <coolms-datagrid
+            <coolms-datagrid [rowMenu]="listPage"
                 gridId="lead:list"
                 [hidden]="!rows.showsRows()"
                 [configBaseUrl]="configBaseUrl()"
