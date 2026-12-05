@@ -42,7 +42,7 @@ interface DistributionDialogData {
     template: `
         <div class="cms-dialog" style="width: 460px;">
             <div class="cms-dialog-header">
-                <span>Distribution — {{ label }}</span>
+                <span>Distribution: {{ label }}</span>
                 <button class="cms-dialog-close" (click)="close()">
                     <i class="bi bi-x-lg"></i>
                 </button>
@@ -76,7 +76,7 @@ interface DistributionDialogData {
                         <app-multi-option-select
                             [values]="enabledChannels()"
                             [apiUrl]="channelsApiUrl"
-                            placeholder="— No distribution —"
+                            placeholder="No distribution"
                             entityLabel="channel"
                             (valuesChange)="onChannelsChange($event)" />
                         <div class="cms-field-hint">

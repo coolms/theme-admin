@@ -86,7 +86,7 @@ import { MediaService } from './media.service';
                                             [apiUrl]="groupsApiUrl()"
                                             [value]="selectedGroup()"
                                             entityLabel="group"
-                                            placeholder="— None —"
+                                            placeholder="None"
                                             (valueChange)="selectedGroup.set($event)" />
                                     </div>
                                     <button type="button"
