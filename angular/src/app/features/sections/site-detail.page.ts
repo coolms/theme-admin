@@ -336,8 +336,8 @@ Status / role chips project into the header-meta
         .chip--inactive { background: var(--cms-danger-subtle); color: var(--cms-danger-text); }
         .chip--host { background: var(--cms-info-subtle); color: var(--cms-info-text); }
         .chip--role {
-            background: var(--cms-meta-subtle);
-            color: var(--cms-meta-text);
+            background: var(--cms-border-light);
+            color: var(--cms-text-secondary);
             text-transform: capitalize;
         }
 

@@ -22,7 +22,7 @@ const HTTP_METHODS = ['GET', 'POST', 'PATCH', 'DELETE'] as const;
         <div style="min-width: 380px; max-width: 480px">
 
             <div class="cms-dialog-header">
-                <i class="bi bi-link-45deg" style="color: var(--cms-meta)"></i>
+                <i class="bi bi-link-45deg" style="color: var(--cms-text-muted)"></i>
                 <span style="flex:1">{{ node.name }}</span>
                 <button type="button" class="cms-dialog-close" (click)="cancel()" title="Close">
                     <i class="bi bi-x-lg"></i>
@@ -114,8 +114,8 @@ const HTTP_METHODS = ['GET', 'POST', 'PATCH', 'DELETE'] as const;
             display: inline-block;
             padding: 3px 10px;
             border-radius: 999px;
-            background: var(--cms-meta-subtle);
-            color: var(--cms-meta);
+            background: var(--cms-border-light);
+            color: var(--cms-text-secondary);
             font-size: .75rem;
             font-weight: 600;
             letter-spacing: .03em;

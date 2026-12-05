@@ -9,3 +9,4 @@
 # reasons below were measured on 2026-10-07 from this lockfile: which direct dependencies bring the package in, whether
 # it ships, and what npm offers to clear it.
 
+glob GHSA-c6wh-w8c3-cv3g moderate 2027-01-31 measured 2026-12-05: a development dependency only, through karma 6.4.4 (karma's glob 7.2.3, and rimraf 3.0.2's, which only karma brings in), in no served bundle (none of the served admin's 148 scripts carries glob's code, the search finding it in glob 7.2.3 itself); the advisory's path is glob's ignore option, which no call in our runs passes (karma's file list: cwd, follow, nodir, sync; rimraf, called by karma's temp directory: nosort, silent). Fixed only in glob 14, which karma 6 cannot take: cleared when karma is replaced.

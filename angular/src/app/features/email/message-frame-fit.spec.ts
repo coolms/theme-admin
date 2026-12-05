@@ -1,6 +1,6 @@
 import { Component, signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import { frameContentHeight, MessageFrameFit, openableUrl } from './message-frame-fit';
+import { FIT_FALLBACK_MS, frameContentHeight, MessageFrameFit, openableUrl } from './message-frame-fit';
 import { MAIL_FRAME_IMAGES_PAGE, MAIL_FRAME_PAGE, MessageFrameComponent } from './message-frame.component';
 
 const BODY = '<p>First line.</p>'
@@ -143,6 +143,35 @@ describe('MessageFrameComponent', () => {
         expect(frame.getBoundingClientRect().height).toBeGreaterThan(fitted + 300);
         expect(doc.documentElement.scrollHeight).toBeLessThanOrEqual(frame.clientHeight);
         fit.stop();
+    });
+
+    it('fits a failed image even where the browser draws no animation frame: the fallback measures it', async () => {
+        const frame = await loaded();
+        const doc = frame.contentDocument!;
+        f.debugElement.query(el => el.name === 'app-message-frame').componentInstance.fit.stop();
+        // A browser drawing no frame (a headless one, for seconds): the fit can come only from the fallback.
+        const realAsk = window.requestAnimationFrame;
+        const realCancel = window.cancelAnimationFrame;
+        window.requestAnimationFrame = () => 1;
+        window.cancelAnimationFrame = () => undefined;
+        const fit = new MessageFrameFit();
+        try {
+            fit.follow(frame);
+            const fitted = frame.getBoundingClientRect().height;
+            const img = doc.createElement('img');
+            img.width = 100;
+            img.height = 400;
+            img.style.display = 'block';
+            doc.body.appendChild(img);
+            img.dispatchEvent(new Event('error'));
+            expect(frame.getBoundingClientRect().height).withContext('not at once').toBeCloseTo(fitted, 0);
+            await new Promise(resolve => setTimeout(resolve, FIT_FALLBACK_MS + 60));
+            expect(frame.getBoundingClientRect().height).toBeGreaterThan(fitted + 300);
+        } finally {
+            fit.stop();
+            window.requestAnimationFrame = realAsk;
+            window.cancelAnimationFrame = realCancel;
+        }
     });
 
     it('is as tall as its document, so it never scrolls itself', async () => {
