@@ -2,7 +2,7 @@
 // Run: node --test scripts/check-ui-text.test.mjs
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { breaks, inputDefaults, visibleStrings } from './check-ui-text.mjs';
+import { breaks, decodeDashes, inputDefaults, visibleStrings } from './check-ui-text.mjs';
 
 const texts = (tpl) => visibleStrings(tpl).map((s) => s.text);
 
@@ -65,4 +65,24 @@ test('reads the default of an input a person reads, never of another input', () 
 test('a string that is only a dash separates nothing and passes', () => {
     assert.deepEqual(breaks('—'), []);
     assert.deepEqual(breaks(' – '), []);
+});
+
+test('a dash written as an entity or an escape is the dash it draws', () => {
+    assert.equal(decodeDashes('Last run &mdash; done, 9&ndash;17, &#8212;, \\u2014'), 'Last run — done, 9–17, —, —');
+    assert.deepEqual(breaks('Chat \\u2014 needs an elevated session'), ['an em dash']);
+    assert.deepEqual(breaks('Last run &mdash; done'), ['an em dash']);
+});
+
+test('a dash beside an interpolated value separates it; a lone dash in an empty cell still passes', () => {
+    const flagged = visibleStrings('<span>{{ title }}</span><span class="muted"> &mdash; {{ name }}</span>');
+    assert.ok(flagged.some((s) => breaks(s.text).includes('an em dash')));
+    assert.deepEqual(visibleStrings('<td>&ndash;</td>').flatMap((s) => breaks(s.text)), []);
+    assert.deepEqual(visibleStrings('<span>{{ a }}–{{ b }}</span>').flatMap((s) => breaks(s.text)), []);
+    assert.ok(visibleStrings('<span>{{ a }} – {{ b }}</span>').some((s) => breaks(s.text).length > 0));
+});
+
+test('a list item\'s value and the next item\'s dash are not one phrase; a @for header is not text', () => {
+    const tpl = '<ul>@for (t of items; track t) { <li>{{ t }}</li> } @empty { <li>&ndash;</li> }</ul>';
+    assert.deepEqual(visibleStrings(tpl).flatMap((s) => breaks(s.text)), []);
+    assert.ok(!texts(tpl).some((s) => s.includes('track')));
 });

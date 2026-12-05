@@ -154,7 +154,7 @@ type DiffState =
                                 @if (group.versions.length > 1) {
                                     <span class="ph__saves">{{ group.versions.length }} saves</span>
                                     <span class="ph__when">
-                                        {{ format.dateTime(group.oldest) }} – {{ format.time(group.newest) }}
+                                        {{ format.dateTime(group.oldest) }}–{{ format.time(group.newest) }}
                                     </span>
                                 } @else {
                                     <span class="ph__when">{{ format.dateTime(group.newest) }}</span>
