@@ -73,13 +73,10 @@ import { personInSentence } from './person-label';
                             <li [class.udp-hold--released]="!h.active">
                                 <div class="udp-hold-reason">{{ h.reason }}</div>
                                 <div class="small text-muted">
-                                    Placed {{ dtf.dateTime(h.placedAt) }}
-                                    @if (h.active) {
-                                        <span>, <strong>standing</strong></span>
+                                    <!-- Each comma right after the date: no whitespace between them, or it renders "date , standing". -->
+                                    Placed {{ dtf.dateTime(h.placedAt) }}@if (h.active) {<span>, <strong>standing</strong></span>
                                         <button type="button" class="btn btn-link btn-sm p-0 ms-2 text-danger" (click)="release(h)">Release</button>
-                                    } @else {
-                                        <span>, released {{ dtf.dateTime(h.releasedAt) }}</span>
-                                    }
+                                    } @else {<span>, released {{ dtf.dateTime(h.releasedAt) }}</span>}
                                 </div>
                             </li>
                         }

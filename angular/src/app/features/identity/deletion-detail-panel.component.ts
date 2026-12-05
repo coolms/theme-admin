@@ -32,10 +32,8 @@ export const DELETION_STATE_LABELS: Readonly<Record<AccountDeletionState, { labe
                 <dt>Requested</dt><dd>{{ dtf.dateTime(d.requestedAt) }}</dd>
                 <dt>Due</dt>
                 <dd>
-                    {{ dtf.dateTime(d.dueAt) }}
-                    @if (d.daysLeft !== null && d.daysLeft !== undefined) {
-                        <span class="text-muted">, {{ d.daysLeft === 0 ? 'due now' : d.daysLeft + ' day' + (d.daysLeft === 1 ? '' : 's') + ' left' }}</span>
-                    }
+                    <!-- The comma right after the date: no whitespace between them, or it renders "date , 3 days left". -->
+                    {{ dtf.dateTime(d.dueAt) }}@if (d.daysLeft !== null && d.daysLeft !== undefined) {<span class="text-muted">, {{ d.daysLeft === 0 ? 'due now' : d.daysLeft + ' day' + (d.daysLeft === 1 ? '' : 's') + ' left' }}</span>}
                 </dd>
                 @if (d.nextAttemptAt && d.state === 'held') {
                     <dt>Next attempt</dt><dd>{{ dtf.dateTime(d.nextAttemptAt) }} <span class="text-muted">(re-armed by the release)</span></dd>
