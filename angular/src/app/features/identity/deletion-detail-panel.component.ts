@@ -32,10 +32,8 @@ export const DELETION_STATE_LABELS: Readonly<Record<AccountDeletionState, { labe
                 <dt>Requested</dt><dd>{{ dtf.dateTime(d.requestedAt) }}</dd>
                 <dt>Due</dt>
                 <dd>
-                    {{ dtf.dateTime(d.dueAt) }}
-                    @if (d.daysLeft !== null && d.daysLeft !== undefined) {
-                        <span class="text-muted">&mdash; {{ d.daysLeft === 0 ? 'due now' : d.daysLeft + ' day' + (d.daysLeft === 1 ? '' : 's') + ' left' }}</span>
-                    }
+                    <!-- The comma right after the date: no whitespace between them, or it renders "date , 3 days left". -->
+                    {{ dtf.dateTime(d.dueAt) }}@if (d.daysLeft !== null && d.daysLeft !== undefined) {<span class="text-muted">, {{ d.daysLeft === 0 ? 'due now' : d.daysLeft + ' day' + (d.daysLeft === 1 ? '' : 's') + ' left' }}</span>}
                 </dd>
                 @if (d.nextAttemptAt && d.state === 'held') {
                     <dt>Next attempt</dt><dd>{{ dtf.dateTime(d.nextAttemptAt) }} <span class="text-muted">(re-armed by the release)</span></dd>
@@ -80,7 +78,7 @@ export const DELETION_STATE_LABELS: Readonly<Record<AccountDeletionState, { labe
                     <section class="ddp-uncovered">
                         <h6>Not covered <span class="text-muted">({{ c.uncovered.length }})</span></h6>
                         <p class="small text-muted mb-1">These survived this deletion undeclared.</p>
-                        <ul>@for (t of c.uncovered; track t) { <li>{{ t }}</li> } @empty { <li class="text-muted">&ndash; nothing</li> }</ul>
+                        <ul>@for (t of c.uncovered; track t) { <li>{{ t }}</li> } @empty { <li class="text-muted">Nothing</li> }</ul>
                     </section>
                 </div>
             } @else if (d.state === 'executed') {
@@ -88,7 +86,7 @@ export const DELETION_STATE_LABELS: Readonly<Record<AccountDeletionState, { labe
             }
 
             @if (d.run; as run) {
-                <h6 class="ddp-heading"><i class="bi bi-alarm me-1"></i>Last run &mdash; {{ run.outcome }} on {{ dtf.dateTime(run.at) }}</h6>
+                <h6 class="ddp-heading"><i class="bi bi-alarm me-1"></i>Last run: {{ run.outcome }} on {{ dtf.dateTime(run.at) }}</h6>
                 @if (run.outcome === 'skipped') {
                     <p class="ddp-reason">{{ run.error }}</p>
                 } @else if (run.outcome === 'failed') {

@@ -58,8 +58,19 @@ export function inputDefaults(code) {
     return out;
 }
 
+/** A dash written as an HTML entity or a string escape, read as the dash it draws. */
+export function decodeDashes(text) {
+    return text
+        .replace(/&mdash;|&#8212;|&#x2014;|\\u2014/gi, '—')
+        .replace(/&ndash;|&#8211;|&#x2013;|\\u2013/gi, '–');
+}
+
+/** Where an interpolated value stood in a text run: a dash beside one separates it from the words. */
+const VALUE = '§';
+
 /** What breaks the rule in one string: the reasons, empty when none. */
 export function breaks(text) {
+    text = decodeDashes(text);
     const out = [];
     if (/^\s*[—–-]\s*$/.test(text)) return out;
     if (text.includes('—')) out.push('an em dash');
@@ -86,7 +97,9 @@ export function visibleStrings(template) {
     for (const m of t.matchAll(/\{\{([\s\S]*?)\}\}/g)) {
         for (const v of literals(m[1])) out.push({ text: v, line: lineAt(m.index) });
     }
-    t = t.replace(/\{\{[\s\S]*?\}\}/g, blank);
+    // Each interpolation leaves a mark where its value stands (blank lines kept), so "&mdash; {{ name }}" reads as a
+    // dash separating a value, not a lone dash in an empty cell.
+    t = t.replace(/\{\{[\s\S]*?\}\}/g, (s) => VALUE + blank(s).slice(2) + VALUE);
     // Static attributes a person reads, inside each tag.
     for (const tag of t.matchAll(TAG)) {
         for (const a of tag[0].matchAll(/\s([a-zA-Z][\w.-]*)=(?:"([^"]*)"|'([^']*)')/g)) {
@@ -99,12 +112,23 @@ export function visibleStrings(template) {
         }
     }
     // The text between tags, Angular blocks taken out.
-    const textOnly = t.replace(TAG, blank).replace(/<\/[a-zA-Z][^<>]*>/g, blank)
+    // A block element's tags end a text run (one list item's value and the next item's dash are not one phrase);
+    // inline tags (<strong>, <span>) do not.
+    const BLOCK = /^<\/?(li|td|th|tr|div|p|ul|ol|h[1-6]|section|button|label|option|dt|dd)\b/i;
+    const tagOut = (s) => (BLOCK.test(s) ? '¦' + blank(s).slice(1) : blank(s));
+    const textOnly = t.replace(TAG, tagOut).replace(/<\/[a-zA-Z][^<>]*>/g, tagOut)
+        .replace(/@for\s*\([^)]*\)\s*\{?/g, blank)
         .replace(/@(if|else if|else|for|switch|case|default|empty|defer|placeholder|loading|error|let)\b[^{\n;]*[{;]?/g, blank)
         .replace(/[{}]/g, ' ');
-    for (const m of textOnly.matchAll(/[^\n]+/g)) {
-        const s = m[0].replace(/\s+/g, ' ').trim();
-        if (/[A-Za-z]/.test(s)) out.push({ text: s, line: lineAt(m.index) });
+    for (const m of textOnly.matchAll(/[^\n¦]+/g)) {
+        const raw = decodeDashes(m[0]);
+        const s = raw.replaceAll(VALUE, ' ').replace(/\s+/g, ' ').trim();
+        if (/[A-Za-z]/.test(s)) {
+            out.push({ text: s, line: lineAt(m.index) });
+        } else if (raw.includes(VALUE) && /^[—–-]+$/.test(s)) {
+            // Only a dash, but beside a value: a separator.
+            out.push({ text: raw.replace(/\s+/g, ' ').trim(), line: lineAt(m.index) });
+        }
     }
     return out;
 }

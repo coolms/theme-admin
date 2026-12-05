@@ -77,8 +77,8 @@ import { ApplyNginxChanges, CreateSection, LoadSections } from './section.action
 
             @if (1 === step()) {
                 <p class="cms-field-hint wiz-intro">
-                    How a request finds this site. A host, a path prefix, or both &mdash;
-                    an empty host matches every domain.
+                    How a request finds this site: a host, a path prefix, or both.
+                    An empty host matches every domain.
                 </p>
                 <label class="cms-label" for="wiz-host">Host</label>
                 <input id="wiz-host" class="cms-input" [(ngModel)]="host" name="host"
