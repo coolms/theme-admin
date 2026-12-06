@@ -14,13 +14,15 @@ const isControl = (el: unknown): el is EditControl =>
  * when its value differs from the one it had on focus, so a field merely visited changes nothing.
  */
 export class PendingEdit {
-    private readonly onFocus = (ev: FocusEvent): void => {
+    /** The value a field had on focus, and again each time it committed (Enter, a choice), so a commit is sent once. */
+    private readonly remember = (ev: Event): void => {
         if (isControl(ev.target)) this.started.set(ev.target, ev.target.value);
     };
     private readonly started = new WeakMap<EditControl, string>();
 
     constructor(private readonly root: HTMLElement) {
-        root.addEventListener('focusin', this.onFocus);
+        root.addEventListener('focusin', this.remember);
+        root.addEventListener('change', this.remember);
     }
 
     /** Commits the focused field's edit, if it holds one. */
@@ -34,6 +36,7 @@ export class PendingEdit {
     }
 
     dispose(): void {
-        this.root.removeEventListener('focusin', this.onFocus);
+        this.root.removeEventListener('focusin', this.remember);
+        this.root.removeEventListener('change', this.remember);
     }
 }

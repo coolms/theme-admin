@@ -248,6 +248,13 @@ describe('Designer pages -- two sessions on one draft', () => {
         expect(commits).toBe(1);
         expect(p.dirty()).toBeTrue();
         expect(commits).withContext('committed once, not again').toBe(1);
+
+        // Committed by the field itself (Enter, a choice): the next question sends nothing again.
+        field.value = 'Review the claim today';
+        field.dispatchEvent(new Event('change', { bubbles: true }));
+        expect(commits).toBe(2);
+        p.dirty();
+        expect(commits).withContext('a field that committed itself is not committed again').toBe(2);
         field.remove();
     });
 
