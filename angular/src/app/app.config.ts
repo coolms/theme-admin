@@ -17,7 +17,7 @@ import { SHEET_DOCUMENT_MIME, SheetEditorDialogComponent } from '@coolms/sheet-e
 import { provideDtmplEditors } from '@coolms/dtmpl-angular';
 import { routes } from './app.routes';
 import { CONSOLE_ENTRIES } from './console.registry';
-import { AUTH_AUDIENCE, AuthState, AppConfigState, CURRENT_SECTION, type CurrentSectionPort, authInterceptor, elevationInterceptor, sectionInterceptor, AppInitService, ComponentRegistry, provideConsole } from '@coolms/core-angular';
+import { AUTH_AUDIENCE, AuthState, AppConfigState, CURRENT_SECTION, type CurrentSectionPort, authInterceptor, elevationInterceptor, passwordChangeInterceptor, sectionInterceptor, AppInitService, ComponentRegistry, provideConsole } from '@coolms/core-angular';
 import { clientHeaderInterceptor } from './client-header.interceptor';
 import { provideElevationPrompt } from './shell/elevation-prompt.provider';
 import { providePreferencesNotice } from './shell/preferences-notice.provider';
@@ -96,8 +96,10 @@ export const appConfig: ApplicationConfig = {
         // is current THEN, not the one stamped before a prompt the person may
         // have left open across a refresh.
         // The client header innermost: a call the elevation interceptor sends again carries it too.
+        // The password change outermost: it sees each call's final answer, after a refresh or an elevation retry, and
+        // sends the person to the change on the declared refusal.
         provideHttpClient(withXhr(), withInterceptors([
-            sectionInterceptor, elevationInterceptor, authInterceptor, clientHeaderInterceptor,
+            passwordChangeInterceptor, sectionInterceptor, elevationInterceptor, authInterceptor, clientHeaderInterceptor,
         ])),
         // Overlays stack by z-index, not in the browser's top layer: toasts, the context menu and call overlays
         // must be able to sit above a dialog (see the provider).
