@@ -32,4 +32,10 @@ describe('the designer says a failed call in declared words or the general phras
         expect(errorMessage(new Error('The diagram has no start event.'))).toBe('The diagram has no start event.');
         expect(errorMessage('a string')).toBe(SOMETHING_WENT_WRONG);
     });
+
+    it('says the general phrase for the engine\'s own errors, never their text', () => {
+        expect(errorMessage(new TypeError("Cannot read properties of undefined (reading 'x')"))).toBe(SOMETHING_WENT_WRONG);
+        expect(errorMessage(new SyntaxError('Unexpected token < in JSON at position 0'))).toBe(SOMETHING_WENT_WRONG);
+        expect(errorMessage(new RangeError('Maximum call stack size exceeded'))).toBe(SOMETHING_WENT_WRONG);
+    });
 });

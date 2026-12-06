@@ -1,6 +1,9 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { SOMETHING_WENT_WRONG, refusalWords } from '@coolms/core-angular';
 
+/** The engine's own error kinds: their message is the program's text, never shown. */
+const ENGINE_ERRORS = [TypeError, RangeError, ReferenceError, SyntaxError, EvalError, URIError];
+
 /**
  * What a failed call says in the four designer editors (BPMN, DMN table, DRD, state machine), in the server's declared
  * words or the general phrase, never the transport's own text ("Http failure response for ...: 403 Forbidden"), a raw
@@ -10,7 +13,8 @@ import { SOMETHING_WENT_WRONG, refusalWords } from '@coolms/core-angular';
  *  2. The decision and deploy controllers' refusal shape `{ "error": "<sentence>" }`, a 4xx only.
  *  3. Anything else from the server, a network failure included: SOMETHING_WENT_WRONG.
  *
- * An error the client threw itself (a native Error) keeps its message: that text is the client's own.
+ * An error the client threw itself keeps its message: that text is the client's own. The engine's own errors (a
+ * TypeError from a malformed body, a RangeError...) say the general phrase: their text is the program's, not a person's.
  */
 export function errorMessage(err: unknown): string {
     if (err instanceof HttpErrorResponse) {
@@ -23,6 +27,6 @@ export function errorMessage(err: unknown): string {
         }
         return SOMETHING_WENT_WRONG;
     }
-    if (err instanceof Error && err.message !== '') return err.message;
+    if (err instanceof Error && err.message !== '' && !ENGINE_ERRORS.some((kind) => err instanceof kind)) return err.message;
     return SOMETHING_WENT_WRONG;
 }
