@@ -243,6 +243,19 @@ jobs:
             ln -s "$GITHUB_WORKSPACE/sources/theme-admin/angular/node_modules" "sources/$p/node_modules"
           done
 
+      # Every colour Bootstrap draws in the admin comes from a --cms-* token (2026-12-07: a selected row
+      # kept Bootstrap's .table-active grey). Reads Bootstrap's own stylesheet from the install and the
+      # classes the admin and the Angular siblings use; the baseline lists the ones known that day and
+      # only shrinks.
+      - name: Every Bootstrap colour is a token
+        working-directory: sources/theme-admin/angular
+        run: |
+          node --test scripts/check-bootstrap-colours.test.mjs
+          node scripts/check-bootstrap-colours.mjs src ../../core-angular/src ../../ui-angular/src \
+            ../../sheet-editor-angular/src ../../editor-angular/src ../../dtmpl-angular/src \
+            ../../image-editor-angular/src ../../document-viewer-angular/src ../../document-angular/src \
+            ../../pdf-angular/src ../../designer/src
+
       # BEFORE the suite: a bridge is an explicit import list, so a package spec missing from
       # it is silently not run while the suite still says SUCCESS.
       - name: Every package spec is in the suite

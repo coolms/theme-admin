@@ -17,6 +17,7 @@
     "lint": "eslint 'src/**/*.{ts,html}'",
     "lint:fix": "eslint --fix 'src/**/*.{ts,html}'",
     "lint:colors": "node scripts/check-hardcoded-colors.mjs",
+    "lint:bootstrap": "node scripts/check-bootstrap-colours.mjs src ../../ui-angular/src ../../core-angular/src",
     "lint:meta": "node scripts/check-no-meta-tone.mjs",
     "lint:tokens": "node scripts/check-undefined-tokens.mjs",
     "lint:fallbacks": "node scripts/check-token-fallbacks.mjs",
