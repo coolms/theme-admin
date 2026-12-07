@@ -3,7 +3,9 @@
 // and for Bootstrap's dark definitions the admin never switches on.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { judge, literalColourIn, rules } from './check-bootstrap-colours.mjs';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { judge, KNOWN, literalColourIn, rules } from './check-bootstrap-colours.mjs';
 
 // Bootstrap 5.3's selected row, cut down: the cell paints var(--bs-table-bg-state), which .table-active sets from
 // --bs-table-active-bg, which .table builds from a literal.
@@ -55,4 +57,27 @@ test("Bootstrap's dark definitions count only when the admin switches data-bs-th
     assert.ok(off.every((f) => f.bootstrap !== '#123456'));
     const on = judge({ bootstrap: BOOTSTRAP, adminStyles: [], used: used('table', 'table-active'), darkTheme: true });
     assert.equal(on.length, 1);
+});
+
+test('a binding counts where it applies: under another class it does not bind the table; on :root it binds every table', () => {
+    const elsewhere = rules('.alert { --bs-table-active-bg: var(--cms-selected-light); }');
+    assert.deepEqual(judge({ bootstrap: BOOTSTRAP, adminStyles: elsewhere, used: used('table', 'table-active') }).map((f) => f.variable), ['--bs-table-active-bg']);
+    const everywhere = rules(':root { --bs-table-active-bg: var(--cms-selected-light); }');
+    assert.deepEqual(judge({ bootstrap: BOOTSTRAP, adminStyles: everywhere, used: used('table', 'table-active') }), []);
+});
+
+test('KNOWN only shrinks: every entry is one of the first list, none added', () => {
+    const FIRST = ['--bs-btn-active-bg', '--bs-btn-active-border-color', '--bs-btn-active-color', '--bs-btn-bg',
+        '--bs-btn-border-color', '--bs-btn-close-color', '--bs-btn-color', '--bs-btn-disabled-bg',
+        '--bs-btn-disabled-border-color', '--bs-btn-disabled-color', '--bs-btn-hover-bg', '--bs-btn-hover-border-color',
+        '--bs-btn-hover-color', '--bs-progress-bar-bg', '--bs-progress-bar-color', '--bs-table-border-color',
+        '--bs-table-hover-bg', '--bs-table-hover-color', '--bs-toast-bg'];
+    for (const v of KNOWN) assert.ok(FIRST.includes(v), `${v} was added to KNOWN; bind it instead`);
+    assert.ok(Object.isFrozen(KNOWN));
+});
+
+test('a source folder that does not exist is UNEVALUABLE (exit 2), never skipped', () => {
+    const script = fileURLToPath(new URL('./check-bootstrap-colours.mjs', import.meta.url));
+    const run = spawnSync(process.execPath, [script, '/no/such/package/src'], { encoding: 'utf8' });
+    assert.equal(run.status, 2, run.stdout + run.stderr);
 });

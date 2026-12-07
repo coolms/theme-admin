@@ -243,10 +243,9 @@ jobs:
             ln -s "$GITHUB_WORKSPACE/sources/theme-admin/angular/node_modules" "sources/$p/node_modules"
           done
 
-      # Every colour Bootstrap draws in the admin comes from a --cms-* token (2026-12-07: a selected row
-      # kept Bootstrap's .table-active grey). Reads Bootstrap's own stylesheet from the install and the
-      # classes the admin and the Angular siblings use; the baseline lists the ones known that day and
-      # only shrinks.
+      # Every colour Bootstrap draws in the admin comes from a --cms-* token: reads Bootstrap's own stylesheet
+      # from the install and the classes the admin and the Angular siblings use; the variables still to be
+      # bound are listed in the script, and that list only shrinks.
       - name: Every Bootstrap colour is a token
         working-directory: sources/theme-admin/angular
         run: |

@@ -1977,9 +1977,8 @@ figure > figcaption {
     --bs-table-color: var(--cms-text);
 }
 
-// A selected row (`.table-active`, the datagrid's selection) is filled with the selection token, not Bootstrap's
-// grey (its emphasis colour at 0.1, #E5E5E5 on white). On `.table`, where Bootstrap declares them, so every table's
-// selected row follows the theme (Dmitry, 2026-12-07). check-bootstrap-colours.mjs keeps every such colour bound.
+// A selected row (`.table-active`, the datagrid's selection) takes the selection token and the text colour, bound on
+// `.table` where Bootstrap declares them, so every table's selected row follows the theme.
 .table {
     --bs-table-active-bg:    var(--cms-selected-light);
     --bs-table-active-color: var(--cms-text);

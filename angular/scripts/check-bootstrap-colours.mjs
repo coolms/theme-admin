@@ -1,33 +1,39 @@
 #!/usr/bin/env node
 // Every colour Bootstrap draws in the admin comes from a --cms-* token.
 //
-// WHY. Dmitry, 2026-12-07: a selected row was filled with Bootstrap's own `.table-active` grey (rgba of its emphasis
-// colour at 0.1, #E5E5E5 on white) while every other surface followed the theme; nothing checked it. The admin binds
-// Bootstrap's colour variables to its tokens in styles.scss (alerts, table heads, badges, focus); a Bootstrap class the
-// admin starts using whose colours are not bound keeps Bootstrap's defaults, in light and dark alike.
-//
 // WHAT FAILS (FOUND): a Bootstrap colour variable that a Bootstrap class the admin uses draws with, built by Bootstrap
-// from a literal colour (#hex, rgb()/rgba(), hsl(), a named colour), and set nowhere in the admin's styles to a value
-// naming a --cms-* token. A variable is followed through the variables it is built from: bound on the way down, it is
-// mapped. A class counts as used when it appears as a whole word in a template or source (.html, .ts) of the admin or of
-// a package it draws (the datagrid that sets `.table-active` is ui-angular's); a Bootstrap selector counts when every
-// class in it is used.
+// from a literal colour (#hex, rgb()/rgba(), hsl(), a named colour), and not bound by the admin's styles to a value
+// naming a --cms-* token where it applies. A variable is followed through the variables it is built from; bound on the
+// way down, it passes. A binding counts on :root, html or body, or on a selector sharing a class with the Bootstrap rule
+// that draws the colour or the one that defines the variable (a variable Bootstrap scopes per component, such as
+// --bs-border-color on .table and on .card, is bound per component). A class counts as used when it appears as a whole
+// word in a template or source (.html, .ts) of the admin or of a package it draws; a Bootstrap selector counts when every
+// class in it is used. Bootstrap's dark definitions count only when a source sets data-bs-theme.
 //
-// THE BASELINE (check-bootstrap-colours.baseline.json): the variables found on the day this check came in, other
-// than the selected row it was made for. They are listed on each run and do not fail; one no longer found fails until
-// it is struck off, and none is ever added: binding them is work still to do, each with its own shots.
+// KNOWN (in this script): the variables still to be bound, each in its own change with shots. They are listed on each
+// run and do not fail; one no longer found fails until it is struck off. The list is code, so adding to it is a change
+// a reviewer reads, and a test holds it to a subset of the first list.
 //
-// WHAT IT CANNOT SEE: an admin rule that paints the element directly instead of binding the variable (it still reports
-// the variable), and a class built at run time from pieces.
+// WHAT IT CANNOT SEE: an admin rule that paints the element directly instead of binding the variable (the variable is
+// still reported); a literal colour a used Bootstrap rule writes straight into a colour property, not through a --bs-*
+// variable; and a class built at run time from pieces.
 //
-// Exit: 0 CLEAR, 1 FOUND, 2 UNEVALUABLE (no Bootstrap stylesheet, no source read, or no used Bootstrap class found).
+// Exit: 0 CLEAR, 1 FOUND, 2 UNEVALUABLE (no Bootstrap stylesheet, a source folder missing, no source read, or no used
+// Bootstrap class found).
 // Run: node scripts/check-bootstrap-colours.mjs [--bootstrap <bootstrap.css>] [--styles <dir>] <source-dir>...
 import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import { join, relative, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const BASELINE = join(ROOT, 'scripts/check-bootstrap-colours.baseline.json');
+/** The Bootstrap colour variables still to be bound (see KNOWN above). Only ever struck off. */
+export const KNOWN = Object.freeze([
+    '--bs-btn-active-bg', '--bs-btn-active-border-color', '--bs-btn-active-color', '--bs-btn-bg', '--bs-btn-border-color',
+    '--bs-btn-close-color', '--bs-btn-color', '--bs-btn-disabled-bg', '--bs-btn-disabled-border-color',
+    '--bs-btn-disabled-color', '--bs-btn-hover-bg', '--bs-btn-hover-border-color', '--bs-btn-hover-color',
+    '--bs-progress-bar-bg', '--bs-progress-bar-color', '--bs-table-border-color', '--bs-table-hover-bg',
+    '--bs-table-hover-color', '--bs-toast-bg',
+]);
 
 /** A property that paints a colour, or a custom property whose name says it holds one. */
 const COLOUR_PROP = /^(color|background(-color)?|border(-(top|right|bottom|left))?(-color)?|box-shadow|outline(-color)?|fill|stroke|text-decoration-color|caret-color|accent-color|--bs-[a-z0-9-]*(color|bg|border|shadow|accent|emphasis|striped|hover|active)[a-z0-9-]*)$/;
@@ -83,7 +89,7 @@ const classesOf = (selector) => [...selector.matchAll(/\.([a-zA-Z][a-zA-Z0-9_-]*
 
 function files(dir, keep) {
     const out = [];
-    if (!existsSync(dir)) return out;
+    if (!existsSync(dir)) throw new Error(`no such folder: ${dir}`);
     for (const name of readdirSync(dir)) {
         if (name === 'node_modules' || name === 'dist' || name.startsWith('.')) continue;
         const p = join(dir, name);
@@ -113,8 +119,18 @@ const varsIn = (value) => [...value.matchAll(/var\(\s*(--bs-[a-z0-9-]+)/gi)].map
  * it from a literal colour, unless the admin binds it (or one on the way) to a --cms-* token.
  */
 export function judge({ bootstrap, adminStyles, used, darkTheme = false }) {
-    const bound = new Set();
-    for (const r of adminStyles) for (const d of r.decls) if (d.prop.startsWith('--bs-') && /var\(\s*--cms-/.test(d.value)) bound.add(d.prop);
+    // Each --bs-* variable the admin binds to a token, with the selectors it binds it on.
+    const bindings = new Map();
+    for (const r of adminStyles) {
+        for (const d of r.decls) {
+            if (!d.prop.startsWith('--bs-') || !/var\(\s*--cms-/.test(d.value)) continue;
+            if (!bindings.has(d.prop)) bindings.set(d.prop, []);
+            bindings.get(d.prop).push(...r.selectors);
+        }
+    }
+    /** Bound where it applies: on :root, html or body, or on a selector sharing a class with the rules in play. */
+    const boundFor = (name, classes) => (bindings.get(name) ?? []).some((sel) =>
+        /^(:root|html|body)\b/.test(sel.trim()) || classesOf(sel).some((c) => classes.has(c)));
     const isUsed = (selector) => {
         const cs = classesOf(selector);
         return cs.length > 0 && cs.every((c) => used.has(c));
@@ -136,9 +152,11 @@ export function judge({ bootstrap, adminStyles, used, darkTheme = false }) {
     }
     const found = new Map();
     const follow = (name, via, seen) => {
-        if (bound.has(name) || seen.has(name)) return;
+        if (seen.has(name)) return;
         seen.add(name);
         for (const def of definitions.get(name) ?? []) {
+            const classes = new Set([...classesOf(via.selector), ...classesOf(def.selector)]);
+            if (boundFor(name, classes)) continue;
             const literal = literalColourIn(def.value);
             if (literal !== null && !found.has(name)) {
                 found.set(name, { variable: name, bootstrap: def.value, in: def.selector, via });
@@ -169,6 +187,8 @@ function main(argv) {
     }
     if (dirs.length === 0) dirs.push(join(ROOT, 'src'));
     if (!existsSync(bootstrapPath)) { console.log(`UNEVALUABLE -- no Bootstrap stylesheet at ${bootstrapPath}`); return 2; }
+    // A folder named but missing (a package renamed or not cloned) would drop its classes out unseen.
+    for (const d of [...dirs, stylesDir]) if (!existsSync(d)) { console.log(`UNEVALUABLE -- no such folder: ${d}`); return 2; }
     const bootstrap = rules(readFileSync(bootstrapPath, 'utf8'));
     const adminStyles = files(stylesDir, (n) => /\.(s?css)$/.test(n)).flatMap((f) => rules(readFileSync(f, 'utf8')));
     const sources = dirs.flatMap((d) => files(d, (n) => /\.(html|ts)$/.test(n) && !/\.spec\.ts$/.test(n)))
@@ -179,9 +199,9 @@ function main(argv) {
     if (used.size === 0) { console.log('UNEVALUABLE -- no Bootstrap class found in the sources'); return 2; }
     const darkTheme = sources.some((s) => /data-bs-theme/.test(s.text));
     const found = judge({ bootstrap, adminStyles, used, darkTheme });
-    // The ones known on the day this check came in, each to be bound and then struck off; the list only shrinks: an
+    // KNOWN only shrinks: an
     // entry no longer found fails too, until it is removed.
-    const known = existsSync(BASELINE) ? JSON.parse(readFileSync(BASELINE, 'utf8')).known : [];
+    const known = KNOWN;
     const fresh = found.filter((f) => !known.includes(f.variable));
     const stale = known.filter((v) => !found.some((f) => f.variable === v));
     for (const f of found.filter((x) => known.includes(x.variable))) console.log(`  known: ${f.variable}: Bootstrap's ${f.bootstrap} (drawn by ${f.via.selector})`);
@@ -193,7 +213,7 @@ function main(argv) {
         console.log(`FOUND -- ${fresh.length} Bootstrap colour variable(s) drawn in the admin and bound to no --cms-* token:`);
         for (const f of fresh) console.log(`  ${f.variable}: Bootstrap's ${f.bootstrap} (in ${f.in}); drawn by ${f.via.selector}, used: ${f.via.uses.join(', ')}`);
     }
-    for (const v of stale) console.log(`FOUND -- ${v} is bound now (or no longer drawn): strike it from ${relative(process.cwd(), BASELINE)}`);
+    for (const v of stale) console.log(`FOUND -- ${v} is bound now (or no longer drawn): strike it from KNOWN in this script`);
     return 1;
 }
 
