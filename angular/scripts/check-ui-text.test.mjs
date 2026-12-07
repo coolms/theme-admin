@@ -130,3 +130,11 @@ test('a translation catalogue\'s words are read, nested or flat', () => {
     assert.deepEqual(words.map((s) => s.text), ['Save', 'Saved — reload to see it']);
     assert.equal(words[1].line, 'b.c');
 });
+
+test('a "--" glued to a word names a thing; markup holding only a dash is an empty mark', () => {
+    assert.deepEqual(breaks('An international name is written in its ASCII form (xn--...).'), []);
+    assert.deepEqual(breaks('Upload CSV -- Coming soon.'), ['"--"']);
+    assert.deepEqual(codeBreaks('<li class="text-muted">&ndash;</li>'), []);
+    const marked = visibleStrings('<ul><li class="text-muted">&ndash; nothing</li></ul>');
+    assert.ok(marked.some((x) => breaks(x.text).length > 0), 'a dash before a word still breaks');
+});

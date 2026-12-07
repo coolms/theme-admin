@@ -115,7 +115,8 @@ export function breaks(text) {
     const out = [];
     if (/^\s*[—–-]\s*$/.test(text)) return out;
     if (text.includes('—')) out.push('an em dash');
-    if (text.includes('--')) out.push('"--"');
+    // A "--" glued to a word names a thing (xn--, --cms-space-4, cms-badge--success); spaced, it is a dash.
+    if (/(^|\s)--(\s|$)/.test(text)) out.push('"--"');
     if (/\s-\s|^-\s|\s-$/.test(text)) out.push('a spaced hyphen');
     for (let i = text.indexOf('–'); i !== -1; i = text.indexOf('–', i + 1)) {
         if (!(i > 0 && /\S/.test(text[i - 1]) && i + 1 < text.length && /\S/.test(text[i + 1]))) {
@@ -211,6 +212,8 @@ export function codeStrings(code) {
 export function codeBreaks(text) {
     const out = [];
     if (/^\s*[—–-]\s*$/.test(text)) return out;
+    // Markup whose words are only a dash (`<li>&ndash;</li>`) is an empty mark too.
+    if (/^\s*[—–-]\s*$/.test(decodeEntities(text).replace(/<[^>]*>/g, ''))) return out;
     if (text.includes('—')) out.push('an em dash');
     if (/(^|\s)--(\s|$)/.test(text)) out.push('"--"');
     if (/\s-\s/.test(text)) out.push('a spaced hyphen');
