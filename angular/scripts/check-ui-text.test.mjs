@@ -2,7 +2,7 @@
 // Run: node --test scripts/check-ui-text.test.mjs
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { breaks, catalogueStrings, codeBreaks, codeStrings, composed, decodeEntities, descriptionStrings, inputDefaults, visibleStrings } from './check-ui-text.mjs';
+import { breaks, catalogueStrings, codeBreaks, codeStrings, composed, decodeEntities, descriptionStrings, inputDefaults, staleEntries, visibleStrings } from './check-ui-text.mjs';
 
 const texts = (tpl) => visibleStrings(tpl).map((s) => s.text);
 
@@ -137,4 +137,19 @@ test('a "--" glued to a word names a thing; markup holding only a dash is an emp
     assert.deepEqual(codeBreaks('<li class="text-muted">&ndash;</li>'), []);
     const marked = visibleStrings('<ul><li class="text-muted">&ndash; nothing</li></ul>');
     assert.ok(marked.some((x) => breaks(x.text).length > 0), 'a dash before a word still breaks');
+});
+
+test('a package entry fixed on its develop is only listed; the admin\'s own stale entry fails', () => {
+    const baseline = ['src/a.ts\tOld — text', 'ui-angular/src/b.ts\tFixed — there', 'ui-angular/src/c.ts\tStill — here'];
+    const found = new Map([['ui-angular/src/c.ts\tStill — here', 'an em dash']]);
+    const { stale, packageStale } = staleEntries(baseline, found, ['src/'], ['ui-angular/']);
+    assert.deepEqual(stale, ['src/a.ts\tOld — text']);
+    assert.deepEqual(packageStale, ['ui-angular/src/b.ts\tFixed — there']);
+    assert.deepEqual(staleEntries(baseline, found, ['src/'], []).packageStale, [], 'a package not read says nothing');
+});
+
+test('a "--" spaced on either side is a dash; one glued to words or opening a name is not', () => {
+    assert.deepEqual(breaks('Coming soon --.'), ['"--"']);
+    assert.deepEqual(breaks('No --cms-* custom properties'), []);
+    assert.deepEqual(breaks('(xn--...)'), []);
 });

@@ -115,8 +115,9 @@ export function breaks(text) {
     const out = [];
     if (/^\s*[—–-]\s*$/.test(text)) return out;
     if (text.includes('—')) out.push('an em dash');
-    // A "--" glued to a word names a thing (xn--, --cms-space-4, cms-badge--success); spaced, it is a dash.
-    if (/(^|\s)--(\s|$)/.test(text)) out.push('"--"');
+    // A "--" glued to a word on both sides, or opening a name (xn--, --cms-space-4, cms-badge--success), names a
+    // thing; spaced on either side ("soon --.", "a -- b"), it is a dash.
+    if (/(^|\s)--(?![A-Za-z0-9])|--(\s|$)/.test(text)) out.push('"--"');
     if (/\s-\s|^-\s|\s-$/.test(text)) out.push('a spaced hyphen');
     for (let i = text.indexOf('–'); i !== -1; i = text.indexOf('–', i + 1)) {
         if (!(i > 0 && /\S/.test(text[i - 1]) && i + 1 < text.length && /\S/.test(text[i + 1]))) {
@@ -324,6 +325,18 @@ export function findings(src = SRC, root = ROOT, prefix = '') {
     return out;
 }
 
+/**
+ * The list's entries whose string no longer breaks the rule, where this run read: the admin's own and its themes'
+ * (`own`, FOUND: remove them in the change that fixed them) apart from a package's (`packageStale`): a package is
+ * read at its develop head, so its fix lands there before this list can drop the entry, and the run only says so.
+ */
+export function staleEntries(baseline, found, ownPrefixes, packagePrefixes) {
+    const gone = (k) => !found.has(k);
+    const stale = baseline.filter((k) => ownPrefixes.some((p) => k.startsWith(p)) && gone(k));
+    const packageStale = baseline.filter((k) => packagePrefixes.some((p) => k.startsWith(p)) && gone(k));
+    return { stale, packageStale };
+}
+
 function readBaseline(text) {
     const list = JSON.parse(text);
     if (!Array.isArray(list)) throw new Error('the baseline is not a list');
@@ -379,9 +392,8 @@ function main(argv) {
     const baseline = [...first, ...second];
     const held = new Set(baseline);
     const fresh = [...found.keys()].filter((k) => !held.has(k));
-    // Stale only where this run read: the admin's keys (src/...) always, a package's (ui-angular/...) when it was read.
-    const readPrefixes = ['src/', ...[...also, ...themes].map((p) => `${p.split(/[\\/]/).pop()}/`)];
-    const stale = baseline.filter((k) => readPrefixes.some((p) => k.startsWith(p)) && !found.has(k));
+    const prefixOf = (p) => `${p.split(/[\\/]/).pop()}/`;
+    const { stale, packageStale } = staleEntries(baseline, found, ['src/', ...themes.map(prefixOf)], also.map(prefixOf));
     let added = [];
     let begins = false;
     const git = (args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
@@ -430,8 +442,10 @@ function main(argv) {
         for (const k of fresh) console.log(`  ${say(k)} -- ${found.get(k)}; say it with two sentences, a comma or a colon`);
         for (const k of stale) console.log(`  stale on the grandfather list (remove it): ${say(k)}`);
         for (const k of added) console.log(`  added to the grandfather list, which may only shrink: ${say(k)}`);
+        for (const k of packageStale) console.log(`  fixed in its package, remove it from the list: ${say(k)}`);
         return 1;
     }
+    for (const k of packageStale) console.log(`note: fixed in its package, remove it from the list: ${say(k)}`);
     console.log(`CLEAR -- no new dash in the words a person sees; ${baseline.length} grandfathered string(s) left to fix${begins ? ` (the list begins here: ${base} holds none)` : ''}`);
     return 0;
 }
