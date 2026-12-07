@@ -73,7 +73,6 @@
  "src/app/features/newsletter/newsletter-compose-dialog.component.ts\t— everyone else gets .",
  "src/app/features/schema/field-definition-form.component.ts\tbelow. Edit, add, or clear labels for other locales here —",
  "src/app/features/schema/field-definition-form.component.ts\tlabel for other locales here — emptying a box removes",
- "src/app/features/sections/section-hosts-card.component.ts\tAn international name is written in its ASCII form (xn--...). A new host answers once the nginx",
  "src/app/features/sync/edge-register-dialog.component.ts\tNo sections selected — this edge receives shared trees only, no site content.",
  "src/app/features/sync/edge-register-dialog.component.ts\tNo tiers selected — this edge will receive NOTHING.",
  "src/app/features/sync/edge-register-dialog.component.ts\tSecret-store NAME of the bearer the controller uses to call the edge — never the raw token. Empty = pull-only.",
@@ -85,8 +84,6 @@
  "src/app/features/themes/themes-list.page.ts\tNo section names this theme and it is not the default — nothing renders with it",
  "src/app/features/themes/themes-list.page.ts\tThemes are installed from the command line —",
  "src/app/features/themes/themes-list.page.ts\t— overrides the platform email layout",
- "src/app/features/ui-kit/ui-kit-page.component.ts\tModifiers are BEM double-dash ( .cms-badge--success ). Writing a",
- "src/app/features/ui-kit/ui-kit-page.component.ts\tNo --cms-* custom properties were readable. That usually means",
  "src/app/features/ui-kit/ui-kit-page.component.ts\tsingle dash silently yields a plain badge — which is how this gallery first",
  "src/app/features/vfs/dialogs/vfs-chmod-dialog.component.ts\t— new files inherit group from this directory",
  "src/app/features/vfs/dialogs/vfs-chmod-dialog.component.ts\t— only owner can delete files inside"
