@@ -243,6 +243,18 @@ jobs:
             ln -s "$GITHUB_WORKSPACE/sources/theme-admin/angular/node_modules" "sources/$p/node_modules"
           done
 
+      # The dash rule over the packages the admin draws as well: their templates, the strings in their code
+      # and their translation catalogues, on the same two shrink-only lists as the admin's own step.
+      - name: UI text uses no dash as a separator, packages included
+        working-directory: sources/theme-admin/angular
+        run: |
+          git fetch --no-tags --depth=1 origin develop:refs/remotes/origin/develop
+          node scripts/check-ui-text.mjs --base origin/develop \
+            --also ../../core-angular --also ../../ui-angular --also ../../sheet-editor-angular \
+            --also ../../editor-angular --also ../../dtmpl-angular --also ../../image-editor-angular \
+            --also ../../document-viewer-angular --also ../../document-angular --also ../../pdf-angular \
+            --also ../../designer --themes ..
+
       # BEFORE the suite: a bridge is an explicit import list, so a package spec missing from
       # it is silently not run while the suite still says SUCCESS.
       - name: Every package spec is in the suite
