@@ -48,14 +48,14 @@ import type { FormDefinitionDto } from './form.types';
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [CmsListPageComponent, DataGridComponent],
     template: `
-        <cms-list-page
+        <cms-list-page #listPage
             title="Forms"
             icon="ui-checks-grid"
             toolbarTreeSlug="navi.toolbar.form.list"
             [toolbarContext]="toolbarContext()"
             [footerCount]="footerLabel()"
             (actionClick)="onToolbarAction($event)">
-            <coolms-datagrid
+            <coolms-datagrid [rowMenu]="listPage"
                 gridId="form:list"
                 [configBaseUrl]="configBaseUrl()"
                 [externalData]="gridData()"

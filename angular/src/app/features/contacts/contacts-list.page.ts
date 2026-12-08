@@ -61,7 +61,7 @@ import { ConsoleSettingsService } from '../settings/console-settings.service';
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [CmsListPageComponent, DataGridComponent, DeclaredRowsNoticeComponent],
     template: `
-        <cms-list-page
+        <cms-list-page #listPage
             title="Contacts"
             icon="person-lines-fill"
             subtitle="Your personal address book + the shared company directory"
@@ -70,7 +70,7 @@ import { ConsoleSettingsService } from '../settings/console-settings.service';
             [footerCount]="footerLabel()"
             (actionClick)="onToolbarAction($event)">
             <cms-declared-rows-notice [source]="rows" />
-            <coolms-datagrid
+            <coolms-datagrid [rowMenu]="listPage"
                 gridId="contact:contacts"
                 [hidden]="!rows.showsRows()"
                 [configBaseUrl]="configBaseUrl()"

@@ -67,7 +67,7 @@ import {
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [StateComponent, CmsListPageComponent, DataGridComponent],
     template: `
-        <cms-list-page
+        <cms-list-page #listPage
             title="Document fonts"
             icon="fonts"
             subtitle="Fonts installed on this instance — the families the platform ships are always available and are not listed here"
@@ -81,7 +81,7 @@ import {
             @if (loadFailure() !== null) {
                 <cms-state kind="error" title="Failed to load installed fonts" [error]="loadFailure()" actionLabel="Retry" (acted)="load()" />
             }
-            <coolms-datagrid
+            <coolms-datagrid [rowMenu]="listPage"
                 [hidden]="loadFailure() !== null"
                 gridId="document:fonts"
                 [configBaseUrl]="configBaseUrl()"

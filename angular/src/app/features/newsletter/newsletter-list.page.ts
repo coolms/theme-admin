@@ -73,7 +73,7 @@ interface StatusTab {
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [StateComponent, CmsListPageComponent, DataGridComponent, TabStripComponent],
     template: `
-        <cms-list-page
+        <cms-list-page #listPage
             title="Newsletter"
             icon="envelope-paper"
             subtitle="Manage subscribers and send campaigns"
@@ -93,7 +93,7 @@ interface StatusTab {
                     @if (loadFailure() !== null) {
                         <cms-state kind="error" title="Failed to load subscribers" [error]="loadFailure()" actionLabel="Retry" (acted)="retryLoad()" />
                     }
-                    <coolms-datagrid
+                    <coolms-datagrid [rowMenu]="listPage"
                         [hidden]="loadFailure() !== null"
                         gridId="newsletter:list"
                         [configBaseUrl]="configBaseUrl()"

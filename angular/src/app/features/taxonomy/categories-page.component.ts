@@ -55,7 +55,7 @@ const TREE_CODE = 'categories';
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [StateComponent, DataGridComponent, CmsListPageComponent],
     template: `
-        <cms-list-page
+        <cms-list-page #listPage
             title="Categories"
             icon="diagram-3"
             subtitle="Organize content into a hierarchical category tree"
@@ -73,7 +73,7 @@ const TREE_CODE = 'categories';
             @if (loadFailure() !== null) {
                 <cms-state kind="error" title="Failed to load categories" [error]="loadFailure()" actionLabel="Retry" (acted)="retryLoad()" />
             }
-            <coolms-datagrid
+            <coolms-datagrid [rowMenu]="listPage"
                 [hidden]="loadFailure() !== null"
                 gridId="taxonomy:categories"
                 [configBaseUrl]="configBaseUrl()"

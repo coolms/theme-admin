@@ -35,7 +35,7 @@ import { NaviNodeFormComponent } from './navi-node-form.component';
     template: `
         <!-- The toolbar tree slug is a string literal and unrelated to
              treeSlug() (route param). The page title is dynamic (Nodes — {slug}). -->
-        <cms-list-page
+        <cms-list-page #listPage
             [title]="pageTitle()"
             icon="diagram-3"
             toolbarTreeSlug="navi.toolbar.navi.nodes"
@@ -52,7 +52,7 @@ import { NaviNodeFormComponent } from './navi-node-form.component';
             @if (loadFailure() !== null) {
                 <cms-state kind="error" title="Failed to load nodes" [error]="loadFailure()" actionLabel="Retry" (acted)="retryLoad()" />
             }
-            <coolms-datagrid
+            <coolms-datagrid [rowMenu]="listPage"
                 [hidden]="loadFailure() !== null"
                 gridId="navi:nodes"
                 [configBaseUrl]="configBaseUrl()"
