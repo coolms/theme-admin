@@ -8,14 +8,30 @@ import {
     type FolderFlags,
 } from './mail-folder-actions';
 
-/** The showWhen evaluation the menu uses, for `eq` conditions: what the NaviGraph service does with them. */
+/**
+ * The condition evaluation the menu uses, as the NaviGraph service does it: a field absent from the record never
+ * holds, and eq, ne and in compare strictly.
+ */
+function holds(when: Record<string, unknown>, record: Record<string, unknown>): boolean {
+    const field = when['field'];
+    if (typeof field !== 'string' || !(field in record)) {
+        return false;
+    }
+    const value = record[field];
+    switch (when['op']) {
+        case 'eq': return value === when['value'];
+        case 'ne': return value !== when['value'];
+        case 'in': return Array.isArray(when['value']) && (when['value'] as unknown[]).includes(value);
+        default: return false;
+    }
+}
 const conditions = {
     isVisible: (node: NaviGraphNode, record: Record<string, unknown>): boolean => {
-        const when = node.meta['showWhen'] as { field: string; value: unknown } | undefined;
-        return when === undefined || (when.field in record && record[when.field] === when.value);
+        const when = node.meta['showWhen'] as Record<string, unknown> | undefined;
+        return when === undefined || holds(when, record);
     },
     matchesShowWhen: (when: Record<string, unknown> | null | undefined, record: Record<string, unknown>): boolean =>
-        when !== null && when !== undefined && typeof when['field'] === 'string' && record[when['field']] === when['value'],
+        when === null || when === undefined || holds(when, record),
 };
 
 const only = (over: Partial<FolderFlags>): FolderFlags => ({ ...NO_FLAGS, ...over });
@@ -164,6 +180,22 @@ describe('folder actions: offers show, can* runs, disabledBy says why', () => {
         expect(busy['_offersRename']).withContext('what the folder offers stays').toBeTrue();
         expect(busy['_canRename']).withContext('what may run now').toBeFalse();
         expect(busy['_busy']).toBe('empty');
+        expect(folderFacts(owner)['_busy']).withContext('no job: the empty string the tree declares').toBe('');
+    });
+
+    it('a free folder is not greyed by the tree\'s busy condition; a busy one is, in the tree\'s words', () => {
+        const busyWhen = { when: { field: '_busy', op: 'ne', value: '' }, reason: 'folder-busy',
+                           reasonText: 'This folder is busy with another change. Try again when it ends.' };
+        const rename = treeNode('rename', 'Rename', 'pencil', '_offersRename', 20, { disabledBy: [busyWhen] });
+        const owner = flagsOf({ canRename: true, offers: { rename: true } });
+
+        const free = folderMenuItems([rename], owner, conditions);
+        expect(free.map(i => i.id)).toEqual(['rename']);
+        expect(free[0].disabled).withContext('a free folder runs it').toBeFalsy();
+        expect(free[0].refusal).toBeUndefined();
+        const busy = folderMenuItems([rename], withJob(owner, 'empty'), conditions);
+        expect(busy[0].disabled).toBeTrue();
+        expect(busy[0].refusal).toBe('This folder is busy with another change. Try again when it ends.');
     });
 
     it('a busy folder still offers something, so its row keeps its tab stop and its menu opens by key', () => {
