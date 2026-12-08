@@ -94,8 +94,9 @@ describe('Page properties: each card shows where its values come from and saves 
         return el.querySelector(`section[aria-label="${name}"]`) as HTMLElement;
     }
 
+    /** A refusal as API Platform answers one: a problem body typed by its status, the reason in `detail`. */
     function refuse(req: TestRequest, status: number, detail = ''): void {
-        req.flush({ detail }, { status, statusText: 'refused' });
+        req.flush({ type: `/errors/${status}`, title: 'An error occurred', detail }, { status, statusText: 'refused' });
     }
 
     afterEach(() => http.verify());
