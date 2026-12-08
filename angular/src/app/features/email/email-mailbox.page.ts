@@ -79,7 +79,7 @@ import { type FolderMenuAsk, MailFolderRailComponent } from './mail-folder-rail.
 import {
     FOLDER_TOOLBAR_TREE, NO_FLAGS, busyRefusal, confirmOf, emptyRefusalText, folderChangeRefusalText, folderMenuItems,
     folderNodes,
-    isRenumbered, jobFailureText, markReadRefusalText, newFolderNode, nodeLabel, offers, withJob, type MailFolderJobEvent,
+    isRenumbered, jobFailureText, markReadRefusalText, mayRun, topFolderOffer, withJob, type MailFolderJobEvent,
 } from './mail-folder-actions';
 import { MailFolderJobs } from './mail-folder-jobs';
 import { type FolderPlace, openFolderNameDialog, type FolderNameDialogData } from './folder-name-dialog.component';
@@ -263,6 +263,7 @@ type PhonePane = 'folders' | 'message';
                                               [failure]="foldersFailure()"
                                               [answered]="folderTree() !== null"
                                               [newFolderLabel]="newFolderLabel()"
+                                              [newFolderDisabledReason]="topFolder()?.disabledReason ?? null"
                                               (chosen)="selectFolder($event)"
                                               (retry)="retryFolders()"
                                               (menu)="onFolderMenu($event)"
@@ -1832,9 +1833,15 @@ export class EmailMailboxPageComponent implements OnInit {
     /** Why the tree could not be read: the rail shows it with Retry, and no rows. */
     readonly foldersFailure = signal<unknown>(null);
     /** The rail's rows: the server's tree, its counts as they stand now. */
-    readonly folderRows = computed(() => folderRows(this.folderTree() ?? [], this.folders()));
+    readonly folderRows = computed(() => folderRows(this.folderTree() ?? [], this.folders(), this.mailboxReadOnly()));
     /** Whether the person may make a top-level folder, as the tree says; false until it answers. */
     readonly canCreateTop = signal(false);
+    /** Whether New folder at the foot of the list shows (the tree's offersCreateTop); false until it answers. */
+    readonly offersCreateTop = signal(false);
+    /** The tree says the mailbox is shared with the person to read only; false until it answers. */
+    readonly folderTreeReadOnly = signal(false);
+    /** The open mailbox is shared with the person to read only: by the tree's answer, or the mailbox's access. */
+    readonly mailboxReadOnly = computed(() => this.folderTreeReadOnly() || this.selectedMailbox()?.access === 'read_only');
     /** The folder action tree's nodes (navi.toolbar.email.folder); empty while the server serves none. */
     readonly folderActionNodes = signal<NaviGraphNode[]>([]);
     /** The image bar's tree (navi.toolbar.email.remote-content); empty while the server serves none. */
@@ -1865,14 +1872,17 @@ export class EmailMailboxPageComponent implements OnInit {
             flags: withJob(row.flags ?? NO_FLAGS, this.folderJobs.busyIn(mailboxId, row.folder.folder)),
         }));
     });
+    /**
+     * New folder at the foot of the list, when the tree offers a top-level folder: its label, and why it is disabled
+     * (the node's served reason) where the person may not make one; null where it is not offered.
+     */
+    readonly topFolder = computed(() => topFolderOffer(folderNodes(this.folderActionNodes()), {
+        canCreateTop: this.canCreateTop(),
+        offersCreateTop: this.offersCreateTop(),
+        readOnly: this.mailboxReadOnly(),
+    }, this.naviGraph));
     /** New folder at the foot of the list: its label when the tree offers a top-level folder, else null. */
-    readonly newFolderLabel = computed<string | null>(() => {
-        if (!this.canCreateTop()) {
-            return null;
-        }
-        const node = newFolderNode(folderNodes(this.folderActionNodes()));
-        return node !== null && this.naviGraph.isVisible(node, { _canCreateTop: true }) ? nodeLabel(node) : null;
-    });
+    readonly newFolderLabel = computed<string | null>(() => this.topFolder()?.label ?? null);
     /** The selected folder's name, as the server gives it; empty until the tree names it. */
     readonly selectedFolderName = computed(() => {
         const path = this.selectedFolder();
@@ -5784,6 +5794,8 @@ export class EmailMailboxPageComponent implements OnInit {
                     this.folders.set([]);
                     this.folderTree.set(null);
                     this.canCreateTop.set(false);
+                    this.offersCreateTop.set(false);
+                    this.folderTreeReadOnly.set(false);
                     this.foldersFailure.set(null);
                     this.messages.set([]);
                     this.selectedMessage.set(null);
@@ -5797,8 +5809,8 @@ export class EmailMailboxPageComponent implements OnInit {
 
     /**
      * A folder row's menu: the folder action tree's nodes this page has a handler for, that the folder's flags offer,
-     * in the tree's order; a busy folder offers none. Asked by key, it opens under the row with its first item focused.
-     * A folder offering nothing opens no menu.
+     * in the tree's order; a busy folder shows them greyed. Asked by key, it opens under the row with its first item
+     * focused. A folder offering nothing opens no menu.
      */
     onFolderMenu(ask: FolderMenuAsk): void {
         const row = this.railRows().find(r => r.folder.folder === ask.folder);
@@ -5843,7 +5855,7 @@ export class EmailMailboxPageComponent implements OnInit {
     onFolderAction(action: string, folder: string): void {
         const mailboxId = this.selectedMailboxId();
         const row = this.railRows().find(r => r.folder.folder === folder);
-        if (mailboxId === null || row === undefined || !offers(row.flags ?? NO_FLAGS, action)) {
+        if (mailboxId === null || row === undefined || !mayRun(row.flags ?? NO_FLAGS, action)) {
             return;
         }
         switch (action) {
@@ -5871,7 +5883,8 @@ export class EmailMailboxPageComponent implements OnInit {
     /** New folder at the foot of the list: a folder at the top level, when the tree offers one. */
     createTopFolder(): void {
         const mailboxId = this.selectedMailboxId();
-        if (mailboxId !== null && this.newFolderLabel() !== null) {
+        const offered = this.topFolder();
+        if (mailboxId !== null && offered !== null && offered.disabledReason === null && this.canCreateTop()) {
             this.openNewFolder(mailboxId, null);
         }
     }
@@ -6076,14 +6089,19 @@ export class EmailMailboxPageComponent implements OnInit {
         }
         forkJoin({
             tree: this.email.folderTree(id).pipe(
-                map(answer => ({ nodes: answer.folders, canCreateTop: answer.canCreateTop, failure: null })),
-                catchError((failure: unknown) => of({ nodes: null, canCreateTop: false, failure })),
+                map(answer => ({
+                    nodes: answer.folders, canCreateTop: answer.canCreateTop,
+                    offersCreateTop: answer.offersCreateTop ?? answer.canCreateTop, readOnly: answer.readOnly === true, failure: null,
+                })),
+                catchError((failure: unknown) => of({ nodes: null, canCreateTop: false, offersCreateTop: false, readOnly: false, failure })),
             ),
             list: this.email.listFolders(id).pipe(catchError(() => of(null))),
         }).subscribe(({ tree, list }) => {
             this.folders.set(list ?? []);
             this.folderTree.set(tree.nodes);
             this.canCreateTop.set(tree.canCreateTop);
+            this.offersCreateTop.set(tree.offersCreateTop);
+            this.folderTreeReadOnly.set(tree.readOnly);
             this.foldersFailure.set(tree.failure);
             if (list !== null) {
                 this.patchMailboxUnread(id, list);
