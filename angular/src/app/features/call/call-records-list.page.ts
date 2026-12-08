@@ -39,7 +39,7 @@ import { ConsoleSettingsService } from '../settings/console-settings.service';
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [DataGridComponent, CmsListPageComponent, DeclaredRowsNoticeComponent],
     template: `
-        <cms-list-page
+        <cms-list-page #listPage
             title="Call history"
             icon="telephone"
             toolbarTreeSlug="navi.toolbar.call.records"
@@ -47,7 +47,7 @@ import { ConsoleSettingsService } from '../settings/console-settings.service';
             [footerCount]="footerLabel()"
             (actionClick)="onToolbarAction($event)">
             <cms-declared-rows-notice [source]="rows" />
-            <coolms-datagrid
+            <coolms-datagrid [rowMenu]="listPage"
                 gridId="call:records"
                 [hidden]="!rows.showsRows()"
                 [configBaseUrl]="configBaseUrl()"

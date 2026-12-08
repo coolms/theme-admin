@@ -44,7 +44,7 @@ import {
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [StateComponent, DataGridComponent, CmsListPageComponent],
     template: `
-        <cms-list-page
+        <cms-list-page #listPage
             title="Document generations"
             icon="file-earmark-bar-graph"
             toolbarTreeSlug="navi.toolbar.document.generations"
@@ -57,7 +57,7 @@ import {
             @if (loadFailure() !== null) {
                 <cms-state kind="error" title="Failed to load generations" [error]="loadFailure()" actionLabel="Retry" (acted)="retryLoad()" />
             }
-            <coolms-datagrid
+            <coolms-datagrid [rowMenu]="listPage"
                 [hidden]="loadFailure() !== null"
                 gridId="document:generations"
                 [configBaseUrl]="configBaseUrl()"

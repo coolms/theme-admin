@@ -56,7 +56,7 @@ interface SegmentRow {
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [CmsListPageComponent, DataGridComponent],
     template: `
-        <cms-list-page
+        <cms-list-page #listPage
             title="Segments"
             icon="diagram-3"
             subtitle="Audience segments over the CDP subject store"
@@ -64,7 +64,7 @@ interface SegmentRow {
             [toolbarContext]="toolbarContext()"
             [footerCount]="footerLabel()"
             (actionClick)="onToolbarAction($event)">
-            <coolms-datagrid
+            <coolms-datagrid [rowMenu]="listPage"
                 gridId="analytics:segments"
                 [configBaseUrl]="configBaseUrl()"
                 [externalData]="gridData()"
