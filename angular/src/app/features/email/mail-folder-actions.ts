@@ -136,9 +136,10 @@ export function withJob(flags: FolderFlags, running: FolderJobAction | null): Fo
 
 /**
  * What the folder tree's conditions read about a folder: `_offers*` (what shows), `_can*` (what the caller may run;
- * read by a tree seeded before the offers), `_mailboxReadOnly` and `_busy`.
+ * read by a tree seeded before the offers), `_mailboxReadOnly` and `_busy`: the job running on the folder, or ''
+ * when none runs, as the tree's header declares it (its conditions compare strictly, so a null is not '').
  */
-export function folderFacts(flags: FolderFlags): Record<string, boolean | string | null> {
+export function folderFacts(flags: FolderFlags): Record<string, boolean | string> {
     const free = flags.busy === null;
     const shown = offered(flags);
 
@@ -154,7 +155,7 @@ export function folderFacts(flags: FolderFlags): Record<string, boolean | string
         _canEmpty: free && flags.canEmpty,
         _canMarkRead: free && flags.canMarkRead,
         _mailboxReadOnly: flags.readOnly === true,
-        _busy: flags.busy,
+        _busy: flags.busy ?? '',
     };
 }
 
