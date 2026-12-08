@@ -166,6 +166,13 @@ describe('folder actions: offers show, can* runs, disabledBy says why', () => {
         expect(busy['_busy']).toBe('empty');
     });
 
+    it('a busy folder still offers something, so its row keeps its tab stop and its menu opens by key', () => {
+        const owner = flagsOf({ canDelete: true, offers: { delete: true } });
+
+        expect(offersAny(withJob(owner, 'delete'))).toBeTrue();
+        expect(offersAny(withJob(NO_FLAGS, 'delete'))).withContext('a folder offering nothing stays out').toBeFalse();
+    });
+
     it('a busy folder\'s menu: what it offers, each greyed with the job\'s reason', () => {
         const owner = flagsOf({ canRename: true, canMarkRead: true, offers: { rename: true, markRead: true } });
         const items = folderMenuItems(OFFERS, withJob(owner, 'empty'), conditions);

@@ -5809,8 +5809,8 @@ export class EmailMailboxPageComponent implements OnInit {
 
     /**
      * A folder row's menu: the folder action tree's nodes this page has a handler for, that the folder's flags offer,
-     * in the tree's order; a busy folder offers none. Asked by key, it opens under the row with its first item focused.
-     * A folder offering nothing opens no menu.
+     * in the tree's order; a busy folder shows them greyed. Asked by key, it opens under the row with its first item
+     * focused. A folder offering nothing opens no menu.
      */
     onFolderMenu(ask: FolderMenuAsk): void {
         const row = this.railRows().find(r => r.folder.folder === ask.folder);

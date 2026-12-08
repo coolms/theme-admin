@@ -111,11 +111,14 @@ export function offered(flags: FolderFlags): FolderOffers {
     };
 }
 
-/** Whether the folder offers anything at all while free: a row with nothing stays out of the tab order. */
+/**
+ * Whether the folder offers anything at all, busy or not: a busy folder's offers show greyed, so its row stays in the
+ * tab order and its menu opens by key; a row with nothing stays out of it.
+ */
 export function offersAny(flags: FolderFlags): boolean {
     const shown = offered(flags);
 
-    return flags.busy === null && OFFER_KEYS.some(k => shown[k]);
+    return OFFER_KEYS.some(k => shown[k]);
 }
 
 /**
@@ -261,10 +264,10 @@ export function newFolderNode(nodes: readonly NaviGraphNode[]): NaviGraphNode | 
 
 /**
  * A folder row's menu: the nodes this page has a handler for, that the folder offers, and whose conditions the facts
- * meet, in the tree's order. An offer that is false keeps its action out whatever the node says; a busy folder offers
- * none. An item shown is disabled with the node's reason where one of its conditions holds, and disabled where the
- * caller may not run it while no condition says why, so a blocked action is shown, never run. Separators are kept
- * only between two items.
+ * meet, in the tree's order. An offer that is false keeps its action out whatever the node says; a busy folder shows
+ * what it offers, each greyed with the job's reason. An item shown is disabled with the node's reason where one of
+ * its conditions holds, and disabled where the caller may not run it while no condition says why, so a blocked
+ * action is shown, never run. Separators are kept only between two items.
  */
 export function folderMenuItems(
     nodes: readonly NaviGraphNode[],
