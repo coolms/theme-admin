@@ -120,12 +120,15 @@ export function offersAny(flags: FolderFlags): boolean {
 
 /**
  * A folder's flags with a job this page knows runs on it (started here, before the tree is read again): busy with
- * that job. While busy, nothing is offered, whatever a flag says.
+ * that job. While busy, it still offers what it offers (shown greyed, with the job's reason), and the caller may run
+ * none of it.
  */
 export function withJob(flags: FolderFlags, running: FolderJobAction | null): FolderFlags {
     const busy = running ?? flags.busy;
 
-    return busy === null ? flags : { ...NO_FLAGS, busy };
+    return busy === null ? flags : {
+        ...flags, canCreateChild: false, canRename: false, canDelete: false, canEmpty: false, canMarkRead: false, busy,
+    };
 }
 
 /**
@@ -137,11 +140,11 @@ export function folderFacts(flags: FolderFlags): Record<string, boolean | string
     const shown = offered(flags);
 
     return {
-        _offersCreateChild: free && shown.createChild,
-        _offersRename: free && shown.rename,
-        _offersDelete: free && shown.delete,
-        _offersEmpty: free && shown.empty,
-        _offersMarkRead: free && shown.markRead,
+        _offersCreateChild: shown.createChild,
+        _offersRename: shown.rename,
+        _offersDelete: shown.delete,
+        _offersEmpty: shown.empty,
+        _offersMarkRead: shown.markRead,
         _canCreateChild: free && flags.canCreateChild,
         _canRename: free && flags.canRename,
         _canDelete: free && flags.canDelete,
@@ -152,9 +155,9 @@ export function folderFacts(flags: FolderFlags): Record<string, boolean | string
     };
 }
 
-/** Whether the folder's menu shows this action (its offers): never while it is busy. */
+/** Whether the folder's menu shows this action (its offers), busy or not: a busy folder shows it greyed. */
 export function offers(flags: FolderFlags, action: string): boolean {
-    if (flags.busy !== null || !FOLDER_ACTIONS_HANDLED.has(action)) {
+    if (!FOLDER_ACTIONS_HANDLED.has(action)) {
         return false;
     }
 
@@ -286,7 +289,8 @@ export function folderMenuItems(
             continue;
         }
         const icon = n.meta['icon'];
-        const reason = disablingReason(n, facts, conditions) ?? (mayRun(flags, action) ? null : UNWORDED_REASON);
+        const reason = disablingReason(n, facts, conditions)
+            ?? (flags.busy !== null ? busyText(flags.busy) : mayRun(flags, action) ? null : UNWORDED_REASON);
         items.push({
             id: action, label: nodeLabel(n),
             ...(typeof icon === 'string' && icon !== '' ? { icon } : {}),

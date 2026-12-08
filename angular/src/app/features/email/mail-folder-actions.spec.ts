@@ -67,7 +67,7 @@ describe('folder actions: what the server\'s flags offer', () => {
         expect(ids(NO_FLAGS)).toEqual([]);
     });
 
-    it('a busy folder offers none, whatever its flags say', () => {
+    it('a busy folder runs none of its actions, and under a tree read by can* it shows none', () => {
         const all = only({ canMarkRead: true, canCreateChild: true, canRename: true, canDelete: true, canEmpty: true });
 
         expect(ids({ ...all, busy: 'mark-read' })).toEqual([]);
@@ -75,7 +75,7 @@ describe('folder actions: what the server\'s flags offer', () => {
         expect(withJob(all, 'mark-read').busy).toBe('mark-read');
         expect(withJob(only({ busy: 'empty' }), null).busy).withContext('the tree\'s own busy stays').toBe('empty');
         for (const action of ['mark-read', 'new-folder', 'rename']) {
-            expect(offers({ ...all, busy: 'empty' }, action)).withContext(action).toBeFalse();
+            expect(mayRun(withJob(all, 'empty'), action)).withContext(action).toBeFalse();
         }
     });
 
@@ -153,13 +153,25 @@ describe('folder actions: offers show, can* runs, disabledBy says why', () => {
         expect(flagsOf({}, true).readOnly).toBeTrue();
     });
 
-    it('the facts carry the offers, the can* flags and the read-only mark; busy turns every offer off', () => {
+    it('the facts carry the offers, the can* flags and the read-only mark; busy keeps the offers and turns can* off', () => {
         const facts = folderFacts(delegate);
 
         expect(facts['_offersRename']).toBeTrue();
         expect(facts['_canRename']).toBeFalse();
         expect(facts['_mailboxReadOnly']).toBeTrue();
-        expect(folderFacts({ ...delegate, busy: 'empty' })['_offersRename']).toBeFalse();
+        const owner = flagsOf({ canRename: true, offers: { rename: true } });
+        const busy = folderFacts(withJob(owner, 'empty'));
+        expect(busy['_offersRename']).withContext('what the folder offers stays').toBeTrue();
+        expect(busy['_canRename']).withContext('what may run now').toBeFalse();
+        expect(busy['_busy']).toBe('empty');
+    });
+
+    it('a busy folder\'s menu: what it offers, each greyed with the job\'s reason', () => {
+        const owner = flagsOf({ canRename: true, canMarkRead: true, offers: { rename: true, markRead: true } });
+        const items = folderMenuItems(OFFERS, withJob(owner, 'empty'), conditions);
+
+        expect(items.map(i => i.id)).toEqual(['rename', 'move', 'mark-read']);
+        expect(items.map(i => [i.disabled, i.refusal])).toEqual(items.map(() => [true, busyText('empty')]));
     });
 
     it('offers decides what shows, can* what runs', () => {
