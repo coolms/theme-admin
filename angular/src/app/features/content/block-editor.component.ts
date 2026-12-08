@@ -87,7 +87,7 @@ import type { DrawnByDto } from './drawn-by-notice.component';
                 [saveFn]="saveBlocks"
                 [embedded]="embedded()"
                 paletteLabel="Add section"
-                emptyText="No sections yet — add one from the palette above (click or drag)."
+                emptyText="No sections yet. Add one from the palette above (click or drag)."
                 saveLabel="Save sections"
                 savedMessage="Sections saved"
                 (saved)="saved.emit()">
@@ -154,7 +154,7 @@ import type { DrawnByDto } from './drawn-by-notice.component';
                                 @if (field.kind === 'url') {
                                     <small class="blk__hint">/path, #anchor, https://, mailto:, tel:</small>
                                 } @else if (field.kind === 'embed') {
-                                    <small class="blk__hint">YouTube or Vimeo link — converted to a safe embed</small>
+                                    <small class="blk__hint">YouTube or Vimeo link, converted to a safe embed</small>
                                 }
                             </div>
                         }

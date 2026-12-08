@@ -176,7 +176,7 @@ import {
                 </div>
                 <p class="cms-field-hint">
                     Modifiers are BEM double-dash (<code>.cms-badge--success</code>). Writing a
-                    single dash silently yields a plain badge — which is how this gallery first
+                    single dash silently yields a plain badge. That is how this gallery first
                     rendered five identical grey pills.
                 </p>
             </section>

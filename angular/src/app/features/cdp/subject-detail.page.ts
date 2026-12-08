@@ -82,7 +82,7 @@ interface EventBreakdownRow {
                 </section>
 
                 <section class="cms-subj__card">
-                    <h2 class="cms-subj__title"><i class="bi bi-activity"></i> Activity — by event type</h2>
+                    <h2 class="cms-subj__title"><i class="bi bi-activity"></i> Activity by event type</h2>
                     @if (breakdown().length === 0) {
                         <p class="cms-subj__hint">No per-type counts recorded.</p>
                     } @else {

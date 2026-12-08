@@ -173,7 +173,7 @@ const WEEKDAYS: ReadonlyArray<{ day: WeekdayHoursDto['day']; label: string }> = 
                             Intervals on a day must not overlap; back-to-back
                             (12:00 / 12:00) is fine. For a night shift that ends
                             the next morning, set “Till” earlier than “From”
-                            (e.g. 22:00–06:00) — it’s tagged
+                            (e.g. 22:00-06:00). It's tagged
                             <span class="overnight-tag"><i class="bi bi-moon-stars"></i> +1 day</span>.
                         </p>
                         <div class="hours-list">

@@ -45,7 +45,7 @@ export interface WebhookFormDialogData {
                            placeholder="e.g. github-push"
                            autofocus />
                     <div class="cms-field-hint">
-                        URL-safe id — the public endpoint is <code>/api/webhooks/&lt;slug&gt;</code>. Cannot change after creation.
+                        URL-safe id. The public endpoint is <code>/api/webhooks/&lt;slug&gt;</code>. Cannot change after creation.
                     </div>
                 </div>
 

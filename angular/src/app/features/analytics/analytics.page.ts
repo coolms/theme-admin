@@ -81,7 +81,7 @@ const ROW_LIMIT = 20;
                     <span class="cms-analytics__total">{{ eventsTotalLabel() }}</span>
                 </header>
                 <p class="cms-analytics__lede">
-                    Every captured analytics event, grouped by type — the unified, consent-gated stream behind the dashboard.
+                    Every captured analytics event, grouped by type: the unified, consent-gated stream behind the dashboard.
                 </p>
 
                 @if (loading()) {
@@ -188,7 +188,7 @@ const ROW_LIMIT = 20;
                     <span class="cms-analytics__total">{{ zeroTotalLabel() }}</span>
                 </header>
                 <p class="cms-analytics__lede">
-                    Searches that returned nothing — the content visitors are looking for but can't find.
+                    Searches that returned nothing: the content visitors are looking for but can't find.
                 </p>
 
                 @if (loading()) {
@@ -198,7 +198,7 @@ const ROW_LIMIT = 20;
                 } @else if (zeroQueries().length === 0) {
                     <div class="cms-analytics__empty">
                         <i class="bi bi-check2-circle"></i>
-                        <p>No empty searches — every query found something.</p>
+                        <p>No empty searches. Every query found something.</p>
                     </div>
                 } @else {
                     <ol class="cms-analytics__list">

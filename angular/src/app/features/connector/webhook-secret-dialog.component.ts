@@ -29,7 +29,7 @@ export interface WebhookSecretDialogData {
             <div class="reveal">
                 <p class="reveal__warn">
                     <i class="bi bi-exclamation-triangle"></i>
-                    Copy this secret now — it is shown <strong>once</strong> and cannot be retrieved later.
+                    Copy this secret now. It is shown <strong>once</strong> and cannot be retrieved later.
                 </p>
 
                 @if (data.webhookUrl) {

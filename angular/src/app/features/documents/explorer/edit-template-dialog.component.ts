@@ -194,7 +194,7 @@ this is the control that lets anyone set it. -->
                             }
                         </select>
                         <p class="cms-edit-template-dialog__hint">
-                            Applies on top of the page size — <em>Wide</em> is already landscape,
+                            Applies on top of the page size. <em>Wide</em> is already landscape,
                             so leaving this unset keeps each preset's own orientation.
                         </p>
                     </div>
@@ -212,7 +212,7 @@ this is the control that lets anyone set it. -->
                     </label>
                     <p class="cms-edit-template-dialog__hint cms-edit-template-dialog__hint--warning">
                         Allow anonymous visitors to trigger this template from public pages.
-                        Visitors do not need to sign in. Use with caution -- the template can be
+                        Visitors do not need to sign in. Use with caution: the template can be
                         run by anyone who can reach the page that embeds it.
                     </p>
                 </div>

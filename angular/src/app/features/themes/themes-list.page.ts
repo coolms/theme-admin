@@ -121,7 +121,7 @@ interface TemplateGroup {
                                               [title]="'feStack: ' + (t.manifest.feStack ?? 'unknown')">Not a site theme</span>
                                     } @else if (t.sections.length === 0 && !t.isActive) {
                                         <span class="badge badge--muted"
-                                              title="No section names this theme and it is not the default — nothing renders with it">Unused</span>
+                                              title="No section names this theme and it is not the default, so nothing renders with it">Unused</span>
                                     }
                                 </div>
                             </header>
@@ -198,7 +198,7 @@ interface TemplateGroup {
                                                     {{ g.dir }}
                                                     <span class="count">{{ g.paths.length }}</span>
                                                     @if (g.dir === 'emails') {
-                                                        <span class="hint">— overrides the platform email layout</span>
+                                                        <span class="hint">(overrides the platform email layout)</span>
                                                     }
                                                 </h4>
                                                 <ul>
@@ -223,13 +223,13 @@ interface TemplateGroup {
 
                 @if (unassignedSections().length === 0 && sections().length > 0) {
                     <p class="state state--foot">
-                        Every section names its own theme, so activation would change nothing —
+                        Every section names its own theme, so activation would change nothing:
                         a section's own choice always wins. Assign a theme on the
                         <strong>Sections</strong> page.
                     </p>
                 }
                 <p class="state state--foot">
-                    Themes are installed from the command line —
+                    Themes are installed from the command line:
                     <code>php bin/console coolms:theme:install &lt;slug&gt;</code>
                 </p>
             }
@@ -413,7 +413,7 @@ export class ThemesListComponent {
     divergence(theme: ThemeDto): string | null {
         if (theme.sections.length === 0) return null;
 
-        return `Legacy assignment (${theme.sections.join(', ')}) — no longer used. `
+        return `Legacy assignment (${theme.sections.join(', ')}) is no longer used. `
             + 'A section\'s theme is set on the Sections page.';
     }
 
@@ -463,7 +463,7 @@ export class ThemesListComponent {
 
         this.confirmSvc.open({
             title:        'Activate theme',
-            message:      `“${theme.manifest.name || theme.manifest.slug}” will serve ${reached} — `
+            message:      `"${theme.manifest.name || theme.manifest.slug}" will serve ${reached}: `
                 + 'the sections that name no theme of their own. Sections with their own theme are unaffected.',
             confirmLabel: 'Activate',
         }).pipe(

@@ -10,7 +10,7 @@ describe('sayOAuthReturn -- the outcome of a sign-in at the provider', () => {
         for (const outcome of ['denied', 'error', 'auth_failed', 'unreachable', 'anything else']) {
             sayOAuthReturn(outcome, toast);
             expect(toast.error.calls.mostRecent().args).withContext(outcome)
-                .toEqual(['The account was not connected — nothing was saved. Please try again.']);
+                .toEqual(['The account was not connected. Nothing was saved. Please try again.']);
         }
         expect(toast.error).toHaveBeenCalledTimes(5);
         expect(toast.success).toHaveBeenCalledTimes(1);

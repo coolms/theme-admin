@@ -91,7 +91,7 @@ export class NaviNodesListComponent implements OnInit {
     readonly loadFailure = signal<unknown>(null);
 
     /** Dynamic page-header title -- "Nodes -- {treeSlug}" (was set via PageActionsService). */
-    readonly pageTitle = computed(() => `Nodes — ${this.treeSlug()}`);
+    readonly pageTitle = computed(() => `Nodes: ${this.treeSlug()}`);
 
     /** Flips to a count after the first load; blank until then. */
     readonly footerLabel = signal<string>('');

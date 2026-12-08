@@ -8,6 +8,6 @@ export function sayOAuthReturn(outcome: string, toast: Pick<ToastService, 'succe
     if (outcome === OAUTH_CONNECTED) {
         toast.success('Mailbox connected.');
     } else {
-        toast.error('The account was not connected — nothing was saved. Please try again.');
+        toast.error('The account was not connected. Nothing was saved. Please try again.');
     }
 }
