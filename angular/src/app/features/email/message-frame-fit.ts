@@ -6,7 +6,7 @@
  * document from outside. The height is read when the frame loads, again as the frame's width changes (a ResizeObserver
  * on the frame: a narrower frame rewraps its text taller), as its document changes (a MutationObserver on it) and as
  * an image in it loads or fails -- each time on the next animation
- * frame, and written only when it moves by a whole pixel. The document itself is not given to a ResizeObserver: the
+ * frame, or after FIT_FALLBACK_MS where no frame comes first, and written only when it moves by a whole pixel. The document itself is not given to a ResizeObserver: the
  * page's observer watching an element of another document is reported as a resize loop by the browser, whatever the
  * callback does.
  *
@@ -14,6 +14,9 @@
  * following them, and opens an http(s) or mailto address in a new tab with no opener and no referrer. Any other
  * scheme (javascript:, data:, file:, ...) does nothing.
  */
+/** How long a change waits for an animation frame before the frame is measured without one. */
+export const FIT_FALLBACK_MS = 100;
+
 export class MessageFrameFit {
     private watch: ResizeObserver | null = null;
     private mutations: MutationObserver | null = null;
@@ -43,21 +46,32 @@ export class MessageFrameFit {
         };
         // Observed sizes are written on the next frame, never inside the observer's own delivery: a height written
         // there can resize what is observed in the same delivery, which the browser reports as a loop.
+        // One fit on the next animation frame, or after FIT_FALLBACK_MS where no frame comes first (a browser that draws
+        // no frame for a while, as a headless one may): a change is never left unmeasured for want of a frame. Whichever
+        // fires first fits and cancels the other.
         let pending = 0;
-        const later = (): void => {
-            if (pending === 0) {
-                pending = requestAnimationFrame(() => {
-                    pending = 0;
-                    fit();
-                });
-            }
-        };
-        this.cancel = () => {
+        let fallback: ReturnType<typeof setTimeout> | null = null;
+        const settle = (): void => {
             if (pending !== 0) {
                 cancelAnimationFrame(pending);
                 pending = 0;
             }
+            if (fallback !== null) {
+                clearTimeout(fallback);
+                fallback = null;
+            }
         };
+        const now = (): void => {
+            settle();
+            fit();
+        };
+        const later = (): void => {
+            if (pending === 0 && fallback === null) {
+                pending = requestAnimationFrame(now);
+                fallback = setTimeout(now, FIT_FALLBACK_MS);
+            }
+        };
+        this.cancel = settle;
         fit();
         if (typeof ResizeObserver !== 'undefined') {
             this.watch = new ResizeObserver(later);

@@ -1012,9 +1012,10 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
      *
      * Each fetch runs independently so a slow / failing form
      * catalog doesn't block the handler catalog (or vice versa).
-     * Errors raise a toast + leave the scope empty -- the field
-     * renderer gracefully degrades to an empty dropdown so the
-     * author can still hand-type a value + save the draft.
+     * Both lists are optional: a failed load (an account without the
+     * right, a fault) raises no toast and leaves the scope empty, so the
+     * field shows its declared empty state and the author can still
+     * save the draft.
      */
     private async populateXRefs(): Promise<void> {
         if (this.xrefs === undefined) return;
@@ -1033,10 +1034,8 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
                     })),
                 );
             })
-            .catch((err: unknown) => {
-                this.toast.error(
-                    `Failed to load handler catalog: ${errorMessage(err)}`,
-                );
+            .catch(() => {
+                // Optional: the field shows its empty state.
             });
 
         const formsTask = firstValueFrom(this.designer.listForms())
@@ -1050,10 +1049,8 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
                     })),
                 );
             })
-            .catch((err: unknown) => {
-                this.toast.error(
-                    `Failed to load form catalog: ${errorMessage(err)}`,
-                );
+            .catch(() => {
+                // Optional: the field shows its empty state.
             });
 
         await Promise.all([handlersTask, formsTask]);

@@ -156,22 +156,13 @@
     // map, and only danger had one. Same one-step-darker relationship as
     // #fee2e2 -> #fecaca, in the same Tailwind rung the rest of this scale uses.
 
-    // -- Meta: KIND and OWNERSHIP, not status ----------------------
+    // -- No meta tone (decided 2026-12-03) ----------------------------
     //
-    // The admin had grown a purple family with no palette entry, and it is not
-    // a sixth status — it answers a different question. success/danger/warning/
-    // info say HOW something is doing; this says WHAT KIND of thing it is or
-    // WHOSE it is: `.chip--you`, `.chip--shared`, `.chip--group`,
-    // `.badge--type`, `.domain-badge--runtime` (derived rather than declared).
-    // Mixing it into the status scale would have made "shared" look like a
-    // warning, which is why it gets its own name rather than the nearest
-    // existing one.
-    //
-    // TWO text shades because the components genuinely use both: `--cms-meta`
-    // (mid purple) as text on subtle in some chips and as an icon colour, and
-    // the darker `-text` in others. Values are exactly what was already there,
-    // so nothing moves on screen; if the pair later proves to be one shade too
-    // many, collapsing them is a palette edit rather than a sweep.
+    // The purple meta family (the cms-meta tokens) is gone: each colour has one meaning. Accent is action and
+    // selection, green success and active, red danger and errors, the warning tint warning, grey secondary. A kind or
+    // a label (a type badge, a group chip) is the neutral chip, as .cms-badge; "you" is the light accent tint; a call
+    // on hold is the warning tone. Colours people choose themselves will be a categorical palette of their own.
+    // scripts/check-no-meta-tone.mjs fails on any use of the old tokens.
     // A code block is chrome, not a surface: dark in EVERY theme, like the
     // topbar. Named so it can be re-pointed, and deliberately NOT overridden in
     // the dark block — the same reasoning as --cms-on-chrome.

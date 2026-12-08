@@ -243,6 +243,18 @@ jobs:
             ln -s "$GITHUB_WORKSPACE/sources/theme-admin/angular/node_modules" "sources/$p/node_modules"
           done
 
+      # The dash rule over the packages the admin draws as well: their templates, the strings in their code
+      # and their translation catalogues, on the same two shrink-only lists as the admin's own step.
+      - name: UI text uses no dash as a separator, packages included
+        working-directory: sources/theme-admin/angular
+        run: |
+          git fetch --no-tags --depth=1 origin develop:refs/remotes/origin/develop
+          node scripts/check-ui-text.mjs --base origin/develop \
+            --also ../../core-angular --also ../../ui-angular --also ../../sheet-editor-angular \
+            --also ../../editor-angular --also ../../dtmpl-angular --also ../../image-editor-angular \
+            --also ../../document-viewer-angular --also ../../document-angular --also ../../pdf-angular \
+            --also ../../designer --themes ..
+
       # BEFORE the suite: a bridge is an explicit import list, so a package spec missing from
       # it is silently not run while the suite still says SUCCESS.
       - name: Every package spec is in the suite
@@ -283,6 +295,13 @@ jobs:
       # The words a person sees use no dash as a separator (2026-11-27): an em dash, "--" or a spaced hyphen in a
       # template's text, a read attribute, a quoted string in a binding or a label-like input's default fails, unless the string is on the grandfather list, which may only shrink
       # against develop's. An en dash passes only between two values with no spaces.
+      # No meta tone (2026-12-03): each colour has one meaning; a use of the old purple meta tokens fails.
+      - name: No meta tone
+        working-directory: sources/theme-admin/angular
+        run: |
+          node --test scripts/check-no-meta-tone.test.mjs
+          npm run lint:meta
+
       - name: UI text uses no dash as a separator
         working-directory: sources/theme-admin/angular
         run: |

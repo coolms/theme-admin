@@ -17,6 +17,7 @@
     "lint": "eslint 'src/**/*.{ts,html}'",
     "lint:fix": "eslint --fix 'src/**/*.{ts,html}'",
     "lint:colors": "node scripts/check-hardcoded-colors.mjs",
+    "lint:meta": "node scripts/check-no-meta-tone.mjs",
     "lint:tokens": "node scripts/check-undefined-tokens.mjs",
     "lint:fallbacks": "node scripts/check-token-fallbacks.mjs",
     "lint:styles": "node scripts/check-inline-styles.mjs",
@@ -90,7 +91,7 @@
     "katex": "^0.19.1",
     "livekit-client": "^2.20.1",
     "lowlight": "^3.3.0",
-    "ngx-extended-pdf-viewer": "^29.0.1",
+    "ngx-extended-pdf-viewer": "^32.0.2",
     "rxjs": "^7.8.0",
     "sip.js": "^0.21.2",
     "zone.js": "^0.15.0"

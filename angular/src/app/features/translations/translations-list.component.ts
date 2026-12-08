@@ -53,14 +53,14 @@ import { TranslationCreateFormComponent } from './translation-create-form.compon
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [DataGridComponent, CmsListPageComponent],
     template: `
-        <cms-list-page
+        <cms-list-page #listPage
             title="Translations"
             icon="translate"
             toolbarTreeSlug="navi.toolbar.i18n.translations"
             [toolbarContext]="toolbarContext()"
             [footerCount]="footerLabel()"
             (actionClick)="onToolbarAction($event)">
-            <coolms-datagrid
+            <coolms-datagrid [rowMenu]="listPage"
                 gridId="i18n:translations"
                 [configBaseUrl]="configBaseUrl()"
                 [externalData]="gridData()"

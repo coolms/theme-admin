@@ -49,7 +49,7 @@ import { CalendarFormDialogComponent } from './calendar-form-dialog.component';
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [StateComponent, DataGridComponent, CmsListPageComponent],
     template: `
-        <cms-list-page
+        <cms-list-page #listPage
             title="Calendars"
             icon="calendar3"
             toolbarTreeSlug="navi.toolbar.calendar.calendars"
@@ -62,7 +62,7 @@ import { CalendarFormDialogComponent } from './calendar-form-dialog.component';
             @if (loadFailure() !== null) {
                 <cms-state kind="error" title="Failed to load calendars" [error]="loadFailure()" actionLabel="Retry" (acted)="retryLoad()" />
             }
-            <coolms-datagrid
+            <coolms-datagrid [rowMenu]="listPage"
                 [hidden]="loadFailure() !== null"
                 gridId="calendar:calendars"
                 [configBaseUrl]="configBaseUrl()"

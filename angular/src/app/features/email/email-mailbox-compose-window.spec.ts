@@ -140,6 +140,20 @@ describe('EmailMailboxPageComponent -- the compose window', () => {
     const texts = (): string[] => [...server.drafts.values()].map(d => d.text);
     const frame = (): Promise<void> => new Promise(resolve => requestAnimationFrame(() => resolve()));
     const wait = (ms: number): Promise<void> => new Promise(resolve => setTimeout(resolve, ms));
+    /**
+     * Waits for a state rather than for a time: under a loaded suite, a fixed wait can end before the overlay opens
+     * or the debounced autosave (600 ms, then its request) has landed. Fails, naming what it waited for, after 4 s.
+     */
+    async function eventually(check: () => boolean, what: string, ms = 4000): Promise<void> {
+        const end = Date.now() + ms;
+        for (;;) {
+            fixture.detectChanges();
+            if (check()) return;
+            if (Date.now() > end) throw new Error(`never happened within ${ms} ms: ${what}`);
+            await wait(20);
+        }
+    }
+    const draftCount = (n: number) => (): boolean => server.drafts.size === n;
     async function settle(): Promise<void> {
         for (let i = 0; i < 3; i++) {
             fixture.detectChanges();
@@ -439,9 +453,9 @@ describe('EmailMailboxPageComponent -- the compose window', () => {
         field.focus();
         field.value = 'Li';
         field.dispatchEvent(new Event('input'));
-        await settle();
-        // The suggestions float in the overlay layer, outside the window.
-        expect(document.querySelector('.tagin-menu')).withContext('the list is open').not.toBeNull();
+        // The suggestions float in the overlay layer, outside the window. The first Esc must find the list open, or it
+        // minimizes instead: wait for the list, not for a time.
+        await eventually(() => document.querySelector('.tagin-menu') !== null, 'the suggestion list open');
 
         key(field, { key: 'Escape' });
         await settle();
@@ -452,7 +466,7 @@ describe('EmailMailboxPageComponent -- the compose window', () => {
         await settle();
         expect(page().composeMinimized()).toBeTrue();
         expect(page().composeOpen()).toBeTrue();
-        await wait(700);
+        await eventually(draftCount(1), 'the draft saved');
         expect(texts()).withContext('the draft kept').toEqual(['Noon?']);
     });
 
@@ -556,7 +570,7 @@ describe('EmailMailboxPageComponent -- the compose window', () => {
 
     it('Discard of a saved draft deletes it with a 10 second Undo, which makes it again from its last content', async () => {
         await compose(['ada@example.test'], 'Lunch', 'Noon?');
-        await wait(700);
+        await eventually(draftCount(1), 'the draft created');
         const id = [...server.drafts.keys()][0];
         expect(texts()).toEqual(['Noon?']);
 
@@ -612,7 +626,7 @@ describe('EmailMailboxPageComponent -- the compose window', () => {
 
     it('a save refused with 404 (deleted elsewhere) keeps the window and its text as a new draft, and says so', async () => {
         await compose(['ada@example.test'], 'Lunch', 'Noon?');
-        await wait(700);
+        await eventually(draftCount(1), 'the draft created');
         const first = [...server.drafts.keys()][0];
         server.drafts.delete(first);
 
@@ -637,7 +651,7 @@ describe('EmailMailboxPageComponent -- the compose window', () => {
     it('a minimized window follows its draft: a newer version is read again, a draft gone closes its bar', async () => {
         await compose(['a@example.test'], 'One', 'first');
         await compose(['b@example.test'], 'Two', 'second');
-        await wait(700);
+        await eventually(draftCount(2), 'both drafts created');
         const [one, two] = [...server.drafts.values()].map(d => d.id);
 
         server.put({ id: one, text: 'first, edited on the phone' });

@@ -401,8 +401,8 @@ const WEEKDAYS: ReadonlyArray<{ day: WeekdayHoursDto['day']; label: string }> = 
             font-weight: 600;
             text-transform: uppercase;
             letter-spacing: .02em;
-            background: var(--cms-meta-subtle);
-            color: var(--cms-meta-text);
+            background: var(--cms-border-light);
+            color: var(--cms-text-secondary);
             white-space: nowrap;
         }
         .overnight-tag i { font-size: .72rem; }
@@ -431,7 +431,7 @@ const WEEKDAYS: ReadonlyArray<{ day: WeekdayHoursDto['day']; label: string }> = 
             font-weight: 600;
             text-transform: uppercase;
         }
-        .badge--type { background: var(--cms-meta-subtle); color: var(--cms-meta-text); }
+        .badge--type { background: var(--cms-border-light); color: var(--cms-text-secondary); }
         .badge--working { background: var(--cms-success-subtle); color: var(--cms-success-text); }
         .badge--shift { background: var(--cms-warning-subtle); color: var(--cms-warning-text); }
 
