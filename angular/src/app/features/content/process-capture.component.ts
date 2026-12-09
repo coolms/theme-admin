@@ -102,7 +102,7 @@ interface CatalogResponse {
             @if (capturedVersion()) {
                 @if (isStale()) {
                     <p class="pcap__stale">
-                        Captured from v{{ capturedVersion() }} — the process is now at
+                        Captured from v{{ capturedVersion() }}. The process is now at
                         v{{ latestVersion() }}. Recapture to update the page, or leave it
                         if the older diagram is the one you want shown.
                     </p>
@@ -217,7 +217,7 @@ export class ProcessCaptureComponent implements OnDestroy {
     capture(): void {
         const svg = this.view?.toSvg() ?? null;
         if (null === svg) {
-            this.error.set('Nothing to capture — the diagram is empty or has not finished rendering.');
+            this.error.set('Nothing to capture. The diagram is empty or has not finished rendering.');
             return;
         }
 

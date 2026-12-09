@@ -978,7 +978,7 @@ type PhonePane = 'folders' | 'message';
                         </div>
                         <div class="mbx__compose-body">
                             <div class="mbx__wizard-head">
-                                <span class="mbx__wizard-status">Step {{ mbStep() }} of 4 — {{ mbStepTitle() }}</span>
+                                <span class="mbx__wizard-status">Step {{ mbStep() }} of 4: {{ mbStepTitle() }}</span>
                                 <div class="mbx__wizard-dots">
                                     @for (n of mbSteps; track n) {
                                         <span class="mbx__wizard-dot"
@@ -4587,7 +4587,7 @@ export class EmailMailboxPageComponent implements OnInit {
                 },
                 error: () => {
                     this.finishImport(input);
-                    this.toast.error('Import failed — check the file and try again.');
+                    this.toast.error('Import failed. Check the file and try again.');
                 },
             });
         };
@@ -5578,7 +5578,7 @@ export class EmailMailboxPageComponent implements OnInit {
     /** Why the username is shown rather than asked for. */
     usernameRuleHint(): string {
         return this.mbForm.authMethod === 'oauth'
-            ? `Signs in as the address -- ${this.providerLabel(this.mbForm.oauthProvider)} authenticates the account itself.`
+            ? `Signs in as the address. ${this.providerLabel(this.mbForm.oauthProvider)} authenticates the account itself.`
             : 'Signs in as the address. An alias that differs is an administrator\'s setting.';
     }
 
@@ -5775,7 +5775,7 @@ export class EmailMailboxPageComponent implements OnInit {
             },
             error: () => {
                 this.savingMailbox.set(false);
-                this.toast.error('Could not create the mailbox — check the connection settings.');
+                this.toast.error('Could not create the mailbox. Check the connection settings.');
             },
         });
     }

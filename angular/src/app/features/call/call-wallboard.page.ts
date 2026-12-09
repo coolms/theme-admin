@@ -69,7 +69,7 @@ const ENDED_LINGER_MS = 6_000;
                     </div>
                     <h2 class="empty__title">No active calls</h2>
                     <p class="empty__sub">
-                        Calls appear here the moment they ring, connect, and hang up — live, with no refresh.
+                        Calls appear here live as they ring, connect, and hang up, with no refresh.
                     </p>
                     <div class="empty__status" [class.empty__status--on]="live()">
                         <span class="empty__pulse"></span>

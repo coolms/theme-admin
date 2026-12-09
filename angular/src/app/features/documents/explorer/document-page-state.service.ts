@@ -356,11 +356,10 @@ export class DocumentPageStateService {
      *  modal -- keeps the detail component free of dialog deps. */
     readonly openInstanceRequested$ = new Subject<OpenInstanceRequest>();
     /**
-     *: emitted when the user double-clicks a template tile or
-     * row. The page decides whether to open a viewer modal (imported
-     * templates) or surface the "native editor coming soon"
-     * placeholder (native templates). Generate stays as an explicit
-     * action -- toolbar / properties panel.
+     * Emitted when the user double-clicks a template tile or row. The
+     * page opens a viewer for an imported template and the registered
+     * editor for a native one. Generate stays an explicit action in the
+     * toolbar and the properties panel.
      */
     readonly templateOpenRequested$ = new Subject<DocumentTemplate>();
 

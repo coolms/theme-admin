@@ -34,7 +34,7 @@ export const DELETION_STATE_LABELS: Readonly<Record<AccountDeletionState, { labe
                 <dd>
                     {{ dtf.dateTime(d.dueAt) }}
                     @if (d.daysLeft !== null && d.daysLeft !== undefined) {
-                        <span class="text-muted">&mdash; {{ d.daysLeft === 0 ? 'due now' : d.daysLeft + ' day' + (d.daysLeft === 1 ? '' : 's') + ' left' }}</span>
+                        <span class="text-muted">({{ d.daysLeft === 0 ? 'due now' : d.daysLeft + ' day' + (d.daysLeft === 1 ? '' : 's') + ' left' }})</span>
                     }
                 </dd>
                 @if (d.nextAttemptAt && d.state === 'held') {
@@ -66,21 +66,21 @@ export const DELETION_STATE_LABELS: Readonly<Record<AccountDeletionState, { labe
                 <div class="ddp-lists">
                     <section>
                         <h6>Erased <span class="text-muted">({{ c.erased.length }})</span></h6>
-                        <ul>@for (t of c.erased; track t) { <li>{{ t }}</li> } @empty { <li class="text-muted">&ndash;</li> }</ul>
+                        <ul>@for (t of c.erased; track t) { <li>{{ t }}</li> } @empty { <li class="text-muted">None</li> }</ul>
                     </section>
                     <section>
                         <h6>Minimised <span class="text-muted">({{ c.minimised.length }})</span></h6>
                         <p class="small text-muted mb-1">The person's copied fields scrubbed; the record and its uuid kept.</p>
-                        <ul>@for (t of c.minimised; track t) { <li>{{ t }}</li> } @empty { <li class="text-muted">&ndash;</li> }</ul>
+                        <ul>@for (t of c.minimised; track t) { <li>{{ t }}</li> } @empty { <li class="text-muted">None</li> }</ul>
                     </section>
                     <section>
                         <h6>Kept by declaration <span class="text-muted">({{ c.kept.length }})</span></h6>
-                        <ul>@for (t of c.kept; track t) { <li>{{ t }}</li> } @empty { <li class="text-muted">&ndash;</li> }</ul>
+                        <ul>@for (t of c.kept; track t) { <li>{{ t }}</li> } @empty { <li class="text-muted">None</li> }</ul>
                     </section>
                     <section class="ddp-uncovered">
                         <h6>Not covered <span class="text-muted">({{ c.uncovered.length }})</span></h6>
                         <p class="small text-muted mb-1">These survived this deletion undeclared.</p>
-                        <ul>@for (t of c.uncovered; track t) { <li>{{ t }}</li> } @empty { <li class="text-muted">&ndash; nothing</li> }</ul>
+                        <ul>@for (t of c.uncovered; track t) { <li>{{ t }}</li> } @empty { <li class="text-muted">None</li> }</ul>
                     </section>
                 </div>
             } @else if (d.state === 'executed') {
@@ -88,7 +88,7 @@ export const DELETION_STATE_LABELS: Readonly<Record<AccountDeletionState, { labe
             }
 
             @if (d.run; as run) {
-                <h6 class="ddp-heading"><i class="bi bi-alarm me-1"></i>Last run &mdash; {{ run.outcome }} on {{ dtf.dateTime(run.at) }}</h6>
+                <h6 class="ddp-heading"><i class="bi bi-alarm me-1"></i>Last run: {{ run.outcome }} on {{ dtf.dateTime(run.at) }}</h6>
                 @if (run.outcome === 'skipped') {
                     <p class="ddp-reason">{{ run.error }}</p>
                 } @else if (run.outcome === 'failed') {

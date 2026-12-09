@@ -43,11 +43,11 @@ const CHANNEL_MAX_LENGTH = 200;
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [FormsModule, ModalComponent],
     template: `
-        <app-modal title="Centrifugo -- Debug publish" style="width:600px; max-width:90vw">
+        <app-modal title="Centrifugo: Debug publish" style="width:600px; max-width:90vw">
             <div class="cms-cent-publish-dialog">
                 <p class="cms-cent-publish-dialog__hint">
                     Send an arbitrary JSON payload onto a Centrifugo channel as the admin
-                    user. The publication is synchronous -- a 2xx response means Centrifugo
+                    user. The publication is synchronous: a 2xx response means Centrifugo
                     accepted it.
                 </p>
 

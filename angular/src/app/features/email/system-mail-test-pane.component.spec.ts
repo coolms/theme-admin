@@ -275,7 +275,7 @@ describe('SystemMailTestPaneComponent -- a test to any address, or to one\'s own
                 await visit(`?oauth=${outcome}&mailbox=m-1`);
 
                 expect(opened()).toEqual([['m-1', 'general']]);
-                expect(toast.error).toHaveBeenCalledOnceWith('The account was not connected — nothing was saved. Please try again.');
+                expect(toast.error).toHaveBeenCalledOnceWith('The account was not connected. Nothing was saved. Please try again.');
                 expect(toast.success).not.toHaveBeenCalled();
                 expect(address()).toBe(PAGE);
             });

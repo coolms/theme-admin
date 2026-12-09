@@ -123,7 +123,7 @@ export class SegmentsListPageComponent implements OnInit {
     });
 
     ngOnInit(): void {
-        this.titleSvc.set('Customer Data — Segments');
+        this.titleSvc.set('Customer Data: Segments');
         this.load();
     }
 

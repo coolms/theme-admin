@@ -260,7 +260,7 @@ export class LeadsListComponent implements OnInit {
             },
             error: () => {
                 this.setBusy(l.id, false);
-                this.toast.error('Action failed — please retry');
+                this.toast.error('Action failed. Please retry.');
             },
         });
     }

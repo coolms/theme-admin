@@ -163,7 +163,7 @@ const TABS: readonly TabStripItem[] = [
                         @if (isCollection()) {
                             <div class="cms-field-hint">
                                 This section publishes a feed, rendered on demand from its live
-                                published posts — a new post appears on the next fetch.
+                                published posts. A new post appears on the next fetch.
                             </div>
                             <div class="spd__feeds">
                                 <a [href]="rssUrl()" target="_blank" rel="noopener">
@@ -211,7 +211,7 @@ const TABS: readonly TabStripItem[] = [
                             </label>
                             <label class="spd__check">
                                 <input type="checkbox" class="form-check-input" [(ngModel)]="sidebarNav" />
-                                <span>Reading layout — ordered siblings with prev/next, not a feed</span>
+                                <span>Reading layout: ordered siblings with prev/next, not a feed</span>
                             </label>
                         </section>
 
@@ -248,7 +248,7 @@ const TABS: readonly TabStripItem[] = [
                                                 <div class="cms-field-hint spd__secret">
                                                     <i class="bi bi-key-fill"></i>
                                                     <span>
-                                                        Stored secret <strong>name</strong> — the value never leaves the
+                                                        Stored secret <strong>name</strong>. The value never leaves the
                                                         secret store. Add it with
                                                         <code>coolms:secret:set</code> or your configured backend.
                                                     </span>
@@ -263,7 +263,7 @@ const TABS: readonly TabStripItem[] = [
                                         <div class="spd__warn">
                                             <i class="bi bi-exclamation-triangle-fill"></i>
                                             <span>
-                                                Not configured — {{ channel.label }} is selected but will be
+                                                Not configured: {{ channel.label }} is selected but will be
                                                 skipped until {{ missing(channel).join(' and ') }} is filled in.
                                             </span>
                                         </div>

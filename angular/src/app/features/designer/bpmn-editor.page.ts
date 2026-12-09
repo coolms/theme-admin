@@ -533,7 +533,7 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
         const isViewer = versionNumber !== null;
         this.title.set(
             isViewer
-                ? `Workflow: ${key} — v${versionNumber} (read-only)`
+                ? `Workflow: ${key}, v${versionNumber} (read-only)`
                 : `Workflow: ${key}`,
         );
 
@@ -765,7 +765,7 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
                             + 'read-only, or fork it to VFS to take local '
                             + 'ownership and edit.'
                         : 'This workflow is shipped by a module. Its body lives '
-                            + 'in the module\'s bundled resource — there is no '
+                            + 'in the module\'s bundled resource. There is no '
                             + 'editable draft. Fork to VFS to take local '
                             + 'ownership and start editing.',
                     // Drives the read-only "View" action. Viewing a
@@ -892,7 +892,7 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
                 this.designer.forkWorkflowToVfs(this.definitionKey),
             );
             this.toast.success(
-                `Forked "${this.definitionKey}" to VFS — draft ready to edit.`,
+                `Forked "${this.definitionKey}" to VFS. The draft is ready to edit.`,
             );
             await this.loadDraft(this.definitionKey);
         } catch (err) {

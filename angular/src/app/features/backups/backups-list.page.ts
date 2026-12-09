@@ -168,7 +168,7 @@ export class BackupsListPageComponent implements OnInit {
             takeUntilDestroyed(this.destroyRef),
         ).subscribe(res => {
             const records = res.report.reduce((sum, r) => sum + r.records, 0);
-            this.toast.success(`Backup "${res.name}" created — ${records} record${records === 1 ? '' : 's'}`);
+            this.toast.success(`Backup "${res.name}" created: ${records} record${records === 1 ? '' : 's'}`);
             this.load();
         });
     }

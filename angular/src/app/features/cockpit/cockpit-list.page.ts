@@ -288,7 +288,7 @@ export class CockpitListPageComponent implements OnInit {
         const total = this.totalItems();
         if (rows.length < total) {
             this.toast.error(
-                `Exporting the ${rows.length} loaded instance${rows.length === 1 ? '' : 's'} of ${total} matching — `
+                `Exporting the ${rows.length} loaded instance${rows.length === 1 ? '' : 's'} of ${total} matching; `
                 + 'scroll to load more before exporting the full set.',
             );
         }

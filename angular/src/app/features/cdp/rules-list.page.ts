@@ -119,7 +119,7 @@ export class RulesListPageComponent implements OnInit {
     });
 
     ngOnInit(): void {
-        this.titleSvc.set('Customer Data — Personalization');
+        this.titleSvc.set('Customer Data: Personalization');
         this.load();
     }
 
