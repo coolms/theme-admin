@@ -25,7 +25,7 @@ describe('the designer says a failed call in declared words or the general phras
 
     it('keeps the deploy refusal sentence, for a refusal only', () => {
         expect(errorMessage(answer(422, { error: 'The decision has no output column.' }))).toBe('The decision has no output column.');
-        expect(errorMessage(answer(500, { error: 'Doctrine\\DBAL\\Exception' }))).toBe(SOMETHING_WENT_WRONG);
+        expect(errorMessage(answer(500, { error: 'Engine\\Storage\\Exception' }))).toBe(SOMETHING_WENT_WRONG);
     });
 
     it('keeps the message of an error the client threw itself', () => {
