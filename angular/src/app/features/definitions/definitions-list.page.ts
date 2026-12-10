@@ -106,6 +106,7 @@ const SURFACE_OF_KIND: Readonly<Record<string, DesignerSurface>> = {
     workflow: 'bpmn-lite',
     decision: 'dmn-table',
     drd: 'dmn-drd',
+    'state-machine': 'state-machine',
 };
 
 @Component({
