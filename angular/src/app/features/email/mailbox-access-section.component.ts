@@ -136,7 +136,7 @@ const REFUSED: MailboxAccessAnswer = { state: 'denied', reasonText: null };
         .mas__found {
             margin: 2px 0 0; padding: 4px 0; list-style: none;
             background: var(--cms-surface); border: 1px solid var(--cms-border);
-            border-radius: var(--cms-radius-md, 6px); box-shadow: var(--cms-shadow-md);
+            border-radius: var(--cms-radius-md, 8px); box-shadow: var(--cms-shadow-md);
             max-height: 240px; overflow: auto;
         }
         .mas__found button {
