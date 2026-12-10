@@ -16,3 +16,5 @@ import '../../../image-editor-angular/src/host/coolms-image-editor-host.one-read
 import '../../../image-editor-angular/src/engine/fabric-engine.exif.spec';
 import '../../../image-editor-angular/src/host/coolms-image-editor-host.save-formats.spec';
 import '../../../image-editor-angular/src/host/coolms-image-editor-host.moved-notice.spec';
+import '../../../image-editor-angular/src/components/side-panel/side-panel.component.spec';
+import '../../../image-editor-angular/src/tools/filter/filter-selected-layer.spec';
