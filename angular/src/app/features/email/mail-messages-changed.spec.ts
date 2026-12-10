@@ -2,6 +2,7 @@ import { EnvironmentInjector, createEnvironmentInjector, signal } from '@angular
 import { TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { CentrifugoClientService } from '@coolms/ui-angular';
 import { NEVER } from 'rxjs';
+import { RealtimeChannelsService } from '../../core/realtime-channels.service';
 import { EmailLiveEventsService } from './email-live-events.service';
 import { type EmailFolderDto, type EmailMessageDto } from './email.types';
 import { MailLiveFollower, type MailView, readMessagesChanged } from './mail-messages-changed';
@@ -46,6 +47,7 @@ class Client {
         this.injector = createEnvironmentInjector([
             EmailLiveEventsService,
             { provide: CentrifugoClientService, useValue: server.client() },
+            { provide: RealtimeChannelsService, useValue: { gate: <T>(_c: string, open: T) => open } },
         ], TestBed.inject(EnvironmentInjector));
         this.injector.get(EmailLiveEventsService).watch('user-1').subscribe(evt => {
             if (evt.type === 'mail.messages.changed') {
