@@ -14,6 +14,7 @@ import { CentrifugoNotificationStreamService, CheckboxFieldWidgetComponent, Code
 import { MembershipsFieldComponent } from './features/identity/memberships-field.component';
 import { provideVfsNodeWatch } from './features/vfs/vfs-node-watch.provider';
 import { provideImageEditorRailMode } from './features/image-editor/image-editor-rail-mode.provider';
+import { provideImageEditorSideWidth } from './features/image-editor/image-editor-side-width.provider';
 import { SHEET_DOCUMENT_MIME, SheetEditorDialogComponent } from '@coolms/sheet-editor-angular';
 import { provideDtmplEditors } from '@coolms/dtmpl-angular';
 import { routes } from './app.routes';
@@ -64,6 +65,7 @@ export const appConfig: ApplicationConfig = {
         provideVfsNodeWatch(),
         // The image editor's rail mode, remembered in the person's preferences.
         provideImageEditorRailMode(),
+        provideImageEditorSideWidth(),
         // The section interceptor stamps `X-CoolMS-Section` and needs the
         // active slug; Sections owns that state. Binding the two here is
         // what lets `core` stay free of feature imports.
