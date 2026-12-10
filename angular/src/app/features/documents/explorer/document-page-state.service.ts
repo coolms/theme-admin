@@ -8,6 +8,7 @@ import type { DocumentInstance } from '@coolms/document-angular';
 import { AppConfigState, UserPreferencesService, NaviGraphService, NaviGraphNode } from '@coolms/core-angular';
 import { ExplorerViewMode, toExplorerViewMode, type VfsNodeDto } from '@coolms/ui-angular';
 import { type DocumentFolder, type DocumentTemplate } from '../shared/document-explorer.types';
+import type { NodeDto } from '../../vfs/vfs.types';
 import { ConsoleSettingsService } from '../../settings/console-settings.service';
 
 /**
@@ -248,6 +249,15 @@ export class DocumentPageStateService {
 
     /** Rendering of the folder-content (templates) view. */
     readonly viewMode = signal<DocumentViewMode>('large');
+
+    /**
+     * Which of a folder's files are listed: all of them, its documents, or its templates. The server filters (the
+     * listing's `kind`), so paging and totals stay right; the page never filters on its own.
+     */
+    readonly kindFilter = signal<'all' | 'documents' | 'templates'>('all');
+
+    /** A file of the folder (not a template) the person asked to open: the page opens it as the File System does. */
+    readonly fileOpenRequested$ = new Subject<NodeDto>();
 
     /**.1a: separate view mode for the instances file zone. */
     readonly instancesViewMode = signal<InstancesViewMode>('large');
