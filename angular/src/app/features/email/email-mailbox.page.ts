@@ -2396,21 +2396,29 @@ export class EmailMailboxPageComponent implements OnInit {
     }
 
     /**
-     * A right-click on a mailbox: it is selected, and the menu holds exactly the action bar's actions for it -- the
-     * tree's nodes outside the header, filtered by the same conditions -- never one that exists only here. Only on the
-     * mailboxes: on text, links and inputs the browser's own menu stays.
+     * A right-click on a mailbox: the menu holds exactly the action bar's actions for that mailbox -- the tree's nodes
+     * outside the header, filtered by the same conditions read of it -- never one that exists only here. The open
+     * mailbox stays open: only a left click switches. Only on the mailboxes: on text, links and inputs the browser's
+     * own menu stays.
      */
     onMailboxContextMenu(event: MouseEvent, id: string): void {
-        if (id !== this.selectedMailboxId()) {
-            this.pickMailbox(id);
-        }
+        const mailbox = this.mailboxes().find(m => m.id === id) ?? null;
         const bar = mailboxMenuNodes(this.toolbarNodes());
         this.contextMenu.openFromNodes(
             event,
             bar,
-            { ...this.toolbarContext(), _hasMailbox: true },
-            action => this.onHeaderAction(action),
+            { ...this.toolbarContext(), _hasMailbox: true, _mailboxNeedsReconnect: mailbox?.connectionNeedsSignIn === true },
+            action => this.onMailboxMenuAction(action, id),
         );
+    }
+
+    /** An action chosen in a mailbox's menu, on that mailbox, whichever one is open. */
+    private onMailboxMenuAction(action: string, id: string): void {
+        if (action === 'mailbox-settings') {
+            this.settingsModal.open(id);
+            return;
+        }
+        this.onHeaderAction(action);
     }
 
     /**
