@@ -14,7 +14,7 @@ import { FormsModule } from '@angular/forms';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
-import { catchError, concat, defer, forkJoin, of, Observable, tap, throwError } from 'rxjs';
+import { catchError, concat, defer, forkJoin, of, Observable, throwError } from 'rxjs';
 import { concatMap, tap, toArray } from 'rxjs/operators';
 import { Store } from '@ngxs/store';
 import { CoolmsEditorComponent } from '@coolms/editor-angular';
