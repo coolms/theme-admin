@@ -3,6 +3,7 @@ import { Subscription } from 'centrifuge';
 import { Observable } from 'rxjs';
 
 import { CentrifugoClientService } from '@coolms/ui-angular';
+import { RealtimeChannelsService } from '../../realtime/realtime-channels.service';
 import { RtcCallChannelNudge, RtcCallState, RtcIncomingCallNudge } from './rtc.types';
 
 /**
@@ -21,6 +22,8 @@ import { RtcCallChannelNudge, RtcCallState, RtcIncomingCallNudge } from './rtc.t
 @Injectable({ providedIn: 'root' })
 export class RtcLiveEventsService {
     private readonly client = inject(CentrifugoClientService);
+    /** The standing channels the server hands this person: a watcher subscribes to no other. */
+    private readonly channels = inject(RealtimeChannelsService);
     readonly isConnected: Signal<boolean> = this.client.isConnected;
 
     /**
@@ -38,7 +41,8 @@ export class RtcLiveEventsService {
      * call: a ring published before it never arrives (Dmitry, 2026-09-29).
      */
     watchUserRing(userId: string, onSubscribed?: () => void): Observable<RtcIncomingCallNudge> {
-        return this.observeChannel(`rtc.user.${userId}`, raw => this.parseIncoming(raw), onSubscribed);
+        const channel = `rtc.user.${userId}`;
+        return this.channels.gate(channel, this.observeChannel(channel, raw => this.parseIncoming(raw), onSubscribed));
     }
 
     /**
