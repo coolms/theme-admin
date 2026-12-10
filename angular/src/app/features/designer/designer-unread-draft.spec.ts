@@ -124,6 +124,19 @@ describe('Designer pages -- a draft that could not be read is never saved over',
         expect(designer['saveWorkflowDraft']).not.toHaveBeenCalled();
     });
 
+    it('workflow: a key no workflow has (404) opens an empty canvas, and its first save creates it', async () => {
+        configure(throwError(() => new HttpErrorResponse({ status: 404, statusText: 'Not Found' })), of(''));
+        const f = await workflowPage();
+        const page = f.componentInstance as unknown as { draftUnread(): boolean; loadError(): string | null; onSave(): Promise<void> };
+
+        expect(page.draftUnread()).toBeFalse();
+        expect(page.loadError()).toBeNull();
+        expect(hidden(f, '.bpmn-editor-page__chrome')).toBeFalse();
+        expect(designer['saveWorkflowDraft']).withContext('opening it makes nothing').not.toHaveBeenCalled();
+        await page.onSave();
+        expect(designer['saveWorkflowDraft']).toHaveBeenCalledOnceWith('claim', jasmine.any(String), null);
+    });
+
     it('workflow, the control: a draft read whole is saved', async () => {
         configure(draft(bpmnLiteModelToJson(emptyBpmnLiteModel('claim'))), of(''));
         const f = await workflowPage();
