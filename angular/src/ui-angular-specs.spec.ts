@@ -93,3 +93,4 @@ import '../../../ui-angular/src/ui/cms-list-page.bulk.spec';
 import '../../../ui-angular/src/ui/row-menu-source.spec';
 import '../../../ui-angular/src/ui/selection-cardinality.spec';
 import '../../../ui-angular/src/ui/disabled-reason.directive.spec';
+import '../../../ui-angular/src/ui/code-editor/code-editor.copy-name.spec';
