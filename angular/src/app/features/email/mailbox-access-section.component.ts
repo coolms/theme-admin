@@ -88,9 +88,9 @@ const REFUSED: MailboxAccessAnswer = { state: 'denied', reasonText: null };
                                    aria-label="Find a person" [value]="query()" [disabled]="busy()"
                                    (input)="search($any($event.target).value)" />
                             @if (picked() === null && candidates().length > 0) {
-                                <ul class="mas__found" role="listbox" aria-label="People found">
+                                <ul class="mas__found" aria-label="People found">
                                     @for (c of candidates(); track c.userId) {
-                                        <li role="option" [attr.aria-selected]="false">
+                                        <li>
                                             <button type="button" (click)="pick(c)">
                                                 <span class="mas__name">{{ c.person }}</span>
                                                 @if (c.identifier !== c.person) { <span class="mas__id">{{ c.identifier }}</span> }
