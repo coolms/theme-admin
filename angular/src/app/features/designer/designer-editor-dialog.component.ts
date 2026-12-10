@@ -7,8 +7,11 @@ import {
     viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { filter, merge } from 'rxjs';
-import { EditorDialogSize, type EditorDialogKind, UnsavedChangesService } from '@coolms/ui-angular';
+import { filter, firstValueFrom, merge } from 'rxjs';
+import { ConfirmDialogService, EditorDialogSize, type EditorDialogKind, ToastService, UnsavedChangesService } from '@coolms/ui-angular';
+import { DefinitionsApiService } from '../definitions/definitions-api.service';
+import { DesignerService } from './designer.service';
+import { errorMessage } from './shared/error-message';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { BpmnEditorPage } from './bpmn-editor.page';
 import { DmnEditorPage } from './dmn-editor.page';
@@ -125,8 +128,35 @@ export type DesignerEditorDialogData =
                 </div>
             </div>
 
+            @if (deployed(); as shown) {
+                <div class="designer-editor-dialog__older-draft" role="status" data-test="older-draft-banner">
+                    <span>
+                        This is version {{ shown.version }}, as deployed.
+                        @if (shown.base) { Your older draft, made from version {{ shown.base }}, is kept and not shown. }
+                        @else { Your older draft is kept and not shown. }
+                    </span>
+                    <button type="button" class="cms-btn cms-btn-sm" data-choice="open-draft" (click)="openDraft()">Open draft</button>
+                    <button type="button" class="cms-btn cms-btn-sm cms-btn-danger" data-choice="discard-draft"
+                            [disabled]="discarding()" (click)="discardDraft()">Discard draft</button>
+                </div>
+            }
             <div class="designer-editor-dialog__body">
-                @if (resolveError) {
+                @if (checking()) {
+                    <div class="designer-editor-dialog__checking" role="status">Reading where the draft stands…</div>
+                } @else if (deployed(); as shown) {
+                    <!-- The deployed version, read only: a branch of its own, so Open draft recreates the editor. -->
+                    @switch (surface) {
+                        @case ('bpmn-lite') {
+                            <app-bpmn-editor-page [key]="key" [version]="shown.version" [embedded]="true" (cancel)="close()" />
+                        }
+                        @case ('dmn-table') {
+                            <app-dmn-editor-page [key]="key" [version]="shown.version" [embedded]="true" (cancel)="close()" />
+                        }
+                        @case ('dmn-drd') {
+                            <app-decision-drd-editor-page [key]="key" [version]="shown.version" [embedded]="true" (cancel)="close()" />
+                        }
+                    }
+                } @else if (resolveError) {
                     <div class="alert alert-danger m-3" role="alert">
                         {{ resolveError }}
                     </div>
@@ -218,6 +248,18 @@ export type DesignerEditorDialogData =
             font-weight: 600;
             color: var(--cms-text, #111827);
         }
+        .designer-editor-dialog__older-draft {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 16px;
+            border-bottom: 1px solid var(--cms-warning-subtle-border);
+            background: var(--cms-warning-subtle);
+            color: var(--cms-text);
+            flex-shrink: 0;
+        }
+        .designer-editor-dialog__older-draft > span { flex: 1; }
+        .designer-editor-dialog__checking { margin: 16px; color: var(--cms-text-muted); }
         .designer-editor-dialog__actions {
             display: flex;
             align-items: center;
@@ -257,6 +299,18 @@ export class DesignerEditorDialogComponent {
      * with.
      */
     readonly viewerVersion = signal<number | null>(null);
+    private readonly definitions = inject(DefinitionsApiService);
+    private readonly designer = inject(DesignerService);
+    private readonly confirm = inject(ConfirmDialogService);
+    private readonly toast = inject(ToastService);
+    /**
+     * Set while a definition with a draft OLDER than its deployed version is shown on that deployed version, read
+     * only: the version shown and the one the draft was made from. Null shows the editable draft.
+     */
+    readonly deployed = signal<{ readonly version: number; readonly base: number | null } | null>(null);
+    /** True while the catalog row is read, before the dialog knows which to open. */
+    readonly checking = signal<boolean>(false);
+    readonly discarding = signal<boolean>(false);
 
     /**
      * Normalized mount params, resolved once from either opener shape
@@ -306,12 +360,68 @@ export class DesignerEditorDialogComponent {
         }
 
         this.fullscreen.set(this.size.maximized(this.editorKind));
+        void this.chooseWhatOpens();
         // The backdrop and Esc close through close(), so unsaved changes are asked about whichever way it is closed.
         this.dialogRef.disableClose = true;
         merge(
             this.dialogRef.backdropClick,
             this.dialogRef.keydownEvents.pipe(filter(e => e.key === 'Escape' && !e.defaultPrevented)),
         ).pipe(takeUntilDestroyed(inject(DestroyRef))).subscribe(() => void this.close());
+    }
+
+    /** The definition module behind this dialog's surface, for its catalog row and its draft routes. */
+    private get module(): 'workflow' | 'decision' | null {
+        return this.surface === 'bpmn-lite' ? 'workflow' : this.surface === 'dmn-table' || this.surface === 'dmn-drd' ? 'decision' : null;
+    }
+
+    /**
+     * Which opens: a definition whose draft is older than its deployed version opens on that deployed version, read
+     * only, the draft offered; any other opens its draft. A pinned version, or a row that cannot be read, opens as
+     * asked.
+     */
+    private async chooseWhatOpens(): Promise<void> {
+        const module = this.module;
+        if (module === null || this.version !== null || this.resolveError !== null) return;
+        this.checking.set(true);
+        try {
+            const row = await firstValueFrom(this.definitions.catalogRow(module, this.key));
+            const version = row?.latestVersion ?? null;
+            if (row?.draftState === 'older_draft' && version !== null && version > 0) {
+                this.deployed.set({ version, base: row.draftBaseVersion ?? null });
+            }
+        } catch {
+            // The draft opens, as before: its deploy still asks if it is older.
+        } finally {
+            this.checking.set(false);
+        }
+    }
+
+    /** The older draft opened in place of the deployed version, editable. */
+    openDraft(): void {
+        this.deployed.set(null);
+    }
+
+    /** The older draft dropped, asked first; the draft then reads as the deployed version, opened editable. */
+    async discardDraft(): Promise<void> {
+        const shown = this.deployed();
+        const module = this.module;
+        if (shown === null || module === null) return;
+        const yes = await firstValueFrom(this.confirm.open({
+            title: 'Discard the older draft?',
+            message: `Its changes are lost. The editor opens version ${shown.version} to go on from.`,
+            confirmLabel: 'Discard draft',
+            danger: true,
+        }));
+        if (!yes) return;
+        this.discarding.set(true);
+        try {
+            await firstValueFrom(this.designer.discardDraft(module === 'workflow' ? 'workflows' : 'decisions', this.key));
+            this.deployed.set(null);
+        } catch (err) {
+            this.toast.error(`The draft was not discarded: ${errorMessage(err)}`);
+        } finally {
+            this.discarding.set(false);
+        }
     }
 
     /** The kind of editor this dialog holds, for the size it opens at. */

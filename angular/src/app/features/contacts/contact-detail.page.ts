@@ -220,9 +220,9 @@ const CHANNEL_LABELS: Record<LeadChannel, string> = {
         .detail-chips { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; }
         .chip {
             display: inline-block; padding: 1px 6px; border-radius: var(--cms-radius-sm, 4px);
-            font-size: .7rem; background: var(--cms-meta-subtle); color: var(--cms-meta-text);
+            font-size: .7rem; background: var(--cms-border-light); color: var(--cms-text-secondary);
         }
-        .chip--shared  { background: var(--cms-meta-subtle); color: var(--cms-meta); }
+        .chip--shared  { background: var(--cms-border-light); color: var(--cms-text-secondary); }
         .chip--user    { background: var(--cms-info-subtle); color: var(--cms-info-text); }
         .chip--channel { background: var(--cms-surface-muted); color: var(--cms-text-body); }
         .chip--new { background: var(--cms-info-subtle); color: var(--cms-info-text); }
@@ -295,7 +295,7 @@ export class ContactDetailComponent implements OnInit {
 
     readonly headerTitle = computed(() => {
         const c = this.contact();
-        return c ? `Contact — ${c.displayName || c.primaryEmail || c.id}` : 'Contact';
+        return c ? `Contact: ${c.displayName || c.primaryEmail || c.id}` : 'Contact';
     });
 
     /** Read-only page -- Back only (edit/link live on the list's modal + toolbar). */

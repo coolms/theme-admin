@@ -46,11 +46,16 @@ function isNewDecisionBody(err: unknown): boolean {
 
 import { CmsPageHeaderComponent, LoadingComponent, ToastService, UnsavedChangesService, StateComponent } from '@coolms/ui-angular';
 import { DesignerActionFooterComponent } from './shared/designer-action-footer.component';
+import { Dialog } from '@angular/cdk/dialog';
+import { DefinitionsApiService } from '../definitions/definitions-api.service';
+import { settleOlderDraft } from './shared/older-draft';
+import { CatalogRowReader } from '../definitions/catalog-row-reader';
 import { errorMessage } from './shared/error-message';
-import { DesignerService, type DraftVersion } from './designer.service';
+import { DesignerService, type DraftVersion, isOlderDraftRefusal } from './designer.service';
 import { DraftConflictBannerComponent } from './shared/draft-conflict-banner.component';
 import { draftConflictOf, type DraftConflict } from './shared/draft-conflict';
 import { DesignerI18nService } from './designer-i18n.service';
+import { PendingEdit } from './shared/pending-edit';
 
 /**
  * FE -- DMN decision-table editor page.
@@ -141,9 +146,12 @@ import { DesignerI18nService } from './designer-i18n.service';
             <div class="dmn-editor-page__chrome" [class.d-none]="draftUnread()">
                 <div #host class="dmn-editor-page__host"></div>
                 <app-designer-action-footer
+                    [catalogRow]="version() === null ? catalogRow() : null"
                     [savedAt]="lastSavedAt()"
-                    [deployedVersion]="latestVersion()"
+                    [deployedVersion]="version() ?? latestVersion()"
                     draftLabel="Decision draft · not deployed"
+                    [showSave]="version() === null"
+                    [showDeploy]="version() === null"
                     [showCancel]="embedded()"
                     (save)="onSave()"
                     (deploy)="onDeploy()"
@@ -172,12 +180,24 @@ export class DmnEditorPage implements AfterViewInit, OnDestroy {
     private readonly toast    = inject(ToastService);
     private readonly unsaved  = inject(UnsavedChangesService);
     private readonly destroyRef = inject(DestroyRef);
+    private readonly definitions = inject(DefinitionsApiService);
+    private readonly dialogs = inject(Dialog);
+    /** This definition's catalog row, read one read at a time: where its draft stands, for the footer. */
+    private readonly catalog = new CatalogRowReader(this.destroyRef);
+    readonly catalogRow = this.catalog.row;
 
     /**
      * Unsaved-work flag, PUBLIC so `unsavedChangesGuard` can read it off
      * the route component.
      */
-    readonly dirty = signal(false);
+    private readonly dirtyState = signal(false);
+    /** The page's element, whose focused field may hold an edit not yet committed. */
+    private readonly pendingEdit = new PendingEdit(inject<ElementRef<HTMLElement>>(ElementRef).nativeElement);
+    /** Unsaved work. A field's edit still in progress is committed first, so it counts (Esc, a route change, closing the tab). */
+    dirty(): boolean {
+        this.pendingEdit.commit();
+        return this.dirtyState();
+    }
 
     /**
      * Optional inputs for hosting this page inside the generic
@@ -187,6 +207,8 @@ export class DmnEditorPage implements AfterViewInit, OnDestroy {
      */
     readonly key      = input<string | null>(null);
     readonly embedded = input<boolean>(false);
+    /** A deployed version to show read only, as the workflow page's viewer does; null is the editable draft. */
+    readonly version = input<number | null>(null);
     /** Emitted by the footer Cancel button; the modal host binds it to close. */
     readonly cancel   = output<void>();
 
@@ -221,6 +243,23 @@ export class DmnEditorPage implements AfterViewInit, OnDestroy {
     readonly lastSavedAt   = signal<string | null>(null);
     readonly latestVersion = signal<number>(0);
 
+    /** A deploy refused for an older draft: the question, then a discard or a deploy of this draft. */
+    private async settleOlderDraft(): Promise<void> {
+        await settleOlderDraft({
+            dialog: this.dialogs, designer: this.designer, toast: this.toast, kind: 'decisions', key: this.decisionKey,
+            row: await this.catalog.fresh(this.definitions.catalogRow('decision', this.decisionKey)),
+            reload: () => this.loadDraft(),
+            deployed: version => { this.latestVersion.set(version); this.readCatalogRow(); },
+        });
+        this.readCatalogRow();
+    }
+
+    /** Reads this definition's catalog row again; a read still going is ended, and a failed read leaves the plain badge. */
+    private readCatalogRow(): void {
+        if (this.decisionKey === '') return;
+        this.catalog.read(this.definitions.catalogRow('decision', this.decisionKey));
+    }
+
     async ngAfterViewInit(): Promise<void> {
         const key = this.key() ?? this.route.snapshot.paramMap.get('key');
         if (!key) {
@@ -229,7 +268,9 @@ export class DmnEditorPage implements AfterViewInit, OnDestroy {
             return;
         }
         this.decisionKey = key;
-        this.title.set(`Decision: ${key}`);
+        const viewing = this.version();
+        if (viewing === null) this.readCatalogRow();
+        this.title.set(viewing === null ? `Decision: ${key}` : `Decision: ${key}, version ${viewing} (read only)`);
 
         // Bind the editor lifecycle to the existing host DOM. The
         // page sets `surface: 'dmn-table'`; the shell mounts toolbar
@@ -250,8 +291,14 @@ export class DmnEditorPage implements AfterViewInit, OnDestroy {
             t: this.i18n.translate,
             host:     this.editor.body,
             commands: this.editor.commands,
+            readOnly: viewing !== null,
         });
 
+        if (viewing !== null) {
+            // A deployed version: shown, never changed or saved; nothing to watch for unsaved changes.
+            await this.loadVersion(viewing);
+            return;
+        }
         await this.loadDraft();
 
         //  Subscribed AFTER the draft is in. `fromXml()` goes through
@@ -259,12 +306,31 @@ export class DmnEditorPage implements AfterViewInit, OnDestroy {
         // not something this page should have to know -- starting the
         // watch here makes it irrelevant rather than load-bearing.
         this.destroyRef.onDestroy(
-            this.editor.commands.onChange(() => this.dirty.set(true)),
+            this.editor.commands.onChange(() => this.dirtyState.set(!this.editor!.commands.atSavedPoint)),
         );
         this.destroyRef.onDestroy(this.unsaved.watch(this, () => this.dirty(), {
             save: () => this.saveChanges(),
             name: () => this.decisionKey || undefined,
         }));
+    }
+
+    /** A deployed version's XML, read only. */
+    private async loadVersion(version: number): Promise<void> {
+        if (this.tableEditor === undefined) return;
+        this.isLoading.set(true);
+        this.loadError.set(null);
+        this.loadErrorFailure.set(null);
+        this.draftUnread.set(false);
+        try {
+            const xml = await firstValueFrom(this.designer.getDecisionVersion(this.decisionKey, version));
+            if (xml.trim() !== '') this.tableEditor.fromXml(xml);
+        } catch (err) {
+            this.loadError.set(`Version ${version} could not be read: ${errorMessage(err)}`);
+            this.loadErrorFailure.set(err);
+            this.draftUnread.set(true);
+        } finally {
+            this.isLoading.set(false);
+        }
     }
 
     /** GET the current draft XML + seed the editor. Re-runnable from the error-banner Retry. */
@@ -326,10 +392,11 @@ export class DmnEditorPage implements AfterViewInit, OnDestroy {
         }
     }
 
-    /** UI-polish -- retry the initial draft load from the shared error banner. */
+    /** Retry from the error banner: the version shown, read again; else the draft. Never the draft under a version. */
     protected retryLoad(): void {
         if (this.decisionKey === '') return;
-        void this.loadDraft();
+        const viewing = this.version();
+        void (viewing === null ? this.loadDraft() : this.loadVersion(viewing));
     }
 
     ngOnDestroy(): void {
@@ -342,7 +409,8 @@ export class DmnEditorPage implements AfterViewInit, OnDestroy {
 
     /** The conflict banner's Reload: the draft as it is now, and its version, in place of the edits. */
     protected reloadAfterConflict(): void {
-        this.dirty.set(false);
+        this.dirtyState.set(false);
+        this.editor?.commands.markSaved();
         void this.loadDraft();
     }
 
@@ -359,7 +427,9 @@ export class DmnEditorPage implements AfterViewInit, OnDestroy {
         try {
             this.draftVersion = await firstValueFrom(this.designer.saveDraft(this.decisionKey, xml, this.draftVersion));
             this.lastSavedAt.set(new Date().toISOString());
-            this.dirty.set(false);
+            this.readCatalogRow();
+            this.dirtyState.set(false);
+            this.editor?.commands.markSaved();
             this.toast.success(`Saved draft for "${this.decisionKey}".`);
         } catch (err) {
             const conflict = draftConflictOf(err);
@@ -389,10 +459,15 @@ export class DmnEditorPage implements AfterViewInit, OnDestroy {
         try {
             const result = await firstValueFrom(this.designer.deploy(this.decisionKey));
             this.latestVersion.set(result.version);
+            this.readCatalogRow();
             this.toast.success(
                 `Deployed "${this.decisionKey}" v${result.version}.`,
             );
         } catch (err) {
+            if (isOlderDraftRefusal(err)) {
+                await this.settleOlderDraft();
+                return;
+            }
             this.toast.error(`Deploy failed: ${errorMessage(err)}`);
         }
     }

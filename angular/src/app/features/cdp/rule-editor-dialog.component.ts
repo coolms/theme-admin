@@ -50,7 +50,7 @@ export interface RuleEditorDialogData {
                     <input class="cms-input" type="text" [(ngModel)]="slot"
                            placeholder="hero-cta" />
                     <div class="cms-field-hint">
-                        Theme placeholder id — a <code>data-perso-slot</code> on the rendered page.
+                        Theme placeholder id: a <code>data-perso-slot</code> on the rendered page.
                     </div>
                 </div>
 
@@ -68,13 +68,13 @@ export interface RuleEditorDialogData {
                     <input class="cms-input" type="number" [(ngModel)]="sortOrder"
                            placeholder="0" />
                     <div class="cms-field-hint">
-                        Lower runs first — the client applies the first matching rule per slot.
+                        Lower runs first. The client applies the first matching rule per slot.
                     </div>
                 </div>
 
                 <label class="cms-check">
                     <input type="checkbox" [(ngModel)]="enabled" />
-                    <span>Enabled — published to the page and applied for matching visitors</span>
+                    <span>Enabled: published to the page and applied for matching visitors</span>
                 </label>
 
                 @if (error()) {

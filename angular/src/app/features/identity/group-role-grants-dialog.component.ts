@@ -51,7 +51,7 @@ export interface GroupRoleGrantsDialogData {
         <div class="cms-dialog grg">
             <div class="cms-dialog-header">
                 <i class="bi bi-diagram-3"></i>
-                <span>Role grants — {{ title }}</span>
+                <span>Role grants: {{ title }}</span>
                 <button type="button" class="cms-dialog-close" (click)="close()" aria-label="Close">
                     <i class="bi bi-x-lg"></i>
                 </button>
@@ -86,7 +86,7 @@ export interface GroupRoleGrantsDialogData {
                         <app-multi-option-select
                             [values]="granted()"
                             [apiUrl]="groupsApiUrl"
-                            placeholder="— Grants nothing —"
+                            placeholder="Grants nothing"
                             entityLabel="group"
                             (valuesChange)="granted.set($event)" />
                         <div class="cms-field-hint">

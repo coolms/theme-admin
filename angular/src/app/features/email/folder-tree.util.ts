@@ -14,9 +14,10 @@ export interface FolderRow {
 /**
  * The rail's rows: the server's tree in the order it answers, with the names it gives; nothing is sorted, nested or
  * named here. The counts come from the flat list where it holds the folder, matched by path, since those move as mail
- * is read; the flat list never adds, orders or names a row. The flags are always the tree's.
+ * is read; the flat list never adds, orders or names a row. The flags are always the tree's; `readOnly` is the
+ * mailbox's (shared with the person to read only).
  */
-export function folderRows(tree: readonly EmailFolderTreeNodeDto[], flat: readonly EmailFolderDto[]): FolderRow[] {
+export function folderRows(tree: readonly EmailFolderTreeNodeDto[], flat: readonly EmailFolderDto[], readOnly = false): FolderRow[] {
     const counts = new Map(flat.map(f => [f.folder, f]));
     const rows: FolderRow[] = [];
     const walk = (nodes: readonly EmailFolderTreeNodeDto[], depth: number): void => {
@@ -26,7 +27,7 @@ export function folderRows(tree: readonly EmailFolderTreeNodeDto[], flat: readon
                 name: node.name,
                 depth,
                 selectable: node.selectable,
-                flags: flagsOf(node),
+                flags: flagsOf(node, readOnly),
             });
             walk(node.children, depth + 1);
         }

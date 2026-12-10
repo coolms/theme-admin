@@ -40,11 +40,16 @@ import {
   UnsavedChangesService,
 } from '@coolms/ui-angular';
 import { DesignerActionFooterComponent } from './shared/designer-action-footer.component';
+import { Dialog } from '@angular/cdk/dialog';
+import { DefinitionsApiService } from '../definitions/definitions-api.service';
+import { settleOlderDraft } from './shared/older-draft';
+import { CatalogRowReader } from '../definitions/catalog-row-reader';
 import { errorMessage } from './shared/error-message';
-import { DesignerService, type DraftVersion } from './designer.service';
+import { DesignerService, type DraftVersion, isOlderDraftRefusal } from './designer.service';
 import { DraftConflictBannerComponent } from './shared/draft-conflict-banner.component';
 import { draftConflictOf, type DraftConflict } from './shared/draft-conflict';
 import { DesignerI18nService } from './designer-i18n.service';
+import { PendingEdit } from './shared/pending-edit';
 
 /**
  * Slice 5 -- DMN DRD (Decision Requirements Diagram) designer page.
@@ -106,10 +111,13 @@ import { DesignerI18nService } from './designer-i18n.service';
             <div class="drd-editor-page__chrome" [class.d-none]="draftUnread()">
                 <div #host class="drd-editor-page__host"></div>
                 <app-designer-action-footer
+                    [catalogRow]="version() === null ? catalogRow() : null"
                     [savedAt]="lastSavedAt()"
-                    [deployedVersion]="latestVersion()"
+                    [deployedVersion]="version() ?? latestVersion()"
                     [connectHint]="connectActive() ? connectHint() : null"
                     draftLabel="DMN draft · not deployed"
+                    [showSave]="version() === null"
+                    [showDeploy]="version() === null"
                     [showCancel]="embedded()"
                     (save)="onSave()"
                     (deploy)="onDeploy()"
@@ -173,6 +181,8 @@ export class DecisionDrdEditorPage implements AfterViewInit, OnDestroy {
      * no route of its own); `embedded` hides the page header, the dialog drawing its own.
      */
     readonly key = input<string | null>(null);
+    /** A deployed version to show read only (no create tools, connect, properties or deletes); null is the draft. */
+    readonly version = input<number | null>(null);
     readonly embedded = input<boolean>(false);
     /** The footer's Cancel; the dialog binds it to its close, which asks about unsaved changes. */
     readonly cancel = output<void>();
@@ -183,6 +193,11 @@ export class DecisionDrdEditorPage implements AfterViewInit, OnDestroy {
     private readonly toast = inject(ToastService);
     private readonly unsaved = inject(UnsavedChangesService);
     private readonly destroyRef = inject(DestroyRef);
+    private readonly definitions = inject(DefinitionsApiService);
+    private readonly dialogs = inject(Dialog);
+    /** This definition's catalog row, read one read at a time: where its draft stands, for the footer. */
+    private readonly catalog = new CatalogRowReader(this.destroyRef);
+    readonly catalogRow = this.catalog.row;
 
     /**
      * Unsaved-work flag, PUBLIC so `unsavedChangesGuard` can read it off the
@@ -190,7 +205,14 @@ export class DecisionDrdEditorPage implements AfterViewInit, OnDestroy {
      * but pushes no command, so subscribing to the editor would mark a
      * freshly opened draft dirty before the user touched it.
      */
-    readonly dirty = signal(false);
+    private readonly dirtyState = signal(false);
+    /** The page's element, whose focused field may hold an edit not yet committed. */
+    private readonly pendingEdit = new PendingEdit(inject<ElementRef<HTMLElement>>(ElementRef).nativeElement);
+    /** Unsaved work. A field's edit still in progress is committed first, so it counts (Esc, a route change, closing the tab). */
+    dirty(): boolean {
+        this.pendingEdit.commit();
+        return this.dirtyState();
+    }
 
     private shellEditor?: Editor;
     private drdEditor?: DmnDrdEditor;
@@ -224,6 +246,23 @@ export class DecisionDrdEditorPage implements AfterViewInit, OnDestroy {
     readonly connectActive = signal<boolean>(false);
     readonly connectHint = signal<string>('');
 
+    /** A deploy refused for an older draft: the question, then a discard or a deploy of this draft. */
+    private async settleOlderDraft(): Promise<void> {
+        await settleOlderDraft({
+            dialog: this.dialogs, designer: this.designer, toast: this.toast, kind: 'decisions', key: this.definitionKey,
+            row: await this.catalog.fresh(this.definitions.catalogRow('decision', this.definitionKey)),
+            reload: () => this.loadDraft(this.definitionKey),
+            deployed: version => { this.latestVersion.set(version); this.readCatalogRow(); },
+        });
+        this.readCatalogRow();
+    }
+
+    /** Reads this definition's catalog row again; a read still going is ended, and a failed read leaves the plain badge. */
+    private readCatalogRow(): void {
+        if (this.definitionKey === '') return;
+        this.catalog.read(this.definitions.catalogRow('decision', this.definitionKey));
+    }
+
     async ngAfterViewInit(): Promise<void> {
         const key = this.key() ?? this.route.snapshot.paramMap.get('key');
         if (key === null || key === '') {
@@ -232,7 +271,9 @@ export class DecisionDrdEditorPage implements AfterViewInit, OnDestroy {
             return;
         }
         this.definitionKey = key;
-        this.title.set(`Decision requirements: ${key}`);
+        const viewing = this.version();
+        if (viewing === null) this.readCatalogRow();
+        this.title.set(viewing === null ? `Decision requirements: ${key}` : `Decision requirements: ${key}, version ${viewing} (read only)`);
 
         await this.i18n.ensureLoaded();
         this.shellEditor = createEditor(this.hostRef.nativeElement, {
@@ -244,13 +285,28 @@ export class DecisionDrdEditorPage implements AfterViewInit, OnDestroy {
             // Renders the Connect button in the shell toolbar's creation
             // group (BPMN/state-machine parity); the page owns the 2-click
             // connect state machine + syncs the button via setConnectActive.
-            onToggleConnect: () => this.toggleConnect(),
+            // A deployed version shown read only has no Connect.
+            ...(viewing === null ? { onToggleConnect: () => this.toggleConnect() } : {}),
         });
+
+        if (viewing !== null) {
+            // A deployed version: painted only. No create tools, connect, property panel or deletes, and nothing
+            // watched for unsaved changes.
+            this.drdEditor = new DmnDrdEditor({
+                t: this.i18n.translate,
+                host: this.shellEditor.body,
+                svgGroup: this.shellEditor.canvasGroup,
+                commands: this.shellEditor.commands,
+            });
+            this.shellEditor.sidebar?.setCollapsed(true);
+            await this.loadVersion(key, viewing);
+            return;
+        }
 
         // Two of the three guard layers wire up here; the third is
         // `canDeactivate` on this page's route.
         this.destroyRef.onDestroy(
-            this.shellEditor.commands.onChange(() => this.dirty.set(true)),
+            this.shellEditor.commands.onChange(() => this.dirtyState.set(!this.shellEditor!.commands.atSavedPoint)),
         );
         this.destroyRef.onDestroy(this.unsaved.watch(this, () => this.dirty(), {
             save: () => this.saveChanges(),
@@ -296,6 +352,26 @@ export class DecisionDrdEditorPage implements AfterViewInit, OnDestroy {
 
     // --- load / save ------------------------------------------------------
 
+    /** A deployed version's XML, painted read only. */
+    private async loadVersion(key: string, version: number): Promise<void> {
+        if (this.drdEditor === undefined) return;
+        this.isLoading.set(true);
+        this.loadError.set(null);
+        this.loadErrorFailure.set(null);
+        this.draftUnread.set(false);
+        try {
+            const xml = await firstValueFrom(this.designer.getDecisionVersion(key, version));
+            this.drdEditor.load(readDrdXml(xml));
+            queueMicrotask(() => this.fitToContent());
+        } catch (err) {
+            this.loadError.set(`Version ${version} could not be read: ${errorMessage(err)}`);
+            this.loadErrorFailure.set(err);
+            this.draftUnread.set(true);
+        } finally {
+            this.isLoading.set(false);
+        }
+    }
+
     private async loadDraft(key: string): Promise<void> {
         if (this.drdEditor === undefined) return;
         this.isLoading.set(true);
@@ -336,15 +412,17 @@ export class DecisionDrdEditorPage implements AfterViewInit, OnDestroy {
         }
     }
 
-    /** UI-polish -- retry the initial draft load from the shared error banner. */
+    /** Retry from the error banner: the version shown, read again; else the draft. Never the draft under a version. */
     protected retryLoad(): void {
         if (this.definitionKey === '') return;
-        void this.loadDraft(this.definitionKey);
+        const viewing = this.version();
+        void (viewing === null ? this.loadDraft(this.definitionKey) : this.loadVersion(this.definitionKey, viewing));
     }
 
     /** The conflict banner's Reload: the draft as it is now, and its version, in place of the edits. */
     protected reloadAfterConflict(): void {
-        this.dirty.set(false);
+        this.dirtyState.set(false);
+        this.shellEditor?.commands.markSaved();
         void this.loadDraft(this.definitionKey);
     }
 
@@ -360,7 +438,9 @@ export class DecisionDrdEditorPage implements AfterViewInit, OnDestroy {
         try {
             this.draftVersion = await firstValueFrom(this.designer.saveDraft(this.definitionKey, xml, this.draftVersion));
             this.lastSavedAt.set(new Date().toISOString());
-            this.dirty.set(false);
+            this.readCatalogRow();
+            this.dirtyState.set(false);
+            this.shellEditor?.commands.markSaved();
             this.toast.success('Draft saved.');
         } catch (err) {
             const conflict = draftConflictOf(err);
@@ -383,9 +463,12 @@ export class DecisionDrdEditorPage implements AfterViewInit, OnDestroy {
             this.draftVersion = await firstValueFrom(this.designer.saveDraft(this.definitionKey, xml, this.draftVersion));
             saved = true;
             this.lastSavedAt.set(new Date().toISOString());
-            this.dirty.set(false);
+            this.readCatalogRow();
+            this.dirtyState.set(false);
+            this.shellEditor?.commands.markSaved();
             const result = await firstValueFrom(this.designer.deploy(this.definitionKey));
             this.latestVersion.set(result.version);
+            this.readCatalogRow();
             this.toast.success(`Deployed "${this.definitionKey}" v${result.version}.`);
         } catch (err) {
             // Only the save's own refusal is a conflict; a deploy that fails after it is a failed deploy.
@@ -393,6 +476,10 @@ export class DecisionDrdEditorPage implements AfterViewInit, OnDestroy {
             if (conflict !== null) {
                 this.conflict.set(conflict);
 
+                return;
+            }
+            if (isOlderDraftRefusal(err)) {
+                await this.settleOlderDraft();
                 return;
             }
             // A DRD validation failure surfaces as 422 with the validator's
@@ -497,7 +584,7 @@ export class DecisionDrdEditorPage implements AfterViewInit, OnDestroy {
         const id = target.id;
         if (this.connectSource === null) {
             this.connectSource = id;
-            this.connectHint.set(`Connecting from "${id}" — click the requiring decision.`);
+            this.connectHint.set(`Connecting from "${id}". Click the requiring decision.`);
             return;
         }
         if (id === this.connectSource) return; // a node can't require itself
@@ -535,6 +622,8 @@ export class DecisionDrdEditorPage implements AfterViewInit, OnDestroy {
     }
 
     private readonly onKeyDown = (event: KeyboardEvent): void => {
+        // A deployed version shown read only takes no deletes.
+        if (this.version() !== null) return;
         // Escape leaves connect mode (mirrors the BPMN editor's Esc handler).
         if (event.key === 'Escape') {
             if (this.connectActive()) this.toggleConnect();

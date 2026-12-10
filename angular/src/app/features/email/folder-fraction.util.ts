@@ -79,7 +79,7 @@ export function folderCountTitle(f: EmailFolderDto): string {
             : `${total} messages stored (the folder's whole count is not known yet).${unread}`;
     }
 
-    return `${total} messages; ${stored} (${percent}%) -- the rest is still being copied.${unread} Counts messages, not conversations: a mail app that groups by conversation will show fewer.`;
+    return `${total} messages; ${stored} (${percent}%) stored. The rest is still being copied.${unread} Counts messages, not conversations: a mail app that groups by conversation will show fewer.`;
 }
 
 /**

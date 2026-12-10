@@ -3,7 +3,7 @@
 // Keeps HttpClient for now; the framework-free transport comes with extraction.
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { Observable, defer } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { Store } from '@ngxs/store';
 import { AppConfigState, ApiManifest, type HydraCollection } from '@coolms/core-angular';
@@ -20,7 +20,7 @@ export class DefinitionsApiService {
 
     private get manifest(): ApiManifest {
         const m = this.store.selectSnapshot(AppConfigState.manifest);
-        if (!m) throw new Error('ApiManifest not loaded — call AppInitService.load() first');
+        if (!m) throw new Error('ApiManifest not loaded. Call AppInitService.load() first.');
         return m;
     }
 
@@ -78,6 +78,17 @@ export class DefinitionsApiService {
                 params,
             })
             .pipe(map(r => ({ items: r['member'], totalItems: r['totalItems'] })));
+    }
+
+    /**
+     * One definition's catalog row (its draft state, deployed version and date), by module and key; null when the
+     * catalog has none by that exact key. The editors read it for their footer.
+     */
+    catalogRow(module: string, key: string): Observable<DefinitionCatalogDto | null> {
+        // Deferred: a read that cannot start (no manifest yet) fails as an error, never as a throw in the caller.
+        return defer(() => this.listDefinitions({ modules: [module], definitionKey: key, retired: 'all', itemsPerPage: 50 })).pipe(
+            map(({ items }) => items.find(row => row.definitionKey === key) ?? null),
+        );
     }
 
     /**

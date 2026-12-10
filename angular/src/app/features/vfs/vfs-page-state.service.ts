@@ -55,6 +55,8 @@ export class VfsPageStateService {
 
     /** Whether there are more items beyond the currently loaded set. */
     readonly hasMore    = signal<boolean>(false);
+    /** The whole directory's counts, as the server gives them with each page; null when it gives none. */
+    readonly totals     = signal<{ directories: number; files: number } | null>(null);
     /** Opaque cursor token for the next page; null when there is no next page. */
     readonly nextCursor = signal<string | null>(null);
 
@@ -99,10 +101,13 @@ export class VfsPageStateService {
     readonly vfsToolbarNodes = signal<readonly NaviGraphNode[]>([]);
 
     /**
-     * Incremented after every successful loadPage() response.
-     * VfsTreeComponent subscribes (skip initial 0) to refresh its own children.
+     * Incremented after a reload() lands -- a change in the files (create, delete, rename, upload, paste) or an
+     * elevation change -- never after a plain navigation or a next page. VfsTreeComponent subscribes (skip initial 0)
+     * to start its folders over.
      */
     readonly reloadTrigger = signal(0);
+    /** Set by reload(): the next first page that lands tells the tree to start over. */
+    private treeStartsOver = false;
 
     // -- Action subjects --------------------------------------------------------
 
@@ -141,6 +146,7 @@ export class VfsPageStateService {
 
     /** Re-load the current directory (call after create/delete/rename/upload). */
     reload(): void {
+        this.treeStartsOver = true;
         this.loadDirectory(this.currentPath());
     }
 
@@ -159,6 +165,7 @@ export class VfsPageStateService {
         this.restarted = false;
         this.hasMore.set(false);
         this.nextCursor.set(null);
+        this.totals.set(null);
         this.pendingReveal = null;
         this.loadPage(path);
     }
@@ -245,11 +252,12 @@ export class VfsPageStateService {
                     const creatable = (r as { creatable?: unknown }).creatable;
                     this.currentCreatable.set(Array.isArray(creatable) ? creatable.filter((k): k is string => typeof k === 'string') : []);
                 }
-                const sorted = [...raw].sort((a, b) => {
-                    if (a.type === 'directory' && b.type !== 'directory') return -1;
-                    if (a.type !== 'directory' && b.type === 'directory') return 1;
-                    return a.name.localeCompare(b.name);
-                });
+                // The server orders the whole listing (folders first, then by name) before it pages it: a page is
+                // appended as it comes, never sorted here, or a later page's folders would follow an earlier one's files.
+                const sorted = raw;
+                const totals = (r as { totals?: { directories?: unknown; files?: unknown } }).totals;
+                this.totals.set(totals && typeof totals.directories === 'number' && typeof totals.files === 'number'
+                    ? { directories: totals.directories, files: totals.files } : null);
 
                 if (cursor) {
                     // Append new page at the end, preserving sort within the new items
@@ -266,7 +274,10 @@ export class VfsPageStateService {
                 this.homeLabels.register(sorted);
                 this.consumePendingReveal(sorted);
                 this.loading.set(false);
-                this.reloadTrigger.update(v => v + 1);
+                if (this.treeStartsOver && !cursor) {
+                    this.treeStartsOver = false;
+                    this.reloadTrigger.update(v => v + 1);
+                }
             },
             error: err => {
                 // A next page whose link is no longer valid: the folder from its first page, once.

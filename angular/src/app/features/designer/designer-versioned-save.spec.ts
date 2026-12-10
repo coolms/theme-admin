@@ -13,6 +13,7 @@ import { BpmnEditorPage } from './bpmn-editor.page';
 import { DmnEditorPage } from './dmn-editor.page';
 import { StateMachineEditorPage } from './state-machine-editor.page';
 import { DecisionDrdEditorPage } from './decision-drd-editor.page';
+import { DefinitionsApiService } from '../definitions/definitions-api.service';
 import { DesignerService, type DraftVersion } from './designer.service';
 import { DesignerI18nService } from './designer-i18n.service';
 
@@ -152,6 +153,7 @@ describe('Designer pages -- two sessions on one draft', () => {
         TestBed.configureTestingModule({
             providers: [
                 provideRouter([]),
+                { provide: DefinitionsApiService, useValue: { catalogRow: () => of(null) } },
                 {
                     provide: ActivatedRoute,
                     useValue: { snapshot: { get paramMap() { return convertToParamMap({ key: routeKey }); }, queryParamMap: convertToParamMap({}) } },
@@ -203,6 +205,59 @@ describe('Designer pages -- two sessions on one draft', () => {
         expect(of$(alice).conflict()).toBeNull();
         await of$(alice).onSave();
         expect(drafts.workflow?.hash).withContext('saved over the version reloaded').toBe('w3');
+    });
+
+    it('unsaved means away from the saved state: undoing every change leaves nothing to ask about', async () => {
+        const f = await page(BpmnEditorPage, 'claim');
+        const p = f.componentInstance as unknown as { dirty(): boolean; onSave(): Promise<void>; shellEditor: { commands: { execute(c: unknown): void; undo(): boolean; redo(): boolean } } };
+        const commands = p.shellEditor.commands;
+        const step = { label: 'edit', apply: () => undefined, revert: () => undefined };
+
+        expect(p.dirty()).withContext('as loaded').toBeFalse();
+        commands.execute(step);
+        expect(p.dirty()).withContext('a change').toBeTrue();
+        commands.undo();
+        expect(p.dirty()).withContext('undone back to the draft as read').toBeFalse();
+        commands.redo();
+        expect(p.dirty()).toBeTrue();
+
+        await p.onSave();
+        expect(p.dirty()).withContext('saved').toBeFalse();
+        commands.undo();
+        expect(p.dirty()).withContext('undone past the save: the saved draft differs again').toBeTrue();
+        commands.redo();
+        expect(p.dirty()).withContext('redone back to what was saved').toBeFalse();
+    });
+
+    it('an edit typed in a field and not yet left counts as unsaved (Esc, a route change, closing the tab)', async () => {
+        const f = await page(BpmnEditorPage, 'claim');
+        const p = f.componentInstance as unknown as { dirty(): boolean; shellEditor: { commands: { execute(c: unknown): void } } };
+        // A property field as the designer draws one: it commits on its change event.
+        const field = document.createElement('input');
+        field.value = 'Review';
+        let commits = 0;
+        field.addEventListener('change', () => {
+            commits += 1;
+            p.shellEditor.commands.execute({ label: 'name', apply: () => undefined, revert: () => undefined });
+        });
+        (f.nativeElement as HTMLElement).appendChild(field);
+
+        field.focus();
+        expect(p.dirty()).withContext('visited, not changed').toBeFalse();
+        expect(commits).toBe(0);
+        field.value = 'Review the claim';
+        expect(p.dirty()).withContext('typed, still in the field').toBeTrue();
+        expect(commits).toBe(1);
+        expect(p.dirty()).toBeTrue();
+        expect(commits).withContext('committed once, not again').toBe(1);
+
+        // Committed by the field itself (Enter, a choice): the next question sends nothing again.
+        field.value = 'Review the claim today';
+        field.dispatchEvent(new Event('change', { bubbles: true }));
+        expect(commits).toBe(2);
+        p.dirty();
+        expect(commits).withContext('a field that committed itself is not committed again').toBe(2);
+        field.remove();
     });
 
     it('one decision file, two editors: the requirements diagram saves; the table, read before it, is refused', async () => {

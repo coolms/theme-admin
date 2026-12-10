@@ -119,7 +119,7 @@ export class InboxTaskCompleteDialogComponent {
 
     get task(): InboxTaskDto { return this.data.task; }
 
-    readonly modalTitle = computed(() => `Complete task — ${this.task.activityId}`);
+    readonly modalTitle = computed(() => `Complete task: ${this.task.activityId}`);
 
     /** Raw-JSON fallback path. */
     rawJson = '{}';

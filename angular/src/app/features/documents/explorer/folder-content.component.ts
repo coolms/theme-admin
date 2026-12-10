@@ -526,8 +526,8 @@ export class FolderContentComponent implements OnDestroy {
 
     protected tileTitle(template: DocumentTemplate): string {
         return template.native
-            ? `${template.name} — single-click to select; native editor coming soon`
-            : `${template.name} — double-click to view, single-click to select`;
+            ? `${template.name}: double-click to edit, single-click to select`
+            : `${template.name}: double-click to view, single-click to select`;
     }
 
     /**

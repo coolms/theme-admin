@@ -38,7 +38,7 @@ export interface ChownDialogData {
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [UserSearchSelectComponent, ModalComponent],
     template: `
-        <app-modal [title]="'Ownership — ' + data.nodeName">
+        <app-modal [title]="'Ownership: ' + data.nodeName">
 
             <div class="field-group">
                 <label class="field-label">Owner (user)</label>
@@ -46,7 +46,7 @@ export interface ChownDialogData {
                     [apiUrl]="usersApiUrl()"
                     [value]="selectedUid"
                     entityLabel="user"
-                    placeholder="— Select owner —"
+                    placeholder="Select owner"
                     (valueChange)="selectedUid = $event" />
             </div>
 
@@ -56,7 +56,7 @@ export interface ChownDialogData {
                     [apiUrl]="groupsApiUrl()"
                     [value]="selectedGid"
                     entityLabel="group"
-                    placeholder="— Select group —"
+                    placeholder="Select group"
                     (valueChange)="selectedGid = $event" />
             </div>
 

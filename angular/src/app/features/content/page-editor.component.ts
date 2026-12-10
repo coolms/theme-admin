@@ -151,7 +151,7 @@ type RailTab = string;
                                 (change)="confirmAddVariant(newLocaleSelect.value)"
                                 (keydown.escape)="addingVariant.set(false)"
                                 (blur)="addingVariant.set(false)">
-                            <option value="">— Pick a locale —</option>
+                            <option value="">Pick a locale</option>
                             @for (l of availableLocales(); track l.code) {
                                 <option [value]="l.code">{{ l.label }} ({{ l.code }})</option>
                             }
@@ -245,7 +245,7 @@ type RailTab = string;
                             @if (variant.reviewNote) {
                                 <p>{{ variant.reviewNote }}</p>
                             } @else {
-                                <p>The reviewer sent this back without a note — revise and resubmit.</p>
+                                <p>The reviewer sent this back without a note. Revise and resubmit.</p>
                             }
                         </div>
                     </div>
@@ -280,7 +280,7 @@ type RailTab = string;
                                placeholder="url-segment" />
                         @if (slugLocked()) {
                             <span class="page-editor__slug-lock"
-                                  title="Published — renaming changes the live URL">
+                                  title="Published: renaming changes the live URL">
                                 <i class="bi bi-lock-fill"></i> frozen
                             </span>
                         }
@@ -1493,7 +1493,7 @@ export class PageEditorComponent implements OnInit {
         if (this.slugLocked()) {
             this.confirmSvc.open({
                 title: 'Rename a published slug?',
-                message: `“${page.slug}” has been published, so its URL is frozen. Renaming it to “${newSlug}” changes the live URL — and a published article must be re-published to its surfaces afterwards. Continue?`,
+                message: `"${page.slug}" has been published, so its URL is frozen. Renaming it to "${newSlug}" changes the live URL, and a published article must be re-published to its surfaces afterwards. Continue?`,
                 confirmLabel: 'Rename anyway',
                 cancelLabel: 'Keep current slug',
                 danger: true,

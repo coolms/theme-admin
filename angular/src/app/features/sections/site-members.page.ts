@@ -136,7 +136,7 @@ import {
                                             class="cms-btn cms-btn-sm"
                                             [disabled]="busy() || isSystemSite()"
                                             [title]="isSystemSite()
-                                                ? 'The default site is system-managed — ownership is fixed.'
+                                                ? 'The default site is managed by the system, so its ownership is fixed.'
                                                 : 'Pick a new owner for this site'"
                                             (click)="openTransferOwnership()">
                                         <i class="bi bi-arrow-left-right"></i> Transfer ownership
@@ -187,7 +187,7 @@ import {
                                                     class="cms-btn cms-btn-danger cms-btn-sm"
                                                     [disabled]="busy() || isCurrentUser(m.userId)"
                                                     [title]="isCurrentUser(m.userId)
-                                                        ? 'You cannot remove yourself — ask another admin'
+                                                        ? 'You cannot remove yourself. Ask another admin.'
                                                         : 'Remove from editors'"
                                                     (click)="confirmRemoveEditor(m)">
                                                 <i class="bi bi-x-lg"></i> Remove
@@ -329,7 +329,7 @@ import {
         .chip--slug     { background: var(--cms-surface-muted); font-family: var(--cms-font-mono, monospace); }
         .chip--count    { background: var(--cms-info-subtle); color: var(--cms-info-text); }
         .chip--readonly { background: var(--cms-warning-subtle); color: var(--cms-warning-text); }
-        .chip--you      { background: var(--cms-meta-subtle); color: var(--cms-meta-text); }
+        .chip--you      { background: var(--cms-accent-light); color: var(--cms-accent-text); }
 
         .banner {
             padding: 8px 12px;
@@ -653,7 +653,7 @@ export class SiteMembersPageComponent implements OnInit {
                 this.site.set(site);
                 this.members.set(members);
                 this.loading.set(false);
-                this.titleSvc.set(`Members — ${site.label ?? slug}`);
+                this.titleSvc.set(`Members: ${site.label ?? slug}`);
             },
             error: (err: unknown) => {
                 this.loading.set(false);

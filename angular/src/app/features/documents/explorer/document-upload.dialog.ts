@@ -140,7 +140,7 @@ export interface DocumentUploadDialogData {
                                 <strong>Also make it editable here</strong>
                                 <small>
                                     Reads the workbook into a CoolMS document you can edit in the
-                                    grid. Your original file is kept beside it, so nothing is lost —
+                                    grid. Your original file is kept beside it, so nothing is lost,
                                     but borders, images and charts are not part of the editable
                                     format.
                                 </small>

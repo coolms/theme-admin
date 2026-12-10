@@ -27,7 +27,7 @@ export class SectionsApiService {
 
     private get manifest(): ApiManifest {
         const m = this.store.selectSnapshot(AppConfigState.manifest);
-        if (!m) throw new Error('ApiManifest not loaded — call AppInitService.load() first');
+        if (!m) throw new Error('ApiManifest not loaded. Call AppInitService.load() first.');
         return m;
     }
 

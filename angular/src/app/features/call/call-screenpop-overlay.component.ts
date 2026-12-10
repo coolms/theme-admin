@@ -152,7 +152,7 @@ const HARD_MAX_MS = 15 * 60 * 1000;
         }
         .callpop[data-state="ringing"]  { border-left-color: var(--cms-warning); }
         .callpop[data-state="answered"] { border-left-color: var(--cms-success); }
-        .callpop[data-state="on_hold"]  { border-left-color: var(--cms-meta); }
+        .callpop[data-state="on_hold"]  { border-left-color: var(--cms-warning); }
         .callpop[data-state="ended"]    { border-left-color: var(--cms-text-muted); }
         .callpop__no-relay {
             align-self: center;
@@ -190,7 +190,7 @@ const HARD_MAX_MS = 15 * 60 * 1000;
         }
         .callpop__chip[data-state="ringing"]  { background: rgba(245, 158, 11, .14); color: var(--cms-warning-text); }
         .callpop__chip[data-state="answered"] { background: rgba(22, 163, 74, .14);  color: var(--cms-success-text); }
-        .callpop__chip[data-state="on_hold"]  { background: rgba(99, 102, 241, .14); color: var(--cms-meta-text); }
+        .callpop__chip[data-state="on_hold"]  { background: var(--cms-warning-subtle); color: var(--cms-warning-text); }
         .callpop__sub {
             font-size: .75rem; color: var(--cms-text-secondary, #525a66);
             font-variant-numeric: tabular-nums;

@@ -63,7 +63,7 @@ export interface SegmentEditorDialogData {
                            placeholder="engaged-visitors" />
                     <div class="cms-field-hint">
                         {{ isEdit
-                            ? 'The key is immutable — it is the membership token stored on subjects.'
+                            ? 'The key cannot change: it is the membership token stored on subjects.'
                             : 'Lowercase kebab slug (a-z, 0-9, hyphen). Durable membership token.' }}
                     </div>
                 </div>
@@ -97,13 +97,13 @@ export interface SegmentEditorDialogData {
 
                 <label class="cms-check">
                     <input type="checkbox" [(ngModel)]="enabled" />
-                    <span>Enabled — evaluated on the next membership recompute</span>
+                    <span>Enabled: evaluated on the next membership recompute</span>
                 </label>
 
                 <div>
                     <label class="cms-label">Activation journey <em>(optional)</em></label>
                     <select class="cms-input" [(ngModel)]="activationWorkflow">
-                        <option value="">— None (passive membership) —</option>
+                        <option value="">None (passive membership)</option>
                         @for (w of workflows(); track w.key) {
                             <option [value]="w.key">{{ w.name }}</option>
                         }

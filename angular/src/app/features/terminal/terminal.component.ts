@@ -526,7 +526,7 @@ export class TerminalComponent implements OnInit, OnDestroy, AfterViewInit {
                 this.term.writeln('');
                 if (total > suggestions.length) {
                     const rest = total - suggestions.length;
-                    this.term.writeln(`\x1b[2m  ${suggestions.length} of ${total}; ${rest} more not shown -- type more to narrow\x1b[0m`);
+                    this.term.writeln(`\x1b[2m  ${suggestions.length} of ${total}; ${rest} more not shown. Type more to narrow.\x1b[0m`);
                 }
                 this.writePrompt();
                 this.term.write(this.currentLine);

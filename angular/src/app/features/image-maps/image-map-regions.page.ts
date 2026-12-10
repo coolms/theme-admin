@@ -118,7 +118,7 @@ const REGION_STYLE = { fill: 'rgba(37, 99, 235, 0.20)', stroke: '#2563eb', strok
                 <i class="bi bi-circle-half"></i> Status
             </button>
             @if (mode() === 'polygon' && polygonDraft().length > 0) {
-                <span class="draw-hint">{{ polygonDraft().length }} vertices — double-click to close, Esc to cancel</span>
+                <span class="draw-hint">{{ polygonDraft().length }} vertices: double-click to close, Esc to cancel</span>
             }
         </div>
 
@@ -152,7 +152,7 @@ const REGION_STYLE = { fill: 'rgba(37, 99, 235, 0.20)', stroke: '#2563eb', strok
                                (ngModelChange)="patchMeta('code', $event)"
                                [disabled]="meta.originalCode !== undefined" autocomplete="off">
                         @if (meta.originalCode !== undefined) {
-                            <div class="cms-field-hint">Immutable once saved — the handle consumers bind to.</div>
+                            <div class="cms-field-hint">Immutable once saved. It is the handle consumers bind to.</div>
                         }
                     </div>
                     <div class="field">
@@ -178,7 +178,7 @@ const REGION_STYLE = { fill: 'rgba(37, 99, 235, 0.20)', stroke: '#2563eb', strok
                                (ngModelChange)="patchMeta('sortOrder', $event)">
                     </div>
                 } @else {
-                    <p class="panel-empty">Select a region on the canvas — or pick a draw tool and drag on the image.</p>
+                    <p class="panel-empty">Select a region on the canvas, or pick a draw tool and drag on the image.</p>
                 }
                 <h3 class="panel-title">All regions ({{ regionCount() }})</h3>
                 <ul class="region-list">
@@ -304,7 +304,7 @@ export class ImageMapRegionsPageComponent implements AfterViewInit, OnDestroy {
     readonly previewPolyline = signal<string | null>(null);
 
     readonly headerTitle = computed(() =>
-        this.mapTitle() === '' ? 'Regions' : `Regions — ${this.mapTitle()}`);
+        this.mapTitle() === '' ? 'Regions' : `Regions: ${this.mapTitle()}`);
     private readonly mapTitle = signal('');
 
     readonly regionEntries = computed(() => {

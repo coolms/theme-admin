@@ -73,7 +73,7 @@ type HistoryTab = 'revisions' | 'diff' | 'blame';
                     <!-- -- Revisions timeline -------------------------------- -->
                     @case ('revisions') {
                         @if (revisions().length === 0) {
-                            <div class="fh__msg">No history yet — each save records a revision.</div>
+                            <div class="fh__msg">No history yet. Each save records a revision.</div>
                         } @else {
                             <ul class="fh__list">
                                 @for (r of revisions(); track r.id) {
@@ -333,7 +333,7 @@ export class FileHistoryPanelComponent {
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe({
                 next: res => { this.viewContent.set(res.content); this.cdr.markForCheck(); },
-                error: () => { this.viewContent.set('— content unavailable —'); this.cdr.markForCheck(); },
+                error: () => { this.viewContent.set('Content unavailable'); this.cdr.markForCheck(); },
             });
     }
 
@@ -406,7 +406,7 @@ export class FileHistoryPanelComponent {
         this.confirmSvc.open({
             title:        'Restore this version?',
             message:      `The content of revision ${r.shortHash} (${this.authorOf(r)}) will be written as a new current version. `
-                + `Nothing is lost — the current version stays in history and this is recorded as a new revision.`,
+                + `Nothing is lost. The current version stays in history and this is recorded as a new revision.`,
             confirmLabel: 'Restore',
             danger:       true,
         }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(confirmed => {

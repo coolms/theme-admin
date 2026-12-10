@@ -50,7 +50,7 @@ export interface MigrateResult {
                     <label class="cms-label" for="mig-target">Target version</label>
                     <select id="mig-target" class="cms-input"
                             [(ngModel)]="targetVersionId" (ngModelChange)="error.set(null)">
-                        <option value="">— select a version —</option>
+                        <option value="">Select a version</option>
                         @for (v of targets; track v.versionId) {
                             <option [value]="v.versionId">Version {{ v.version }} · {{ formatDate(v.deployedAt) }}</option>
                         }
