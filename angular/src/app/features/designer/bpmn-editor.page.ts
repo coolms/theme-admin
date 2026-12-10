@@ -48,6 +48,7 @@ import { DesignerService, type DraftVersion } from './designer.service';
 import { DraftConflictBannerComponent } from './shared/draft-conflict-banner.component';
 import { draftConflictOf, type DraftConflict } from './shared/draft-conflict';
 import { DesignerI18nService } from './designer-i18n.service';
+import { PendingEdit } from './shared/pending-edit';
 
 /**
  * FE -- BPMN-Lite designer page mounted at
@@ -339,7 +340,14 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
      * touched it -- a prompt on every exit, which trains people to click
      * through the one that matters.
      */
-    readonly dirty = signal(false);
+    private readonly dirtyState = signal(false);
+    /** The page's element, whose focused field may hold an edit not yet committed. */
+    private readonly pendingEdit = new PendingEdit(inject<ElementRef<HTMLElement>>(ElementRef).nativeElement);
+    /** Unsaved work. A field's edit still in progress is committed first, so it counts (Esc, a route change, closing the tab). */
+    dirty(): boolean {
+        this.pendingEdit.commit();
+        return this.dirtyState();
+    }
 
     /**
      * Optional inputs for hosting this page inside the generic
@@ -583,7 +591,7 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
         // dirty, the registry covers a tab close, and the route's
         // canDeactivate covers in-SPA navigation.
         this.destroyRef.onDestroy(
-            this.shellEditor.commands.onChange(() => this.dirty.set(true)),
+            this.shellEditor.commands.onChange(() => this.dirtyState.set(!this.shellEditor!.commands.atSavedPoint)),
         );
         this.destroyRef.onDestroy(this.unsaved.watch(this, () => this.dirty(), {
             save: () => this.saveChanges(),
@@ -637,6 +645,8 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
         // selection.
         this.selectionController = new BpmnLiteSelectionController({
             editor: this.bpmnEditor,
+            // A drag on empty canvas selects by marquee, except while the hand tool or connect mode owns the canvas.
+            isMarqueeSuppressed: () => this.panActive() || this.connectActive(),
         });
 
         //-7.1 -- drag-to-move on existing canvas elements.
@@ -1175,7 +1185,8 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
 
     /** The conflict banner's Reload: the draft as it is now, and its version, in place of the edits. */
     protected reloadAfterConflict(): void {
-        this.dirty.set(false);
+        this.dirtyState.set(false);
+        this.shellEditor?.commands.markSaved();
         void this.loadDraft(this.definitionKey);
     }
 
@@ -1198,7 +1209,8 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
             // Saved IS the clean point. The undo history is deliberately
             // left intact -- clearing the stack to reset the flag would
             // cost the user every undo they had earned.
-            this.dirty.set(false);
+            this.dirtyState.set(false);
+            this.shellEditor?.commands.markSaved();
             this.toast.success(`Saved draft for "${this.definitionKey}".`);
         } catch (err) {
             const conflict = draftConflictOf(err);

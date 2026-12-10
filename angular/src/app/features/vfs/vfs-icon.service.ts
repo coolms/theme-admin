@@ -2,7 +2,9 @@ import { Injectable } from '@angular/core';
 import { VfsNodeDto } from '@coolms/ui-angular';
 
 /**
- * Shared icon logic for VFS nodes.
+ * Shared icon logic for VFS nodes. Every folder is drawn alike, a system one too: whether a node is the platform's is
+ * not something a person acts on (what it refuses says so, in the server's words), and a fill that differs by it read
+ * as a meaning it does not have.
  *
  * Used by VfsFilesComponent and VfsTreeComponent so the icon/color
  * semantics are defined in a single place.
@@ -15,7 +17,7 @@ export class VfsIconService {
 
     /** Bootstrap Icons class name for the primary icon of a node. */
     nodeIcon(node: VfsNodeDto): string {
-        if (node.type === 'directory') return node.isSystem ? 'bi-folder2' : 'bi-folder-fill';
+        if (node.type === 'directory') return 'bi-folder-fill';
         if (node.type === 'package')   return 'bi-file-earmark-text';
         if (node.type === 'resource')  return 'bi-link-45deg';
         if (node.type === 'symlink')   return 'bi-arrow-return-right';
@@ -29,9 +31,28 @@ export class VfsIconService {
         return 'bi-file-earmark';
     }
 
+    /**
+     * Why the person may not read a node, when the server says so: its answer for `vfs.node.read` is `denied` or
+     * `elevate`. The sentence is the server's (`capabilityReasons`); null when the node may be read. An answer without
+     * a sentence gives an empty string: the node still carries the lock, with no words of the admin's own.
+     */
+    readLock(node: VfsNodeDto): string | null {
+        const raw = node as unknown as { capabilities?: unknown; capabilityReasons?: unknown };
+        const states = raw.capabilities;
+        const state = states !== null && typeof states === 'object' && !Array.isArray(states)
+            ? (states as Record<string, unknown>)['vfs.node.read'] : undefined;
+        if (state !== 'denied' && state !== 'elevate') {
+            return null;
+        }
+        const reasons = raw.capabilityReasons;
+        const reason = reasons !== null && typeof reasons === 'object' && !Array.isArray(reasons)
+            ? (reasons as Record<string, unknown>)['vfs.node.read'] : undefined;
+        return typeof reason === 'string' ? reason : '';
+    }
+
     /** CSS color-class for the icon element. */
     nodeIconClass(node: VfsNodeDto): string {
-        if (node.type === 'directory') return node.isSystem ? 'vfs-icon--system' : 'vfs-icon--directory';
+        if (node.type === 'directory') return 'vfs-icon--directory';
         if (node.type === 'resource')  return 'vfs-icon--resource';
         if (node.type === 'package')   return 'vfs-icon--package';
         if (node.type === 'symlink')   return 'vfs-icon--symlink';
