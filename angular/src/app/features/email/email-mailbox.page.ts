@@ -163,6 +163,9 @@ interface MailboxFormModel {
 const PANE_PARAM = 'pane';
 type PhonePane = 'folders' | 'message';
 
+/** The mailbox actions told which mailbox they act on: all a menu of another mailbox than the open one offers. */
+const MAILBOX_TARGETED_ACTIONS: ReadonlySet<string> = new Set(['mailbox-settings']);
+
 /**
  * The Email mailbox client (`/admin/email`). A three-pane reader over
  * the read/send/reply/folders/seen APIs-):
@@ -2404,7 +2407,10 @@ export class EmailMailboxPageComponent implements OnInit {
      */
     onMailboxContextMenu(event: MouseEvent, id: string): void {
         const mailbox = this.mailboxes().find(m => m.id === id) ?? null;
-        const bar = mailboxMenuNodes(this.toolbarNodes());
+        // Another mailbox than the open one: only the actions that are told which mailbox they act on.
+        const open = id === this.selectedMailboxId();
+        const bar = mailboxMenuNodes(this.toolbarNodes())
+            .filter(n => open || MAILBOX_TARGETED_ACTIONS.has(String(n.meta['action'] ?? '')));
         this.contextMenu.openFromNodes(
             event,
             bar,
@@ -2413,13 +2419,18 @@ export class EmailMailboxPageComponent implements OnInit {
         );
     }
 
-    /** An action chosen in a mailbox's menu, on that mailbox, whichever one is open. */
+    /**
+     * An action chosen in a mailbox's menu, on that mailbox, whichever one is open. An action that is not told its
+     * mailbox acts only when it is the open one; the menu of another mailbox does not offer it.
+     */
     private onMailboxMenuAction(action: string, id: string): void {
         if (action === 'mailbox-settings') {
             this.settingsModal.open(id);
             return;
         }
-        this.onHeaderAction(action);
+        if (id === this.selectedMailboxId()) {
+            this.onHeaderAction(action);
+        }
     }
 
     /**
