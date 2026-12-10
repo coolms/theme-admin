@@ -352,19 +352,12 @@ export class DesignerService {
     }
 
     /**
-     * GET the FormModule definition catalog. Feeds the BPMN-Lite
-     * property panel's `userTask.formKey` autocomplete via the
-     * XRefs scope `'workflow.forms'`.
-     *
-     * Hits the existing `/api/v1/forms` endpoint
-     * (FormDefinitionResource). The wrapper just lifts the entries
-     * into XRefItem shape; no per-form metadata is consulted at
-     * (the form id IS the picker value).
+     * The forms a user task may name, for the properties panel's `formKey` (the XRefs scope `'workflow.forms'`): each
+     * form's key and label, from the list kept for whoever authors workflows (`/api/v1/workflow/forms`). The forms list
+     * itself is configuration, read only by members of admin: an author asking it got 403 and an empty picker.
      */
-    listForms(): Observable<HydraCollection<FormDefinitionEntry>> {
-        return this.http.get<HydraCollection<FormDefinitionEntry>>(
-            `${this.apiBase}/forms`,
-        );
+    listForms(): Observable<HydraCollection<WorkflowFormKey>> {
+        return this.http.get<HydraCollection<WorkflowFormKey>>(`${this.apiBase}/workflow/forms`);
     }
 }
 
@@ -391,14 +384,16 @@ export interface WorkflowHandlerEntry {
     readonly fqcn?: string;
 }
 
-/**
- * Shape of one row in `GET /api/v1/forms`. `id` is the canonical XRef
- * value; `name` is the friendly display label (author `formOptions.title`
- * else a humanized id) the picker shows, with the raw id as a sub-line.
- */
-export interface FormDefinitionEntry {
-    readonly id: string;
-    readonly name?: string;
+/** One row of `GET /api/v1/workflow/forms`: the key a user task stores, and the form's label. */
+export interface WorkflowFormKey {
+    readonly key: string;
+    readonly label: string;
+}
+
+/** The picker's choices: the key is the value, the label is shown, the key under it; a row without a key is left out. */
+export function formChoices(rows: ReadonlyArray<WorkflowFormKey>): { id: string; label: string; description: string }[] {
+    return rows.filter((row) => typeof row.key === 'string' && row.key !== '')
+        .map((row) => ({ id: row.key, label: row.label || row.key, description: row.key }));
 }
 
 /**
