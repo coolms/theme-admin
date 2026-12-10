@@ -15,3 +15,4 @@ import '../../../image-editor-angular/src/engine/fabric-engine.dimensions.spec';
 import '../../../image-editor-angular/src/host/coolms-image-editor-host.one-read.spec';
 import '../../../image-editor-angular/src/engine/fabric-engine.exif.spec';
 import '../../../image-editor-angular/src/host/coolms-image-editor-host.save-formats.spec';
+import '../../../image-editor-angular/src/host/coolms-image-editor-host.moved-notice.spec';
