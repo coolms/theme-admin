@@ -1,11 +1,12 @@
 import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { HttpClient } from '@angular/common/http';
 import { Store } from '@ngxs/store';
 import { Subject } from 'rxjs';
 
 import type { DocumentInstance } from '@coolms/document-angular';
 import { AppConfigState, UserPreferencesService, NaviGraphService, NaviGraphNode } from '@coolms/core-angular';
-import { ExplorerViewMode, toExplorerViewMode } from '@coolms/ui-angular';
+import { ExplorerViewMode, toExplorerViewMode, type VfsNodeDto } from '@coolms/ui-angular';
 import { type DocumentFolder, type DocumentTemplate } from '../shared/document-explorer.types';
 import type { NodeDto } from '../../vfs/vfs.types';
 import { ConsoleSettingsService } from '../../settings/console-settings.service';
@@ -89,8 +90,31 @@ export class DocumentPageStateService {
     private readonly destroyRef = inject(DestroyRef);
     private readonly prefs = inject(UserPreferencesService);
     private readonly consoleSettings = inject(ConsoleSettingsService);
+    private readonly http = inject(HttpClient);
+
+    /**
+     * The open folder's own node, as the server answers it: its `capabilities` say what this person may do in the
+     * folder (create a folder, upload), so the folder's buttons follow them while nothing is selected. Null until it
+     * answers, and when it cannot be read: the buttons then wait for the server's refusal, as before.
+     */
+    readonly currentFolderNode = signal<VfsNodeDto | null>(null);
 
     constructor() {
+        // The open folder's node, read again each time another folder opens; an answer for a folder left since is dropped.
+        effect(() => {
+            const path = this.currentPath();
+            untracked(() => {
+                this.currentFolderNode.set(null);
+                const apiBase = this.store.selectSnapshot(AppConfigState.manifest)?.apiBase;
+                if (!apiBase || !path) return;
+                this.http.get<VfsNodeDto>(`${apiBase}/vfs/files?path=${encodeURIComponent(path)}`, {
+                    headers: { Accept: 'application/ld+json' },
+                }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+                    next: (folder) => { if (this.currentPath() === path) this.currentFolderNode.set(folder ?? null); },
+                    error: () => undefined,
+                });
+            });
+        });
         // Restore the last folder BEFORE the space list is fetched.
         // `SpaceSelectionStore` re-selects a space by matching this path
         // against the space roots, so without it every reload lands on
