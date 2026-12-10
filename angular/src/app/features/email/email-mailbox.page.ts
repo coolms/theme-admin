@@ -1011,12 +1011,11 @@ const MAILBOX_TARGETED_ACTIONS: ReadonlySet<string> = new Set(['mailbox-settings
                                     <span>Whose mailbox</span>
                                     <select [(ngModel)]="mbForm.kind" name="kind">
                                         <option value="personal">Personal (yours)</option>
-                                        <option value="shared">Shared (the organisation's)</option>
+                                        <option value="shared">Organization mailbox</option>
                                     </select>
-                                    <small class="mbx__field-hint">
-                                        When the account that connects it is deleted, a personal mailbox is erased with
-                                        it, its mail included; a shared one is kept, to be connected again. Only a shared
-                                        mailbox can send the system's mail.
+                                    <small class="mbx__field-hint" data-test="mailbox-kind-hint">
+                                        Personal: removed with its owner's account, its mail included. Organization:
+                                        kept when the account is deleted, and can send the platform's mail.
                                     </small>
                                 </label>
 
