@@ -1,8 +1,10 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { map, Observable } from 'rxjs';
 import { Store } from '@ngxs/store';
 import { AppConfigState } from '@coolms/core-angular';
+
+import { etagVersion } from './page-details-version';
 /**
  * The front-end widget descriptor a module contributes for a field type
  * (field-widget registry). Present only when an installed module provides a
@@ -42,14 +44,17 @@ export interface ContentFieldPanelsDto {
      * viewer may not read; absent on a server that sends none. Display only, never saved.
      */
     readonly displayUrls?: Record<string, string> | readonly never[];
+    /** The version of the node's details as read: the save of what was read here names it (If-Match). */
+    readonly version?: string | null;
 }
 
 /**
  * Data layer for the module-contributed content field panels.
  *
  *  - `fetch(path)` -> the panels + current values that apply to the node.
- *  - `save(path, extras)` -> merge-patch the node's extras (same generic VFS
- *    write the page editor uses for variant metadata).
+ *  - `save(path, extras, version)` -> merge-patch the node's extras (same generic VFS
+ *    write the page editor uses for variant metadata), only over `version` (a newer one
+ *    answers 412); answers the version the save wrote.
  */
 @Injectable({ providedIn: 'root' })
 export class ContentFieldPanelsService {
@@ -65,10 +70,11 @@ export class ContentFieldPanelsService {
         return this.http.get<ContentFieldPanelsDto>(url);
     }
 
-    save(path: string, extras: Record<string, unknown>): Observable<unknown> {
+    save(path: string, extras: Record<string, unknown>, version: string): Observable<string | null> {
         const url = `${this.apiBase}/vfs/files?path=${encodeURIComponent(path)}`;
         return this.http.patch(url, { path, extras }, {
-            headers: { 'Content-Type': 'application/merge-patch+json' },
-        });
+            headers: { 'Content-Type': 'application/merge-patch+json', 'If-Match': `"${version}"` },
+            observe: 'response',
+        }).pipe(map(r => etagVersion(r.headers.get('ETag'))));
     }
 }

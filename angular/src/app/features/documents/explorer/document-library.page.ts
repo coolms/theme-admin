@@ -27,7 +27,7 @@ import {
 import { HttpClient } from '@angular/common/http';
 import { Store } from '@ngxs/store';
 import { AppConfigState } from '@coolms/core-angular';
-import { CmsPageHeaderComponent, ConfirmDialogService, ContextMenuService, EscCoordinatorService, ExplorerLayoutComponent, ExplorerViewMode, ExplorerViewSwitcherComponent, FileEditorRegistry, NativeDialogService, PageFooterService, PageToolbarComponent, ToastService, ToolbarAction, type VfsNodeDto } from '@coolms/ui-angular';
+import { capabilityContext, CmsPageHeaderComponent, ConfirmDialogService, ContextMenuService, EscCoordinatorService, ExplorerLayoutComponent, ExplorerViewMode, ExplorerViewSwitcherComponent, FileEditorRegistry, NativeDialogService, PageFooterService, PageToolbarComponent, ToastService, ToolbarAction, type VfsNodeDto } from '@coolms/ui-angular';
 import { type DocumentTemplate } from '../shared/document-explorer.types';
 import { VfsApiService } from '../../vfs/vfs-api.service';
 import { downloadRefusal } from '../../vfs/download-refusal';
@@ -36,6 +36,7 @@ import { WordTemplateService } from '../word/word-template.service';
 import { NativeDocumentService } from '../word/native-document.service';
 import { DocumentAggregatorService } from './document-aggregator.service';
 import { DocumentPageStateService } from './document-page-state.service';
+import type { NodeDto } from '../../vfs/vfs.types';
 import { filenameOf } from './vfs-location.helpers';
 import { DocumentUploadDialog, DocumentUploadDialogData } from './document-upload.dialog';
 import { FormatInfoService } from './format-info.service';
@@ -367,6 +368,7 @@ export class DocumentLibraryPage implements OnInit {
         const kind = inInstancesMode
             ? (selectedInst ? 'instance' : 'background')
             : (selectedTpl ? 'template' : 'background');
+        const folder = this.state.currentFolderNode();
         return {
             _surface: 'toolbar',
             _kind: kind,
@@ -387,6 +389,10 @@ export class DocumentLibraryPage implements OnInit {
             // hotfix #4: drives the mode-properties button's
             // pressed/active styling -- it's now a true visibility toggle.
             _propertiesPanelOpen: this.state.propertiesPanelOpen(),
+            // With nothing selected the folder's buttons (New folder, Upload) act on the open folder: its own
+            // capabilities say whether this person may use them (a node naming a `capability` is disabled on
+            // `denied`, locked on `elevate`). A selection's buttons are the selection's.
+            ...(kind === 'background' ? capabilityContext(folder === null ? [] : [folder]) : {}),
         };
     });
 
@@ -429,6 +435,9 @@ export class DocumentLibraryPage implements OnInit {
         this.state.actionDispatched$
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe((action) => this.onToolbarAction(action));
+        this.state.fileOpenRequested$
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe((node) => this.openFileNode(node));
 
         // E6 -- empty-area drop on folder-content: direct upload (no dialog).
         this.state.uploadFilesRequested$
@@ -1033,6 +1042,30 @@ export class DocumentLibraryPage implements OnInit {
      * an instance is a VFS file like any other, and the reason `.txt`
      * could not be opened was that only templates ever consulted this.
      */
+    /**
+     * A document of the list (a file of the folder, not a generation): shown in the viewer for its format, by its own
+     * file id, as a generated document is; a format with no viewer opens in the editor registered for it, as in the
+     * File System, and Download is said when neither has one.
+     */
+    private openFileNode(node: NodeDto): void {
+        const format = (node.extension ?? node.name.split('.').pop() ?? '').toLowerCase();
+        const mime = format !== '' ? this.instances.inferMimeType({ outputFormat: format }) : null;
+        if (!mime) {
+            this.openInRegisteredEditor(node.path, 'No in-browser viewer for this format. Use Download.');
+            return;
+        }
+        const data: ViewerModalData = {
+            fileUrl: this.instances.previewUrl(node.id, format)
+                ?? this.instances.getDownloadUrl(node.id, { disposition: 'inline' }),
+            downloadUrl: this.instances.getDownloadUrl(node.id, { disposition: 'attachment', filename: node.name }),
+            downloadPath: node.path,
+            mimeType: mime,
+            filename: node.name,
+            title: node.name,
+        };
+        this.dialog.open<void, ViewerModalData>(ViewerModalComponent, { data, hasBackdrop: true });
+    }
+
     private openInRegisteredEditor(path: string, missMessage: string): void {
         const base = this.store.selectSnapshot(AppConfigState.manifest)?.apiBase ?? '';
         if ('' === base || '' === path) {
