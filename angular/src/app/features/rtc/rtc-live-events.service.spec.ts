@@ -2,6 +2,7 @@ import { EnvironmentInjector, createEnvironmentInjector, signal } from '@angular
 import { TestBed } from '@angular/core/testing';
 import { CentrifugoClientService } from '@coolms/ui-angular';
 import { RtcLiveEventsService } from './rtc-live-events.service';
+import { RealtimeChannelsService } from '../../realtime/realtime-channels.service';
 import { RtcCallChannelNudge } from './rtc.types';
 
 /**
@@ -37,6 +38,7 @@ describe('RtcLiveEventsService -- call.state carries the polite peer', () => {
         injector = createEnvironmentInjector([
             RtcLiveEventsService,
             { provide: CentrifugoClientService, useValue: client },
+            { provide: RealtimeChannelsService, useValue: { gate: <T>(_c: string, open: T) => open } },
         ], TestBed.inject(EnvironmentInjector));
         injector.get(RtcLiveEventsService).watchCall('call-1').subscribe(n => received.push(n));
         await Promise.resolve(); // connect() resolves, the handler is attached
@@ -103,6 +105,7 @@ describe('RtcLiveEventsService -- a call watch says when its subscription is act
         injector = createEnvironmentInjector([
             RtcLiveEventsService,
             { provide: CentrifugoClientService, useValue: client },
+            { provide: RealtimeChannelsService, useValue: { gate: <T>(_c: string, open: T) => open } },
         ], TestBed.inject(EnvironmentInjector));
         return injector.get(RtcLiveEventsService);
     }

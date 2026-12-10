@@ -455,8 +455,12 @@ export class MailboxConnectionSectionComponent {
         afterAccess(this.authorizeAccess(), this.elevation, () => {
             this.email.authorizeMailbox(this.mailbox().id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
                 next: result => {
-                    if (result.authorizationUrl) {
-                        window.location.assign(result.authorizationUrl);
+                    // Only a web address is followed: a script URL or a bare word is no address to sign in at.
+                    const address = result.authorizationUrl;
+                    if (typeof address === 'string' && /^https?:\/\//i.test(address)) {
+                        window.location.assign(address);
+                    } else {
+                        this.toast.error('The sign-in could not be started: the server gave no address to sign in at.');
                     }
                 },
                 error: (err: unknown) => this.toast.error(this.errors.humanize(err)),

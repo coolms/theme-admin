@@ -43,12 +43,11 @@ export function kindOf(mailbox: EmailMailboxDto): MailboxKind {
                     <span class="cms-label">Whose mailbox</span>
                     <select class="cms-input w-100" name="kind" [ngModel]="kind()" (ngModelChange)="kind.set($event)">
                         <option value="personal">Personal (its owner's)</option>
-                        <option value="shared">Shared (the organisation's)</option>
+                        <option value="shared">Organization mailbox</option>
                     </select>
-                    <small class="cms-field-hint">
-                        When the account that connected it is deleted, a personal mailbox stops with it, and is erased,
-                        its mail included, when that person connected it; a shared one is kept, to be connected again.
-                        Only a shared mailbox can send the system's mail.
+                    <small class="cms-field-hint" data-test="mailbox-kind-hint">
+                        Personal: removed with its owner's account, its mail included. Organization: kept when the
+                        account is deleted, and can send the platform's mail.
                     </small>
                 </label>
             </div>

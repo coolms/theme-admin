@@ -9,6 +9,7 @@ import { VfsApiService } from '../vfs/vfs-api.service';
 import { SpaceDto } from '@coolms/ui-angular';
 import { HiddenFromVisitorsFile } from './hidden-from-visitors';
 import { PageDto, PageSurfaceDto, PageTypeDto, PageVariantDto, PageVariantSummaryDto } from './page.types';
+import { PageBodyVersions } from './page-body-versions';
 
 /**
  * Page editor data layer after Content Ship 3b.
@@ -349,6 +350,7 @@ export class PageService {
     createVariant(
         pageOrId: string | PageDto,
         data: { locale: string; extras?: Record<string, unknown>; title?: string },
+        versions: PageBodyVersions = this.sharedVersions,
     ): Observable<PageVariantDto> {
         const page$ = typeof pageOrId === 'string'
             ? this.getPage(pageOrId)
@@ -366,7 +368,7 @@ export class PageService {
                 }).pipe(
                     // The empty body this made is a version like any other: the first save names it.
                     tap(node => {
-                        if (node.contentHash) this.bodyVersions.set(variantPath, node.contentHash);
+                        if (node.contentHash) versions.set(variantPath, node.contentHash);
                     }),
                     switchMap(node => {
                         const hasMeta = data.title !== undefined
@@ -522,9 +524,9 @@ export class PageService {
      * service derives the variant Node path via `{page.vfsPath}/{locale}.dtmpl`
      * and reads through `/api/v1/vfs/files/content?path=...`.
      */
-    getContent(pageId: string, locale: string): Observable<{ content: string }> {
+    getContent(pageId: string, locale: string, versions: PageBodyVersions = this.sharedVersions): Observable<{ content: string }> {
         return this.resolveVariantPath(pageId, locale).pipe(
-            switchMap(path => this.fetchContentByPath(path)),
+            switchMap(path => this.fetchContentByPath(path, versions)),
         );
     }
 
@@ -533,19 +535,21 @@ export class PageService {
      * visitor with no account may not read (empty unless the page is one visitors see, absent on a server
      * that sends none).
      */
-    saveContent(pageId: string, locale: string, content: string): Observable<PageBodySaveAnswer> {
+    saveContent(
+        pageId: string, locale: string, content: string, versions: PageBodyVersions = this.sharedVersions,
+    ): Observable<PageBodySaveAnswer> {
         return this.resolveVariantPath(pageId, locale).pipe(
-            switchMap(path => this.putContentByPath(path, content)),
+            switchMap(path => this.putContentByPath(path, content, versions)),
         );
     }
 
     // -- internals ----------------------------------------------------------
 
     /**
-     * The version of each variant body this service read or saved, by path: a save sends it as If-Match, so a body
-     * saved or deleted elsewhere meanwhile answers 412 / 404 and is neither overwritten nor made again (2026-10-14).
+     * The body versions of a caller that keeps none of its own. A page editor keeps its own (PageBodyVersions, one
+     * per editor) and passes it: two editors of one page never name each other's versions.
      */
-    private readonly bodyVersions = new Map<string, string>();
+    private readonly sharedVersions = new PageBodyVersions();
 
     private resolveVariantNodeId(pageId: string, locale: string): Observable<string> {
         return this.listVariants(pageId).pipe(
@@ -565,7 +569,7 @@ export class PageService {
         );
     }
 
-    private fetchContentByPath(path: string): Observable<{ content: string }> {
+    private fetchContentByPath(path: string, versions: PageBodyVersions): Observable<{ content: string }> {
         const fileUrl = this.manifest?.vfs?.fileContentUrl;
         if (!fileUrl) {
             return throwError(() => new Error('VfsApiManifest.fileContentUrl missing.'));
@@ -578,8 +582,8 @@ export class PageService {
         // is saved over the body on the strength of it.
         return this.http.get<{ content?: string; contentHash?: string | null }>(url).pipe(
             tap(response => {
-                if (response.contentHash && typeof response.content === 'string') this.bodyVersions.set(path, response.contentHash);
-                else this.bodyVersions.delete(path);
+                if (response.contentHash && typeof response.content === 'string') versions.set(path, response.contentHash);
+                else versions.forget(path);
             }),
             map(response => {
                 if (typeof response.content !== 'string') throw new PageBodyNotReadError(path);
@@ -588,7 +592,7 @@ export class PageService {
         );
     }
 
-    private putContentByPath(path: string, content: string): Observable<PageBodySaveAnswer> {
+    private putContentByPath(path: string, content: string, versions: PageBodyVersions): Observable<PageBodySaveAnswer> {
         const fileUrl = this.manifest?.vfs?.fileContentUrl;
         if (!fileUrl) {
             return throwError(() => new Error('VfsApiManifest.fileContentUrl missing.'));
@@ -597,14 +601,14 @@ export class PageService {
         // Backend `FileContentResource` expects a JSON-LD `{ "content": "..." }`
         // body and returns `{ "contentHash": "..." }`. Angular's HttpClient
         // serializes the object body as JSON and sets Content-Type for us.
-        const version = this.bodyVersions.get(path);
+        const version = versions.of(path);
         if (!version) {
             return throwError(() => new PageBodyNotReadError(path));
         }
         const headers = new HttpHeaders({ 'If-Match': `"${version}"` });
         return this.http.put<PageBodySaveAnswer>(url, { content }, { headers }).pipe(
             tap(response => {
-                if (response?.contentHash) this.bodyVersions.set(path, response.contentHash);
+                if (response?.contentHash) versions.set(path, response.contentHash);
             }),
         );
     }

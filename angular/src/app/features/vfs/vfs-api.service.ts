@@ -33,11 +33,15 @@ export class VfsApiService {
         return this.http.get<NodeDto>(url, { params: { path } });
     }
 
-    listDirectory(path: string): Observable<NodeDto[]> {
+    /**
+     * A folder's entries. `kind` asks the server for its documents or its templates only (a template is a file of a
+     * kind with the template badge; folders are listed either way); absent, everything.
+     */
+    listDirectory(path: string, kind?: 'documents' | 'templates'): Observable<NodeDto[]> {
         const url = this.manifest.apiBase + '/vfs/directories/list';
         return this.http
             .get<HydraCollection<NodeDto>>(url, {
-                params: { path },
+                params: kind ? { path, kind } : { path },
                 headers: { Accept: 'application/ld+json' },
             })
             .pipe(map(r => r['member']));

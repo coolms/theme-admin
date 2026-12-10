@@ -20,6 +20,8 @@ import {
     type CreateGroupDto,
     type UpdateGroupDto,
     type GroupChoiceDto,
+    type GroupMemberCandidateDto,
+    type GroupMemberDto,
 } from './identity.types';
 
 /** The manifest's identity addresses, and the group choices one (optional: an older server does not send it). */
@@ -325,6 +327,33 @@ export class IdentityApiService {
     updateGroup(id: string, dto: UpdateGroupDto): Observable<IdentityGroupDto> {
         const url = resolvePattern(this.manifest.identity!.groupUrl, { id });
         return this.http.patch<IdentityGroupDto>(url, dto, this.patchHeaders);
+    }
+
+    /** GET /auth/groups/{id}/members -- the group's members, by name, unpaged. */
+    listGroupMembers(groupId: string): Observable<GroupMemberDto[]> {
+        return this.http.get<GroupMemberDto[] | { member?: GroupMemberDto[] }>(this.groupMembersUrl(groupId), this.collectionHeaders)
+            .pipe(map(r => (Array.isArray(r) ? r : r?.member ?? [])));
+    }
+
+    /** GET /auth/groups/{id}/members/candidates?q= -- people this caller may add, not members already, at most 20. */
+    groupMemberCandidates(groupId: string, q: string): Observable<GroupMemberCandidateDto[]> {
+        return this.http.get<GroupMemberCandidateDto[] | { member?: GroupMemberCandidateDto[] }>(
+            `${this.groupMembersUrl(groupId)}/candidates`, { ...this.collectionHeaders, params: { q } },
+        ).pipe(map(r => (Array.isArray(r) ? r : r?.member ?? [])));
+    }
+
+    /** POST /auth/groups/{id}/members {userId} -- answers the member's row; one who is a member already stays as is. */
+    addGroupMember(groupId: string, userId: string): Observable<GroupMemberDto> {
+        return this.http.post<GroupMemberDto>(this.groupMembersUrl(groupId), { userId });
+    }
+
+    /** DELETE /auth/groups/{id}/members/{userId}. */
+    removeGroupMember(groupId: string, userId: string): Observable<void> {
+        return this.http.delete<void>(`${this.groupMembersUrl(groupId)}/${encodeURIComponent(userId)}`);
+    }
+
+    private groupMembersUrl(groupId: string): string {
+        return `${this.manifest.identity!.groupsUrl}/${encodeURIComponent(groupId)}/members`;
     }
 
     deleteGroup(id: string): Observable<void> {

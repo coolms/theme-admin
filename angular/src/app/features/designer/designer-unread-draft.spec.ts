@@ -3,6 +3,7 @@ import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { map, of, throwError, type Observable } from 'rxjs';
+import { UserPreferencesService } from '@coolms/core-angular';
 import { KeyboardScopeService, ToastService, UnsavedChangesService } from '@coolms/ui-angular';
 import { bpmnLiteModelToJson, emptyBpmnLiteModel } from '@coolms/designer/bpmn-lite';
 import { emptyStateMachineModel } from '@coolms/designer/state-machine';
@@ -54,6 +55,7 @@ describe('Designer pages -- a draft that could not be read is never saved over',
                 { provide: DefinitionsApiService, useValue: { catalogRow: () => of(null) } },
                 { provide: DesignerI18nService, useValue: { ensureLoaded: () => Promise.resolve(), translate: (k: string) => k } },
                 { provide: ToastService, useValue: { success: () => undefined, error: () => undefined, info: () => undefined } },
+                { provide: UserPreferencesService, useValue: { getPanelState: () => null, setPanelState: () => undefined } },
                 { provide: UnsavedChangesService, useValue: { watch: () => () => undefined } },
                 { provide: KeyboardScopeService, useValue: { bind: () => () => undefined } },
             ],
@@ -122,6 +124,19 @@ describe('Designer pages -- a draft that could not be read is never saved over',
         expect(page.loadError()).toContain('Failed to parse body');
         await page.onSave();
         expect(designer['saveWorkflowDraft']).not.toHaveBeenCalled();
+    });
+
+    it('workflow: a key no workflow has (404) opens an empty canvas, and its first save creates it', async () => {
+        configure(throwError(() => new HttpErrorResponse({ status: 404, statusText: 'Not Found' })), of(''));
+        const f = await workflowPage();
+        const page = f.componentInstance as unknown as { draftUnread(): boolean; loadError(): string | null; onSave(): Promise<void> };
+
+        expect(page.draftUnread()).toBeFalse();
+        expect(page.loadError()).toBeNull();
+        expect(hidden(f, '.bpmn-editor-page__chrome')).toBeFalse();
+        expect(designer['saveWorkflowDraft']).withContext('opening it makes nothing').not.toHaveBeenCalled();
+        await page.onSave();
+        expect(designer['saveWorkflowDraft']).toHaveBeenCalledOnceWith('claim', jasmine.any(String), null);
     });
 
     it('workflow, the control: a draft read whole is saved', async () => {
