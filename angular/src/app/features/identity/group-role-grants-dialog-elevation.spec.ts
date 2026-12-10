@@ -28,7 +28,7 @@ describe('GroupRoleGrantsDialogComponent -- reading the grants', () => {
         TestBed.resetTestingModule();
         TestBed.configureTestingModule({
             providers: [
-                { provide: DIALOG_DATA, useValue: { id: 'g1', name: 'editors', role: 'ROLE_EDITORS' } },
+                { provide: DIALOG_DATA, useValue: { id: 'g1', name: 'editors' } },
                 { provide: DialogRef, useValue: { close: (): void => {} } },
                 { provide: ToastService, useValue: { error: (m: string) => toasts.push(m) } },
                 { provide: ErrorHandlerService, useValue: { humanize: (): string => 'refused' } },
