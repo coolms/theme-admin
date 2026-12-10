@@ -50,6 +50,8 @@ import { DraftConflictBannerComponent } from './shared/draft-conflict-banner.com
 import { draftConflictOf, type DraftConflict } from './shared/draft-conflict';
 import { DesignerI18nService } from './designer-i18n.service';
 import { PendingEdit } from './shared/pending-edit';
+import { UserPreferencesService } from '@coolms/core-angular';
+import { rememberPanelWidth } from './panel-width';
 
 /**
  * Slice 5 -- DMN DRD (Decision Requirements Diagram) designer page.
@@ -193,6 +195,8 @@ export class DecisionDrdEditorPage implements AfterViewInit, OnDestroy {
     private readonly toast = inject(ToastService);
     private readonly unsaved = inject(UnsavedChangesService);
     private readonly destroyRef = inject(DestroyRef);
+    /** The person's preferences: where the properties panel's width is kept. */
+    private readonly prefs = inject(UserPreferencesService);
     private readonly definitions = inject(DefinitionsApiService);
     private readonly dialogs = inject(Dialog);
     /** This definition's catalog row, read one read at a time: where its draft stands, for the footer. */
@@ -329,6 +333,7 @@ export class DecisionDrdEditorPage implements AfterViewInit, OnDestroy {
 
         if (this.shellEditor.sidebar !== undefined) {
             const sidebar = this.shellEditor.sidebar;
+            rememberPanelWidth(sidebar, this.prefs, 'designer.decision.properties', this.destroyRef);
             this.panel = new DmnDrdPropertyPanel({
                 t: this.i18n.translate,
                 host: sidebar.propertyHost,

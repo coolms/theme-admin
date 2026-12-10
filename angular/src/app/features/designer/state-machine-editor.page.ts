@@ -41,6 +41,8 @@ import { DraftConflictBannerComponent } from './shared/draft-conflict-banner.com
 import { draftConflictOf, type DraftConflict } from './shared/draft-conflict';
 import { DesignerI18nService } from './designer-i18n.service';
 import { PendingEdit } from './shared/pending-edit';
+import { UserPreferencesService } from '@coolms/core-angular';
+import { rememberPanelWidth } from './panel-width';
 
 /**
  * -- State Machine designer page. Hosts the vanilla-TS
@@ -151,6 +153,8 @@ export class StateMachineEditorPage implements AfterViewInit, OnDestroy {
     private readonly toast = inject(ToastService);
     private readonly unsaved = inject(UnsavedChangesService);
     private readonly destroyRef = inject(DestroyRef);
+    /** The person's preferences: where the properties panel's width is kept. */
+    private readonly prefs = inject(UserPreferencesService);
 
     /**
      * Unsaved-work flag, PUBLIC so `unsavedChangesGuard` can read it off the
@@ -251,6 +255,7 @@ export class StateMachineEditorPage implements AfterViewInit, OnDestroy {
 
         if (this.shellEditor.sidebar !== undefined) {
             const sidebar = this.shellEditor.sidebar;
+            rememberPanelWidth(sidebar, this.prefs, 'designer.state.properties', this.destroyRef);
             this.panel = new StateMachinePropertyPanel({
                 host: sidebar.propertyHost,
                 editor: this.smEditor,

@@ -54,6 +54,8 @@ import { DraftConflictBannerComponent } from './shared/draft-conflict-banner.com
 import { draftConflictOf, type DraftConflict } from './shared/draft-conflict';
 import { DesignerI18nService } from './designer-i18n.service';
 import { PendingEdit } from './shared/pending-edit';
+import { UserPreferencesService } from '@coolms/core-angular';
+import { rememberPanelWidth } from './panel-width';
 
 /**
  * FE -- BPMN-Lite designer page mounted at
@@ -333,6 +335,8 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
     private readonly toast = inject(ToastService);
     private readonly unsaved = inject(UnsavedChangesService);
     private readonly destroyRef = inject(DestroyRef);
+    /** The person's preferences: where the properties panel's width is kept. */
+    private readonly prefs = inject(UserPreferencesService);
     private readonly definitions = inject(DefinitionsApiService);
     private readonly dialogs = inject(Dialog);
     /** This definition's catalog row, read one read at a time: where its draft stands, for the footer. */
@@ -730,6 +734,7 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
         // sidebar starts collapsed (F-8 default).
         if (this.shellEditor.sidebar !== undefined) {
             const sidebar = this.shellEditor.sidebar;
+            rememberPanelWidth(sidebar, this.prefs, 'designer.bpmn.properties', this.destroyRef);
             this.offSelectionAutoToggle =
                 this.bpmnEditor.selection.onChange((target) => {
                     sidebar.setCollapsed(target === null);
