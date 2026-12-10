@@ -1,5 +1,6 @@
 import { Injectable, Signal, inject } from '@angular/core';
 import { Observable } from 'rxjs';
+import { RealtimeChannelsService } from '../../realtime/realtime-channels.service';
 
 import { CentrifugoClientService } from '@coolms/ui-angular';
 
@@ -116,6 +117,8 @@ export interface ChatInboxNudge {
 @Injectable({ providedIn: 'root' })
 export class MessagesLiveEventsService {
     private readonly client = inject(CentrifugoClientService);
+    /** The standing channels the server hands this person: a watcher subscribes to no other. */
+    private readonly channels = inject(RealtimeChannelsService);
 
     /**
      * Reactive WebSocket connection state (passthrough to
@@ -138,7 +141,8 @@ export class MessagesLiveEventsService {
      * to SELF by `ChatUserChannelPolicyVoter`.
      */
     watchUser(userId: string): Observable<ChatInboxNudge> {
-        return this.observeChannel(`chat.user.${userId}`, raw => this.tryParseInbox(raw));
+        const channel = `chat.user.${userId}`;
+        return this.channels.gate(channel, this.observeChannel(channel, raw => this.tryParseInbox(raw)));
     }
 
     /**
