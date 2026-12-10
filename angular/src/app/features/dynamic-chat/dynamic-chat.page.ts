@@ -191,7 +191,7 @@ const QUEUE_POLL_MS = 12_000;
                                     <button type="button" class="cms-btn cms-btn-ghost cms-btn-sm"
                                             [disabled]="releasing()"
                                             (click)="release(conv)"
-                                            title="Un-claim — return this conversation to the Unassigned queue">
+                                            title="Un-claim: return this conversation to the Unassigned queue">
                                         <i class="bi bi-box-arrow-left"></i>
                                         <span>{{ releasing() ? 'Releasing…' : 'Release' }}</span>
                                     </button>

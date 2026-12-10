@@ -46,14 +46,14 @@ import {
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [DataGridComponent, CmsListPageComponent],
     template: `
-        <cms-list-page
+        <cms-list-page #listPage
             title="Webhooks"
             icon="broadcast"
             toolbarTreeSlug="navi.toolbar.connector.webhooks"
             [toolbarContext]="toolbarContext()"
             [footerCount]="footerLabel()"
             (actionClick)="onToolbarAction($event)">
-            <coolms-datagrid
+            <coolms-datagrid [rowMenu]="listPage"
                 gridId="connector:webhooks"
                 [configBaseUrl]="configBaseUrl()"
                 [externalData]="gridData()"

@@ -26,26 +26,25 @@ import { fileURLToPath } from 'node:url';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const CALLS = /\b(eval|Function)\s*\(/g;
 
-// Both are core-js, compiled into the viewer and the worker alike: its global-object fallback, and its
-// Node-only `require` fallback (reached only when a Node `process` exists, never in a browser).
-const GLOBAL_FALLBACK = 'check("object"==typeof globalThis&&globalThis)||check("object"==typeof window&&window)'
+// The two string-to-code sites core-js compiled into pdf.js 6.1.1164's viewer and worker alike (its global-object
+// fallback, and its Node-only `require` fallback), read and passed on 2026-10-07. Kept as the shape an allowance takes:
+// the tests build their sample allowance from them.
+export const CORE_JS_GLOBAL_FALLBACK = 'check("object"==typeof globalThis&&globalThis)||check("object"==typeof window&&window)'
     + '||check("object"==typeof self&&self)||check("object"==typeof global&&global)||check("object"==typeof this&&this)'
     + '||function(){return this}()||Function("return this")()';
-const REQUIRE_FALLBACK = 'try{return Function(\'return require("\'+e+\'")\')()}catch(e){}';
+export const CORE_JS_REQUIRE_FALLBACK = 'try{return Function(\'return require("\'+e+\'")\')()}catch(e){}';
 
-/** Read by a person on 2026-10-07 in ngx-extended-pdf-viewer 29.0.1's assets, and reviewed: PASS. */
+/**
+ * Read by a person on 2026-12-06 in ngx-extended-pdf-viewer 32.0.2's assets: the six scripts the build ships
+ * (op-chaining-support.js, pdf.renderer-, pdf.worker- and viewer-6.5.1526.min.mjs, wasm/jbig2_nowasm_fallback.js,
+ * wasm/openjpeg_nowasm_fallback.js) hold no eval( and no Function( at all; the one "new Function" in the worker is
+ * `new FunctionBasedShading(`, a shading class. So nothing is allowed: any string-to-code call in a shipped script is
+ * FOUND. With no allowed site there are no bytes to pin; a bump re-reads the shipped scripts before the version moves.
+ */
 export const ALLOWED_EVAL_SITES = {
-    version: '6.1.1164',
-    // The bytes that were read and reviewed. A bump of ngx-extended-pdf-viewer re-quotes both sites for review,
-    // whether or not their text changed: the pin moves only with that review.
-    sha256: {
-        'viewer-6.1.1164.min.mjs': '1f38921087d51a806b9b51c2407988b08a64dfd7ad86403629ef8e5a864126e5',
-        'pdf.worker-6.1.1164.min.mjs': 'd4101bffdb4746bb5b994ecb8379a891809fc4a02375ee23f4886705b44c4d10',
-    },
-    sites: {
-        'viewer-6.1.1164.min.mjs': [{ text: REQUIRE_FALLBACK, count: 1 }, { text: GLOBAL_FALLBACK, count: 1 }],
-        'pdf.worker-6.1.1164.min.mjs': [{ text: REQUIRE_FALLBACK, count: 1 }, { text: GLOBAL_FALLBACK, count: 1 }],
-    },
+    version: '6.5.1526',
+    sha256: {},
+    sites: {},
 };
 
 /** angular.json's ngx-extended-pdf-viewer asset entry: { input, ignore } (the file has line comments). */

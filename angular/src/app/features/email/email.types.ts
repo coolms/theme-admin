@@ -753,6 +753,17 @@ export interface EmailFolderTreeNodeDto extends EmailFolderDto {
     system?: boolean;
     /** It holds folders. */
     hasChildren?: boolean;
+    /**
+     * What the folder's menu shows: equal to the can* flags, except for a delegate who reads the mailbox only, who is
+     * shown what its owner may do (disabled with the reason). Absent (an older server): the can* flags.
+     */
+    offers?: {
+        createChild?: boolean;
+        rename?: boolean;
+        delete?: boolean;
+        empty?: boolean;
+        markRead?: boolean;
+    } | null;
 }
 
 /** The answer of GET /email/mailboxes/{id}/folders/tree: the folders, and what the person may do at the top level. */
@@ -762,6 +773,10 @@ export interface EmailFolderTreeDto {
     canCreateTop: boolean;
     /** The mailbox's owner is under a legal hold: nothing is removed permanently. */
     held: boolean;
+    /** The mailbox is shared with the person to read only: every can* is false. Absent reads as false. */
+    readOnly?: boolean;
+    /** Whether New folder at the top level shows (disabled where canCreateTop is false). Absent: canCreateTop. */
+    offersCreateTop?: boolean;
 }
 
 /** A slow action on a whole folder, run by the server as a job. */

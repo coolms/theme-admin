@@ -533,7 +533,7 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
         const isViewer = versionNumber !== null;
         this.title.set(
             isViewer
-                ? `Workflow: ${key} — v${versionNumber} (read-only)`
+                ? `Workflow: ${key}, v${versionNumber} (read-only)`
                 : `Workflow: ${key}`,
         );
 
@@ -767,7 +767,7 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
                             + 'read-only, or fork it to VFS to take local '
                             + 'ownership and edit.'
                         : 'This workflow is shipped by a module. Its body lives '
-                            + 'in the module\'s bundled resource — there is no '
+                            + 'in the module\'s bundled resource. There is no '
                             + 'editable draft. Fork to VFS to take local '
                             + 'ownership and start editing.',
                     // Drives the read-only "View" action. Viewing a
@@ -894,7 +894,7 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
                 this.designer.forkWorkflowToVfs(this.definitionKey),
             );
             this.toast.success(
-                `Forked "${this.definitionKey}" to VFS — draft ready to edit.`,
+                `Forked "${this.definitionKey}" to VFS. The draft is ready to edit.`,
             );
             await this.loadDraft(this.definitionKey);
         } catch (err) {
@@ -1014,9 +1014,10 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
      *
      * Each fetch runs independently so a slow / failing form
      * catalog doesn't block the handler catalog (or vice versa).
-     * Errors raise a toast + leave the scope empty -- the field
-     * renderer gracefully degrades to an empty dropdown so the
-     * author can still hand-type a value + save the draft.
+     * Both lists are optional: a failed load (an account without the
+     * right, a fault) raises no toast and leaves the scope empty, so the
+     * field shows its declared empty state and the author can still
+     * save the draft.
      */
     private async populateXRefs(): Promise<void> {
         if (this.xrefs === undefined) return;
@@ -1035,10 +1036,8 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
                     })),
                 );
             })
-            .catch((err: unknown) => {
-                this.toast.error(
-                    `Failed to load handler catalog: ${errorMessage(err)}`,
-                );
+            .catch(() => {
+                // Optional: the field shows its empty state.
             });
 
         const formsTask = firstValueFrom(this.designer.listForms())
@@ -1052,10 +1051,8 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
                     })),
                 );
             })
-            .catch((err: unknown) => {
-                this.toast.error(
-                    `Failed to load form catalog: ${errorMessage(err)}`,
-                );
+            .catch(() => {
+                // Optional: the field shows its empty state.
             });
 
         await Promise.all([handlersTask, formsTask]);

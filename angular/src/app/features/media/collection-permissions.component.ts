@@ -29,7 +29,7 @@ import { MediaService } from './media.service';
             <!-- Header -->
             <div class="cms-dialog-header">
                 <i class="bi" [ngClass]="'bi-' + (data.icon ?? 'key')" style="color: var(--cms-accent)"></i>
-                <span style="flex:1">Permissions — <code style="font-size:.85em">{{ path() }}</code></span>
+                <span style="flex:1">Permissions: <code style="font-size:.85em">{{ path() }}</code></span>
                 <button type="button" class="cms-dialog-close" (click)="dialogRef.close()" title="Close">
                     <i class="bi bi-x-lg"></i>
                 </button>
@@ -175,7 +175,7 @@ import { MediaService } from './media.service';
                                 @if (applyToCache()) { <i class="bi bi-check"></i> }
                             </span>
                             <span class="perm-variant-name">
-                                Thumbnails (.cache/) —
+                                Thumbnails (.cache/):
                                 <span class="perm-mode-chip">{{ modeString(cacheMode()) }}</span>
                             </span>
                         </label>

@@ -279,7 +279,7 @@ export class DocumentGenerationDetailPageComponent implements OnInit {
 
         const mime = this.instancesSvc.inferMimeType({ outputFormat: row.outputFormat });
         if (!mime) {
-            this.toast.info('No in-browser viewer for this format — use Download.');
+            this.toast.info('No in-browser viewer for this format. Use Download.');
 
             return;
         }
@@ -369,7 +369,7 @@ export class DocumentGenerationDetailPageComponent implements OnInit {
                 next: (gen) => {
                     this.retryBusy.set(false);
                     this.generation.set(gen);
-                    this.toast.success('Retry started -- status will update.');
+                    this.toast.success('Retry started. The status will update.');
                     this.refreshInstances$.next();
                 },
                 error: (err: Error) => {
