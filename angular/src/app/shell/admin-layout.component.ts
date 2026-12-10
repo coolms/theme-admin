@@ -377,7 +377,7 @@ import { ShellPageClosure } from './shell-page-closure';
                                 <li class="cms-nav-separator">
                                     <button type="button"
                                             class="cms-nav-separator__toggle"
-                                            [title]="railed() ? section.caption : null"
+                                            [attr.title]="railed() ? section.caption : null"
                                             (click)="sidebarState.toggleSection(section.id)">
                                         <span class="cms-nav-separator-label">{{ section.caption }}</span>
                                         <i class="bi cms-nav-separator__chevron"

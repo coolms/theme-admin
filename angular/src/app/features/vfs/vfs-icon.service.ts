@@ -29,6 +29,25 @@ export class VfsIconService {
         return 'bi-file-earmark';
     }
 
+    /**
+     * Why the person may not read a node, when the server says so: its answer for `vfs.node.read` is `denied` or
+     * `elevate`. The sentence is the server's (`capabilityReasons`); null when the node may be read. An answer without
+     * a sentence gives an empty string: the node still carries the lock, with no words of the admin's own.
+     */
+    readLock(node: VfsNodeDto): string | null {
+        const raw = node as unknown as { capabilities?: unknown; capabilityReasons?: unknown };
+        const states = raw.capabilities;
+        const state = states !== null && typeof states === 'object' && !Array.isArray(states)
+            ? (states as Record<string, unknown>)['vfs.node.read'] : undefined;
+        if (state !== 'denied' && state !== 'elevate') {
+            return null;
+        }
+        const reasons = raw.capabilityReasons;
+        const reason = reasons !== null && typeof reasons === 'object' && !Array.isArray(reasons)
+            ? (reasons as Record<string, unknown>)['vfs.node.read'] : undefined;
+        return typeof reason === 'string' ? reason : '';
+    }
+
     /** CSS color-class for the icon element. */
     nodeIconClass(node: VfsNodeDto): string {
         if (node.type === 'directory') return node.isSystem ? 'vfs-icon--system' : 'vfs-icon--directory';
