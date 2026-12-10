@@ -44,7 +44,7 @@ describe('MailboxSettingsComponent -- one mailbox\'s settings, a pane at a time'
     beforeEach(() => {
         email = jasmine.createSpyObj<EmailService>('EmailService', [
             'getMailbox', 'mailboxCapabilities', 'deleteMailbox', 'listInboundWorkflowOptions', 'listDelegations',
-            'saveMailboxSection', 'authorizeMailbox', 'testMailbox', 'listAliases',
+            'saveMailboxSection', 'authorizeMailbox', 'testMailbox', 'listAliases', 'mailboxAccess', 'mailboxAccessCapabilities',
         ]);
         email.listInboundWorkflowOptions.and.returnValue(of([]));
         email.listDelegations.and.returnValue(of([]));
@@ -61,7 +61,6 @@ describe('MailboxSettingsComponent -- one mailbox\'s settings, a pane at a time'
                 { provide: ToastService, useValue: jasmine.createSpyObj('ToastService', ['success', 'error', 'show']) },
                 { provide: ErrorHandlerService, useValue: { humanize: () => 'failed' } },
                 { provide: ElevationService, useValue: { elevated: () => false, offerFor: () => of(true) } },
-                // The delegations card reads the API base from the manifest.
                 { provide: Store, useValue: { selectSnapshot: () => ({ apiBase: '/api/v1' }) } },
             ],
         });
@@ -72,7 +71,7 @@ describe('MailboxSettingsComponent -- one mailbox\'s settings, a pane at a time'
 
         expect(email.getMailbox).toHaveBeenCalledOnceWith('mb-1');
         expect(email.mailboxCapabilities).toHaveBeenCalledOnceWith('mb-1');
-        expect(panes(host)).toEqual(['General', 'Addresses you send from', 'Connection', 'Sync', 'Filters', 'Rules', 'Delete this mailbox']);
+        expect(panes(host)).toEqual(['General', 'Addresses you send from', 'Connection', 'Sync', 'Filters', 'Rules', 'Access', 'Delete this mailbox']);
     });
 
     it('the host chooses the pane; a pick is told to the host, and an unknown pane is corrected to the first', () => {
@@ -120,8 +119,8 @@ describe('MailboxSettingsComponent -- one mailbox\'s settings, a pane at a time'
         expect(buttons(host)).not.toContain('Save');
     });
 
-    it('Access is a shared mailbox\'s, and only for someone who may change it', () => {
-        expect(panes(render(MAILBOX, 'allowed').nativeElement)).not.toContain('Access');
+    it('Access is offered on a mailbox of either kind, only to someone who may change it', () => {
+        expect(panes(render(MAILBOX, 'allowed').nativeElement)).toContain('Access');
         expect(panes(render({ ...MAILBOX, kind: 'shared' }, 'allowed').nativeElement)).toContain('Access');
         expect(panes(render({ ...MAILBOX, kind: 'shared' }, 'denied').nativeElement)).not.toContain('Access');
     });
@@ -131,7 +130,7 @@ describe('MailboxSettingsComponent -- one mailbox\'s settings, a pane at a time'
         const addresses = 'Addresses you send from';
         email.listAliases.and.returnValue(throwError(() => new HttpErrorResponse({ status: 403 })));
         const host = render(manager, 'allowed', 'addresses').nativeElement as HTMLElement;
-        expect(panes(host)).toEqual(['General', 'Connection', 'Sync', 'Filters', 'Rules', 'Delete this mailbox']);
+        expect(panes(host)).toEqual(['General', 'Connection', 'Sync', 'Filters', 'Rules', 'Access', 'Delete this mailbox']);
         expect(host.querySelector('app-mailbox-aliases-section')).toBeNull();
         expect(host.querySelector('app-mailbox-details-section')).withContext('the first pane instead').not.toBeNull();
 
