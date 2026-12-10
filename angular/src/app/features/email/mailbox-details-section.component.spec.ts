@@ -52,6 +52,15 @@ describe('MailboxDetailsSectionComponent -- whose the mailbox is', () => {
         expect(fixture.componentInstance.dirty()).toBeFalse();
     });
 
+    it('names the organisation\'s kind "Organization mailbox", and says in one hint what each kind means', () => {
+        const el = render(MAILBOX).nativeElement as HTMLElement;
+        const options = Array.from(el.querySelectorAll('select[name="kind"] option')).map(o => (o.textContent ?? '').trim());
+        const hint = (el.querySelector('[data-test="mailbox-kind-hint"]')?.textContent ?? '').replace(/\s+/g, ' ').trim();
+
+        expect(options).toEqual(["Personal (its owner's)", 'Organization mailbox']);
+        expect(hint).toBe("Personal: removed with its owner's account, its mail included. Organization: kept when the account is deleted, and can send the platform's mail.");
+    });
+
     it('handing a personal mailbox over sends only the kind, at the version it was read', () => {
         const answer = { ...MAILBOX, kind: 'shared', version: 'v4' };
         email.saveMailboxSection.and.returnValue(of(answer));
