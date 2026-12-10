@@ -1,5 +1,5 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, DestroyRef, ViewChild, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ViewChild, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Store } from '@ngxs/store';
@@ -36,7 +36,7 @@ interface Violation {
                     }
                     <app-dynamic-form #form [formId]="formId" [declaredActions]="true" [submitDisabled]="form.saving()"
                                       (submitted)="change($event)" />
-                    @if (gate.required()) {
+                    @if (required()) {
                         <button type="button" class="cms-btn cms-btn-link pwc__aside" data-test="sign-out" (click)="leave()">Sign out</button>
                     } @else {
                         <button type="button" class="cms-btn cms-btn-link pwc__aside" data-test="back" (click)="leave()">Cancel</button>
@@ -58,7 +58,9 @@ interface Violation {
 export class PasswordChangePage {
     @ViewChild('form') form?: DynamicFormComponent;
 
-    protected readonly gate = inject(PasswordChangeGate);
+    private readonly gate = inject(PasswordChangeGate);
+    /** Whether the change is still required: the only way out is then to sign out. */
+    protected readonly required = computed(() => this.gate.required());
     private readonly http = inject(HttpClient);
     private readonly store = inject(Store);
     private readonly router = inject(Router);
