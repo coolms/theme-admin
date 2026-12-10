@@ -19,7 +19,7 @@
  * following them, and opens an http(s) or mailto address in a new tab with no opener and no referrer. Any other
  * scheme (javascript:, data:, file:, ...) does nothing.
  */
-import { MAIL_WIDE_BOX, fitWideMail, markWideBox } from '../../../vendor/design-tokens/mail-frame.js';
+import { MAIL_WIDE_BOX, fitWideMail, markWideBox } from '../../../vendor/design-tokens/dist/mail-frame.js';
 
 /** How long a change waits for an animation frame before the frame is measured without one. */
 export const FIT_FALLBACK_MS = 100;
