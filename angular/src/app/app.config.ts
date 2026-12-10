@@ -11,13 +11,14 @@ import {
     provideCoolmsEditorFormField,
 } from '@coolms/editor-angular';
 import { CentrifugoNotificationStreamService, CheckboxFieldWidgetComponent, CodeEditorComponent, DateFieldWidgetComponent, DynamicRecordListComponent, FileEditorRegistry, NOTIFICATION_STREAM, OptionSourceFilterWidgetComponent, provideDataGridFilterWidget, provideDialogsCloseOnNavigation, provideFloatingScroll, provideFieldWidget, TagFieldWidgetComponent, TaxonomyFieldWidgetComponent, TextareaFieldWidgetComponent, TextFieldWidgetComponent } from '@coolms/ui-angular';
+import { MembershipsFieldComponent } from './features/identity/memberships-field.component';
 import { provideVfsNodeWatch } from './features/vfs/vfs-node-watch.provider';
 import { provideImageEditorRailMode } from './features/image-editor/image-editor-rail-mode.provider';
 import { SHEET_DOCUMENT_MIME, SheetEditorDialogComponent } from '@coolms/sheet-editor-angular';
 import { provideDtmplEditors } from '@coolms/dtmpl-angular';
 import { routes } from './app.routes';
 import { CONSOLE_ENTRIES } from './console.registry';
-import { AUTH_AUDIENCE, AuthState, AppConfigState, CURRENT_SECTION, type CurrentSectionPort, authInterceptor, elevationInterceptor, sectionInterceptor, AppInitService, ComponentRegistry, provideConsole } from '@coolms/core-angular';
+import { AUTH_AUDIENCE, AuthState, AppConfigState, CURRENT_SECTION, type CurrentSectionPort, authInterceptor, elevationInterceptor, passwordChangeInterceptor, sectionInterceptor, AppInitService, ComponentRegistry, provideConsole } from '@coolms/core-angular';
 import { clientHeaderInterceptor } from './client-header.interceptor';
 import { provideElevationPrompt } from './shell/elevation-prompt.provider';
 import { providePreferencesNotice } from './shell/preferences-notice.provider';
@@ -96,8 +97,10 @@ export const appConfig: ApplicationConfig = {
         // is current THEN, not the one stamped before a prompt the person may
         // have left open across a refresh.
         // The client header innermost: a call the elevation interceptor sends again carries it too.
+        // The password change outermost: it sees each call's final answer, after a refresh or an elevation retry, and
+        // sends the person to the change on the declared refusal.
         provideHttpClient(withXhr(), withInterceptors([
-            sectionInterceptor, elevationInterceptor, authInterceptor, clientHeaderInterceptor,
+            passwordChangeInterceptor, sectionInterceptor, elevationInterceptor, authInterceptor, clientHeaderInterceptor,
         ])),
         // Overlays stack by z-index, not in the browser's top layer: toasts, the context menu and call overlays
         // must be able to sit above a dialog (see the provider).
@@ -160,6 +163,8 @@ export const appConfig: ApplicationConfig = {
         // Taxonomy module's field-widget: a field declared `type: taxonomy`
         // renders the category multi-picker (scoped tree + inline create).
         provideFieldWidget('taxonomy', TaxonomyFieldWidgetComponent),
+        // The user dialog's Groups field: memberships, the primary group, the administrators' group apart.
+        provideFieldWidget('memberships', MembershipsFieldComponent),
         // DataGrid filter-widget registry (the operator-aware sibling of the
         // field-widget registry): a column declaring `filterWidget.kind:
         // 'option-source'` renders the grouped multi-select in the filter row.

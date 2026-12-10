@@ -45,6 +45,10 @@ import {
     SystemMailDto,
     SystemMailSendAsDto,
     type ListOrder,
+    MailboxAccessAction,
+    MailboxAccessAnswer,
+    MailboxAccessCandidate,
+    MailboxAccessDto,
 } from './email.types';
 import type { FilterFolder, MailboxFilter, MailboxFilterWrite } from './mailbox-filters';
 import type { MailAliasAsked, MailAliasesDto, MailboxSendAsDto } from './mail-aliases';
@@ -180,6 +184,60 @@ export class EmailService {
                     states[action] = state === 'allowed' || state === 'elevate' ? state : 'denied';
                 }
                 return states;
+            }));
+    }
+
+    /** GET /email/mailboxes/{id}/access -- the levels offered and the people with access, the owner first. */
+    mailboxAccess(id: string): Observable<MailboxAccessDto> {
+        return this.http.get<MailboxAccessDto>(`${this.apiBase}/email/mailboxes/${encodeURIComponent(id)}/access`, {
+            headers: this.jsonHeaders,
+        });
+    }
+
+    /** PUT /email/mailboxes/{id}/access/{userId} -- give a person access at a level, or change their level. */
+    setMailboxAccess(id: string, userId: string, level: string): Observable<unknown> {
+        return this.http.put<unknown>(
+            `${this.apiBase}/email/mailboxes/${encodeURIComponent(id)}/access/${encodeURIComponent(userId)}`,
+            { level },
+            { headers: this.jsonHeaders },
+        );
+    }
+
+    /** DELETE /email/mailboxes/{id}/access/{userId} -- take a person's access away. */
+    removeMailboxAccess(id: string, userId: string): Observable<unknown> {
+        return this.http.delete<unknown>(
+            `${this.apiBase}/email/mailboxes/${encodeURIComponent(id)}/access/${encodeURIComponent(userId)}`,
+        );
+    }
+
+    /** GET /email/mailboxes/{id}/access/candidates?q= -- people who may be given access, at most 20. */
+    mailboxAccessCandidates(id: string, query: string): Observable<MailboxAccessCandidate[]> {
+        return this.http.get<MailboxAccessCandidate[]>(
+            `${this.apiBase}/email/mailboxes/${encodeURIComponent(id)}/access/candidates`,
+            { headers: this.jsonHeaders, params: { q: query } },
+        );
+    }
+
+    /**
+     * What the caller may do on one mailbox's access, as GET /capabilities answers it, with the server's sentence for
+     * an action it may not take. An action the answer leaves out is refused, with no sentence of its own.
+     */
+    mailboxAccessCapabilities(id: string): Observable<Record<MailboxAccessAction, MailboxAccessAnswer>> {
+        const actions: readonly MailboxAccessAction[] = [
+            'email.mailbox.access.grant', 'email.mailbox.access.change', 'email.mailbox.access.remove',
+        ];
+        const params = new HttpParams().set('actions', actions.join(',')).set('subject', id);
+        return this.http
+            .get<{ results?: ReadonlyArray<{ action?: string; state?: string; reasonText?: string | null }> }>(
+                `${this.apiBase}/capabilities`, { headers: this.jsonHeaders, params })
+            .pipe(map(answer => {
+                const out = {} as Record<MailboxAccessAction, MailboxAccessAnswer>;
+                for (const action of actions) {
+                    const row = (answer.results ?? []).find(r => r.action === action);
+                    const state = row?.state === 'allowed' || row?.state === 'elevate' ? row.state : 'denied';
+                    out[action] = { state, reasonText: row?.reasonText ?? null };
+                }
+                return out;
             }));
     }
 

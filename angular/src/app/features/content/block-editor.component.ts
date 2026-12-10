@@ -9,12 +9,13 @@ import {
     input,
     output,
     signal,
+    untracked,
     viewChild,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { EMPTY, Observable, catchError, tap, throwError } from 'rxjs';
-import { HttpErrorResponse } from '@angular/common/http';
+import { PageDetailsVersion } from './page-details-version';
 import {
     BlockEditorService,
     BlockFieldSchemaDto,
@@ -240,13 +241,22 @@ export class BlockEditorComponent {
     private loadedPath = '';
 
     /**
-     * The version the sections were read at, named by every save; null when they were not read as stored (an
-     * answer without `storedBlocks` is the render view, and is never saved over).
+     * The version of the page's details, which the sections are part of: the page editor's one, shared with the
+     * Fields panel and the page-size control that save the same node; this editor's own when it is opened alone.
      */
-    private readonly version = signal<string | null>(null);
+    private readonly details = inject(PageDetailsVersion, { optional: true }) ?? new PageDetailsVersion();
 
-    /** A save was refused: the sections were saved by someone else, or the page went. No save until a reload. */
-    readonly conflict = signal<'changed' | 'deleted' | null>(null);
+    /** True when the sections were read as stored (an answer without `storedBlocks` is the render view, never saved over). */
+    private storedRead = false;
+
+    /**
+     * A save was refused: the page was saved by someone else, or it went. No save until a reload. Inside the page
+     * editor, the page editor says it once for every part of the page.
+     */
+    readonly conflict = computed(() => this.embedded() ? null : this.details.conflict());
+
+    /** The reloads already read, so a new one reads the sections again. */
+    private reloadsSeen = 0;
 
     constructor() {
         // Re-fetch whenever the bound path changes (load is async -- guards on
@@ -257,6 +267,14 @@ export class BlockEditorComponent {
             if (p && p !== this.loadedPath) {
                 this.loadedPath = p;
                 this.load(p);
+            }
+        });
+        // The page's details read again (after a refused save): the sections as stored now, in place of the edits.
+        effect(() => {
+            const n = this.details.reloads();
+            if (n !== this.reloadsSeen) {
+                this.reloadsSeen = n;
+                if (this.loadedPath !== '') untracked(() => this.load(this.loadedPath));
             }
         });
     }
@@ -297,15 +315,14 @@ export class BlockEditorComponent {
 
     readonly saveBlocks: OrderedSaveFn = (els: OrderedElement[]) => {
         // Only over the sections as stored, at the version they were read at, and never after a refusal.
-        const version = this.version();
-        if (version === null || this.conflict() !== null) {
+        const version = this.storedRead ? this.details.forSave() : null;
+        if (version === null) {
             return throwError(() => new Error('The sections cannot be saved over: reload the page.'));
         }
         return this.svc.save(this.loadedPath, els, version).pipe(
-            tap(v => this.version.set(v)),
+            tap(v => this.details.wrote(v)),
             catchError((err: unknown) => {
-                if (err instanceof HttpErrorResponse && (err.status === 412 || err.status === 404)) {
-                    this.conflict.set(err.status === 412 ? 'changed' : 'deleted');
+                if (this.details.refused(err)) {
                     this.cdr.markForCheck();
                 }
 
@@ -412,6 +429,8 @@ export class BlockEditorComponent {
 
     /** The conflict notice's Reload: the sections as stored now, and their version, in place of the edits. */
     reloadAfterConflict(): void {
+        this.details.reload();
+        this.reloadsSeen = this.details.reloads();
         this.load(this.loadedPath);
     }
 
@@ -427,8 +446,8 @@ export class BlockEditorComponent {
                     // The sections as stored, never the render view: what the view hides would be deleted by a save.
                     // Without them (or a version) the sections are shown and never saved over.
                     const stored = Array.isArray(dto.storedBlocks) ? dto.storedBlocks : null;
-                    this.version.set(stored !== null ? (dto.version ?? null) : null);
-                    this.conflict.set(null);
+                    this.storedRead = stored !== null;
+                    if (this.storedRead) this.details.read(dto.version);
                     // Deep-clone so the working copy is freely mutable.
                     this.blocks.set((stored ?? dto.blocks ?? []).map(b => this.cloneBlock(b)));
                     this.builder()?.markPristine();
@@ -439,7 +458,7 @@ export class BlockEditorComponent {
                 error: () => {
                     this.types.set([]);
                     this.contentType.set(null);
-                    this.version.set(null);
+                    this.storedRead = false;
                     this.blocks.set([]);
                     this.builder()?.markPristine();
                     this.activeChange.emit(false);
