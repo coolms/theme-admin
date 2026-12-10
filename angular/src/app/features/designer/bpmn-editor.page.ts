@@ -645,6 +645,8 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
         // selection.
         this.selectionController = new BpmnLiteSelectionController({
             editor: this.bpmnEditor,
+            // A drag on empty canvas selects by marquee, except while the hand tool or connect mode owns the canvas.
+            isMarqueeSuppressed: () => this.panActive() || this.connectActive(),
         });
 
         //-7.1 -- drag-to-move on existing canvas elements.
