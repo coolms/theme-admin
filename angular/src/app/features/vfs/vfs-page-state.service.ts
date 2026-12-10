@@ -46,6 +46,8 @@ export class VfsPageStateService {
     readonly error         = signal<string | null>(null);
     /** Whether the person may write in the open folder, as the server reads it with the listing; null until known. */
     readonly currentFolderWritable = signal<boolean | null>(null);
+    /** The open folder's own node, read with its first page: its `capabilities` are the subject of the folder's buttons. */
+    readonly currentFolderNode = signal<VfsNodeDto | null>(null);
     /** The file kinds the server says can be created in the open folder (its listing's `creatable`); none when absent. */
     readonly currentCreatable = signal<readonly string[]>([]);
     /** The folder whose kinds currentCreatable holds: another folder's first page clears them until it answers. */
@@ -206,11 +208,15 @@ export class VfsPageStateService {
     /** The open folder's own write permission, read with its first page; unknown (null) when it cannot be read. */
     private readFolderWritable(baseUrl: string, path: string): void {
         this.currentFolderWritable.set(null);
+        this.currentFolderNode.set(null);
         this.http.get<VfsNodeDto>(`${baseUrl}/vfs/files?path=${encodeURIComponent(path)}`, {
             headers: { Accept: 'application/ld+json' },
         }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
             next: (folder) => {
-                if (this.currentPath() === path) this.currentFolderWritable.set(folder?.permissions?.write === true);
+                if (this.currentPath() === path) {
+                    this.currentFolderWritable.set(folder?.permissions?.write === true);
+                    this.currentFolderNode.set(folder ?? null);
+                }
             },
             error: () => undefined,
         });
