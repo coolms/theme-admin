@@ -35,6 +35,7 @@ import { VfsHomeLabelService } from './vfs-home-label.service';
 import { VfsUploadOverlayComponent } from './vfs-upload-overlay.component';
 import { VfsResourceMetaDialogComponent } from './dialogs/vfs-resource-meta-dialog.component';
 import { VfsSecureImgDirective } from './vfs-secure-img.directive';
+import { VfsWhenVisibleDirective } from './vfs-when-visible.directive';
 import { VfsIconService } from './vfs-icon.service';
 import { firstValueFrom } from 'rxjs';
 import {
@@ -48,7 +49,7 @@ import { ViewerModalComponent, type ViewerModalData } from '@coolms/document-vie
     selector: 'app-vfs-files',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [
+    imports: [VfsWhenVisibleDirective, 
         DateTimePipe,
         CmsLoaderComponent,
         VfsUploadOverlayComponent,
@@ -141,7 +142,7 @@ import { ViewerModalComponent, type ViewerModalData } from '@coolms/document-vie
                                  (cdkDragStarted)="onDragStarted($event, node)"
                                  (cdkDragMoved)="onDragMoved($event)"
                                  (cdkDragEnded)="onDragEnded()"
-                                 [title]="node.path">
+                                 [attr.title]="readLock(node) || node.path">
 
                                 <div *cdkDragPreview class="vfs-drag-preview">
                                     <i class="bi {{ nodeIcon(node) }} {{ nodeIconClass(node) }}"></i> {{ node.name }}
@@ -163,6 +164,9 @@ import { ViewerModalComponent, type ViewerModalData } from '@coolms/document-vie
                                     @if (nodeIconBadge(node); as badge) {
                                         <span class="vfs-type-badge" [title]="node.type"><i class="bi {{ badge }}"></i></span>
                                     }
+                                    @if (readLock(node) !== null) {
+                                        <i class="bi bi-lock-fill vfs-read-lock" data-test="vfs-read-lock" aria-hidden="true"></i>
+                                    }
                                 </div>
                                 <div class="vfs-grid-name text-truncate small">{{ nodeLabel(node) }}</div>
                                 @if (nodeSecondaryLabel(node); as owner) {
@@ -175,12 +179,12 @@ import { ViewerModalComponent, type ViewerModalData } from '@coolms/document-vie
                         }
                     </div>
 
-                    <!-- Grid pagination: "Load more" button -->
+                    <!-- The next page as the end comes into view; a button too past a thousand entries. -->
                     @if (hasMore()) {
-                        <div class="d-flex justify-content-center py-3">
+                        <div class="d-flex justify-content-center py-3" (vfsWhenVisible)="loadMore()" data-test="vfs-more">
                             @if (loading()) {
                                 <cms-loader [inline]="true" />
-                            } @else {
+                            } @else if (manyEntries()) {
                                 <button type="button" class="cms-btn cms-btn-sm"
                                         (click)="loadMore()">
                                     Load more…
@@ -252,10 +256,13 @@ import { ViewerModalComponent, type ViewerModalData } from '@coolms/document-vie
                             </div>
 
                             <div class="vfs-list-col vfs-list-col--name d-flex align-items-center gap-2">
-                                <span class="position-relative">
+                                <span class="position-relative" [attr.title]="readLock(node) || null">
                                     <i class="bi {{ nodeIcon(node) }} {{ nodeIconClass(node) }}"></i>
                                     @if (nodeIconBadge(node); as badge) {
                                         <span class="vfs-type-badge" [title]="node.type"><i class="bi {{ badge }}"></i></span>
+                                    }
+                                    @if (readLock(node) !== null) {
+                                        <i class="bi bi-lock-fill vfs-read-lock" data-test="vfs-read-lock" aria-hidden="true"></i>
                                     }
                                 </span>
                                 <span class="text-truncate" style="max-width: 220px">
@@ -615,10 +622,19 @@ export class VfsFilesComponent {
         }
     }
 
-    /** Explicit "Load more" trigger used by the grid view button. */
+    /** The next page: as the end of the grid comes into view, or from its button. */
     loadMore(): void {
         this.state.loadMore();
     }
+
+    /** More than a thousand entries in the folder: the grid keeps a Load more button beside reading on scroll. */
+    readonly manyEntries = computed(() => {
+        const totals = this.state.totals();
+        return totals !== null && totals.directories + totals.files > 1000;
+    });
+
+    /** Why the person may not read a node, in the server's words; null when they may. */
+    readLock(node: VfsNodeDto): string | null { return this.icons.readLock(node); }
 
     /** trackBy function for *cdkVirtualFor. */
     trackById(_index: number, node: VfsNodeDto): string {

@@ -253,7 +253,7 @@ jobs:
             --also ../../core-angular --also ../../ui-angular --also ../../sheet-editor-angular \
             --also ../../editor-angular --also ../../dtmpl-angular --also ../../image-editor-angular \
             --also ../../document-viewer-angular --also ../../document-angular --also ../../pdf-angular \
-            --also ../../designer --themes ..
+            --also "$GITHUB_WORKSPACE/sources/designer" --themes ..
 
       # BEFORE the suite: a bridge is an explicit import list, so a package spec missing from
       # it is silently not run while the suite still says SUCCESS.

@@ -185,11 +185,13 @@ export class VfsManagerComponent implements OnInit, OnDestroy {
             const selected = this.state.selectedNodes();
             const loading  = this.state.loading();
 
-            const dirs  = nodes.filter(n => n.type === 'directory').length;
-            const files = nodes.filter(n => n.type !== 'directory').length;
+            // The directory's totals when the server gives them; else what is loaded so far.
+            const totals = this.state.totals();
+            const dirs  = totals?.directories ?? nodes.filter(n => n.type === 'directory').length;
+            const files = totals?.files ?? nodes.filter(n => n.type !== 'directory').length;
 
             const parts: string[] = [];
-            if (dirs  > 0) parts.push(`${dirs} dir${dirs   === 1 ? '' : 's'}`);
+            if (dirs  > 0) parts.push(`${dirs} folder${dirs  === 1 ? '' : 's'}`);
             if (files > 0) parts.push(`${files} file${files === 1 ? '' : 's'}`);
             if (!loading && nodes.length === 0) parts.push('Empty directory');
 
