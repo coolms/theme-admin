@@ -1,6 +1,6 @@
 import { inject } from '@angular/core';
 import { type Routes } from '@angular/router';
-import { authGuard, consoleChildren, loginPageGuard, LoginComponent } from '@coolms/core-angular';
+import { authGuard, consoleChildren, loginPageGuard, LoginComponent, passwordChangePageGuard } from '@coolms/core-angular';
 import { withUnsavedChangesGuard } from '@coolms/ui-angular';
 import { AdminLayoutComponent } from './shell/admin-layout.component';
 import { CONSOLE_ENTRIES } from './console.registry';
@@ -11,6 +11,13 @@ export const routes: Routes = [
     // Redirect authenticated callers away from /login so a stale tab
     // parked here cannot interfere with another tab's active session.
     { path: 'login', component: LoginComponent, canActivate: [loginPageGuard] },
+    // The password change, outside the shell: while the account must change its password first, every page of the
+    // shell sends here (authGuard), and nothing behind it is asked for.
+    {
+        path: 'password-change',
+        canActivate: [passwordChangePageGuard],
+        loadComponent: () => import('./features/identity/password-change.page').then(m => m.PasswordChangePage),
+    },
     // Moving between pages, or leaving the shell, asks first about unsaved changes in any open editor, one in a
     // dialog over the page included.
     withUnsavedChangesGuard({

@@ -18,7 +18,7 @@ import { catchError, concat, defer, forkJoin, of, Observable, throwError } from 
 import { concatMap, tap, toArray } from 'rxjs/operators';
 import { Store } from '@ngxs/store';
 import { CoolmsEditorComponent } from '@coolms/editor-angular';
-import { PageService } from './page.service';
+import { PageBodySaveAnswer, PageService } from './page.service';
 import { MarkdownService } from './markdown.service';
 import { PageDto, PageTypeDto, PageVariantDto } from './page.types';
 import {
@@ -40,6 +40,8 @@ import { FileHistoryService } from './file-history.service';
 import { EditorPanelsService, EditorPanelDto } from './editor-panels.service';
 import { PageSizeService, PageSizeOption } from './page-size.service';
 import { PageDetailsVersion } from './page-details-version';
+import { lineRuns, PageBodyVersions } from './page-body-versions';
+import { BodyLine, bodyLines } from './page-version-diff.component';
 import { EditorCollabService } from './editor-collab.service';
 import { EditorPresenceBarComponent } from './editor-presence-bar.component';
 import { DrawnByNoticeComponent, type DrawnByDto } from './drawn-by-notice.component';
@@ -86,7 +88,7 @@ type RailTab = string;
     changeDetection: ChangeDetectionStrategy.OnPush,
     // EditorCollabService is per-editor: its ngOnDestroy unsubscribes the
     // doc presence channel when this dialog closes.
-    providers: [EditorCollabService, PageDetailsVersion],
+    providers: [EditorCollabService, PageDetailsVersion, PageBodyVersions],
     imports: [FormsModule, CoolmsEditorComponent, ContentFieldPanelsComponent, FieldWidgetHostComponent, BlockEditorComponent, FileHistoryPanelComponent, PageHistoryPanelComponent, EditorPresenceBarComponent, DateTimeFieldComponent, DrawnByNoticeComponent, PagePropertiesPanelComponent, StateComponent],
     template: `
         <div class="page-editor" [class.page-editor--fullscreen]="fullscreen()" [class.page-editor--landing]="landingMode()">
@@ -342,6 +344,33 @@ type RailTab = string;
                              editor below never mounts for a landing page; the block
                              editor's activeChange only corrects unstamped legacy pages. -->
                         @if (!landingMode()) {
+                            @if (activeBodyConflict(); as bc) {
+                                <div class="page-editor__body-conflict" role="alert" data-test="body-conflict">
+                                    @if (bc.status === 'deleted') {
+                                        <p>This language was deleted since you opened it. Your text is still here; saving cannot make it again.</p>
+                                    } @else {
+                                        <p>This language was saved by someone else since you opened it. Nothing of theirs was overwritten, and your text is still here.</p>
+                                        @if (bc.lines === null) {
+                                            <div class="page-editor__body-conflict-actions">
+                                                <button type="button" class="cms-btn cms-btn-sm" [disabled]="bc.busy"
+                                                        (click)="compareBody()" data-test="body-compare">Compare with my text</button>
+                                                <button type="button" class="cms-btn cms-btn-sm" [disabled]="bc.busy"
+                                                        (click)="loadTheirBody()" data-test="body-load-theirs">Load their version, discarding mine</button>
+                                            </div>
+                                        } @else {
+                                            <p class="page-editor__body-conflict-key">Their version, with your text's changes to it: lines you took out are struck through, lines you put in are marked.</p>
+                                            <pre class="page-editor__body-compare" data-test="body-compare-lines">@for (line of bc.lines; track $index) {<span [class]="'page-editor__cmp page-editor__cmp--' + line.op">{{ line.text }}
+</span>}</pre>
+                                            <div class="page-editor__body-conflict-actions">
+                                                <button type="button" class="cms-btn cms-btn-primary cms-btn-sm" [disabled]="bc.busy"
+                                                        (click)="keepMyBody()" data-test="body-keep-mine">Save my text over theirs</button>
+                                                <button type="button" class="cms-btn cms-btn-sm" [disabled]="bc.busy"
+                                                        (click)="useTheirBody()" data-test="body-use-theirs">Use their version</button>
+                                            </div>
+                                        }
+                                    }
+                                </div>
+                            }
                             @if (activeBodyUnreadable()) {
                                 <!-- A body whose read failed is not an empty body: shown as unread, never
                                      edited, never written over (2026-10-15). -->
@@ -718,6 +747,23 @@ type RailTab = string;
         .page-editor__main { flex: 1; min-height: 0; display: flex; position: relative; }
         .page-editor__body { flex: 1; min-width: 0; overflow: hidden; display: flex; flex-direction: column; }
         .page-editor__body coolms-editor { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+        .page-editor__body-conflict {
+            margin: 16px 16px 0; padding: 12px 16px;
+            border: 1px solid var(--cms-border-control); border-radius: var(--cms-radius-sm);
+            color: var(--cms-text); background: var(--cms-warning-light);
+            display: flex; flex-direction: column; gap: 8px;
+        }
+        .page-editor__body-conflict p { margin: 0; }
+        .page-editor__body-conflict-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+        .page-editor__body-conflict-key { font-size: .8125rem; color: var(--cms-text-muted); }
+        .page-editor__body-compare {
+            margin: 0; max-height: 320px; overflow: auto; padding: 8px;
+            background: var(--cms-surface); border: 1px solid var(--cms-border); border-radius: var(--cms-radius-sm);
+            font-family: var(--cms-font-mono, monospace); font-size: .75rem; white-space: pre-wrap;
+        }
+        .page-editor__cmp--delete { color: var(--cms-danger-text); text-decoration: line-through; }
+        .page-editor__cmp--insert { color: var(--cms-success-text); }
+        .page-editor__cmp--fold { color: var(--cms-text-muted); }
         .page-editor__unread {
             margin: 16px; padding: 16px;
             border: 1px solid var(--cms-border-control); border-radius: var(--cms-radius-sm);
@@ -1176,6 +1222,28 @@ export class PageEditorComponent implements OnInit {
      *  after `activeTab` was already set, leaving the editor empty until
      *  a locale switch happens to flip activeTab onto a hot cache entry. */
     private readonly contentCache = signal<Record<string, string>>({});
+
+    /** The version of each language body this editor read or saved: its own, never another editor's. */
+    private readonly bodyVersions = inject(PageBodyVersions, { optional: true }) ?? new PageBodyVersions();
+
+    /**
+     * A language whose body save was refused because it moved on (412) or went (404) since it was read. Its body is
+     * not saved again until the person chooses: their version, or (after comparing) theirs or their own text over it.
+     * `lines` is the comparison once asked for; `theirs` the version read for it.
+     */
+    readonly bodyConflict = signal<{
+        readonly locale: string;
+        readonly status: 'changed' | 'deleted';
+        readonly theirs: string | null;
+        readonly lines: readonly BodyLine[] | null;
+        readonly busy: boolean;
+    } | null>(null);
+
+    /** The refused body save of the language shown, if any. */
+    readonly activeBodyConflict = computed(() => {
+        const c = this.bodyConflict();
+        return c !== null && c.locale === this.activeTab() ? c : null;
+    });
     /** Tracks which locales have been loaded from the API -- only those whose read SUCCEEDED (or that this editor
      *  created empty): a body is written only after it was read. */
     private readonly loadedLocales = new Set<string>();
@@ -1396,7 +1464,7 @@ export class PageEditorComponent implements OnInit {
         const p = this.page();
         if (!p) return;
         this.setReading(locale, true);
-        this.pageSvc.getContent(p.id, locale)
+        this.pageSvc.getContent(p.id, locale, this.bodyVersions)
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe({
                 next: ({ content }) => {
@@ -1630,7 +1698,7 @@ export class PageEditorComponent implements OnInit {
 
         // Pass the loaded PageDto so createVariant skips its own getPage
         // round-trip; mirrors the listVariants polymorphic pattern.
-        this.pageSvc.createVariant(p, { locale })
+        this.pageSvc.createVariant(p, { locale }, this.bodyVersions)
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe({
                 next: variant => {
@@ -1684,7 +1752,7 @@ export class PageEditorComponent implements OnInit {
         // loadedLocales keeps a meta-only save from clobbering the body.
         if (this.loadedLocales.has(locale)) {
             const content = this.contentCache()[locale] ?? '';
-            const bodyOp = this.pageSvc.saveContent(pageId, locale, content)
+            const bodyOp = this.bodySave$(pageId, locale, content)
                 .pipe(tap(answer => hidden.push(...hiddenFromVisitorsOf(answer))));
             return forkJoin([metaOp, bodyOp]);
         }
@@ -1709,7 +1777,7 @@ export class PageEditorComponent implements OnInit {
         this.saving.set(true);
         const content = this.contentCache()[locale] ?? '';
 
-        this.pageSvc.saveContent(p.id, locale, content)
+        this.bodySave$(p.id, locale, content)
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe({
                 next: saved => {
@@ -1790,6 +1858,114 @@ export class PageEditorComponent implements OnInit {
                     },
                 });
         }
+    /**
+     * A language body's save, over the version this editor read: refused, unsent, while an earlier refusal of it waits
+     * for the person's choice; a 412 or a 404 opens that choice.
+     */
+    private bodySave$(pageId: string, locale: string, content: string): Observable<PageBodySaveAnswer> {
+        if (this.bodyConflict()?.locale === locale) {
+            return throwError(() => new HttpErrorResponse({ status: 412, statusText: 'Precondition Failed' }));
+        }
+        return this.pageSvc.saveContent(pageId, locale, content, this.bodyVersions).pipe(
+            catchError((err: unknown) => {
+                if (err instanceof HttpErrorResponse && (err.status === 412 || err.status === 404)) {
+                    this.bodyConflict.set({
+                        locale, status: err.status === 412 ? 'changed' : 'deleted', theirs: null, lines: null, busy: false,
+                    });
+                }
+                return throwError(() => err);
+            }),
+        );
+    }
+
+    /** "Compare with my text": their version is read (and its version kept), and shown with this text's changes. */
+    compareBody(): void {
+        const c = this.bodyConflict();
+        const p = this.page();
+        if (c === null || p === null || c.busy) return;
+        this.bodyConflict.set({ ...c, busy: true });
+        this.pageSvc.getContent(p.id, c.locale, this.bodyVersions)
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe({
+                next: ({ content }) => {
+                    const mine = this.contentCache()[c.locale] ?? '';
+                    this.bodyConflict.set({ ...c, theirs: content, lines: bodyLines(lineRuns(content, mine)), busy: false });
+                    this.cdr.markForCheck();
+                },
+                error: () => {
+                    this.bodyConflict.set({ ...c, busy: false });
+                    this.toast.error('Their version could not be read');
+                    this.cdr.markForCheck();
+                },
+            });
+    }
+
+    /** "Load their version": read now, in place of this text, which is discarded. */
+    loadTheirBody(): void {
+        const c = this.bodyConflict();
+        const p = this.page();
+        if (c === null || p === null || c.busy) return;
+        this.bodyConflict.set({ ...c, busy: true });
+        this.pageSvc.getContent(p.id, c.locale, this.bodyVersions)
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe({
+                next: ({ content }) => this.takeTheirBody(c.locale, content),
+                error: () => {
+                    this.bodyConflict.set({ ...c, busy: false });
+                    this.toast.error('Their version could not be read');
+                    this.cdr.markForCheck();
+                },
+            });
+    }
+
+    /** After comparing, "Use their version": the version read for the comparison, in place of this text. */
+    useTheirBody(): void {
+        const c = this.bodyConflict();
+        if (c === null || c.theirs === null || c.busy) return;
+        this.takeTheirBody(c.locale, c.theirs);
+    }
+
+    /**
+     * After comparing, "Save my text over theirs": the person chose it, having seen theirs, so the save names the
+     * version read for the comparison. One newer still is refused again, and compared again.
+     */
+    keepMyBody(): void {
+        const c = this.bodyConflict();
+        const p = this.page();
+        if (c === null || c.theirs === null || p === null || c.busy) return;
+        this.bodyConflict.set(null);
+        this.saving.set(true);
+        this.bodySave$(p.id, c.locale, this.contentCache()[c.locale] ?? '')
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe({
+                next: answer => {
+                    this.saving.set(false);
+                    this.dirtyLocales.update(s => {
+                        const next = new Set(s);
+                        next.delete(c.locale);
+                        return next;
+                    });
+                    this.reportSaved('Saved', c.locale.toUpperCase(), hiddenFromVisitorsOf(answer));
+                    this.cdr.markForCheck();
+                },
+                error: (err: unknown) => {
+                    this.saving.set(false);
+                    this.saveFailed(err);
+                    this.cdr.markForCheck();
+                },
+            });
+    }
+
+    private takeTheirBody(locale: string, content: string): void {
+        this.contentCache.update(cache => ({ ...cache, [locale]: content }));
+        if (this.activeTab() === locale) this.editorContent.set(content);
+        this.dirtyLocales.update(s => {
+            const next = new Set(s);
+            next.delete(locale);
+            return next;
+        });
+        this.bodyConflict.set(null);
+        this.cdr.markForCheck();
     }
 
     private saveFailed(err: unknown): void {
@@ -1855,7 +2031,7 @@ export class PageEditorComponent implements OnInit {
 
         this.saving.set(true);
         const content = this.contentCache()[locale] ?? '';
-        this.pageSvc.saveContent(p.id, locale, content)
+        this.bodySave$(p.id, locale, content)
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe({
                 next: saved => this.pageSvc.submitForReview(v.id)
@@ -2162,7 +2338,7 @@ export class PageEditorComponent implements OnInit {
 
         this.loadedLocales.delete(locale);
         this.setReading(locale, true);
-        this.pageSvc.getContent(p.id, locale)
+        this.pageSvc.getContent(p.id, locale, this.bodyVersions)
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe({
                 next: ({ content }) => {
