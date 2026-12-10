@@ -1,3 +1,4 @@
+import { Router } from '@angular/router';
 import {
     ChangeDetectionStrategy,
     Component,
@@ -29,6 +30,7 @@ import {
     type DesignerSurface,
 } from '../designer/designer-editor-dialog.component';
 import { DesignerService } from '../designer/designer.service';
+import { NewDefinitionDialogComponent, type NewDefinition } from './new-definition-dialog.component';
 import { decisionSurfaceOf } from './decision-surface.util';
 
 /**
@@ -99,6 +101,13 @@ function decodeTokens(value: string): string[] {
  * The list asks for ACTIVE definitions only unless the toolbar's
  * Archive toggle is on -- otherwise retiring would visibly do nothing.
  */
+/** The editor each kind the server offers opens in, here; a kind not listed opens at its own route. */
+const SURFACE_OF_KIND: Readonly<Record<string, DesignerSurface>> = {
+    workflow: 'bpmn-lite',
+    decision: 'dmn-table',
+    drd: 'dmn-drd',
+};
+
 @Component({
     selector: 'coolms-admin-definitions-list',
     standalone: true,
@@ -141,6 +150,7 @@ export class DefinitionsListPageComponent implements OnInit {
     private readonly confirm     = inject(ConfirmDialogService);
     private readonly errors      = inject(ErrorHandlerService);
     private readonly destroyRef  = inject(DestroyRef);
+    private readonly router      = inject(Router);
 
     /** DataGrid config base URL from the API manifest. */
     readonly configBaseUrl = computed(() =>
@@ -352,6 +362,7 @@ export class DefinitionsListPageComponent implements OnInit {
 
     onToolbarAction(id: string): void {
         if (id === 'reload') { this.loadDefinitions(); return; }
+        if (id === 'create') { this.openNew(); return; }
         if (id === 'toggle-archive') {
             this.showArchive.update(v => !v);
             this.loadDefinitions();
@@ -478,6 +489,25 @@ export class DefinitionsListPageComponent implements OnInit {
             key,
             surface === 'dmn-drd' ? `Decision requirements: ${key}` : `Decision: ${key}`,
         );
+    }
+
+    /**
+     * New: the kinds the server lets this person create, and a key; the kind's editor opens on an empty draft of it, as
+     * a definition of that kind opens. A kind with no editor wired here opens at its own route.
+     */
+    private openNew(): void {
+        this.dialog.open<NewDefinition>(NewDefinitionDialogComponent).closed
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe(created => {
+                if (!created) return;
+                const surface = SURFACE_OF_KIND[created.kind.kind];
+                if (surface !== undefined) {
+                    this.openDesignerEditor(surface, created.key, `${created.kind.label}: ${created.key}`);
+                    this.loadDefinitions();
+                    return;
+                }
+                void this.router.navigate(['/admin', ...created.kind.editor.split('/'), created.key]);
+            });
     }
 
     /**
