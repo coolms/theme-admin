@@ -7,6 +7,7 @@ import { AuthState, ErrorHandlerService } from '@coolms/core-angular';
 import { CentrifugoClientService, ConfirmDialogService, DateTimeFormatService, ToastService } from '@coolms/ui-angular';
 
 import { EmailLiveEventsService } from './email-live-events.service';
+import { RealtimeChannelsService } from '../../realtime/realtime-channels.service';
 import { EmailService } from './email.service';
 import { type MailAlias, type MailAliasesDto } from './mail-aliases';
 import { MailboxAliasesSectionComponent } from './mailbox-aliases-section.component';
@@ -128,6 +129,7 @@ describe('MailboxAliasesSectionComponent -- the addresses a mailbox sends from',
             providers: [
                 EmailLiveEventsService,
                 { provide: CentrifugoClientService, useValue: channel.client() },
+                { provide: RealtimeChannelsService, useValue: { gate: <T>(_c: string, open: T) => open } },
                 { provide: EmailService, useValue: email },
                 { provide: ToastService, useValue: toast },
                 { provide: ErrorHandlerService, useValue: { humanize: () => 'failed' } },

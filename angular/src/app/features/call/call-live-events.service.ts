@@ -1,5 +1,6 @@
 import { Injectable, Signal, inject } from '@angular/core';
 import { Observable } from 'rxjs';
+import { RealtimeChannelsService } from '../../realtime/realtime-channels.service';
 
 import { CentrifugoClientService } from '@coolms/ui-angular';
 
@@ -52,6 +53,8 @@ export interface CallLiveEvent {
 @Injectable({ providedIn: 'root' })
 export class CallLiveEventsService {
     private readonly client = inject(CentrifugoClientService);
+    /** The standing channels the server hands this person: a watcher subscribes to no other. */
+    private readonly channels = inject(RealtimeChannelsService);
 
     /** Reactive WebSocket connection state (passthrough to the shared client). */
     readonly isConnected: Signal<boolean> = this.client.isConnected;
@@ -69,7 +72,7 @@ export class CallLiveEventsService {
 
     /** Subscribe to the wallboard firehose (`calls.broadcast`). */
     watchBroadcast(): Observable<CallLiveEvent> {
-        return this.observeChannel('calls.broadcast');
+        return this.channels.gate('calls.broadcast', this.observeChannel('calls.broadcast'));
     }
 
     /**

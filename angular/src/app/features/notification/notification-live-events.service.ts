@@ -1,5 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
+import { RealtimeChannelsService } from '../../realtime/realtime-channels.service';
 
 import { CentrifugoClientService } from '@coolms/ui-angular';
 
@@ -25,8 +26,15 @@ import { CentrifugoClientService } from '@coolms/ui-angular';
 @Injectable({ providedIn: 'root' })
 export class NotificationLiveEventsService {
     private readonly client = inject(CentrifugoClientService);
+    /** The standing channels the server hands this person: a watcher subscribes to no other. */
+    private readonly channels = inject(RealtimeChannelsService);
 
+    /** A standing notification channel, subscribed only while the server hands it to this person. */
     watch(channel: string): Observable<NotificationPingEvent> {
+        return this.channels.gate(channel, this.open(channel));
+    }
+
+    private open(channel: string): Observable<NotificationPingEvent> {
         return new Observable<NotificationPingEvent>(subscriber => {
             let unsubscribed = false;
             let publicationHandler: ((ctx: { data: unknown }) => void) | null = null;
