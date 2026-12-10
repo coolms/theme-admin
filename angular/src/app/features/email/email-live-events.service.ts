@@ -8,6 +8,7 @@ import { type MailAliasesChangedEvent, readAliasesChanged } from './mail-aliases
 import { type MailDraftsChangedEvent, readDraftsChanged } from './mail-drafts-changed';
 import { type MailFlagRefusedEvent, readFlagRefused } from './mail-flag-refused';
 import { type MailFolderJobEvent, readFolderJobEvent } from './mail-folder-actions';
+import { RealtimeChannelsService } from '../../realtime/realtime-channels.service';
 import { type MailMessagesChangedEvent, readMessagesChanged } from './mail-messages-changed';
 
 /**
@@ -66,6 +67,8 @@ const isCount = (v: unknown): v is number => typeof v === 'number' && Number.isI
 @Injectable({ providedIn: 'root' })
 export class EmailLiveEventsService {
     private readonly client = inject(CentrifugoClientService);
+    /** The standing channels the server hands this person: a watcher subscribes to no other. */
+    private readonly channels = inject(RealtimeChannelsService);
     private readonly injector = inject(Injector);
     private reconnected: Observable<void> | null = null;
     private readonly watching = new Map<string, Observable<EmailEvent>>();
@@ -78,7 +81,7 @@ export class EmailLiveEventsService {
         const channel = `email.user.${userId}`;
         let shared = this.watching.get(channel);
         if (shared === undefined) {
-            shared = this.open(channel).pipe(share());
+            shared = this.channels.gate(channel, this.open(channel)).pipe(share());
             this.watching.set(channel, shared);
         }
 
