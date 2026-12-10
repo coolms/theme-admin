@@ -15,6 +15,7 @@ import {
 import { ContactsService } from '../contacts/contacts.service';
 import { CrumbNamesService } from '../../shell/crumb-names.service';
 import { type EmailLiveEvent, EmailLiveEventsService } from './email-live-events.service';
+import { RealtimeChannelsService } from '../../core/realtime-channels.service';
 import { EmailMailboxPageComponent } from './email-mailbox.page';
 import { EmailService } from './email.service';
 import { type EmailFolderDto, type EmailFolderTreeNodeDto, type EmailMailboxDto } from './email.types';
@@ -278,7 +279,7 @@ describe('EmailMailboxPageComponent -- a mailbox\'s unread number is its inbox\'
     /** A frame as the realtime reader passes it on, through the real reader. */
     function readFrame(raw: unknown): EmailLiveEvent {
         const injector = Injector.create({
-            providers: [{ provide: CentrifugoClientService, useValue: {} }, { provide: EmailLiveEventsService, useClass: EmailLiveEventsService, deps: [] }],
+            providers: [{ provide: CentrifugoClientService, useValue: {} }, { provide: RealtimeChannelsService, useValue: { gate: <T>(_c: string, open: T) => open } }, { provide: EmailLiveEventsService, useClass: EmailLiveEventsService, deps: [] }],
         });
         const reader = injector.get(EmailLiveEventsService) as unknown as { tryParse(r: unknown): EmailLiveEvent | null };
         const read = reader.tryParse(raw);
@@ -306,7 +307,7 @@ describe('EmailMailboxPageComponent -- a mailbox\'s unread number is its inbox\'
 describe('EmailLiveEventsService -- mail.received carries its mailbox\'s unread number', () => {
     function read(raw: unknown): unknown {
         TestBed.resetTestingModule();
-        TestBed.configureTestingModule({ providers: [{ provide: CentrifugoClientService, useValue: {} }] });
+        TestBed.configureTestingModule({ providers: [{ provide: CentrifugoClientService, useValue: {} }, { provide: RealtimeChannelsService, useValue: { gate: <T>(_c: string, open: T) => open } }] });
         const service = TestBed.inject(EmailLiveEventsService);
         return (service as unknown as { tryParse(r: unknown): unknown }).tryParse(raw);
     }
