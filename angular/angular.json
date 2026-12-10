@@ -35,7 +35,7 @@
                 // ⚠️ BROWSER-SUPPORT DECISION, 2026-09-04. Do not widen this
                 // back to the whole directory without re-reading it.
                 //
-                // The viewer ships four builds of each of its viewer, worker
+                // The viewer ships four builds of each of its viewer, worker, renderer (pdf.js 6.5 on)
                 // and sandbox: modern, modern-minified, es5 and es5-minified.
                 // Copying the directory wholesale shipped all of them -- 14 MB
                 // of which a browser fetches at most 2.9 MB -- because nothing
@@ -68,6 +68,7 @@
                 "ignore": [
                   "**/viewer-*[0-9].mjs",
                   "**/pdf.worker-*[0-9].mjs",
+                  "**/pdf.renderer-*[0-9].mjs",
                   "**/pdf.sandbox-*",
                   "**/quickjs-eval.*"
                 ]

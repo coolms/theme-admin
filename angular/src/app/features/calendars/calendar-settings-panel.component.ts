@@ -173,7 +173,7 @@ const WEEKDAYS: ReadonlyArray<{ day: WeekdayHoursDto['day']; label: string }> = 
                             Intervals on a day must not overlap; back-to-back
                             (12:00 / 12:00) is fine. For a night shift that ends
                             the next morning, set “Till” earlier than “From”
-                            (e.g. 22:00–06:00) — it’s tagged
+                            (e.g. 22:00-06:00). It's tagged
                             <span class="overnight-tag"><i class="bi bi-moon-stars"></i> +1 day</span>.
                         </p>
                         <div class="hours-list">
@@ -401,8 +401,8 @@ const WEEKDAYS: ReadonlyArray<{ day: WeekdayHoursDto['day']; label: string }> = 
             font-weight: 600;
             text-transform: uppercase;
             letter-spacing: .02em;
-            background: var(--cms-meta-subtle);
-            color: var(--cms-meta-text);
+            background: var(--cms-border-light);
+            color: var(--cms-text-secondary);
             white-space: nowrap;
         }
         .overnight-tag i { font-size: .72rem; }
@@ -431,7 +431,7 @@ const WEEKDAYS: ReadonlyArray<{ day: WeekdayHoursDto['day']; label: string }> = 
             font-weight: 600;
             text-transform: uppercase;
         }
-        .badge--type { background: var(--cms-meta-subtle); color: var(--cms-meta-text); }
+        .badge--type { background: var(--cms-border-light); color: var(--cms-text-secondary); }
         .badge--working { background: var(--cms-success-subtle); color: var(--cms-success-text); }
         .badge--shift { background: var(--cms-warning-subtle); color: var(--cms-warning-text); }
 

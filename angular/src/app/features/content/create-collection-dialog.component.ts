@@ -40,8 +40,8 @@ import { ToastService } from '@coolms/ui-angular';
                 <div>
                     <label class="cms-label">Type</label>
                     <select class="cms-input" [(ngModel)]="type">
-                        <option value="blog">Blog — reverse-chron posts with feeds</option>
-                        <option value="docs">Documentation — sidebar reading layout</option>
+                        <option value="blog">Blog: reverse-chron posts with feeds</option>
+                        <option value="docs">Documentation: sidebar reading layout</option>
                     </select>
                 </div>
                 <div>

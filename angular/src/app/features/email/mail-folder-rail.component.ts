@@ -14,7 +14,7 @@ import { StateComponent } from '@coolms/ui-angular';
 import { type FolderJobAction } from './email.types';
 import { folderCountTitle, folderUnread } from './folder-fraction.util';
 import type { FolderRow } from './folder-tree.util';
-import { busyText } from './mail-folder-actions';
+import { busyText, offersAny } from './mail-folder-actions';
 
 /** How long a touch is held to open a row's menu, and how far it may move before it is a scroll. */
 export const LONG_PRESS_MS = 500;
@@ -117,10 +117,19 @@ export function folderIcon(role: string | null | undefined): string {
                 }
                 <!-- The list-level action: a folder at the top level, at the foot of the list. -->
                 @if (newFolderLabel(); as label) {
-                    <button type="button" class="mbx__new-folder" data-test="new-folder" (click)="create.emit()">
+                    <!-- Blocked, it stays in place, focusable, saying why (the server's reason), and does nothing. -->
+                    <button type="button" class="mbx__new-folder" data-test="new-folder"
+                            [class.mbx__new-folder--disabled]="newFolderDisabledReason() !== null"
+                            [attr.aria-disabled]="newFolderDisabledReason() !== null ? 'true' : null"
+                            [attr.title]="newFolderDisabledReason()"
+                            [attr.aria-describedby]="newFolderDisabledReason() !== null ? 'mbx-new-folder-why' : null"
+                            (click)="newFolderDisabledReason() === null && create.emit()">
                         <i class="bi bi-folder-plus mbx__folder-icon" aria-hidden="true"></i>
                         <span>{{ label }}</span>
                     </button>
+                    @if (newFolderDisabledReason(); as why) {
+                        <span class="visually-hidden" id="mbx-new-folder-why">{{ why }}</span>
+                    }
                 }
             }
         </nav>
@@ -182,6 +191,9 @@ export function folderIcon(role: string | null | undefined): string {
             color: var(--cms-text-muted); font-size: .875rem; cursor: pointer;
         }
         .mbx__new-folder:hover { background: var(--cms-surface-hover); color: var(--cms-text); }
+        .mbx__new-folder--disabled, .mbx__new-folder--disabled:hover {
+            background: transparent; color: var(--cms-text-muted); opacity: .45; cursor: default;
+        }
         .mbx__folder:hover { background: var(--cms-surface-hover); }
         .mbx__folder--holder, .mbx__folder--holder:hover {
             background: transparent; cursor: default; color: var(--cms-text-muted);
@@ -217,6 +229,8 @@ export class MailFolderRailComponent {
     readonly answered = input(false);
     /** New folder's label, at the foot of the list, when the person may make a top-level folder; null: not offered. */
     readonly newFolderLabel = input<string | null>(null);
+    /** Why New folder is shown but blocked, in the server's words; null when it may be pressed. */
+    readonly newFolderDisabledReason = input<string | null>(null);
     readonly chosen = output<string>();
     readonly retry = output<void>();
     /**
@@ -265,10 +279,12 @@ export class MailFolderRailComponent {
         return busyText(action);
     }
 
-    /** Whether the row offers anything at all: a holder with none stays out of the tab order. */
+    /**
+     * Whether the row's menu shows anything at all (its offers, a blocked action included): a holder with none stays
+     * out of the tab order.
+     */
     protected hasActions(row: FolderRow): boolean {
-        const f = row.flags;
-        return f !== undefined && f.busy === null && (f.canCreateChild || f.canRename || f.canMarkRead);
+        return row.flags !== undefined && offersAny(row.flags);
     }
 
     protected pressed(row: FolderRow): void {

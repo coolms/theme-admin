@@ -5,6 +5,7 @@ import {
     ElementRef,
     OnDestroy,
     ViewChild,
+    computed,
     inject,
     signal,
 } from '@angular/core';
@@ -48,7 +49,7 @@ export interface TemplateSourceData {
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [ModalComponent],
     template: `
-        <app-modal [title]="data.slug + ' — ' + data.path" [width]="900">
+        <app-modal [title]="data.slug + ': ' + data.path" [width]="900">
             <div class="src">
                 @if (error()) {
                     <p class="src__state src__state--error">{{ error() }}</p>
@@ -66,15 +67,15 @@ export interface TemplateSourceData {
                 <span class="src__meta">
                     @if (bytes() !== null) {
                         {{ bytes() }} bytes ·
-                        @if (origin() === 'override') {
-                            <strong class="src__badge">overridden</strong> — this VFS copy is what renders
+                        @if (overridden()) {
+                            <strong class="src__badge">overridden</strong>: this VFS copy is what renders
                         } @else {
                             shipped by the theme package · read-only
                         }
                     }
                 </span>
                 <div class="src__actions">
-                    @if (origin() === 'override') {
+                    @if (overridden()) {
                         <button type="button" class="cms-btn cms-btn-danger"
                                 [disabled]="busy()"
                                 title="Delete the VFS copy; the packaged template serves again"
@@ -132,6 +133,10 @@ export class TemplateSourceDialog implements AfterViewInit, OnDestroy {
     readonly bytes       = signal<number | null>(null);
     readonly origin      = signal<'package' | 'override'>('package');
     readonly canOverride = signal(false);
+    /** The server's word that the VFS copy differs from the package. */
+    readonly differs     = signal(false);
+    /** A copy that says something the package does not: only then "overridden" and Revert. */
+    readonly overridden  = computed(() => this.origin() === 'override' && this.differs());
 
     private view?: EditorView;
 
@@ -162,7 +167,7 @@ export class TemplateSourceDialog implements AfterViewInit, OnDestroy {
         this.svc.revertOverride(this.data.slug, this.data.path).subscribe({
             next: () => {
                 this.busy.set(false);
-                this.toast.success('Reverted — the packaged template serves again.');
+                this.toast.success('Reverted. The packaged template serves again.');
                 this.load();
             },
             error: err => this.fail(err, 'Could not revert the override.'),
@@ -176,6 +181,7 @@ export class TemplateSourceDialog implements AfterViewInit, OnDestroy {
                 this.bytes.set(src.bytes);
                 this.origin.set(src.origin);
                 this.canOverride.set(src.canOverride);
+                this.differs.set(src.differsFromPackage === true);
                 this.loading.set(false);
                 this.mount(src.content);
             },

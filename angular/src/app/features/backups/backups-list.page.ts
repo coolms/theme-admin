@@ -54,7 +54,7 @@ import { RestorePreviewDialogComponent } from './restore-preview-dialog.componen
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [StateComponent, CmsListPageComponent, DataGridComponent],
     template: `
-        <cms-list-page
+        <cms-list-page #listPage
             title="Backups"
             icon="hdd-stack"
             subtitle="On-disk backup bundles — create a new one or preview a restore"
@@ -68,7 +68,7 @@ import { RestorePreviewDialogComponent } from './restore-preview-dialog.componen
             @if (loadFailure() !== null) {
                 <cms-state kind="error" title="Failed to load backups" [error]="loadFailure()" actionLabel="Retry" (acted)="load()" />
             }
-            <coolms-datagrid
+            <coolms-datagrid [rowMenu]="listPage"
                 [hidden]="loadFailure() !== null"
                 gridId="backup:bundles"
                 [configBaseUrl]="configBaseUrl()"
@@ -168,7 +168,7 @@ export class BackupsListPageComponent implements OnInit {
             takeUntilDestroyed(this.destroyRef),
         ).subscribe(res => {
             const records = res.report.reduce((sum, r) => sum + r.records, 0);
-            this.toast.success(`Backup "${res.name}" created — ${records} record${records === 1 ? '' : 's'}`);
+            this.toast.success(`Backup "${res.name}" created: ${records} record${records === 1 ? '' : 's'}`);
             this.load();
         });
     }

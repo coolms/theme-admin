@@ -221,7 +221,7 @@ type ShareeKind = 'user' | 'group';
             letter-spacing: .03em;
         }
         .chip--user  { background: var(--cms-info-subtle); color: var(--cms-info-text); }
-        .chip--group { background: var(--cms-meta-subtle); color: var(--cms-meta-text); }
+        .chip--group { background: var(--cms-border-light); color: var(--cms-text-secondary); }
 
         .mono { font-family: var(--cms-font-mono, monospace); font-size: .8rem; }
         .mono--muted { color: var(--cms-text-muted, #4b5563); }

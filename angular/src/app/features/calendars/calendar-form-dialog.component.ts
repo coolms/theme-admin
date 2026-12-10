@@ -37,7 +37,7 @@ import { LazySelectComponent, ModalComponent } from '@coolms/ui-angular';
                 <label>Label
                     <input type="text"
                            [(ngModel)]="label"
-                           placeholder="Germany - Berlin" />
+                           placeholder="Germany, Berlin" />
                 </label>
             </div>
             <div class="form-row">

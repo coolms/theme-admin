@@ -30,7 +30,7 @@ import { BackupService, RestorePreviewResult } from './backup.service';
         <app-modal [title]="'Restore preview: ' + name" [width]="580">
             @if (preview(); as p) {
                 <p class="hint">
-                    <strong>Dry run — nothing is written.</strong> This is what
+                    <strong>Dry run: nothing is written.</strong> This is what
                     <code>coolms:backup:restore</code> would replay from bundle
                     <code>{{ p.name }}</code> (format v{{ p.formatVersion }}; tiers:
                     {{ p.tiers.join(', ') }}). Applying a real restore overwrites the live

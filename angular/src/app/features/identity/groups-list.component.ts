@@ -34,7 +34,7 @@ import { GroupCreateDialogComponent } from './group-create-dialog.component';
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [DataGridComponent, CmsListPageComponent, ElevationRequiredComponent],
     template: `
-        <cms-list-page
+        <cms-list-page #listPage
             title="Groups"
             icon="people-fill"
             toolbarTreeSlug="navi.toolbar.identity.groups"
@@ -50,7 +50,7 @@ import { GroupCreateDialogComponent } from './group-create-dialog.component';
             @if (elevationRequired()) {
                 <cms-elevation-required data-test="groups-elevation-required" (elevated)="loadAgain()" />
             }
-            <coolms-datagrid
+            <coolms-datagrid [rowMenu]="listPage"
                 [hidden]="elevationRequired()"
                 gridId="identity:groups"
                 [configBaseUrl]="configBaseUrl()"

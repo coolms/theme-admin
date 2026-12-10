@@ -30,7 +30,7 @@ import { MediaAssetDto } from './media.types';
             <!-- Header -->
             <div class="cms-dialog-header">
                 <i class="bi" [ngClass]="'bi-' + (data.icon ?? 'key')" style="color: var(--cms-accent)"></i>
-                <span style="flex:1">Permissions — {{ asset().originalFilename }}</span>
+                <span style="flex:1">Permissions: {{ asset().originalFilename }}</span>
                 <button type="button" class="cms-dialog-close" (click)="dialogRef.close()" title="Close">
                     <i class="bi bi-x-lg"></i>
                 </button>
@@ -226,7 +226,7 @@ import { MediaAssetDto } from './media.types';
             font-size: .8125rem; flex-shrink: 0;
         }
         .perm-avatar--key   { background: var(--cms-warning-subtle); color: var(--cms-warning-text); }
-        .perm-avatar--group { background: var(--cms-meta-subtle); color: var(--cms-meta); }
+        .perm-avatar--group { background: var(--cms-border-light); color: var(--cms-text-secondary); }
         .perm-avatar--globe { background: var(--cms-success-subtle); color: var(--cms-success-text); }
         .perm-name  { font-size: .8125rem; font-weight: 500; color: var(--cms-text); }
         .perm-sub   { font-size: .7rem; color: var(--cms-text-muted); }

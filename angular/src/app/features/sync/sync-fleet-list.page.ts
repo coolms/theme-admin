@@ -91,7 +91,7 @@ import { EdgeRegisterDialogComponent } from './edge-register-dialog.component';
                                         <span class="cms-sf__badge cms-sf__badge--bound" title="{{ e.principalRef }}">bound</span>
                                     } @else {
                                         <span class="cms-sf__badge cms-sf__badge--unbound"
-                                              title="No inbound principal — this edge cannot acknowledge feed progress">unbound</span>
+                                              title="No inbound principal: this edge cannot acknowledge feed progress">unbound</span>
                                     }
                                 </td>
                                 <td>
@@ -223,7 +223,7 @@ export class SyncFleetListPageComponent implements OnInit {
         // unlike "disabled" (paused, still pinning retention), a removed edge's
         // undelivered changes become prunable -- hence the explicit warning.
         const sure = window.confirm(
-            `Remove edge "${edge.slug}"?\n\nThis releases its position in the change feed — `
+            `Remove edge "${edge.slug}"?\n\nThis releases its position in the change feed: `
             + 'if the edge comes back later it must re-bootstrap from a full snapshot. '
             + 'Use Edit → disable instead to pause it.',
         );
@@ -240,7 +240,7 @@ export class SyncFleetListPageComponent implements OnInit {
         this.api.nudgeAll().pipe(
             takeUntilDestroyed(this.destroyRef),
         ).subscribe({
-            next: () => this.toast.success('Nudge queued — enabled edges will pull shortly'),
+            next: () => this.toast.success('Nudge queued. Enabled edges will pull shortly.'),
             error: e => this.toast.error(this.errors.humanize(e)),
         });
     }

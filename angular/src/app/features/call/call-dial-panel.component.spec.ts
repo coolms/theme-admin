@@ -10,7 +10,7 @@ import { CallOverlayPreferencesService } from './call-overlay-preferences.servic
 
 /**
  * The pad draws the attempt the service holds: placing -- the number, elapsed time and Cancel; not placed --
- * "Call not placed -- retry?" with the reason and a Retry that is a new ask. Calling while placing sends nothing.
+ * "Call not placed. Retry?" with the reason and a Retry that is a new ask. Calling while placing sends nothing.
  */
 describe('CallDialPanelComponent and the outbound attempt', () => {
     const attempt = signal<CallDialAttempt | null>(null);
@@ -88,12 +88,12 @@ describe('CallDialPanelComponent and the outbound attempt', () => {
         expect(el.querySelectorAll('.dial__attempt').length).toBe(1);
     });
 
-    it('not placed: "Call not placed -- retry?" with the reason; Retry is a new ask for the same number', () => {
+    it('not placed: "Call not placed. Retry?" with the reason; Retry is a new ask for the same number', () => {
         attempt.set(base('not_placed', 'the line is busy'));
         const { el } = render();
 
         const box = el.querySelector('.dial__attempt--failed') as HTMLElement;
-        expect(box.textContent).toContain('Call not placed — retry?');
+        expect(box.textContent).toContain('Call not placed. Retry?');
         expect(box.querySelector('.dial__reason')?.textContent).toContain('the line is busy');
         expect(dials).withContext('nothing retried by itself').toEqual([]);
 
