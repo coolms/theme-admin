@@ -70,6 +70,11 @@ export class MailboxInboundSectionComponent implements OnInit {
     private readAtReset = -1;
 
     constructor() {
+        // Asked again when the section is handed another mailbox.
+        effect(() => {
+            const id = this.mailbox().id;
+            untracked(() => this.loadChoices(id));
+        });
         // The first read and every Reload start the choice over; any other new read keeps a choice made here and
         // not saved (rebaseDraft), so another section's save never discards it.
         effect(() => {
@@ -86,8 +91,18 @@ export class MailboxInboundSectionComponent implements OnInit {
         });
     }
 
+    /** The mailbox whose process choices were last asked for, so a mailbox is asked for once. */
+    private choicesFor = '';
+
     ngOnInit(): void {
-        this.email.listInboundWorkflowOptions().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        this.loadChoices(this.mailbox().id);
+    }
+
+    /** The processes this mailbox may start, asked for once per mailbox (none for a mailbox not yet given). */
+    private loadChoices(id: string): void {
+        if (!id || id === this.choicesFor) return;
+        this.choicesFor = id;
+        this.email.listInboundWorkflowOptions(id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
             next: options => this.options.set(options),
             error: () => this.options.set([]),
         });

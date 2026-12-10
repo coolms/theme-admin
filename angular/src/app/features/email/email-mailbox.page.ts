@@ -122,7 +122,6 @@ import {
     EmailMessageDto,
     EmailOAuthProviderDto,
     EmailSearchHitDto,
-    InboundWorkflowOption,
     MailboxAuthMethod,
     MailboxKind,
     MailboxSecurity,
@@ -1147,20 +1146,6 @@ const MAILBOX_TARGETED_ACTIONS: ReadonlySet<string> = new Set(['mailbox-settings
                                                placeholder="Mailbox password" />
                                     </label>
                                 }
-
-                                <label class="mbx__field">
-                                    <span>Start workflow on new email (optional)</span>
-                                    <select [(ngModel)]="mbForm.inboundWorkflowKey">
-                                        <option value="">None (disabled)</option>
-                                        @for (opt of workflowChoices(); track opt.key) {
-                                            <option [value]="opt.key">{{ opt.label }}</option>
-                                        }
-                                    </select>
-                                    <small class="mbx__field-hint">
-                                        A first-contact email to this mailbox starts the chosen deployed workflow
-                                        (replies feed the existing conversation). “None” disables the trigger.
-                                    </small>
-                                </label>
 
                                 <label class="mbx__check">
                                     <input type="checkbox" [(ngModel)]="mbForm.enabled" />
@@ -2735,7 +2720,6 @@ export class EmailMailboxPageComponent implements OnInit {
     };
 
     /** Deployed workflow definitions offered by the inbound-workflow picker. */
-    readonly inboundWorkflowOptions = signal<InboundWorkflowOption[]>([]);
 
     constructor() {
         this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe(query => this.followPane(query));
@@ -2818,12 +2802,8 @@ export class EmailMailboxPageComponent implements OnInit {
         }
         this.loadMailboxes();
 
-        // Populate the inbound-workflow picker. Non-blocking + non-fatal: on failure the
-        // select still offers "None" plus any value already stored on the edited mailbox.
-        this.email.listInboundWorkflowOptions().subscribe({
-            next: opts => this.inboundWorkflowOptions.set(opts),
-            error: () => this.inboundWorkflowOptions.set([]),
-        });
+        // The inbound workflow is chosen in the mailbox's settings (Inbound), from the processes that mailbox may
+        // start: a mailbox being created has none to offer yet.
 
         // The OAuth provider picker. Non-fatal: on failure the editor keeps
         // its default single "Google" option.
@@ -5740,20 +5720,6 @@ export class EmailMailboxPageComponent implements OnInit {
         history.replaceState(null, '', window.location.pathname + window.location.hash);
     }
 
-    /**
-     * Options for the inbound-workflow `<select>`: the deployed workflows,
-     * plus -- if the mailbox already stores a key that is NOT among them (a workflow
-     * since undeployed, or one set via the API/console) -- a synthetic leading option
-     * so the current value stays selected and visible rather than being silently blanked.
-     */
-    workflowChoices(): InboundWorkflowOption[] {
-        const opts = this.inboundWorkflowOptions();
-        const current = this.mbForm.inboundWorkflowKey.trim();
-        if (current !== '' && !opts.some(o => o.key === current)) {
-            return [{ key: current, label: `${current} (not currently deployed)` }, ...opts];
-        }
-        return opts;
-    }
 
     /**
      * Save an edit, or create a PASSWORD mailbox. A new OAuth mailbox never comes

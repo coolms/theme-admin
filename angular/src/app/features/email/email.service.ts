@@ -298,24 +298,21 @@ export class EmailService {
     }
 
     /**
-     * GET /definitions?module=workflow -- every DEPLOYED workflow definition, for the
-     * mailbox editor's inbound-workflow picker. Reuses the cross-module
-     * Definition-catalog endpoint-, ROLE_ADMIN) rather than a bespoke
-     * route, and maps each row to a `{key,label}` option: `key` is the `definitionKey`
-     * the backend starts on a new-conversation email, `label` is `displayName (key)`.
-     * `unwrap` tolerates the Hydra envelope or a bare array; rows without a key are dropped.
+     * GET /email/mailboxes/{id}/process-choices -- the processes this mailbox may start on a first-contact email, by
+     * label, as the server offers them to whoever manages the mailbox: `key` is what the mailbox stores
+     * (inboundWorkflowKey), shown as "label (key)".
      */
-    listInboundWorkflowOptions(): Observable<InboundWorkflowOption[]> {
-        const params = new HttpParams().set('module', 'workflow').set('itemsPerPage', '200');
+    listInboundWorkflowOptions(mailboxId: string): Observable<InboundWorkflowOption[]> {
         return this.http
-            .get<unknown>(`${this.apiBase}/definitions`, { headers: this.jsonHeaders, params })
-            .pipe(map(raw => this.unwrap<DefinitionCatalogDto>(raw).flatMap(row => {
-                const key = (row.definitionKey ?? '').trim();
+            .get<unknown>(`${this.apiBase}/email/mailboxes/${encodeURIComponent(mailboxId)}/process-choices`, { headers: this.jsonHeaders })
+            .pipe(map(raw => (Array.isArray(raw) ? raw : []).flatMap((row: unknown) => {
+                const o = row as { key?: unknown; label?: unknown } | null;
+                const key = typeof o?.key === 'string' ? o.key.trim() : '';
                 if (key === '') {
                     return [];
                 }
-                const name = (row.displayName ?? '').trim();
-                return [{ key, label: name !== '' && name !== key ? `${name} (${key})` : key }];
+                const label = typeof o?.label === 'string' ? o.label.trim() : '';
+                return [{ key, label: label !== '' && label !== key ? `${label} (${key})` : key }];
             })));
     }
 

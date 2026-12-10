@@ -66,10 +66,10 @@ describe('The elevation prompt opens only on a person\'s request', () => {
     it('opens no modal and shows no notice when reloading Mail unelevated', () => {
         // What a Mail reload sends that an unelevated administrator is refused: the mailbox editor's
         // workflow options (a read) and the realtime subscription token (a background write).
-        TestBed.inject(EmailService).listInboundWorkflowOptions().subscribe({ error: () => undefined });
+        TestBed.inject(EmailService).listInboundWorkflowOptions('mb-1').subscribe({ error: () => undefined });
         TestBed.inject(RealtimeTokenClient).subscriptionToken('calls.broadcast').subscribe({ error: () => undefined });
 
-        refuseForElevation(http.expectOne(r => r.url.endsWith('/api/v1/definitions')));
+        refuseForElevation(http.expectOne(r => r.url.endsWith('/api/v1/email/mailboxes/mb-1/process-choices')));
         refuseForElevation(http.expectOne(r => r.url.endsWith('/api/v1/centrifugo/subscription-token')));
 
         expect(dialogOpen).not.toHaveBeenCalled();
