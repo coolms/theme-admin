@@ -83,7 +83,7 @@ import { afterElevation } from './after-elevation';
                     <a [attr.href]="externalHref()" target="_blank" rel="noopener noreferrer"
                        class="cms-nav-item"
                        [style.paddingLeft.px]="indentPx()"
-                       [title]="collapsed() ? node().title : null">
+                       [attr.title]="collapsed() ? node().title : null">
                         <ng-container [ngTemplateOutlet]="rowInner" />
                     </a>
                 } @else if (isSpecialTarget()) {
@@ -91,7 +91,7 @@ import { afterElevation } from './after-elevation';
                             class="cms-nav-item"
                             [class.active]="isActive()"
                             [style.paddingLeft.px]="indentPx()"
-                            [title]="collapsed() ? node().title : null"
+                            [attr.title]="collapsed() ? node().title : null"
                             (click)="onSpecialClick($event)">
                         <ng-container [ngTemplateOutlet]="rowInner" />
                     </button>
@@ -100,7 +100,7 @@ import { afterElevation } from './after-elevation';
                        class="cms-nav-item"
                        [class.active]="isActive()"
                        [style.paddingLeft.px]="indentPx()"
-                       [title]="collapsed() ? node().title : null">
+                       [attr.title]="collapsed() ? node().title : null">
                         <ng-container [ngTemplateOutlet]="rowInner" />
                     </a>
                 }

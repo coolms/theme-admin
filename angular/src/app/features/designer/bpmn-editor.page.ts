@@ -48,6 +48,7 @@ import { DesignerService, type DraftVersion } from './designer.service';
 import { DraftConflictBannerComponent } from './shared/draft-conflict-banner.component';
 import { draftConflictOf, type DraftConflict } from './shared/draft-conflict';
 import { DesignerI18nService } from './designer-i18n.service';
+import { PendingEdit } from './shared/pending-edit';
 
 /**
  * FE -- BPMN-Lite designer page mounted at
@@ -339,7 +340,14 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
      * touched it -- a prompt on every exit, which trains people to click
      * through the one that matters.
      */
-    readonly dirty = signal(false);
+    private readonly dirtyState = signal(false);
+    /** The page's element, whose focused field may hold an edit not yet committed. */
+    private readonly pendingEdit = new PendingEdit(inject<ElementRef<HTMLElement>>(ElementRef).nativeElement);
+    /** Unsaved work. A field's edit still in progress is committed first, so it counts (Esc, a route change, closing the tab). */
+    dirty(): boolean {
+        this.pendingEdit.commit();
+        return this.dirtyState();
+    }
 
     /**
      * Optional inputs for hosting this page inside the generic
@@ -550,6 +558,9 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
         this.shellEditor = createEditor(this.hostRef.nativeElement, {
             t: this.i18n.translate,
             surface: 'bpmn-lite',
+            // The element palette on the left of the canvas, the properties on the right (an editor has a palette;
+            // a pinned version is display-only and gets none).
+            paletteRail: !isViewer,
             // Save / Deploy are NOT wired into the shell toolbar -- they
             // live in the page footer (Image-Editor chrome). Fit is wired
             // in both modes (a read-only viewer benefits from re-fit too).
@@ -580,7 +591,7 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
         // dirty, the registry covers a tab close, and the route's
         // canDeactivate covers in-SPA navigation.
         this.destroyRef.onDestroy(
-            this.shellEditor.commands.onChange(() => this.dirty.set(true)),
+            this.shellEditor.commands.onChange(() => this.dirtyState.set(!this.shellEditor!.commands.atSavedPoint)),
         );
         this.destroyRef.onDestroy(this.unsaved.watch(this, () => this.dirty(), {
             save: () => this.saveChanges(),
@@ -597,14 +608,13 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
         // change emit.
         this.xrefs = new XRefs();
 
-        // F-8 redesign -- the Palette mounts into the Toolbar's
-        // `paletteHost` (creation subgroup) so Connect + element
-        // palette items cluster as create-tools in the action bar
-        // (Figma / Camunda Modeler convention). The Sidebar is now
-        // property-panel-only + auto-toggles based on selection.
-        if (!isViewer && this.shellEditor.toolbar !== undefined) {
+        // The Palette mounts into the shell's palette rail, on the left of the canvas, its tiles each showing their
+        // element's shape and name; the toolbar's create-tools cluster stays the place for a shell without a rail.
+        // The Sidebar is property-panel-only, on the right, and auto-toggles based on selection.
+        const paletteHost = this.shellEditor.paletteRail?.host ?? this.shellEditor.toolbar?.paletteHost;
+        if (!isViewer && paletteHost !== undefined) {
             this.palette = new Palette({
-                host: this.shellEditor.toolbar.paletteHost,
+                host: paletteHost,
                 editor: this.bpmnEditor,
             });
         }
@@ -635,6 +645,8 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
         // selection.
         this.selectionController = new BpmnLiteSelectionController({
             editor: this.bpmnEditor,
+            // A drag on empty canvas selects by marquee, except while the hand tool or connect mode owns the canvas.
+            isMarqueeSuppressed: () => this.panActive() || this.connectActive(),
         });
 
         //-7.1 -- drag-to-move on existing canvas elements.
@@ -1173,7 +1185,8 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
 
     /** The conflict banner's Reload: the draft as it is now, and its version, in place of the edits. */
     protected reloadAfterConflict(): void {
-        this.dirty.set(false);
+        this.dirtyState.set(false);
+        this.shellEditor?.commands.markSaved();
         void this.loadDraft(this.definitionKey);
     }
 
@@ -1196,7 +1209,8 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
             // Saved IS the clean point. The undo history is deliberately
             // left intact -- clearing the stack to reset the flag would
             // cost the user every undo they had earned.
-            this.dirty.set(false);
+            this.dirtyState.set(false);
+            this.shellEditor?.commands.markSaved();
             this.toast.success(`Saved draft for "${this.definitionKey}".`);
         } catch (err) {
             const conflict = draftConflictOf(err);
