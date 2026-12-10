@@ -34,3 +34,4 @@ import '../../../core-angular/src/api/realtime-token.client.spec';
 import '../../../core-angular/src/api/identity-api.client.spec';
 import '../../../core-angular/src/api/identity-api.client.settings.spec';
 import '../../../core-angular/src/auth/audience-refusal.spec';
+import '../../../core-angular/src/auth/password-change.spec';

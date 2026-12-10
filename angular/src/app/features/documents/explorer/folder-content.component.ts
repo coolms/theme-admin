@@ -22,6 +22,7 @@ import { AppConfigState, CmsLoaderComponent } from '@coolms/core-angular';
 import { NodeDto } from '../../vfs/vfs.types';
 import { VfsApiService } from '../../vfs/vfs-api.service';
 import { DocumentPageStateService } from './document-page-state.service';
+import { badgeOf, fileKindsOf, kindIconClass, templateBadgeOf } from '../shared/file-kinds';
 import { FormatInfoService } from './format-info.service';
 import { filterTemplatesForFolder } from './vfs-tree.helpers';
 
@@ -67,10 +68,10 @@ const DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingm
                 <div class="cms-folder-content__status cms-folder-content__status--error">
                     {{ folderError() }}
                 </div>
-            } @else if (visibleTemplates().length === 0) {
-                <div class="cms-folder-content__empty">
+            } @else if (visibleTemplates().length === 0 && documentNodes().length === 0) {
+                <div class="cms-folder-content__empty" data-test="folder-empty">
                     <i class="bi bi-file-earmark-text"></i>
-                    <p>No templates in this folder.</p>
+                    <p>{{ emptyText() }}</p>
                     <p class="cms-folder-content__empty-hint">
                         Click <strong>Upload</strong> or <strong>New Template</strong> to add one here.
                     </p>
@@ -114,9 +115,37 @@ const DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingm
                             <div class="cms-folder-content__tile-name" [title]="template.name">
                                 {{ template.name }}
                             </div>
+                            @if (templateBadge(); as b) {
+                                <span class="cms-folder-content__badge" [attr.data-badge]="b.id" data-test="template-badge">
+                                    <span aria-hidden="true">{{ '{ }' }}</span> {{ b.label }}
+                                </span>
+                            }
                             <div class="cms-folder-content__tile-meta">
                                 <span class="cms-folder-content__tile-format">{{ formatLabel(template.format) }}</span>
                                 <span class="cms-folder-content__tile-slug">{{ template.slug }}</span>
+                            </div>
+                        </button>
+                    }
+                    @for (node of documentNodes(); track node.id) {
+                        <button
+                            type="button"
+                            class="cms-folder-content__tile cms-folder-content__tile--document"
+                            [title]="node.name"
+                            data-test="document-tile"
+                            (dblclick)="openDocument(node)"
+                            (keydown.enter)="openDocument(node)"
+                        >
+                            <div class="cms-folder-content__tile-icon">
+                                <i class="bi" [class]="kindIcon(node)"></i>
+                            </div>
+                            <div class="cms-folder-content__tile-name" [title]="node.name">{{ node.name }}</div>
+                            @if (kindBadge(node); as b) {
+                                <span class="cms-folder-content__badge" [attr.data-badge]="b.id" data-test="template-badge">
+                                    <span aria-hidden="true">{{ '{ }' }}</span> {{ b.label }}
+                                </span>
+                            }
+                            <div class="cms-folder-content__tile-meta">
+                                <span class="cms-folder-content__tile-format">{{ kindLabel(node) }}</span>
                             </div>
                         </button>
                     }
@@ -240,6 +269,12 @@ const DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingm
             font-weight: 500;
             word-break: break-word;
         }
+        .cms-folder-content__badge {
+            display: inline-flex; align-items: center; gap: 4px; align-self: center;
+            padding: 0 6px; border-radius: 999px;
+            background: var(--cms-surface-alt); color: var(--cms-text);
+            font-size: .6875rem; line-height: 1.5;
+        }
         .cms-folder-content__tile-meta {
             display: flex;
             flex-direction: column;
@@ -340,6 +375,32 @@ export class FolderContentComponent implements OnDestroy {
         filterTemplatesForFolder(this.folderNodes(), this.templates()),
     );
 
+    /** The theme config's file-kind table: each file's icon and badge, by the kind the server named. */
+    private readonly kinds = fileKindsOf(this.store.selectSnapshot(AppConfigState.manifest));
+
+    /** The template badge as the catalogue words it ("{ }" and "Template"); null on a server that sends none. */
+    protected readonly templateBadge = signal(templateBadgeOf(this.kinds));
+
+    /**
+     * The folder's own files that are not a template already listed above: its documents, and (under the Templates
+     * filter) the files of a template kind. Until the templates are moved out of `.templates/`, those come from the
+     * templates service as before.
+     */
+    protected readonly documentNodes = computed<NodeDto[]>(() => {
+        const templateIds = new Set(this.visibleTemplates().map(t => t.id));
+        return this.folderNodes().filter(n =>
+            n.type === 'file' && !templateIds.has(n.id) && !n.path.includes('/.templates/'));
+    });
+
+    /** What an empty list says, for the filter it was asked for. */
+    protected readonly emptyText = computed(() => {
+        switch (this.state.kindFilter()) {
+            case 'documents': return 'No documents in this folder.';
+            case 'templates': return 'No templates in this folder.';
+            default: return 'No documents or templates in this folder.';
+        }
+    });
+
     /** Where the grid fetches its column config from. */
     protected readonly configBaseUrl = computed(() =>
         this.store.selectSnapshot(AppConfigState.manifest)?.dataGrid?.configBase ?? '',
@@ -359,12 +420,28 @@ export class FolderContentComponent implements OnDestroy {
         // says what a row IS. The grid's `icon` cell reads these off
         // the row, so the format->glyph mapping stays here with the other
         // format knowledge rather than leaking into the shared DataGrid.
-        const items = this.visibleTemplates().map(t => ({
-            ...t,
-            formatLabel: this.formatLabel(t.format),
-            iconClass: this.iconClass(t.format),
-            iconColor: this.iconColor(t.format),
-        }));
+        const templateWord = this.templateBadge()?.label ?? null;
+        const items: Record<string, unknown>[] = [
+            ...this.visibleTemplates().map(t => ({
+                ...t,
+                // The template's mark beside its name, in the catalogue's words (never colour alone).
+                name: templateWord !== null ? `${t.name} ({ } ${templateWord})` : t.name,
+                formatLabel: this.formatLabel(t.format),
+                iconClass: this.iconClass(t.format),
+                iconColor: this.iconColor(t.format),
+            })),
+            ...this.documentNodes().map(n => {
+                const badge = this.kindBadge(n);
+                return {
+                    id: n.id,
+                    name: badge !== null ? `${n.name} ({ } ${badge.label})` : n.name,
+                    documentPath: n.path,
+                    formatLabel: this.kindLabel(n),
+                    iconClass: this.kindIcon(n),
+                    iconColor: null,
+                };
+            }),
+        ];
 
         // One page, always: the templates listing is not paginated (the
         // backend returns the space's whole set), so claiming otherwise would
@@ -403,6 +480,11 @@ export class FolderContentComponent implements OnDestroy {
         const template = this.templateFor(row);
         if (template) {
             this.onActivate(template);
+            return;
+        }
+        const node = this.documentNodes().find(n => n.id === row['id']);
+        if (node) {
+            this.openDocument(node);
         }
     }
 
@@ -469,14 +551,10 @@ export class FolderContentComponent implements OnDestroy {
 
     constructor() {
         effect(() => {
-            // -- the SPACE root, not `currentPath`. Templates live at
-            // one root per space (`TemplateRootResolver` recognises only
-            // `<spaceRoot>/.templates`), and this component only ever
-            // mounts for the templates view. Keying on `currentPath` meant
-            // a reload that restored a SUBFOLDER listed that subfolder's
-            // non-existent `.templates` and rendered "No templates in this
-            // folder" under a breadcrumb already anchored to the space.
-            this.loadFolder(this.state.spaceRoot() ?? this.currentPath());
+            // The open folder's own files, and the space's templates: those live at one root per space
+            // (`TemplateRootResolver` recognises only `<spaceRoot>/.templates`), so a subfolder never lists a
+            // `.templates` of its own.
+            this.loadFolder(this.currentPath(), this.state.spaceRoot() ?? this.currentPath(), this.state.kindFilter());
         });
 
         //: push the template count into the page footer so the
@@ -495,6 +573,23 @@ export class FolderContentComponent implements OnDestroy {
 
     ngOnDestroy(): void {
         this.footer.update({ count: undefined });
+    }
+
+    protected kindIcon(node: NodeDto): string {
+        return kindIconClass(this.kinds, node.fileKind);
+    }
+
+    protected kindBadge(node: NodeDto): { id: string; label: string } | null {
+        return badgeOf(this.kinds, node.fileKind);
+    }
+
+    protected kindLabel(node: NodeDto): string {
+        return (node.fileKind ? this.kinds.get(node.fileKind)?.label : undefined) ?? (node.extension ?? '').toUpperCase();
+    }
+
+    /** Double-click or Enter on a document: the page opens it as the File System opens a file. */
+    protected openDocument(node: NodeDto): void {
+        this.state.fileOpenRequested$.next(node);
     }
 
     protected isSelected(id: string): boolean {
@@ -619,17 +714,21 @@ export class FolderContentComponent implements OnDestroy {
      */
     private loadToken = 0;
 
-    private loadFolder(path: string): void {
+    private loadFolder(path: string, spaceRoot: string, filter: 'all' | 'documents' | 'templates'): void {
         const token = ++this.loadToken;
         this.loadingFolder.set(true);
         this.folderError.set(null);
 
-        const folder$ = this.vfsApi.listDirectory(path).pipe(
+        // The server filters the folder's files; the space's templates (still under `.templates/`) are read unless
+        // only documents were asked for.
+        const folder$ = this.vfsApi.listDirectory(path, filter === 'all' ? undefined : filter).pipe(
             catchError(() => of<NodeDto[]>([])),
         );
-        const templatesDir$ = this.vfsApi.listDirectory(`${path}/.templates`).pipe(
-            catchError(() => of<NodeDto[]>([])),
-        );
+        const templatesDir$ = filter === 'documents'
+            ? of<NodeDto[]>([])
+            : this.vfsApi.listDirectory(`${spaceRoot}/.templates`).pipe(
+                catchError(() => of<NodeDto[]>([])),
+            );
 
         forkJoin({ folder: folder$, templates: templatesDir$ })
             .pipe(

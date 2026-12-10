@@ -255,6 +255,8 @@ export class VfsManagerComponent implements OnInit, OnDestroy {
                 type:     'directory',
                 isSystem: false,
                 isHidden: false,
+                // Nothing selected: the folder's buttons act on the open folder, and its capabilities decide them.
+                ...capabilityContext(this.state.currentFolderNode() === null ? [] : [this.state.currentFolderNode()!]),
             };
         }
 
