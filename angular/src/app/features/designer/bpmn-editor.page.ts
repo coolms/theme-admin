@@ -13,6 +13,7 @@ import {
     output,
     signal,
 } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 
@@ -817,6 +818,11 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
                     // module's workflow should never require forking it.
                     viewVersion: shippedVersion,
                 });
+            } else if (err instanceof HttpErrorResponse && err.status === 404) {
+                // No such workflow yet (New on the Definitions list): an empty canvas, and nothing is made until Save,
+                // which creates it and never writes over one made since (no version read: If-None-Match).
+                this.lastSavedAt.set(null);
+                this.loadBody('', key);
             } else {
                 // Banner ONLY -- see the note in `loadVersion`. The inline
                 // banner is the durable surface AND carries Retry; a
