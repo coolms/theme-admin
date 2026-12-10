@@ -113,7 +113,7 @@ import { type GroupChoiceDto, type MembershipsValue } from './identity.types';
             margin-top: 8px;
             padding: 4px;
             border: 1px solid var(--cms-warning, var(--cms-border));
-            border-radius: var(--cms-radius-md, 6px);
+            border-radius: var(--cms-radius-md, 8px);
         }
         .mbf__missing, .mbf__failed {
             display: flex;
