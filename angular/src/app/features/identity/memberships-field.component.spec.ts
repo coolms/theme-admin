@@ -1,0 +1,129 @@
+import { TestBed, type ComponentFixture } from '@angular/core/testing';
+import { of, throwError } from 'rxjs';
+import { ErrorHandlerService } from '@coolms/core-angular';
+import { MembershipsFieldComponent, readValue } from './memberships-field.component';
+import { IdentityApiService } from './identity-api.service';
+import { type GroupChoiceDto, type MembershipsValue } from './identity.types';
+
+/**
+ * The user dialog's Groups field: every group a person can be given with its description, a primary group among the
+ * ticked ones, the administrators' group apart with the server's note. It is built against invented groups.
+ */
+describe('MembershipsFieldComponent', () => {
+    const groups: GroupChoiceDto[] = [
+        { id: 'g-users', label: 'Users', name: 'users', description: 'Signs in to Workspace.', admin: false, elevation: false, note: null },
+        { id: 'g-content', label: 'Content', name: 'content', description: 'Writes and publishes pages.', admin: false, elevation: false, note: null },
+        { id: 'g-raw', label: null, name: 'raw_group', description: null, admin: false, elevation: false, note: null },
+        { id: 'g-admin', label: 'Administrators', name: 'admin', description: 'Runs the installation.', admin: true, elevation: true,
+          note: 'Allows elevation; elevating needs a second factor.' },
+    ];
+
+    let emitted: MembershipsValue[];
+    let asked: number;
+
+    function render(value: unknown, api: Partial<Record<'hasGroupChoices' | 'getGroupChoices', unknown>> = {}): ComponentFixture<MembershipsFieldComponent> {
+        emitted = [];
+        asked = 0;
+        TestBed.resetTestingModule();
+        TestBed.configureTestingModule({
+            imports: [MembershipsFieldComponent],
+            providers: [
+                { provide: ErrorHandlerService, useValue: { humanize: (): string => 'Refused.' } },
+                {
+                    provide: IdentityApiService,
+                    useValue: {
+                        hasGroupChoices: true,
+                        getGroupChoices: () => { asked++; return of(groups); },
+                        ...api,
+                    },
+                },
+            ],
+        });
+        const fixture = TestBed.createComponent(MembershipsFieldComponent);
+        fixture.componentRef.setInput('value', value);
+        fixture.componentRef.setInput('valueChange', (v: unknown) => emitted.push(v as MembershipsValue));
+        fixture.detectChanges();
+        return fixture;
+    }
+
+    const el = (f: ComponentFixture<MembershipsFieldComponent>) => f.nativeElement as HTMLElement;
+    const row = (f: ComponentFixture<MembershipsFieldComponent>, name: string) =>
+        el(f).querySelector(`[data-group="${name}"]`) as HTMLElement;
+    const text = (n: Element | null) => (n?.textContent ?? '').replace(/\s+/g, ' ').trim();
+
+    it('lists each group with its one-line description, and the administrators\' group apart with its note', () => {
+        const f = render({ groupIds: [], primaryGroupId: null });
+
+        expect(text(row(f, 'content'))).toContain('Content');
+        expect(text(row(f, 'content'))).toContain('Writes and publishes pages.');
+        const admin = el(f).querySelector('[data-test="memberships-admin"]');
+        expect(admin).not.toBeNull();
+        expect(admin!.querySelector('[data-group="admin"]')).not.toBeNull();
+        expect(text(admin!.querySelector('[data-test="memberships-note"]'))).toBe('Allows elevation; elevating needs a second factor.');
+        expect(el(f).querySelector('.mbf > [data-group="admin"]')).withContext('not among the others').toBeNull();
+    });
+
+    it('names a group with no label by its key, and never shows developer text', () => {
+        const f = render({ groupIds: [], primaryGroupId: null });
+
+        expect(text(row(f, 'raw_group'))).toBe('raw_group');
+        expect(text(el(f))).not.toContain('not yet supported');
+    });
+
+    it('makes the first group ticked for a person with none their primary group', () => {
+        const f = render({ groupIds: [], primaryGroupId: null });
+        const box = row(f, 'content').querySelector('input[type="checkbox"]') as HTMLInputElement;
+        box.checked = true;
+        box.dispatchEvent(new Event('change'));
+
+        expect(emitted).toEqual([{ groupIds: ['g-content'], primaryGroupId: 'g-content' }]);
+    });
+
+    it('offers Primary on the ticked groups only, and says so when none of them is primary', () => {
+        const f = render({ groupIds: ['g-users', 'g-content'], primaryGroupId: 'g-users' });
+
+        expect(row(f, 'users').querySelector('input[type="radio"]')).not.toBeNull();
+        expect(row(f, 'raw_group').querySelector('input[type="radio"]')).toBeNull();
+        expect(el(f).querySelector('[data-test="memberships-primary-missing"]')).toBeNull();
+
+        const box = row(f, 'users').querySelector('input[type="checkbox"]') as HTMLInputElement;
+        box.checked = false;
+        box.dispatchEvent(new Event('change'));
+        expect(emitted).toEqual([{ groupIds: ['g-content'], primaryGroupId: null }]);
+
+        f.componentRef.setInput('value', emitted[0]);
+        f.detectChanges();
+        expect(text(el(f).querySelector('[data-test="memberships-primary-missing"]')))
+            .toBe('Choose which of the ticked groups is the primary one.');
+    });
+
+    it('changes the primary group to the one chosen', () => {
+        const f = render({ groupIds: ['g-users', 'g-content'], primaryGroupId: 'g-users' });
+        const radio = row(f, 'content').querySelector('input[type="radio"]') as HTMLInputElement;
+        radio.checked = true;
+        radio.dispatchEvent(new Event('change'));
+
+        expect(emitted).toEqual([{ groupIds: ['g-users', 'g-content'], primaryGroupId: 'g-content' }]);
+    });
+
+    it('says the groups could not be read, with Retry, when the read fails', () => {
+        const f = render({ groupIds: [], primaryGroupId: null }, { getGroupChoices: () => { asked++; return throwError(() => new Error('x')); } });
+
+        expect(text(el(f).querySelector('[data-test="memberships-not-read"]'))).toContain('The groups could not be read. Refused.');
+        expect(el(f).querySelector('[data-test="memberships-not-read"] button')).not.toBeNull();
+    });
+
+    it('asks nothing when the server sends no address for the groups', () => {
+        const f = render({ groupIds: [], primaryGroupId: null }, { hasGroupChoices: false });
+
+        expect(asked).toBe(0);
+        expect(el(f).querySelector('[data-test="memberships-not-read"]')).not.toBeNull();
+        expect(el(f).querySelector('[data-test="memberships-not-read"] button')).toBeNull();
+    });
+
+    it('reads a bare list of ids as memberships with no primary chosen', () => {
+        expect(readValue(['a', 'b'])).toEqual({ groupIds: ['a', 'b'], primaryGroupId: null });
+        expect(readValue({ groupIds: ['a'], primaryGroupId: 'a' })).toEqual({ groupIds: ['a'], primaryGroupId: 'a' });
+        expect(readValue(null)).toEqual({ groupIds: [], primaryGroupId: null });
+    });
+});

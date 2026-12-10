@@ -19,7 +19,8 @@ import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { Store } from '@ngxs/store';
 import { forkJoin } from 'rxjs';
 import { IdentityApiService } from './identity-api.service';
-import { CreateUserDto, IdentityUserDto } from './identity.types';
+import { readValue } from './memberships-field.component';
+import { CreateUserDto, IdentityUserDto, type MembershipsValue } from './identity.types';
 import { AppConfigState, CmsLoaderComponent, ErrorHandlerService, isElevationRefusal } from '@coolms/core-angular';
 import { UserDeletionPanelComponent } from './user-deletion-panel.component';
 
@@ -162,7 +163,10 @@ export class UserEditDialogComponent implements OnInit {
             createdAtDisplay: u.createdAt
                 ? this.dtf.date(u.createdAt)
                 : '',
-            groups:           u.groups.map(g => g.id),
+            groups:           {
+                groupIds:       u.groups.map(g => g.id),
+                primaryGroupId: u.primaryGroup?.id ?? null,
+            } satisfies MembershipsValue,
         };
     });
 
@@ -215,6 +219,15 @@ export class UserEditDialogComponent implements OnInit {
             lastName:   (value['lastName']  as string) || null,
             isActive:   (value['isActive']  as boolean) ?? true,
         };
+        if (dto.isActive === false) {
+            // Asked only while "Account active" is off; the server requires it then.
+            dto.deactivatedReason = ((value['deactivatedReason'] as string) ?? '').trim() || null;
+        }
+        if ('groups' in value) {
+            const groups = readValue(value['groups']);
+            dto.groupIds = groups.groupIds;
+            dto.primaryGroupId = groups.primaryGroupId;
+        }
 
         this.identityApi.createUser(dto).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
             next: created => {
@@ -236,13 +249,13 @@ export class UserEditDialogComponent implements OnInit {
         const nextFirstName = (value['firstName'] as string | null | undefined) ?? '';
         const nextLastName  = (value['lastName']  as string | null | undefined) ?? '';
         const nextIsActive  = value['isActive'] as boolean;
-        const submittedGroupIds = (value['groups'] as string[] | undefined) ?? [];
+        const submittedGroups = readValue(value['groups']);
 
         const profileChanged =
             nextFirstName !== (u.firstName ?? '') ||
             nextLastName  !== (u.lastName  ?? '');
         const activeChanged  = nextIsActive !== u.isActive;
-        const groupsChanged  = this.groupsListChangedFromValue(u, submittedGroupIds);
+        const groupsChanged  = this.groupsChangedFromValue(u, submittedGroups);
 
         const ops: Array<ReturnType<typeof this.identityApi.updateUser | typeof this.identityApi.assignUserGroups>> = [];
 
@@ -251,11 +264,15 @@ export class UserEditDialogComponent implements OnInit {
                 firstName: nextFirstName || null,
                 lastName:  nextLastName  || null,
                 isActive:  nextIsActive,
+                // Made inactive here: why, as the field asked (shown only while "Account active" is off).
+                ...(activeChanged && !nextIsActive
+                    ? { deactivatedReason: ((value['deactivatedReason'] as string) ?? '').trim() || null }
+                    : {}),
             }));
         }
 
         if (groupsChanged) {
-            ops.push(this.identityApi.assignUserGroups(u.id, submittedGroupIds));
+            ops.push(this.identityApi.assignUserGroups(u.id, submittedGroups.groupIds, submittedGroups.primaryGroupId));
         }
 
         if (ops.length === 0) {
@@ -280,7 +297,9 @@ export class UserEditDialogComponent implements OnInit {
 
     close(): void { this.dialogRef.close(this.deletionChanged ? true : null); }
 
-    private groupsListChangedFromValue(u: IdentityUserDto, submitted: string[]): boolean {
+    private groupsChangedFromValue(u: IdentityUserDto, submittedValue: MembershipsValue): boolean {
+        if ((u.primaryGroup?.id ?? null) !== submittedValue.primaryGroupId) return true;
+        const submitted = submittedValue.groupIds;
         const original = new Set(u.groups.map(g => g.id));
         if (original.size !== submitted.length) return true;
         for (const id of submitted) {
