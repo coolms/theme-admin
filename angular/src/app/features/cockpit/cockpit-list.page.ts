@@ -75,7 +75,7 @@ interface CockpitRow {
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [CmsListPageComponent, DataGridComponent],
     template: `
-        <cms-list-page
+        <cms-list-page #listPage
             title="Process Cockpit"
             icon="speedometer2"
             subtitle="Running and finished workflow process instances"
@@ -83,7 +83,7 @@ interface CockpitRow {
             [toolbarContext]="toolbarContext()"
             [footerCount]="footerLabel()"
             (actionClick)="onToolbarAction($event)">
-            <coolms-datagrid
+            <coolms-datagrid [rowMenu]="listPage"
                 gridId="cockpit:instances"
                 [configBaseUrl]="configBaseUrl()"
                 [externalData]="gridData()"
@@ -288,7 +288,7 @@ export class CockpitListPageComponent implements OnInit {
         const total = this.totalItems();
         if (rows.length < total) {
             this.toast.error(
-                `Exporting the ${rows.length} loaded instance${rows.length === 1 ? '' : 's'} of ${total} matching — `
+                `Exporting the ${rows.length} loaded instance${rows.length === 1 ? '' : 's'} of ${total} matching; `
                 + 'scroll to load more before exporting the full set.',
             );
         }

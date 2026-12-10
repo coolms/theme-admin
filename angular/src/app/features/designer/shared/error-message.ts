@@ -1,39 +1,32 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { SOMETHING_WENT_WRONG, refusalWords } from '@coolms/core-angular';
+
+/** The engine's own error kinds: their message is the program's text, never shown. */
+const ENGINE_ERRORS = [TypeError, RangeError, ReferenceError, SyntaxError, EvalError, URIError];
+
 /**
- * UI-polish B2 -- one best-effort error-message extractor for the designer
- * wrappers. Previously each of the four editor pages (BPMN / DMN-table /
- * DMN-DRD / state-machine) carried its own near-identical copy that drifted
- * in coverage: the narrowest only read `error.error`, while the DRD copy had
- * grown the full ladder. This is that superset, shared by all four.
+ * What a failed call says in the four designer editors (BPMN, DMN table, DRD, state machine), in the server's declared
+ * words or the general phrase, never the transport's own text ("Http failure response for ...: 403 Forbidden"), a raw
+ * body or a status number.
  *
- * Resolution ladder (first non-empty wins):
- *   1. API-Platform problem+json `error.detail`
- *   2. The decision/deploy controllers' 422 shape `error.error` (a string)
- *   3. A plain-text `error` body
- *   4. `HttpErrorResponse.message`
- *   5. `HTTP <status>` when nothing else is present
- *   6. a native `Error.message`, else `String(err)`
+ *  1. A validation refusal's first field message, or a declared problem's `detail` (core-angular's refusalWords).
+ *  2. The decision and deploy controllers' refusal shape `{ "error": "<sentence>" }`, a 4xx only.
+ *  3. Anything else from the server, a network failure included: SOMETHING_WENT_WRONG.
+ *
+ * An error the client threw itself keeps its message: that text is the client's own. The engine's own errors (a
+ * TypeError from a malformed body, a RangeError...) say the general phrase: their text is the program's, not a person's.
  */
 export function errorMessage(err: unknown): string {
-    if (err !== null && typeof err === 'object') {
-        const body = (err as { error?: unknown }).error;
-        // API Platform problem+json `detail`.
-        if (body !== null && typeof body === 'object' && 'detail' in body) {
-            const detail = (body as { detail?: unknown }).detail;
-            if (typeof detail === 'string' && detail !== '') return detail;
-        }
-        // The decision deploy controller's 422 shape: `{ error: "<message>" }`.
-        if (body !== null && typeof body === 'object' && 'error' in body) {
+    if (err instanceof HttpErrorResponse) {
+        const words = refusalWords(err);
+        if (words !== SOMETHING_WENT_WRONG) return words;
+        const body: unknown = err.error;
+        if (err.status >= 400 && err.status <= 499 && body !== null && typeof body === 'object' && 'error' in body) {
             const inner = (body as { error?: unknown }).error;
-            if (typeof inner === 'string' && inner !== '') return inner;
+            if (typeof inner === 'string' && inner.trim() !== '') return inner;
         }
-        // Plain text error body.
-        if (typeof body === 'string' && body !== '') return body;
-        // HttpErrorResponse -- surface its `.message` / status rather than [object Object].
-        const message = (err as { message?: unknown }).message;
-        if (typeof message === 'string' && message !== '') return message;
-        const status = (err as { status?: unknown }).status;
-        if (typeof status === 'number') return `HTTP ${status}`;
+        return SOMETHING_WENT_WRONG;
     }
-    if (err instanceof Error) return err.message;
-    return String(err);
+    if (err instanceof Error && err.message !== '' && !ENGINE_ERRORS.some((kind) => err instanceof kind)) return err.message;
+    return SOMETHING_WENT_WRONG;
 }

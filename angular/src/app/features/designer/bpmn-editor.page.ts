@@ -48,6 +48,7 @@ import { DesignerService, type DraftVersion } from './designer.service';
 import { DraftConflictBannerComponent } from './shared/draft-conflict-banner.component';
 import { draftConflictOf, type DraftConflict } from './shared/draft-conflict';
 import { DesignerI18nService } from './designer-i18n.service';
+import { PendingEdit } from './shared/pending-edit';
 
 /**
  * FE -- BPMN-Lite designer page mounted at
@@ -339,7 +340,14 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
      * touched it -- a prompt on every exit, which trains people to click
      * through the one that matters.
      */
-    readonly dirty = signal(false);
+    private readonly dirtyState = signal(false);
+    /** The page's element, whose focused field may hold an edit not yet committed. */
+    private readonly pendingEdit = new PendingEdit(inject<ElementRef<HTMLElement>>(ElementRef).nativeElement);
+    /** Unsaved work. A field's edit still in progress is committed first, so it counts (Esc, a route change, closing the tab). */
+    dirty(): boolean {
+        this.pendingEdit.commit();
+        return this.dirtyState();
+    }
 
     /**
      * Optional inputs for hosting this page inside the generic
@@ -533,7 +541,7 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
         const isViewer = versionNumber !== null;
         this.title.set(
             isViewer
-                ? `Workflow: ${key} — v${versionNumber} (read-only)`
+                ? `Workflow: ${key}, v${versionNumber} (read-only)`
                 : `Workflow: ${key}`,
         );
 
@@ -550,6 +558,9 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
         this.shellEditor = createEditor(this.hostRef.nativeElement, {
             t: this.i18n.translate,
             surface: 'bpmn-lite',
+            // The element palette on the left of the canvas, the properties on the right (an editor has a palette;
+            // a pinned version is display-only and gets none).
+            paletteRail: !isViewer,
             // Save / Deploy are NOT wired into the shell toolbar -- they
             // live in the page footer (Image-Editor chrome). Fit is wired
             // in both modes (a read-only viewer benefits from re-fit too).
@@ -580,7 +591,7 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
         // dirty, the registry covers a tab close, and the route's
         // canDeactivate covers in-SPA navigation.
         this.destroyRef.onDestroy(
-            this.shellEditor.commands.onChange(() => this.dirty.set(true)),
+            this.shellEditor.commands.onChange(() => this.dirtyState.set(!this.shellEditor!.commands.atSavedPoint)),
         );
         this.destroyRef.onDestroy(this.unsaved.watch(this, () => this.dirty(), {
             save: () => this.saveChanges(),
@@ -597,14 +608,13 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
         // change emit.
         this.xrefs = new XRefs();
 
-        // F-8 redesign -- the Palette mounts into the Toolbar's
-        // `paletteHost` (creation subgroup) so Connect + element
-        // palette items cluster as create-tools in the action bar
-        // (Figma / Camunda Modeler convention). The Sidebar is now
-        // property-panel-only + auto-toggles based on selection.
-        if (!isViewer && this.shellEditor.toolbar !== undefined) {
+        // The Palette mounts into the shell's palette rail, on the left of the canvas, its tiles each showing their
+        // element's shape and name; the toolbar's create-tools cluster stays the place for a shell without a rail.
+        // The Sidebar is property-panel-only, on the right, and auto-toggles based on selection.
+        const paletteHost = this.shellEditor.paletteRail?.host ?? this.shellEditor.toolbar?.paletteHost;
+        if (!isViewer && paletteHost !== undefined) {
             this.palette = new Palette({
-                host: this.shellEditor.toolbar.paletteHost,
+                host: paletteHost,
                 editor: this.bpmnEditor,
             });
         }
@@ -767,7 +777,7 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
                             + 'read-only, or fork it to VFS to take local '
                             + 'ownership and edit.'
                         : 'This workflow is shipped by a module. Its body lives '
-                            + 'in the module\'s bundled resource — there is no '
+                            + 'in the module\'s bundled resource. There is no '
                             + 'editable draft. Fork to VFS to take local '
                             + 'ownership and start editing.',
                     // Drives the read-only "View" action. Viewing a
@@ -894,7 +904,7 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
                 this.designer.forkWorkflowToVfs(this.definitionKey),
             );
             this.toast.success(
-                `Forked "${this.definitionKey}" to VFS — draft ready to edit.`,
+                `Forked "${this.definitionKey}" to VFS. The draft is ready to edit.`,
             );
             await this.loadDraft(this.definitionKey);
         } catch (err) {
@@ -1014,9 +1024,10 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
      *
      * Each fetch runs independently so a slow / failing form
      * catalog doesn't block the handler catalog (or vice versa).
-     * Errors raise a toast + leave the scope empty -- the field
-     * renderer gracefully degrades to an empty dropdown so the
-     * author can still hand-type a value + save the draft.
+     * Both lists are optional: a failed load (an account without the
+     * right, a fault) raises no toast and leaves the scope empty, so the
+     * field shows its declared empty state and the author can still
+     * save the draft.
      */
     private async populateXRefs(): Promise<void> {
         if (this.xrefs === undefined) return;
@@ -1035,10 +1046,8 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
                     })),
                 );
             })
-            .catch((err: unknown) => {
-                this.toast.error(
-                    `Failed to load handler catalog: ${errorMessage(err)}`,
-                );
+            .catch(() => {
+                // Optional: the field shows its empty state.
             });
 
         const formsTask = firstValueFrom(this.designer.listForms())
@@ -1052,10 +1061,8 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
                     })),
                 );
             })
-            .catch((err: unknown) => {
-                this.toast.error(
-                    `Failed to load form catalog: ${errorMessage(err)}`,
-                );
+            .catch(() => {
+                // Optional: the field shows its empty state.
             });
 
         await Promise.all([handlersTask, formsTask]);
@@ -1178,7 +1185,8 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
 
     /** The conflict banner's Reload: the draft as it is now, and its version, in place of the edits. */
     protected reloadAfterConflict(): void {
-        this.dirty.set(false);
+        this.dirtyState.set(false);
+        this.shellEditor?.commands.markSaved();
         void this.loadDraft(this.definitionKey);
     }
 
@@ -1201,7 +1209,8 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
             // Saved IS the clean point. The undo history is deliberately
             // left intact -- clearing the stack to reset the flag would
             // cost the user every undo they had earned.
-            this.dirty.set(false);
+            this.dirtyState.set(false);
+            this.shellEditor?.commands.markSaved();
             this.toast.success(`Saved draft for "${this.definitionKey}".`);
         } catch (err) {
             const conflict = draftConflictOf(err);

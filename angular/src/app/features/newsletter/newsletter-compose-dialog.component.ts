@@ -85,7 +85,7 @@ import { NewsletterService, type NewsletterSiteDto } from './newsletter.service'
                             [ngModel]="site()" (ngModelChange)="site.set($event)">
                         @for (s of sites(); track s.slug) {
                             <option [value]="s.slug">
-                                {{ s.label }} — {{ s.confirmedCount }} confirmed
+                                {{ s.label }} ({{ s.confirmedCount }} confirmed)
                             </option>
                         }
                     </select>
@@ -131,10 +131,10 @@ import { NewsletterService, type NewsletterSiteDto } from './newsletter.service'
                         @for (loc of writtenLocales(); track loc) {
                             <strong>{{ loc.toUpperCase() }}</strong>{{ $last ? '' : ', ' }}
                         }
-                        — everyone else gets <strong>{{ defaultLocale().toUpperCase() }}</strong>.
+                        Everyone else gets <strong>{{ defaultLocale().toUpperCase() }}</strong>.
                     } @else {
                         Nothing written yet. <strong>{{ defaultLocale().toUpperCase() }}</strong> is
-                        required — other languages are optional.
+                        required. Other languages are optional.
                     }
                 </p>
             }
@@ -159,7 +159,7 @@ import { NewsletterService, type NewsletterSiteDto } from './newsletter.service'
                     <span>{{ attachments().length > 0 ? 'Add or remove files…' : 'Attach files…' }}</span>
                 </button>
                 <p class="note">
-                    Sent as real attachments — browse anywhere you have access, including
+                    Sent as real attachments. Browse anywhere you have access, including
                     <code>/docs</code>. Each file is read with <em>your</em> permissions when the
                     campaign goes out, so you can only attach what you can already open.
                 </p>
@@ -461,7 +461,7 @@ export class NewsletterComposeDialogComponent {
             },
             error: () => {
                 this.sending.set(false);
-                this.toast.error('Failed to send the campaign — please retry');
+                this.toast.error('Failed to send the campaign. Please retry.');
             },
         });
     }

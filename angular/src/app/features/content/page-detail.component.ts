@@ -133,7 +133,7 @@ import { displayUrlFor } from '../media/display-urls';
                                 }
                             </ul>
                         } @else {
-                            <p class="pd__muted">No variants yet — this page has no content in any locale.</p>
+                            <p class="pd__muted">No variants yet. This page has no content in any locale.</p>
                         }
                     </section>
 
@@ -154,7 +154,7 @@ import { displayUrlFor } from '../media/display-urls';
                             </ul>
                         } @else {
                             <p class="pd__muted">
-                                Nowhere — reachable only at its own URL. Use
+                                Nowhere: reachable only at its own URL. Use
                                 <strong>Place</strong> in the toolbar to add it to a surface.
                             </p>
                         }
@@ -316,7 +316,7 @@ export class PageDetailComponent {
      * the inline badge and as the sentence below the list.
      */
     protected readonly FROZEN_HINT =
-        'Frozen — this page has been published, so renaming it changes a live URL.';
+        'Frozen: this page has been published, so renaming it changes a live URL.';
 
     private readonly state = inject(PageSpaceStateService);
 

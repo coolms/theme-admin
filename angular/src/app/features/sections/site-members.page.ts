@@ -653,7 +653,7 @@ export class SiteMembersPageComponent implements OnInit {
                 this.site.set(site);
                 this.members.set(members);
                 this.loading.set(false);
-                this.titleSvc.set(`Members — ${site.label ?? slug}`);
+                this.titleSvc.set(`Members: ${site.label ?? slug}`);
             },
             error: (err: unknown) => {
                 this.loading.set(false);

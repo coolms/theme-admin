@@ -268,7 +268,9 @@ export class EmailService {
      */
     folderTree(mailboxId: string): Observable<EmailFolderTreeDto> {
         return this.http
-            .get<{ folders?: EmailFolderTreeNodeDto[]; canCreateTop?: unknown; held?: unknown }>(
+            .get<{
+                folders?: EmailFolderTreeNodeDto[]; canCreateTop?: unknown; held?: unknown; readOnly?: unknown; offersCreateTop?: unknown;
+            }>(
                 `${this.apiBase}/email/mailboxes/${encodeURIComponent(mailboxId)}/folders/tree`,
                 { headers: this.jsonHeaders },
             )
@@ -276,6 +278,9 @@ export class EmailService {
                 folders: answer.folders ?? [],
                 canCreateTop: answer.canCreateTop === true,
                 held: answer.held === true,
+                readOnly: answer.readOnly === true,
+                // A server that predates offers answers none: New folder shows where the person may make one.
+                offersCreateTop: typeof answer.offersCreateTop === 'boolean' ? answer.offersCreateTop : answer.canCreateTop === true,
             })));
     }
 

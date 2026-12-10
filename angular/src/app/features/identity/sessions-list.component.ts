@@ -52,7 +52,7 @@ type LoadEvent = { offset: number; sort: string | null; reset: boolean; columnFi
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [DataGridComponent, CmsListPageComponent, ElevationRequiredComponent],
     template: `
-        <cms-list-page
+        <cms-list-page #listPage
             title="Signed-in sessions"
             icon="shield-lock"
             toolbarTreeSlug="navi.toolbar.identity.sessions"
@@ -62,7 +62,7 @@ type LoadEvent = { offset: number; sort: string | null; reset: boolean; columnFi
             @if (elevationRequired()) {
                 <cms-elevation-required data-test="sessions-elevation-required" (elevated)="loadAgain()" />
             }
-            <coolms-datagrid
+            <coolms-datagrid [rowMenu]="listPage"
                 [hidden]="elevationRequired()"
                 gridId="identity:sessions"
                 [configBaseUrl]="configBaseUrl()"

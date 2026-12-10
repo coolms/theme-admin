@@ -361,7 +361,7 @@ export class LeadDetailComponent implements OnInit {
             },
             error: () => {
                 this.busy.set(false);
-                this.toast.error('Action failed — please retry');
+                this.toast.error('Action failed. Please retry.');
             },
         });
     }

@@ -61,7 +61,7 @@ describe('VfsManagerComponent -- the bar reads the selection\'s capability answe
                         panelOpen:       signal(false),
                         activeItem:      signal(null),
                         nodes:           signal(selected),
-                        loading:         signal(false),
+                        loading:         signal(false), totals: signal(null),
                         currentFolderWritable: signal(writable), currentCreatable: signal<readonly string[]>(["docx"]),
                     },
                 },

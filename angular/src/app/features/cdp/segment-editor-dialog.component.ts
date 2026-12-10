@@ -97,7 +97,7 @@ export interface SegmentEditorDialogData {
 
                 <label class="cms-check">
                     <input type="checkbox" [(ngModel)]="enabled" />
-                    <span>Enabled — evaluated on the next membership recompute</span>
+                    <span>Enabled: evaluated on the next membership recompute</span>
                 </label>
 
                 <div>

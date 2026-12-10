@@ -51,6 +51,7 @@ import { DesignerService, type DraftVersion } from './designer.service';
 import { DraftConflictBannerComponent } from './shared/draft-conflict-banner.component';
 import { draftConflictOf, type DraftConflict } from './shared/draft-conflict';
 import { DesignerI18nService } from './designer-i18n.service';
+import { PendingEdit } from './shared/pending-edit';
 
 /**
  * FE -- DMN decision-table editor page.
@@ -177,7 +178,14 @@ export class DmnEditorPage implements AfterViewInit, OnDestroy {
      * Unsaved-work flag, PUBLIC so `unsavedChangesGuard` can read it off
      * the route component.
      */
-    readonly dirty = signal(false);
+    private readonly dirtyState = signal(false);
+    /** The page's element, whose focused field may hold an edit not yet committed. */
+    private readonly pendingEdit = new PendingEdit(inject<ElementRef<HTMLElement>>(ElementRef).nativeElement);
+    /** Unsaved work. A field's edit still in progress is committed first, so it counts (Esc, a route change, closing the tab). */
+    dirty(): boolean {
+        this.pendingEdit.commit();
+        return this.dirtyState();
+    }
 
     /**
      * Optional inputs for hosting this page inside the generic
@@ -259,7 +267,7 @@ export class DmnEditorPage implements AfterViewInit, OnDestroy {
         // not something this page should have to know -- starting the
         // watch here makes it irrelevant rather than load-bearing.
         this.destroyRef.onDestroy(
-            this.editor.commands.onChange(() => this.dirty.set(true)),
+            this.editor.commands.onChange(() => this.dirtyState.set(!this.editor!.commands.atSavedPoint)),
         );
         this.destroyRef.onDestroy(this.unsaved.watch(this, () => this.dirty(), {
             save: () => this.saveChanges(),
@@ -342,7 +350,8 @@ export class DmnEditorPage implements AfterViewInit, OnDestroy {
 
     /** The conflict banner's Reload: the draft as it is now, and its version, in place of the edits. */
     protected reloadAfterConflict(): void {
-        this.dirty.set(false);
+        this.dirtyState.set(false);
+        this.editor?.commands.markSaved();
         void this.loadDraft();
     }
 
@@ -359,7 +368,8 @@ export class DmnEditorPage implements AfterViewInit, OnDestroy {
         try {
             this.draftVersion = await firstValueFrom(this.designer.saveDraft(this.decisionKey, xml, this.draftVersion));
             this.lastSavedAt.set(new Date().toISOString());
-            this.dirty.set(false);
+            this.dirtyState.set(false);
+            this.editor?.commands.markSaved();
             this.toast.success(`Saved draft for "${this.decisionKey}".`);
         } catch (err) {
             const conflict = draftConflictOf(err);

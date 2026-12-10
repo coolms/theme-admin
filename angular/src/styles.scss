@@ -1611,7 +1611,8 @@ figure > figcaption {
 // directory amber sits a few degrees off the brand accent by pure coincidence —
 // re-brand to blue and every folder icon stays amber.
 .vfs-icon--directory { color: var(--cms-filetype-directory); }
-.vfs-icon--system    { color: var(--cms-text-secondary); }
+/* A node the person may not read: the sidebar's lock mark on its icon; the server's reason is the tooltip. */
+.vfs-read-lock { position: absolute; right: -6px; bottom: -2px; font-size: .65rem; color: var(--cms-text-secondary); }
 .vfs-icon--resource  { color: var(--cms-filetype-resource); }
 .vfs-icon--package   { color: var(--cms-filetype-package); }
 .vfs-icon--symlink   { color: var(--cms-text-muted); }

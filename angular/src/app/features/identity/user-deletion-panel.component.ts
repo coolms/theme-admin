@@ -75,10 +75,10 @@ import { personInSentence } from './person-label';
                                 <div class="small text-muted">
                                     Placed {{ dtf.dateTime(h.placedAt) }}
                                     @if (h.active) {
-                                        &mdash; <strong>standing</strong>
+                                        <strong>standing</strong>
                                         <button type="button" class="btn btn-link btn-sm p-0 ms-2 text-danger" (click)="release(h)">Release</button>
                                     } @else {
-                                        &mdash; released {{ dtf.dateTime(h.releasedAt) }}
+                                        released {{ dtf.dateTime(h.releasedAt) }}
                                     }
                                 </div>
                             </li>
