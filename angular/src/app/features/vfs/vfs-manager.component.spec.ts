@@ -34,7 +34,7 @@ describe('VfsManagerComponent -- the bar reads the selection\'s capability answe
 
     afterEach(() => host.remove());
 
-    function build(selected: VfsNodeDto[], writable: boolean | null = null): { component: VfsManagerComponent; whenAllowed: jasmine.Spy } {
+    function build(selected: VfsNodeDto[], writable: boolean | null = null, folder: VfsNodeDto | null = null): { component: VfsManagerComponent; whenAllowed: jasmine.Spy } {
         const whenAllowed = jasmine.createSpy('whenAllowed');
         TestBed.resetTestingModule();
         TestBed.configureTestingModule({
@@ -63,6 +63,7 @@ describe('VfsManagerComponent -- the bar reads the selection\'s capability answe
                         nodes:           signal(selected),
                         loading:         signal(false), totals: signal(null),
                         currentFolderWritable: signal(writable), currentCreatable: signal<readonly string[]>(["docx"]),
+                        currentFolderNode: signal<VfsNodeDto | null>(folder),
                     },
                 },
             ],
@@ -81,10 +82,20 @@ describe('VfsManagerComponent -- the bar reads the selection\'s capability answe
             .toEqual({ 'vfs.node.chmod': 'elevate', 'vfs.node.delete': 'denied' });
     });
 
-    it('publishes no answer with nothing selected', () => {
+    it('publishes no answer with nothing selected while the open folder has not answered', () => {
         const { component } = build([]);
 
         expect(component.toolbarContext()['_capabilities']).toBeUndefined();
+    });
+
+    it('with nothing selected, publishes the open folder\'s answer: the folder\'s buttons act on it', () => {
+        const folder = file('/docs', { 'vfs.folder.create': 'denied', 'vfs.folder.upload': 'elevate' });
+        const { component } = build([], true, folder);
+
+        expect(component.toolbarContext()['_capabilities']).toEqual({ 'vfs.folder.create': 'denied', 'vfs.folder.upload': 'elevate' });
+        // A selection is its own subject, whatever the folder says.
+        const selected = [file('/docs/a', { 'vfs.node.chmod': 'allowed' })];
+        expect(build(selected, true, folder).component.toolbarContext()['_capabilities']).toEqual({ 'vfs.node.chmod': 'allowed' });
     });
 
     it('sends a click on the bar through whenAllowed, with the selection as its subjects', () => {

@@ -14,6 +14,8 @@ export interface NodeDto {
     humanSize:     string;
     mimeType:      string | null;
     extension:     string | null;
+    /** The file's kind, an id in the theme config's `fileKinds` table, as the server resolved it. */
+    fileKind?:     string | null;
     uid:           string;
     gid:           string;
     createdAt:     string;

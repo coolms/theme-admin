@@ -9,11 +9,13 @@ import {
     input,
     output,
     signal,
+    untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { defer, EMPTY, Observable } from 'rxjs';
+import { catchError, defer, EMPTY, Observable, throwError } from 'rxjs';
 import { tap } from 'rxjs/operators';
 import { ContentFieldDescriptorDto, ContentFieldPanelDto, ContentFieldPanelsService } from './content-field-panels.service';
+import { PageDetailsVersion } from './page-details-version';
 import { FieldWidgetHostComponent, FieldWidgetRegistry, ToastService } from '@coolms/ui-angular';
 import { withDisplayUrls } from '../media/display-urls';
 
@@ -103,6 +105,13 @@ export class ContentFieldPanelsComponent {
     private readonly destroyRef = inject(DestroyRef);
     private readonly cdr = inject(ChangeDetectorRef);
     private readonly fieldWidgets = inject(FieldWidgetRegistry);
+    /**
+     * The version of the page's details these fields are part of: the page editor's one, shared with the sections
+     * editor and the page-size control that save the same node; this panel's own when it is opened alone.
+     */
+    private readonly details = inject(PageDetailsVersion, { optional: true }) ?? new PageDetailsVersion();
+    /** The reloads already read, so a new one reads the fields again. */
+    private reloadsSeen = 0;
 
     /** VFS path of the node whose module field panels to render. */
     readonly path = input.required<string>();
@@ -148,6 +157,14 @@ export class ContentFieldPanelsComponent {
             if (p && p !== this.loadedPath) {
                 this.loadedPath = p;
                 this.load(p);
+            }
+        });
+        // The page's details read again (after a refused save): the fields as stored now, in place of the edits.
+        effect(() => {
+            const n = this.details.reloads();
+            if (n !== this.reloadsSeen) {
+                this.reloadsSeen = n;
+                if (this.loadedPath !== '') untracked(() => this.load(this.loadedPath));
             }
         });
     }
@@ -200,8 +217,19 @@ export class ContentFieldPanelsComponent {
         // `defer` so the flag flips and the model is read at SUBSCRIBE time --
         // in a sequential chain this op starts long after it was built.
         return defer(() => {
+            // Only over the details at the version they were read at (or last saved), and never after a refusal.
+            const version = this.details.forSave();
+            if (version === null) {
+                return throwError(() => new Error('The fields cannot be saved over: reload the page.'));
+            }
             this.saving.set(true);
-            return this.svc.save(this.loadedPath, this.model());
+            return this.svc.save(this.loadedPath, this.model(), version).pipe(
+                tap(v => this.details.wrote(v)),
+                catchError((err: unknown) => {
+                    this.details.refused(err);
+                    return throwError(() => err);
+                }),
+            );
         }).pipe(
             tap({
                 next: () => {
@@ -233,6 +261,7 @@ export class ContentFieldPanelsComponent {
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe({
                 next: dto => {
+                    this.details.read(dto.version);
                     this.panels.set(dto.panels ?? []);
                     this.model.set({ ...(dto.values ?? {}) });
                     this.displayUrls.set(dto.displayUrls);

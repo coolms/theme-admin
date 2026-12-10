@@ -44,6 +44,18 @@ import { InstancesBrowserComponent } from './instances-browser.component';
             [navigableFrom]="spaceRoot()"
             (navigate)="onNavigate($event)" />
 
+        @if (!showInstances()) {
+            <div class="document-grid-filter" role="group" aria-label="Show" data-test="kind-filter">
+                @for (f of FILTERS; track f.value) {
+                    <button type="button" class="cms-btn cms-btn-sm"
+                            [class.cms-btn-primary]="state.kindFilter() === f.value"
+                            [attr.aria-pressed]="state.kindFilter() === f.value"
+                            [attr.data-kind]="f.value"
+                            (click)="state.kindFilter.set(f.value)">{{ f.label }}</button>
+                }
+            </div>
+        }
+
         <div class="document-grid-body">
             @if (showInstances()) {
                 <cms-instances-browser
@@ -75,6 +87,10 @@ import { InstancesBrowserComponent } from './instances-browser.component';
          * Children now PARTICIPATE in the flex column instead of being
          * flattened, so each one decides its own inner layout.
          */
+        .document-grid-filter {
+            display: flex; gap: 4px; padding: 4px 12px;
+            border-bottom: 1px solid var(--cms-border);
+        }
         .document-grid-body {
             flex: 1;
             min-height: 0;
@@ -90,6 +106,13 @@ import { InstancesBrowserComponent } from './instances-browser.component';
 })
 export class DocumentGridComponent {
     protected readonly state = inject(DocumentPageStateService);
+
+    /** The folder's list shows all of its files, its documents, or its templates; the server does the filtering. */
+    protected readonly FILTERS = [
+        { value: 'all', label: 'All' },
+        { value: 'documents', label: 'Documents' },
+        { value: 'templates', label: 'Templates' },
+    ] as const;
 
     /**
      * -- `.templates` is shown under its friendly name so the
