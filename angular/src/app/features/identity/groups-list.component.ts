@@ -204,7 +204,7 @@ export class GroupsListComponent implements OnInit {
     }
 
     /**
-     * Edit which groups this one hands its role out to.
+     * Edit which groups' rights this one's members also get.
      *
      * Reloads the grid on save even though no visible column changes: the row's
      * `grantsGroupIds` is stale afterwards, and a later action reading it would

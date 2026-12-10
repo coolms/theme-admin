@@ -9,7 +9,9 @@
  * A source file floats when it opens a CDK overlay (cdkConnectedOverlay, Overlay.create) or draws a menu or listbox
  * (role="menu" / role="listbox") in its template. Such a file must use FloatingMenus, unless it is listed below:
  *   - REGISTERED_ELSEWHERE: the claim is made by another file (a component drawn by a service that claims);
- *   - INLINE: its menu or listbox is part of the layout, not over it (a list of files in a dialog's body).
+ *   - INLINE: its menu or listbox is part of the layout, not over it (a list of files in a dialog's body);
+ *   - EXPLAINS: a tip drawn over the element it explains (a disabled item's reason): it never claims, because claiming
+ *     closes the open floating element, and the element it explains is often an item of an open menu.
  * Each entry says why. A listed file that no longer floats, or that now uses FloatingMenus, fails too: the list
  * only shrinks with the code.
  *
@@ -41,6 +43,11 @@ const INLINE = {
     'ui-angular/src/ui/file-picker/cms-file-picker.component.ts': 'the files listbox is the picker body, scrolling in place',
 };
 
+/** path (relative to the packages directory) -> what the tip explains, and why it must not close a menu. */
+const EXPLAINS = {
+    'ui-angular/src/ui/disabled-reason.directive.ts': 'the reason a disabled control is off, drawn over it; often an item of an open menu, which a claim would close',
+};
+
 const FLOATS = [
     [/cdkConnectedOverlay/, 'opens a CDK overlay'],
     [/[Oo]verlay\.create\(/, 'creates a CDK overlay'],
@@ -68,7 +75,7 @@ for (const file of ROOTS.flatMap(sources)) {
     const rel = relative(PACKAGES, file).split('\\').join('/');
     const text = readFileSync(file, 'utf-8');
     const why = FLOATS.filter(([re]) => re.test(text)).map(([, w]) => w);
-    const listed = REGISTERED_ELSEWHERE[rel] ?? INLINE[rel];
+    const listed = REGISTERED_ELSEWHERE[rel] ?? INLINE[rel] ?? EXPLAINS[rel];
     if (listed !== undefined) seen.add(rel);
     if (why.length === 0) {
         if (listed !== undefined) problems.push(`${rel}: listed, but no longer floats: take it off the list`);
@@ -79,7 +86,7 @@ for (const file of ROOTS.flatMap(sources)) {
     if (claims && listed !== undefined) problems.push(`${rel}: uses FloatingMenus and is listed: take it off the list`);
     if (!claims && listed === undefined) problems.push(`${rel}: ${why.join(', ')}, without FloatingMenus`);
 }
-for (const rel of [...Object.keys(REGISTERED_ELSEWHERE), ...Object.keys(INLINE)]) {
+for (const rel of [...Object.keys(REGISTERED_ELSEWHERE), ...Object.keys(INLINE), ...Object.keys(EXPLAINS)]) {
     if (!seen.has(rel)) problems.push(`${rel}: listed, but not found`);
 }
 
