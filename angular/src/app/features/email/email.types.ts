@@ -34,6 +34,8 @@ export interface EmailMailboxDto {
     /** `personal` or `shared`: what happens to the mailbox when its owner's account is deleted. */
     kind?: string;
     ownerUserId?: string | null;
+    /** The owner's name, when the server names it; absent otherwise. */
+    ownerName?: string | null;
     /** The last fetch's outcome: `ok`, `transient`, `permanent` (stopped until a change or a retry), `pending_recheck`. */
     connectionKind?: string | null;
     connectionSince?: string | null;
@@ -892,6 +894,8 @@ export interface MailboxAccessLevel {
  * name); `identifier` is how they sign in.
  */
 export interface MailboxAccessPerson {
+    /** The access row's own id (what a change or a removal names); empty for the owner, who has no row. */
+    readonly rowId: string;
     readonly userId: string;
     readonly person: string;
     readonly identifier: string;
@@ -919,4 +923,16 @@ export interface MailboxAccessAnswer {
     readonly reasonText: string | null;
 }
 
-export type MailboxAccessAction = 'email.mailbox.access.grant' | 'email.mailbox.access.change' | 'email.mailbox.access.remove';
+export type MailboxAccessAction = 'email.mailbox.access.grant' | 'email.mailbox.access.change' | 'email.mailbox.access.revoke';
+
+/** One access row, as GET /email/mailboxes/{id}/delegations answers it. */
+export interface MailboxDelegationRow {
+    readonly id: string;
+    readonly delegateUserId: string;
+    readonly level: string;
+    /** The level's words in the reader's language ("Read", "Read and send"). */
+    readonly levelLabel: string;
+    /** The person's name; absent when they have none. */
+    readonly name?: string | null;
+    readonly ownerUserId?: string | null;
+}

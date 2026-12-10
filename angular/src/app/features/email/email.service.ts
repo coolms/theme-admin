@@ -1,7 +1,7 @@
 import { HttpClient, HttpErrorResponse, HttpEvent, HttpHeaders, HttpParams, type HttpResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Store } from '@ngxs/store';
-import { Observable, map, throwError } from 'rxjs';
+import { Observable, forkJoin, map, throwError } from 'rxjs';
 import { AppConfigState } from '@coolms/core-angular';
 import { type CapabilityState } from '@coolms/ui-angular';
 import {
@@ -49,6 +49,8 @@ import {
     MailboxAccessAnswer,
     MailboxAccessCandidate,
     MailboxAccessDto,
+    MailboxAccessPerson,
+    MailboxDelegationRow,
 } from './email.types';
 import type { FilterFolder, MailboxFilter, MailboxFilterWrite } from './mailbox-filters';
 import type { MailAliasAsked, MailAliasesDto, MailboxSendAsDto } from './mail-aliases';
@@ -187,35 +189,75 @@ export class EmailService {
             }));
     }
 
-    /** GET /email/mailboxes/{id}/access -- the levels offered and the people with access, the owner first. */
-    mailboxAccess(id: string): Observable<MailboxAccessDto> {
-        return this.http.get<MailboxAccessDto>(`${this.apiBase}/email/mailboxes/${encodeURIComponent(id)}/access`, {
-            headers: this.jsonHeaders,
-        });
+    /**
+     * Who has access to a mailbox, and the levels on offer, from the server's answers: the levels and their words from
+     * GET /email/mailbox-kinds (`accessLevels`), the people given access from GET .../delegations, and the owner (who
+     * has no row) first, from the mailbox, when the server names them.
+     */
+    mailboxAccess(id: string, owner: { userId: string; name: string } | null = null): Observable<MailboxAccessDto> {
+        const kinds$ = this.http.get<{ accessLevels?: unknown }>(`${this.apiBase}/email/mailbox-kinds`, { headers: this.jsonHeaders });
+        return forkJoin([kinds$, this.mailboxDelegations(id)]).pipe(map(([kinds, rows]) => {
+            const levels = (Array.isArray(kinds?.accessLevels) ? kinds.accessLevels : []).flatMap((l: unknown) => {
+                const o = l as { key?: unknown; label?: unknown } | null;
+                return typeof o?.key === 'string' && typeof o.label === 'string' ? [{ key: o.key, label: o.label }] : [];
+            });
+            const people: MailboxAccessPerson[] = rows.map(r => ({
+                rowId: r.id,
+                userId: r.delegateUserId,
+                person: r.name && r.name.trim() !== '' ? r.name : 'No name',
+                identifier: '',
+                level: r.level,
+                levelLabel: r.levelLabel,
+                owner: false,
+            }));
+            const head: MailboxAccessPerson[] = owner === null ? [] : [{
+                rowId: '', userId: owner.userId, person: owner.name, identifier: '', level: null, levelLabel: null, owner: true,
+            }];
+            return { levels, people: [...head, ...people] };
+        }));
     }
 
-    /** PUT /email/mailboxes/{id}/access/{userId} -- give a person access at a level, or change their level. */
-    setMailboxAccess(id: string, userId: string, level: string): Observable<unknown> {
-        return this.http.put<unknown>(
-            `${this.apiBase}/email/mailboxes/${encodeURIComponent(id)}/access/${encodeURIComponent(userId)}`,
-            { level },
+    /** GET /email/mailboxes/{id}/delegations -- the people given access, one row each (the owner has none). */
+    mailboxDelegations(id: string): Observable<MailboxDelegationRow[]> {
+        return this.http.get<MailboxDelegationRow[] | { member?: MailboxDelegationRow[] }>(
+            `${this.apiBase}/email/mailboxes/${encodeURIComponent(id)}/delegations`, { headers: this.jsonHeaders },
+        ).pipe(map(r => (Array.isArray(r) ? r : r?.member ?? [])));
+    }
+
+    /** POST /email/mailboxes/{id}/delegations -- give a person access at a level; given again, the row is unchanged. */
+    giveMailboxAccess(id: string, userId: string, level: string): Observable<unknown> {
+        return this.http.post<unknown>(
+            `${this.apiBase}/email/mailboxes/${encodeURIComponent(id)}/delegations`,
+            { delegateUserId: userId, level },
             { headers: this.jsonHeaders },
         );
     }
 
-    /** DELETE /email/mailboxes/{id}/access/{userId} -- take a person's access away. */
-    removeMailboxAccess(id: string, userId: string): Observable<unknown> {
-        return this.http.delete<unknown>(
-            `${this.apiBase}/email/mailboxes/${encodeURIComponent(id)}/access/${encodeURIComponent(userId)}`,
+    /** PATCH /email/mailboxes/{id}/delegations/{rowId} -- change one person's level. */
+    changeMailboxAccess(id: string, rowId: string, level: string): Observable<unknown> {
+        return this.http.patch<unknown>(
+            `${this.apiBase}/email/mailboxes/${encodeURIComponent(id)}/delegations/${encodeURIComponent(rowId)}`,
+            { level },
+            { headers: { ...this.jsonHeaders, 'Content-Type': 'application/merge-patch+json' } },
         );
     }
 
-    /** GET /email/mailboxes/{id}/access/candidates?q= -- people who may be given access, at most 20. */
-    mailboxAccessCandidates(id: string, query: string): Observable<MailboxAccessCandidate[]> {
-        return this.http.get<MailboxAccessCandidate[]>(
-            `${this.apiBase}/email/mailboxes/${encodeURIComponent(id)}/access/candidates`,
-            { headers: this.jsonHeaders, params: { q: query } },
+    /** DELETE /email/mailboxes/{id}/delegations/{rowId} -- take a person's access away. */
+    removeMailboxAccess(id: string, rowId: string): Observable<unknown> {
+        return this.http.delete<unknown>(
+            `${this.apiBase}/email/mailboxes/${encodeURIComponent(id)}/delegations/${encodeURIComponent(rowId)}`,
         );
+    }
+
+    /** GET /email/mailboxes/{id}/access-candidates?q= -- people who may be given access, at most 20, by name. */
+    mailboxAccessCandidates(id: string, query: string): Observable<MailboxAccessCandidate[]> {
+        return this.http.get<ReadonlyArray<{ id?: unknown; name?: unknown }>>(
+            `${this.apiBase}/email/mailboxes/${encodeURIComponent(id)}/access-candidates`,
+            { headers: this.jsonHeaders, params: { q: query } },
+        ).pipe(map(rows => (Array.isArray(rows) ? rows : []).flatMap(r =>
+            typeof r?.id === 'string'
+                ? [{ userId: r.id, person: typeof r.name === 'string' && r.name.trim() !== '' ? r.name : 'No name', identifier: '' }]
+                : [])));
     }
 
     /**
@@ -224,7 +266,7 @@ export class EmailService {
      */
     mailboxAccessCapabilities(id: string): Observable<Record<MailboxAccessAction, MailboxAccessAnswer>> {
         const actions: readonly MailboxAccessAction[] = [
-            'email.mailbox.access.grant', 'email.mailbox.access.change', 'email.mailbox.access.remove',
+            'email.mailbox.access.grant', 'email.mailbox.access.change', 'email.mailbox.access.revoke',
         ];
         const params = new HttpParams().set('actions', actions.join(',')).set('subject', id);
         return this.http
