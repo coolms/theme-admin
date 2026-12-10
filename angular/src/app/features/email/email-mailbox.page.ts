@@ -6,6 +6,7 @@ import {
     effect, inject,
     linkedSignal, signal, untracked, viewChild, viewChildren,
 } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { Location, NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -15,7 +16,8 @@ import {
     switchMap, take,
 } from 'rxjs';
 import { Store } from '@ngxs/store';
-import { AppConfigState, AuthState, FloatingMenus, NaviGraphService, type NaviGraphNode } from '@coolms/core-angular';
+import { AppConfigState, AuthState, ElevationService, ErrorHandlerService, FloatingMenus, NaviGraphService, type NaviGraphNode } from '@coolms/core-angular';
+import { afterAccess } from './mailbox-section-save';
 import { CoolmsEditorComponent } from '@coolms/editor-angular';
 
 import { ContactDto, ContactsService } from '../contacts/contacts.service';
@@ -162,6 +164,9 @@ interface MailboxFormModel {
 /** The query parameter naming the pane a phone shows: `folders` or `message` (the list when absent). */
 const PANE_PARAM = 'pane';
 type PhonePane = 'folders' | 'message';
+
+/** The mailbox actions told which mailbox they act on: all a menu of another mailbox than the open one offers. */
+const MAILBOX_TARGETED_ACTIONS: ReadonlySet<string> = new Set(['mailbox-settings']);
 
 /**
  * The Email mailbox client (`/admin/email`). A three-pane reader over
@@ -400,6 +405,11 @@ type PhonePane = 'folders' | 'message';
                                     </button>
                                 }
                             </app-mail-server-search>
+                        } @else if (mailboxRefused()) {
+                            <!-- The open mailbox's folders were refused (403): its mail cannot be read by this person, which
+                                 is no empty folder. The server's sentence says why. -->
+                            <cms-state kind="error" data-test="mailbox-refused" title="This mailbox's mail cannot be read."
+                                       [error]="foldersFailure()" />
                         } @else if (messagesFailure() !== null) {
                             <!-- A failed read of the folder's messages stands in place of the message list, with
                                  Retry reading it again. The mailbox pane is not touched. -->
@@ -1724,6 +1734,7 @@ export class EmailMailboxPageComponent implements OnInit {
     private readonly email = inject(EmailService);
     private readonly router = inject(Router);
     private readonly toast = inject(ToastService);
+    private readonly errors = inject(ErrorHandlerService);
     private readonly confirmDialog = inject(ConfirmDialogService);
     private readonly contacts = inject(ContactsService);
     private readonly destroyRef = inject(DestroyRef);
@@ -1831,6 +1842,11 @@ export class EmailMailboxPageComponent implements OnInit {
     readonly folderTree = signal<EmailFolderTreeNodeDto[] | null>(null);
     /** Why the tree could not be read: the rail shows it with Retry, and no rows. */
     readonly foldersFailure = signal<unknown>(null);
+    /** The open mailbox's folders were refused (403): nothing in it is read, and the list says so. */
+    readonly mailboxRefused = computed(() => {
+        const failure = this.foldersFailure();
+        return failure instanceof HttpErrorResponse && failure.status === 403;
+    });
     /** The rail's rows: the server's tree, its counts as they stand now. */
     readonly folderRows = computed(() => folderRows(this.folderTree() ?? [], this.folders(), this.mailboxReadOnly()));
     /** Whether the person may make a top-level folder, as the tree says; false until it answers. */
@@ -2307,7 +2323,10 @@ export class EmailMailboxPageComponent implements OnInit {
     readonly toolbarContext = computed((): Record<string, unknown> => ({
         _hasMailbox: null !== this.selectedMailboxId(),
         _importing:  this.importing(),
+        // Receiving needs a new sign-in: the warning, and the sign-in-again action.
         _mailboxNeedsReconnect: this.selectedMailbox()?.connectionNeedsSignIn === true,
+        // Sending needs a new sign-in: Compose is declared off. A mailbox that only fails to receive can still send.
+        _mailboxCannotSend: this.selectedMailbox()?.sendNeedsSignIn === true,
     }));
 
     /**
@@ -2388,6 +2407,9 @@ export class EmailMailboxPageComponent implements OnInit {
             case 'mailbox-settings':
                 this.openMailboxSettings();
                 break;
+            case 'reconnect':
+                this.signInAgain();
+                break;
             case 'module-settings':
                 // Email's own settings, in the settings shell's module scope.
                 void this.router.navigate(['/email', 'settings']);
@@ -2403,7 +2425,10 @@ export class EmailMailboxPageComponent implements OnInit {
      */
     onMailboxContextMenu(event: MouseEvent, id: string): void {
         const mailbox = this.mailboxes().find(m => m.id === id) ?? null;
-        const bar = mailboxMenuNodes(this.toolbarNodes());
+        // Another mailbox than the open one: only the actions that are told which mailbox they act on.
+        const open = id === this.selectedMailboxId();
+        const bar = mailboxMenuNodes(this.toolbarNodes())
+            .filter(n => open || MAILBOX_TARGETED_ACTIONS.has(String(n.meta['action'] ?? '')));
         this.contextMenu.openFromNodes(
             event,
             bar,
@@ -2412,13 +2437,18 @@ export class EmailMailboxPageComponent implements OnInit {
         );
     }
 
-    /** An action chosen in a mailbox's menu, on that mailbox, whichever one is open. */
+    /**
+     * An action chosen in a mailbox's menu, on that mailbox, whichever one is open. An action that is not told its
+     * mailbox acts only when it is the open one; the menu of another mailbox does not offer it.
+     */
     private onMailboxMenuAction(action: string, id: string): void {
         if (action === 'mailbox-settings') {
             this.settingsModal.open(id);
             return;
         }
-        this.onHeaderAction(action);
+        if (id === this.selectedMailboxId()) {
+            this.onHeaderAction(action);
+        }
     }
 
     /**
@@ -5557,6 +5587,50 @@ export class EmailMailboxPageComponent implements OnInit {
         }
     }
 
+    /**
+     * The selected mailbox signed in again: an OAuth mailbox is sent to its provider to grant access again (the
+     * provider sends it back to this page, which says how it went); a password mailbox opens its settings at
+     * Connection, where a new password is saved.
+     */
+    signInAgain(): void {
+        const mailbox = this.selectedMailbox();
+        if (!mailbox) return;
+        if (mailbox.authMethod !== 'oauth') {
+            this.settingsModal.open(mailbox.id, 'connection');
+            return;
+        }
+        // What the person may do with this mailbox, then the same step as Mailbox settings' Reconnect: at once when
+        // allowed, after the elevation question when the answer is to elevate, not at all when denied.
+        this.email.mailboxCapabilities(mailbox.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+            next: access => {
+                const state = access['email.mailbox.authorize'];
+                if (state === 'denied') {
+                    this.toast.error("You don't have access to sign this mailbox in again.");
+                    return;
+                }
+                // Taken when asked for: the elevation service is needed by this one action only.
+                afterAccess(state, this.injector.get(ElevationService), () => this.startReGrant(mailbox.id));
+            },
+            error: (err: unknown) => this.toast.error(this.errors.humanize(err)),
+        });
+    }
+
+    /** The provider's grant asked for again: the browser goes to the address the server answers. */
+    private startReGrant(mailboxId: string): void {
+        this.email.authorizeMailbox(mailboxId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+            next: result => {
+                // Only a web address is followed: a script URL or a bare word is no address to sign in at.
+                const address = result.authorizationUrl;
+                if (typeof address === 'string' && /^https?:\/\//i.test(address)) {
+                    window.location.assign(address);
+                } else {
+                    this.toast.error('The sign-in could not be started: the server gave no address to sign in at.');
+                }
+            },
+            error: (err: unknown) => this.toast.error(this.errors.humanize(err)),
+        });
+    }
+
     closeMailboxEditor(): void {
         this.mailboxEditorOpen.set(false);
     }
@@ -6112,6 +6186,11 @@ export class EmailMailboxPageComponent implements OnInit {
             this.foldersFailure.set(tree.failure);
             if (list !== null) {
                 this.patchMailboxUnread(id, list);
+            }
+            // A mailbox whose folders were refused is not read further: its messages would be refused too.
+            if (this.mailboxRefused()) {
+                this.messages.set([]);
+                return;
             }
             const selectable = this.folderRows().filter(row => row.selectable);
             const current = this.selectedFolder();

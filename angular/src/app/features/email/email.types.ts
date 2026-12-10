@@ -37,8 +37,10 @@ export interface EmailMailboxDto {
     /** The last fetch's outcome: `ok`, `transient`, `permanent` (stopped until a change or a retry), `pending_recheck`. */
     connectionKind?: string | null;
     connectionSince?: string | null;
-    /** The server says the mailbox needs a new sign-in (its sign-in refused, or its grant to be given again): sending is off. */
+    /** The server says the mailbox needs a new sign-in to receive (its sign-in refused, or its grant to be given again). */
     connectionNeedsSignIn?: boolean;
+    /** The server says the mailbox cannot send until it is signed in again: Compose is off (receiving may still work). */
+    sendNeedsSignIn?: boolean;
     /** Why a mailbox failed: `auth_refused`, `reauth_required`, `unreachable`, `not_responding`, `unknown`. */
     connectionErrorKind?: string | null;
     /** The server's sentence for why a mailbox failed, as given; null when it has not failed. */
@@ -879,3 +881,44 @@ export interface SystemMailSendAsDto {
     /** Why the provider's list could not be read; only the own address is offered then. */
     unreadable: string | null;
 }
+
+/** One level of access to a mailbox, as the server names it: its key and its words ("Read", "Read and send"). */
+export interface MailboxAccessLevel {
+    readonly key: string;
+    readonly label: string;
+}
+
+/**
+ * One person with access to a mailbox: the owner first (`owner` true, no level, never removed or changed), then each
+ * person given access, with their level and its words. `person` is the person's label (their name, else their sign-in
+ * name); `identifier` is how they sign in.
+ */
+export interface MailboxAccessPerson {
+    readonly userId: string;
+    readonly person: string;
+    readonly identifier: string;
+    readonly level: string | null;
+    readonly levelLabel: string | null;
+    readonly owner: boolean;
+}
+
+/** GET /email/mailboxes/{id}/access: the levels the server offers and the people with access. */
+export interface MailboxAccessDto {
+    readonly levels: readonly MailboxAccessLevel[];
+    readonly people: readonly MailboxAccessPerson[];
+}
+
+/** A person who may be given access, as the mailbox's candidates search finds them. */
+export interface MailboxAccessCandidate {
+    readonly userId: string;
+    readonly person: string;
+    readonly identifier: string;
+}
+
+/** What the caller may do on a mailbox's access, and the server's sentence when it may not. */
+export interface MailboxAccessAnswer {
+    readonly state: 'allowed' | 'elevate' | 'denied';
+    readonly reasonText: string | null;
+}
+
+export type MailboxAccessAction = 'email.mailbox.access.grant' | 'email.mailbox.access.change' | 'email.mailbox.access.remove';

@@ -19,7 +19,11 @@ import {
     type CreateUserDto,
     type CreateGroupDto,
     type UpdateGroupDto,
+    type GroupChoiceDto,
 } from './identity.types';
+
+/** The manifest's identity addresses, and the group choices one (optional: an older server does not send it). */
+type IdentityUrls = NonNullable<ApiManifest['identity']> & { readonly groupChoicesUrl?: string };
 
 @Injectable({ providedIn: 'root' })
 export class IdentityApiService {
@@ -33,6 +37,11 @@ export class IdentityApiService {
         const m = this.store.selectSnapshot(AppConfigState.manifest);
         if (!m) throw new Error('ApiManifest not loaded. Call AppInitService.load() first.');
         return m;
+    }
+
+    /** The identity addresses, with the group choices address this service reads besides the shared ones. */
+    private get identityUrls(): IdentityUrls | undefined {
+        return this.manifest.identity;
     }
 
     /** Full current-user object -- same endpoint as me() but typed as IdentityUserDto. */
@@ -139,9 +148,22 @@ export class IdentityApiService {
         return this.http.delete<void>(url);
     }
 
-    assignUserGroups(id: string, groupIds: string[]): Observable<void> {
+    /** Every membership by group id, the primary group among them; a null primary keeps the current one. */
+    assignUserGroups(id: string, groupIds: string[], primaryGroupId: string | null): Observable<void> {
         const url = resolvePattern(this.manifest.identity!.assignGroupsUrl, { id });
-        return this.http.post<void>(url, { groups: groupIds });
+        return this.http.post<void>(url, { groupIds, primaryGroupId });
+    }
+
+    /** Whether the server sends the address of the groups a person can be given. */
+    get hasGroupChoices(): boolean {
+        return !!this.identityUrls?.groupChoicesUrl;
+    }
+
+    /** Every group a person can be given, unpaged, by label. */
+    getGroupChoices(): Observable<GroupChoiceDto[]> {
+        return this.http
+            .get<HydraCollection<GroupChoiceDto>>(this.identityUrls!.groupChoicesUrl!, this.collectionHeaders)
+            .pipe(map(r => r['member']));
     }
 
     // -- Account deletions and legal holds ----------------------------------

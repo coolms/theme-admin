@@ -27,6 +27,7 @@ function toolbarNode(path: string, meta: Record<string, unknown>): NaviGraphNode
 const NODES: NaviGraphNode[] = [
     toolbarNode('/compose', { icon: 'pencil-square', label: 'Compose', action: 'compose', position: 'header' }),
     toolbarNode('/mailbox-settings', { icon: 'gear', label: 'Settings', action: 'mailbox-settings', surface: 'both' }),
+    toolbarNode('/sign-in-again', { icon: 'arrow-clockwise', label: 'Sign in again', action: 'reconnect', surface: 'both' }),
 ];
 
 /**
@@ -34,7 +35,7 @@ const NODES: NaviGraphNode[] = [
  * a left click does. The menu's actions act on the mailbox right-clicked.
  */
 describe('EmailMailboxPageComponent -- a mailbox menu keeps the open mailbox', () => {
-    let menus: Array<{ context: Record<string, unknown>; act: (a: string) => void }>;
+    let menus: Array<{ context: Record<string, unknown>; act: (a: string) => void; actions: string[] }>;
     let opened: string[];
 
     beforeEach(() => {
@@ -80,7 +81,7 @@ describe('EmailMailboxPageComponent -- a mailbox menu keeps the open mailbox', (
                 { provide: DateTimeFormatService, useValue: {} },
                 { provide: ErrorHandlerService, useValue: {} },
                 { provide: EmailLiveEventsService, useValue: { watch: () => NEVER } },
-                { provide: ContextMenuService, useValue: { openFromNodes: (_e: MouseEvent, _n: unknown, context: Record<string, unknown>, act: (a: string) => void) => { menus.push({ context, act }); } } },
+                { provide: ContextMenuService, useValue: { menu: () => null, openFromNodes: (_e: MouseEvent, n: NaviGraphNode[], context: Record<string, unknown>, act: (a: string) => void) => { menus.push({ context, act, actions: n.map(x => String(x.meta['action'])) }); } } },
                 { provide: CrumbNamesService, useValue: { setTail: (): void => {} } },
             ],
         });
@@ -104,6 +105,17 @@ describe('EmailMailboxPageComponent -- a mailbox menu keeps the open mailbox', (
         expect(page.selectedMailboxId()).withContext('the open mailbox').toBe('mb1');
         expect(menus.length).toBe(1);
         expect(menus[0].context['_mailboxNeedsReconnect']).withContext('read of the right-clicked mailbox').toBeTrue();
+    });
+
+    it('offers on another mailbox only the actions told their mailbox; on the open one, all of the bar\'s', () => {
+        const page = render(NODES);
+        page.selectedMailboxId.set('mb1');
+
+        page.onMailboxContextMenu(new MouseEvent('contextmenu'), 'mb2');
+        page.onMailboxContextMenu(new MouseEvent('contextmenu'), 'mb1');
+
+        expect(menus[0].actions).toEqual(['mailbox-settings']);
+        expect(menus[1].actions).toEqual(['mailbox-settings', 'reconnect']);
     });
 
     it('acts on the right-clicked mailbox: its Settings opens the settings of that mailbox', () => {
