@@ -71,7 +71,9 @@ describe('NewDefinitionDialogComponent -- a new definition of a kind the server 
         f.detectChanges();
         expect(el(f).querySelector('[data-test="kinds-none"]')).not.toBeNull();
     });
+});
 
+describe('kindsOf -- the kinds as the server answers them', () => {
     it('reads a pattern written with or without slashes, and skips a malformed row', () => {
         const kinds = kindsOf([{ kind: 'x', label: 'X', editor: 'e', keyPattern: '^[a-z]+$' }, { kind: 'bad' }]);
         expect(kinds.length).toBe(1);
