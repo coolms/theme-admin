@@ -80,7 +80,7 @@ describe('MailboxSettingsOverPage -- a mailbox\'s settings over another page', (
         email.mailboxAccessCapabilities.and.returnValue(of({
             'email.mailbox.access.grant': { state: 'allowed', reasonText: null },
             'email.mailbox.access.change': { state: 'allowed', reasonText: null },
-            'email.mailbox.access.remove': { state: 'allowed', reasonText: null },
+            'email.mailbox.access.revoke': { state: 'allowed', reasonText: null },
         }));
         email.listFilters.and.returnValue(of([]));
         email.listAliases.and.returnValue(throwError(() => REFUSED));
@@ -134,6 +134,9 @@ describe('MailboxSettingsOverPage -- a mailbox\'s settings over another page', (
         await open('connection');
         press('Connect')!.click();
         expect(email.authorizeMailbox).toHaveBeenCalledOnceWith('m-1');
+        // The stub answers no address (so nothing navigates here): that is said, never followed.
+        expect(toast.error).toHaveBeenCalledOnceWith(jasmine.stringContaining('no address to sign in at'));
+        toast.error.calls.reset();
 
         await pick('Filters');
         expect(email.listFilters).toHaveBeenCalledOnceWith('m-1');
@@ -145,7 +148,7 @@ describe('MailboxSettingsOverPage -- a mailbox\'s settings over another page', (
         discard = true;
         await pick('Access');
         expect(dialog()!.querySelector('app-mailbox-access-section')).not.toBeNull();
-        expect(email.mailboxAccess).toHaveBeenCalledOnceWith('m-1');
+        expect(email.mailboxAccess).toHaveBeenCalledOnceWith('m-1', null);
         expect(toast.error).not.toHaveBeenCalled();
     });
 

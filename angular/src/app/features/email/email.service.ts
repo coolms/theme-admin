@@ -238,7 +238,7 @@ export class EmailService {
         return this.http.patch<unknown>(
             `${this.apiBase}/email/mailboxes/${encodeURIComponent(id)}/delegations/${encodeURIComponent(rowId)}`,
             { level },
-            { headers: { ...this.jsonHeaders, 'Content-Type': 'application/merge-patch+json' } },
+            { headers: this.jsonHeaders.set('Content-Type', 'application/merge-patch+json') },
         );
     }
 
