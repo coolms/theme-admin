@@ -102,7 +102,7 @@ describe('PageEditorComponent -- reads that have not ended, or ended part-way', 
 
         editor.onTitleChange('About us');
         editor.saveAll();
-        expect(pages['saveContent']).toHaveBeenCalledWith('p1', 'en', '<p>the stored body</p>');
+        expect(pages['saveContent']).toHaveBeenCalledWith('p1', 'en', '<p>the stored body</p>', jasmine.anything());
     });
 
     it('a title edited before the SEO fields arrived keeps every stored SEO value, and Save writes none as empty', () => {
