@@ -18,7 +18,6 @@ export interface GroupRoleGrantsDialogData {
     readonly id: string;
     readonly name: string;
     readonly label?: string | null;
-    readonly role: string;
 }
 
 /**
@@ -31,8 +30,9 @@ export interface GroupRoleGrantsDialogData {
  * "holding the parent's role also grants the child's". Said as "inherits" it
  * reads in both directions depending on who is speaking, and getting it
  * backwards here would hand out privileges rather than withhold them. So the
- * dialog states the consequence in a full sentence, with the group's own role
- * named, instead of relying on a label like "Inherits".
+ * dialog states the consequence in a full sentence about people, with the group
+ * named by its label, instead of relying on a label like "Inherits". A role's
+ * key (ROLE_...) is never shown: it is the platform's name, not the reader's.
  *
  * ## What it does NOT try to prevent
  *
@@ -76,9 +76,9 @@ export interface GroupRoleGrantsDialogData {
                         </button>
                     </div>
                 } @else {
-                    <p class="grg__lead">
-                        Anyone holding <code>{{ data.role }}</code> also gets the roles of the
-                        groups selected here.
+                    <p class="grg__lead" data-test="role-grants-lead">
+                        Everyone in <strong>{{ title }}</strong> also gets what the groups selected
+                        here can do.
                     </p>
 
                     <div>
@@ -91,17 +91,13 @@ export interface GroupRoleGrantsDialogData {
                             (valuesChange)="granted.set($event)" />
                         <div class="cms-field-hint">
                             Direct grants only. A group reached through another one is not
-                            listed here, but its role is still held.
+                            listed here, but what it can do is still given.
                         </div>
                     </div>
 
                     <div class="grg__warn">
                         <i class="bi bi-exclamation-triangle-fill"></i>
-                        <span>
-                            This hands out privileges. Everyone in
-                            <strong>{{ title }}</strong> gains everything the selected groups can do,
-                            immediately.
-                        </span>
+                        <span>This hands out privileges, and it applies immediately.</span>
                     </div>
                 }
             </div>
@@ -124,11 +120,7 @@ export interface GroupRoleGrantsDialogData {
         .grg__body { display: flex; flex-direction: column; gap: 14px; }
 
         .grg__lead { margin: 0; font-size: .8125rem; color: var(--cms-text-secondary); }
-        .grg__lead code {
-            padding: 0 4px;
-            border-radius: 2px;
-            background: var(--cms-border-light, #f0f2f5);
-        }
+        .grg__lead strong { color: var(--cms-text); }
 
         .grg__warn {
             display: flex;
