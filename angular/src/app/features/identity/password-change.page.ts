@@ -1,5 +1,5 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, DestroyRef, ViewChild, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, ViewChild, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Store } from '@ngxs/store';
@@ -59,6 +59,7 @@ export class PasswordChangePage {
     @ViewChild('form') form?: DynamicFormComponent;
 
     private readonly gate = inject(PasswordChangeGate);
+    private readonly cdr = inject(ChangeDetectorRef);
     /** Whether the change is still required: the only way out is then to sign out. */
     protected readonly required = computed(() => this.gate.required());
     private readonly http = inject(HttpClient);
@@ -83,6 +84,7 @@ export class PasswordChangePage {
                 next: () => {
                     this.form?.resetSaving();
                     this.gate.clear();
+                    this.cdr.markForCheck();
                     void this.router.navigateByUrl(this.next);
                 },
                 error: (err: unknown) => this.refused(err),
