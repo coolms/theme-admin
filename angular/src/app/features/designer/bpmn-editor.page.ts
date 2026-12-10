@@ -49,7 +49,7 @@ import { DefinitionsApiService } from '../definitions/definitions-api.service';
 import { settleOlderDraft } from './shared/older-draft';
 import { CatalogRowReader } from '../definitions/catalog-row-reader';
 import { errorMessage } from './shared/error-message';
-import { DesignerService, type DraftVersion, isOlderDraftRefusal } from './designer.service';
+import { DesignerService, type DraftVersion, formChoices, isOlderDraftRefusal } from './designer.service';
 import { DraftConflictBannerComponent } from './shared/draft-conflict-banner.component';
 import { draftConflictOf, type DraftConflict } from './shared/draft-conflict';
 import { DesignerI18nService } from './designer-i18n.service';
@@ -1059,7 +1059,7 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
      * -- fetch + register the XRefs scopes the
      * property panel's variant-specific SELECT fields consume:
      *  - `'workflow.handlers'` <- `GET /api/v1/workflow/handlers`
-     *  - `'workflow.forms'`    <- `GET /api/v1/forms`
+     *  - `'workflow.forms'`    <- `GET /api/v1/workflow/forms` (for workflow authors)
      *
      * Each fetch runs independently so a slow / failing form
      * catalog doesn't block the handler catalog (or vice versa).
@@ -1091,14 +1091,7 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
 
         const formsTask = firstValueFrom(this.designer.listForms())
             .then((response) => {
-                xrefs.registerLookup(
-                    'workflow.forms',
-                    response.member.map((row) => ({
-                        id: row.id,
-                        label: row.name ?? row.id,
-                        description: row.id,
-                    })),
-                );
+                xrefs.registerLookup('workflow.forms', formChoices(response.member ?? []));
             })
             .catch(() => {
                 // Optional: the field shows its empty state.
