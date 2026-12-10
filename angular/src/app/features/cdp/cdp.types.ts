@@ -41,6 +41,8 @@ export interface SegmentRuleCheckDto {
     readonly rule:    string;
     readonly valid:   boolean;
     readonly message: string | null;
+    /** Every finding; read with `findingsOf`. */
+    readonly findings?: unknown;
 }
 
 /** One CDP subject profile -- counts only. */

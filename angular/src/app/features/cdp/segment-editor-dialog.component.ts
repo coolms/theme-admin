@@ -2,9 +2,11 @@ import {
     ChangeDetectionStrategy,
     Component,
     DestroyRef,
+    ElementRef,
     OnInit,
     inject,
     signal,
+    viewChild,
 } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { FormsModule } from '@angular/forms';
@@ -14,6 +16,7 @@ import { ModalComponent } from '@coolms/ui-angular';
 import { DefinitionsApiService } from '../definitions/definitions-api.service';
 import { CdpService } from './cdp.service';
 import { SegmentDto, SegmentRuleCheckDto } from './cdp.types';
+import { findingsOf, findingsOfRefusal, placeOf, type RuleFinding } from './rule-findings';
 
 /** A pickable deployed workflow definition for the activation-journey dropdown. */
 interface WorkflowChoice {
@@ -70,7 +73,7 @@ export interface SegmentEditorDialogData {
 
                 <div>
                     <label class="cms-label">Rule</label>
-                    <textarea class="cms-input" rows="4" [(ngModel)]="rule"
+                    <textarea #ruleField class="cms-input" rows="4" [(ngModel)]="rule" data-test="rule"
                               (ngModelChange)="onRuleChange()"
                               placeholder="eventCount('pageview') >= 3 and subject['kind'] in ['recognised', 'known']"></textarea>
                     <div class="cms-field-hint">
@@ -89,11 +92,24 @@ export interface SegmentEditorDialogData {
                     @if (check(); as c) {
                         @if (c.valid) {
                             <span class="ok"><i class="bi bi-check-circle-fill"></i> Rule is valid</span>
-                        } @else {
+                        } @else if (findings().length === 0) {
                             <span class="bad"><i class="bi bi-x-circle-fill"></i> {{ c.message }}</span>
                         }
                     }
                 </div>
+
+                @if (findings().length > 0) {
+                    <ul class="findings" role="alert" data-test="rule-findings">
+                        @for (f of findings(); track $index) {
+                            <li>
+                                {{ f.message }}
+                                @if (f.position !== null) {
+                                    <button type="button" class="cms-btn cms-btn-sm" (click)="showInRule(f)">Show in rule</button>
+                                }
+                            </li>
+                        }
+                    </ul>
+                }
 
                 <label class="cms-check">
                     <input type="checkbox" [(ngModel)]="enabled" />
@@ -144,6 +160,8 @@ export interface SegmentEditorDialogData {
         .validate-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
         .validate-row .ok  { color: var(--cms-success, #16a34a); font-size: .8125rem; }
         .validate-row .bad { color: var(--cms-danger, #b91c1c); font-size: .8125rem; }
+        .findings { margin: 0; padding-left: 18px; color: var(--cms-danger-text); font-size: .8125rem; }
+        .findings li + li { margin-top: 6px; }
         code { word-break: break-all; }
     `],
 })
@@ -168,6 +186,9 @@ export class SegmentEditorDialogComponent implements OnInit {
     readonly validating = signal(false);
     readonly check      = signal<SegmentRuleCheckDto | null>(null);
     readonly error      = signal<string | null>(null);
+    /** What the last check or the refused save found in the rule as it stands; empty after an edit of the rule. */
+    readonly findings   = signal<readonly RuleFinding[]>([]);
+    private readonly ruleField = viewChild.required<ElementRef<HTMLTextAreaElement>>('ruleField');
     /** Deployed workflows for the activation-journey dropdown. */
     readonly workflows  = signal<WorkflowChoice[]>([]);
 
@@ -214,18 +235,36 @@ export class SegmentEditorDialogComponent implements OnInit {
     /** A rule edit invalidates the last validate verdict. */
     onRuleChange(): void {
         this.check.set(null);
+        this.findings.set([]);
+    }
+
+    /** Selects the finding's part of the rule in its field. */
+    showInRule(finding: RuleFinding): void {
+        const place = placeOf(this.rule, finding);
+        if (place === null) return;
+        const field = this.ruleField().nativeElement;
+        field.focus();
+        field.setSelectionRange(place.start, place.end);
     }
 
     validate(): void {
-        const rule = this.rule.trim();
-        if (!rule) {
+        // Sent as it stands, as the save does: a trimmed copy would move every finding's place.
+        const rule = this.rule;
+        if (!rule.trim()) {
             return;
         }
+        this.error.set(null);
         this.validating.set(true);
         this.api.validateRule(rule).pipe(
             takeUntilDestroyed(this.destroyRef),
         ).subscribe({
-            next: result => { this.check.set(result); this.validating.set(false); },
+            next: result => {
+                this.validating.set(false);
+                // The rule was edited while it was checked: this answer is about the earlier one.
+                if (this.rule !== rule) return;
+                this.check.set(result);
+                this.findings.set(findingsOf(result.findings));
+            },
             error: () => {
                 this.validating.set(false);
                 this.error.set('Could not validate the rule.');
@@ -268,7 +307,10 @@ export class SegmentEditorDialogComponent implements OnInit {
             },
             error: (e: unknown) => {
                 this.saving.set(false);
-                this.error.set(this.errors.humanize(e));
+                const found = this.rule === dto.rule ? findingsOfRefusal(e) : [];
+                this.findings.set(found);
+                this.check.set(null);
+                if (found.length === 0) this.error.set(this.errors.humanize(e));
             },
         });
     }
