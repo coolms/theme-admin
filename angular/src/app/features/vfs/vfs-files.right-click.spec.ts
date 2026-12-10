@@ -63,7 +63,7 @@ describe('VfsFilesComponent -- a right-click on a row', () => {
             currentPath:     signal('/docs'),
             currentFolderWritable: signal<boolean | null>(null), currentCreatable: signal<readonly string[]>(["docx"]),
             nodes:           signal<VfsNodeDto[]>(nodes),
-            loading:         signal(false),
+            loading:         signal(false), totals: signal(null),
             error:           signal<string | null>(null),
             viewMode:        signal('grid'),
             selectedNodes:   selected,
@@ -98,7 +98,7 @@ describe('VfsFilesComponent -- a right-click on a row', () => {
                 { provide: VfsHomeLabelService,  useValue: { labelFor: () => () => '' } },
                 {
                     provide: VfsIconService,
-                    useValue: { nodeIcon: () => 'bi-file-earmark', nodeIconClass: () => '', nodeIconBadge: () => null },
+                    useValue: { nodeIcon: () => 'bi-file-earmark', nodeIconClass: () => '', nodeIconBadge: () => null, readLock: () => null },
                 },
                 { provide: VfsActionsService,    useValue: { whenAllowed, executeOn, runEntry: () => false } },
                 { provide: ElevationService,     useValue: {} },

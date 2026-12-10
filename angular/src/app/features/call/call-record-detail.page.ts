@@ -180,7 +180,7 @@ import { formatCallDuration } from './call-format';
             padding: 1px 6px;
             border-radius: var(--cms-radius-sm, 4px);
             font-size: .7rem;
-            background: var(--cms-meta-subtle); color: var(--cms-meta-text);
+            background: var(--cms-border-light); color: var(--cms-text-secondary);
         }
         .chip--ok { background: var(--cms-success-subtle); color: var(--cms-success-text); }
         .chip--off { background: var(--cms-danger-subtle); color: var(--cms-danger-text); }
@@ -260,7 +260,7 @@ export class CallRecordDetailComponent implements OnInit, OnDestroy {
         const c = this.record();
         if (!c) return 'Call';
         const who = c.callerName || c.fromNumber || c.toNumber || c.callId;
-        return who ? `Call — ${who}` : 'Call';
+        return who ? `Call: ${who}` : 'Call';
     });
 
     ngOnInit(): void {

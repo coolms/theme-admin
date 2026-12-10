@@ -18,7 +18,9 @@
  */
 import '../../../ui-angular/src/context-menu/context-menu.component.spec';
 import '../../../ui-angular/src/context-menu/context-menu.service.spec';
+import '../../../ui-angular/src/datagrid/any-of.spec';
 import '../../../ui-angular/src/datagrid/column-chooser.component.spec';
+import '../../../ui-angular/src/datagrid/datagrid-dates-never-cut.spec';
 import '../../../ui-angular/src/datagrid/datagrid-declared-rows.spec';
 import '../../../ui-angular/src/datagrid/datagrid-empty-state.spec';
 import '../../../ui-angular/src/datagrid/datagrid-group-by.spec';
@@ -81,3 +83,11 @@ import '../../../ui-angular/src/util/date-time-format.day-label.spec';
 import '../../../ui-angular/src/util/date-time-format.row.spec';
 import '../../../ui-angular/src/util/user-calendar-preferences.service.spec';
 import '../../../ui-angular/src/vfs/vfs-write-access.service.spec';
+import '../../../ui-angular/src/datagrid/datagrid-boolean-flags.spec';
+import '../../../ui-angular/src/datagrid/datagrid-row-menu.spec';
+import '../../../ui-angular/src/datagrid/column-widths.spec';
+import '../../../ui-angular/src/datagrid/datagrid-columns-share-width.spec';
+import '../../../ui-angular/src/ui/bulk-action.spec';
+import '../../../ui-angular/src/ui/cms-list-page.bulk.spec';
+import '../../../ui-angular/src/ui/row-menu-source.spec';
+import '../../../ui-angular/src/ui/selection-cardinality.spec';

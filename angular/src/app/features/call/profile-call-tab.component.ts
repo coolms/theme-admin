@@ -104,7 +104,7 @@ import { WebPhoneService } from './web-phone.service';
                     Show a popup when a call comes in
                 </label>
                 <p class="group-help">
-                    A small card appears in the corner as calls ring, connect, and end —
+                    A small card appears in the corner as calls ring, connect, and end,
                     so you can keep working without switching to the Live calls page.
                 </p>
             </div>
@@ -129,7 +129,7 @@ import { WebPhoneService } from './web-phone.service';
                 <input id="call-endpoint" type="text" class="form-control"
                        placeholder="PJSIP/1001" [(ngModel)]="sipEndpoint" />
                 <p class="group-help">
-                    The channel rung first when you place a call from CoolMS — e.g.
+                    The channel rung first when you place a call from CoolMS, e.g.
                     <strong>PJSIP/1001</strong> or <strong>SIP/1001</strong> (ask your admin
                     if unsure). This device rings, you pick up, then it dials the number.
                     Leave blank if you don't dial from here.
@@ -139,7 +139,7 @@ import { WebPhoneService } from './web-phone.service';
             <div class="phone-card" [class.phone-card--ready]="webphone.status() === 'registered'">
                 @switch (webphone.status()) {
                     @case ('registered') {
-                        <strong>Softphone ready.</strong> You can answer calls in this tab —
+                        <strong>Softphone ready.</strong> You can answer calls in this tab:
                         incoming calls show an Answer button and the audio runs through your headset.
                     }
                     @case ('connecting') {
@@ -152,7 +152,7 @@ import { WebPhoneService } from './web-phone.service';
                     }
                     @default {
                         <strong>Answering in this browser isn't set up.</strong> You'll still see incoming
-                        calls and can dial from here — your device above rings. Ask your admin to
+                        calls and can dial from here. Your device above rings. Ask your admin to
                         provision a softphone credential to answer in the tab.
                     }
                 }

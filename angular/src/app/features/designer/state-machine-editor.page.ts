@@ -40,6 +40,7 @@ import { DesignerService, type DraftVersion } from './designer.service';
 import { DraftConflictBannerComponent } from './shared/draft-conflict-banner.component';
 import { draftConflictOf, type DraftConflict } from './shared/draft-conflict';
 import { DesignerI18nService } from './designer-i18n.service';
+import { PendingEdit } from './shared/pending-edit';
 
 /**
  * -- State Machine designer page. Hosts the vanilla-TS
@@ -157,7 +158,14 @@ export class StateMachineEditorPage implements AfterViewInit, OnDestroy {
      * but pushes no command, so subscribing to the editor would mark a
      * freshly opened draft dirty before the user touched it.
      */
-    readonly dirty = signal(false);
+    private readonly dirtyState = signal(false);
+    /** The page's element, whose focused field may hold an edit not yet committed. */
+    private readonly pendingEdit = new PendingEdit(inject<ElementRef<HTMLElement>>(ElementRef).nativeElement);
+    /** Unsaved work. A field's edit still in progress is committed first, so it counts (Esc, a route change, closing the tab). */
+    dirty(): boolean {
+        this.pendingEdit.commit();
+        return this.dirtyState();
+    }
 
     private shellEditor?: Editor;
     private smEditor?: StateMachineEditor;
@@ -221,7 +229,7 @@ export class StateMachineEditorPage implements AfterViewInit, OnDestroy {
         // Two of the three guard layers wire up here; the third is
         // `canDeactivate` on this page's route.
         this.destroyRef.onDestroy(
-            this.shellEditor.commands.onChange(() => this.dirty.set(true)),
+            this.shellEditor.commands.onChange(() => this.dirtyState.set(!this.shellEditor!.commands.atSavedPoint)),
         );
         this.destroyRef.onDestroy(this.unsaved.watch(this, () => this.dirty()));
 
@@ -366,7 +374,7 @@ export class StateMachineEditorPage implements AfterViewInit, OnDestroy {
         const id = target.id;
         if (this.connectSource === null) {
             this.connectSource = id;
-            this.connectHint.set(`Connecting from "${id}" — click the target state.`);
+            this.connectHint.set(`Connecting from "${id}". Click the target state.`);
             return;
         }
         if (id === this.connectSource) return; // self-transition not authored here
@@ -437,7 +445,8 @@ export class StateMachineEditorPage implements AfterViewInit, OnDestroy {
 
     /** The conflict banner's Reload: the draft as it is now, and its version, in place of the edits. */
     protected reloadAfterConflict(): void {
-        this.dirty.set(false);
+        this.dirtyState.set(false);
+        this.shellEditor?.commands.markSaved();
         void this.loadDraft(this.definitionKey);
     }
 
@@ -451,7 +460,8 @@ export class StateMachineEditorPage implements AfterViewInit, OnDestroy {
             this.draftVersion = result.contentHash ?? null;
             this.latestVersion.set(result.latestVersion);
             this.lastSavedAt.set(new Date().toISOString());
-            this.dirty.set(false);
+            this.dirtyState.set(false);
+            this.shellEditor?.commands.markSaved();
             this.toast.success('Draft saved.');
         } catch (err) {
             const conflict = draftConflictOf(err);
@@ -481,7 +491,8 @@ export class StateMachineEditorPage implements AfterViewInit, OnDestroy {
             );
             this.latestVersion.set(result.version);
             this.lastSavedAt.set(new Date().toISOString());
-            this.dirty.set(false);
+            this.dirtyState.set(false);
+            this.shellEditor?.commands.markSaved();
             this.toast.success(
                 `Deployed "${this.definitionKey}" v${result.version}.`,
             );

@@ -41,7 +41,7 @@ interface UserEditDialogData {
                     <i class="bi bi-{{ triggerIcon }} me-1"></i>
                     {{ triggerLabel }}
                     @if (user()) {
-                        <span class="text-muted fw-normal"> &mdash; {{ user()!.fullName || user()!.identifier }}</span>
+                        <span class="text-muted fw-normal">: {{ user()!.fullName || user()!.identifier }}</span>
                     }
                 </span>
                 <button class="cms-dialog-close" (click)="close()">

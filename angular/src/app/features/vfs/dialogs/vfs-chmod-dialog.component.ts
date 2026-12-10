@@ -65,7 +65,7 @@ function rowsToOctal(rows: [PermRow, PermRow, PermRow], special = 0): string {
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [ModalComponent],
     template: `
-        <app-modal [title]="'Permissions — ' + data.nodeName">
+        <app-modal [title]="'Permissions: ' + data.nodeName">
 
             <!-- Permission matrix -->
             <table class="perm-table">
@@ -119,7 +119,7 @@ function rowsToOctal(rows: [PermRow, PermRow, PermRow], special = 0): string {
                     </span>
                     <span>
                         <b>Setgid</b> (g+s)
-                        <span class="bit-desc">— new files inherit group from this directory</span>
+                        <span class="bit-desc">New files inherit group from this directory</span>
                     </span>
                 </label>
             }
@@ -130,7 +130,7 @@ function rowsToOctal(rows: [PermRow, PermRow, PermRow], special = 0): string {
                 </span>
                 <span>
                     <b>Sticky</b> (+t)
-                    <span class="bit-desc">— only owner can delete files inside</span>
+                    <span class="bit-desc">Only owner can delete files inside</span>
                 </span>
             </label>
 

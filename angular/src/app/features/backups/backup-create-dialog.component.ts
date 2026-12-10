@@ -30,17 +30,17 @@ import { BackupService, CreateBackupResult } from './backup.service';
         <app-modal title="Create backup" [width]="520">
             <p class="hint">
                 Exports the selected data tiers into a new on-disk bundle under
-                <code>var/backups/</code>. It runs <strong>synchronously</strong> — a
+                <code>var/backups/</code>. It runs <strong>synchronously</strong>. A
                 <code>config,content</code> backup serialises the whole file store and can
                 take a while, so start with <code>config</code> for a quick bundle.
             </p>
             <div class="field">
                 <label class="cms-label" for="bk-tier">Tiers</label>
                 <select id="bk-tier" class="cms-input" [(ngModel)]="tier">
-                    <option value="config">config — platform / setup data</option>
-                    <option value="config,content">config + content — the deploy payload</option>
-                    <option value="content">content — pages, media, documents</option>
-                    <option value="all">all — adds runtime (full DR clone)</option>
+                    <option value="config">config: platform / setup data</option>
+                    <option value="config,content">config + content: the deploy payload</option>
+                    <option value="content">content: pages, media, documents</option>
+                    <option value="all">all: adds runtime (full DR clone)</option>
                 </select>
             </div>
 

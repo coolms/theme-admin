@@ -35,7 +35,7 @@ export interface DelegateDialogResult {
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [ModalComponent, UserSearchSelectComponent],
     template: `
-        <app-modal [title]="'Delegate task — ' + data.activityId" [width]="440">
+        <app-modal [title]="'Delegate task: ' + data.activityId" [width]="440">
             <p style="margin: 0 0 12px 0; color: var(--cms-text-muted, #4b5563);">
                 Pick the user this task should be handed off to.
             </p>
@@ -47,7 +47,7 @@ export interface DelegateDialogResult {
                 [apiUrl]="usersApiUrl"
                 [value]="picked()"
                 entityLabel="user"
-                placeholder="— Search by username or email —"
+                placeholder="Search by username or email"
                 (valueChange)="picked.set($event)" />
 
             <ng-container footer>

@@ -60,7 +60,7 @@ export interface PlacePageDialogData {
             <div class="cms-dialog-body" style="display: flex; flex-direction: column; gap: 14px;">
                 <div class="cms-field-hint">
                     Placing links <strong>{{ data.page.slug }}</strong> into a site surface. The page keeps
-                    living where it is — a link is not a copy, so edits show up everywhere it appears.
+                    living where it is. A link is not a copy, so edits show up everywhere it appears.
                 </div>
 
                 @if (loading()) {
@@ -71,7 +71,7 @@ export interface PlacePageDialogData {
                         <label class="cms-label">Currently placed on</label>
                         @if (placements().length === 0) {
                             <div class="cms-field-hint">
-                                Nowhere yet — this page is reachable only at its own URL.
+                                Nowhere yet: this page is reachable only at its own URL.
                             </div>
                         } @else {
                             <ul class="place-list">

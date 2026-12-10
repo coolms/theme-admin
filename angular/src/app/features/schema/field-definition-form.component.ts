@@ -90,7 +90,7 @@ type TabIndex = 0 | 1 | 2;
                             <div>
                                 <label class="cms-label" for="so-form-type">Form Type</label>
                                 <select id="so-form-type" class="cms-input" formControlName="formType">
-                                    <option value="">— default (auto-detected) —</option>
+                                    <option value="">Default (auto-detected)</option>
                                     @for (ft of formTypes(); track ft.value) {
                                         <option [value]="ft.value">{{ ft.label }}</option>
                                     }
@@ -166,7 +166,7 @@ type TabIndex = 0 | 1 | 2;
                                     <app-multiselect-search
                                         [options]="roles()"
                                         [value]="staticForm.controls['securityRead'].value ?? []"
-                                        placeholder="— No restrictions (all users) —"
+                                        placeholder="No restrictions (all users)"
                                         (valueChange)="staticForm.controls['securityRead'].setValue($event)" />
                                 } @else {
                                     <div class="cms-field-hint fdf-no-roles">
@@ -185,7 +185,7 @@ type TabIndex = 0 | 1 | 2;
                                     <app-multiselect-search
                                         [options]="roles()"
                                         [value]="staticForm.controls['securityWrite'].value ?? []"
-                                        placeholder="— No restrictions (all users) —"
+                                        placeholder="No restrictions (all users)"
                                         (valueChange)="staticForm.controls['securityWrite'].setValue($event)" />
                                 } @else {
                                     <div class="cms-field-hint fdf-no-roles">
@@ -305,7 +305,7 @@ type TabIndex = 0 | 1 | 2;
                                 The field label is the source text in the default
                                 locale ({{ defaultLocaleCode() }}); existing
                                 translations are shown below. Edit, add, or clear the
-                                label for other locales here — emptying a box removes
+                                label for other locales here; emptying a box removes
                                 that translation, reverting to the source label.
                             </div>
                             <div class="fdf-opt-i18n__table">
@@ -344,7 +344,7 @@ type TabIndex = 0 | 1 | 2;
                             <div class="cms-field-hint fdf-opt-i18n__hint">
                                 The option label is the source text in the default locale
                                 ({{ defaultLocaleCode() }}); existing translations are shown
-                                below. Edit, add, or clear labels for other locales here —
+                                below. Edit, add, or clear labels for other locales here;
                                 emptying a box removes that translation, reverting the option
                                 to its source label.
                             </div>

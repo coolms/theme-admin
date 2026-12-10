@@ -33,7 +33,7 @@ import { NaviTreeFormComponent } from './navi-tree-form.component';
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [StateComponent, DataGridComponent, CmsListPageComponent],
     template: `
-        <cms-list-page
+        <cms-list-page #listPage
             title="Navigation Trees"
             icon="diagram-3"
             toolbarTreeSlug="navi.toolbar.navi.trees"
@@ -48,7 +48,7 @@ import { NaviTreeFormComponent } from './navi-tree-form.component';
             @if (loadFailure() !== null) {
                 <cms-state kind="error" title="Failed to load trees" [error]="loadFailure()" actionLabel="Retry" (acted)="retryLoad()" />
             }
-            <coolms-datagrid
+            <coolms-datagrid [rowMenu]="listPage"
                 [hidden]="loadFailure() !== null"
                 gridId="navi:trees"
                 [configBaseUrl]="configBaseUrl()"

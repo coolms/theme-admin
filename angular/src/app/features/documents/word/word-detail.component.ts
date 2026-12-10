@@ -65,7 +65,7 @@ import { type ContextSchemaConditional, type DocumentTemplate } from '../shared/
                         </p>
                         @if (!t.instanceNameSuffix) {
                             <p class="cms-document-detail__naming-hint">
-                                No suffix configured — generated instances inherit the template
+                                No suffix configured. Generated instances inherit the template
                                 name. Set a DTMPL suffix (e.g. <code>{{ '{var:counter|pad:4,\`0\`}' }}</code>)
                                 to append a unique segment to each instance.
                             </p>
@@ -105,7 +105,7 @@ import { type ContextSchemaConditional, type DocumentTemplate } from '../shared/
                         </section>
                     } @else {
                         <p class="cms-document-detail__no-schema">
-                            No DTMPL schema extracted yet — re-upload the source to populate it.
+                            No DTMPL schema extracted yet. Re-upload the source to populate it.
                         </p>
                     }
 

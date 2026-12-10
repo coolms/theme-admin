@@ -24,7 +24,7 @@ jobs:
     # About twice its usual time, never under 5 minutes; a hung job ends here, not at six hours.
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
       - name: Compare theme.yaml with the latest release tag and the version under way
@@ -33,7 +33,7 @@ jobs:
   # The committed lockfile's advisories against .github/advisories.txt: a new one fails, a listed one that is gone
   # fails until its line is taken off (coolms/.github, npm-advisories.yml).
   advisories:
-    uses: coolms/.github/.github/workflows/npm-advisories.yml@develop
+    uses: coolms/.github/.github/workflows/npm-advisories.yml@ae68f463e29ea49aa9d46513b6871aa42e3178db # develop 2026-12-03
     with:
       working-directory: angular
 
@@ -41,7 +41,7 @@ jobs:
   # from the package as locked and asked of the advisory database (angular/scripts/bundled-pdfjs-audit.mjs), held
   # to .github/bundled-advisories.txt by the same rules.
   bundled-pdfjs:
-    uses: coolms/.github/.github/workflows/npm-advisories.yml@develop
+    uses: coolms/.github/.github/workflows/npm-advisories.yml@ae68f463e29ea49aa9d46513b6871aa42e3178db # develop 2026-12-03
     with:
       working-directory: angular
       list: .github/bundled-advisories.txt
@@ -66,10 +66,10 @@ jobs:
         deps: ['highest', 'lowest']
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Set up PHP
-        uses: shivammathur/setup-php@v2
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: ${{ matrix.php }}
           coverage: none
@@ -79,7 +79,7 @@ jobs:
         run: composer validate --strict
 
       - name: Cache Composer packages
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ~/.composer/cache
           key: composer-${{ matrix.php }}-${{ matrix.deps }}-${{ hashFiles('composer.json') }}
@@ -125,7 +125,7 @@ jobs:
     # About twice its usual time, never under 5 minutes; a hung job ends here, not at six hours.
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       # A theme is a package, not part of the application. The contracts it
       # implements were moved into coolms/core precisely so that is true, and
@@ -149,9 +149,9 @@ jobs:
     # About twice its usual time, never under 5 minutes; a hung job ends here, not at six hours.
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       # The Node the served admin is built with (angular/.nvmrc), as in the admin suite below.
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version-file: angular/.nvmrc
       - name: The token copy is what the lock records
@@ -184,7 +184,7 @@ jobs:
       # @coolms/* to ../../<package>/src) and its spec bridges import their specs the same way,
       # so they are checked out as its siblings under one directory (sources/<name>), each at
       # develop.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           path: sources/theme-admin
 
@@ -216,7 +216,7 @@ jobs:
 
       # The Node the served admin is BUILT with (angular/.nvmrc, measured 2026-10-22: 24.18.0), so the suite runs on
       # the same Node as the build that is served. A change of the served build's Node changes this file.
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version-file: sources/theme-admin/angular/.nvmrc
           cache: npm
@@ -242,6 +242,18 @@ jobs:
                    image-editor-angular document-viewer-angular document-angular pdf-angular; do
             ln -s "$GITHUB_WORKSPACE/sources/theme-admin/angular/node_modules" "sources/$p/node_modules"
           done
+
+      # The dash rule over the packages the admin draws as well: their templates, the strings in their code
+      # and their translation catalogues, on the same two shrink-only lists as the admin's own step.
+      - name: UI text uses no dash as a separator, packages included
+        working-directory: sources/theme-admin/angular
+        run: |
+          git fetch --no-tags --depth=1 origin develop:refs/remotes/origin/develop
+          node scripts/check-ui-text.mjs --base origin/develop \
+            --also ../../core-angular --also ../../ui-angular --also ../../sheet-editor-angular \
+            --also ../../editor-angular --also ../../dtmpl-angular --also ../../image-editor-angular \
+            --also ../../document-viewer-angular --also ../../document-angular --also ../../pdf-angular \
+            --also "$GITHUB_WORKSPACE/sources/designer" --themes ..
 
       # BEFORE the suite: a bridge is an explicit import list, so a package spec missing from
       # it is silently not run while the suite still says SUCCESS.
@@ -281,8 +293,15 @@ jobs:
         run: npm run lint:styles
 
       # The words a person sees use no dash as a separator (2026-11-27): an em dash, "--" or a spaced hyphen in a
-      # template's text or a read attribute fails, unless the string is on the grandfather list, which may only shrink
+      # template's text, a read attribute, a quoted string in a binding or a label-like input's default fails, unless the string is on the grandfather list, which may only shrink
       # against develop's. An en dash passes only between two values with no spaces.
+      # No meta tone (2026-12-03): each colour has one meaning; a use of the old purple meta tokens fails.
+      - name: No meta tone
+        working-directory: sources/theme-admin/angular
+        run: |
+          node --test scripts/check-no-meta-tone.test.mjs
+          npm run lint:meta
+
       - name: UI text uses no dash as a separator
         working-directory: sources/theme-admin/angular
         run: |

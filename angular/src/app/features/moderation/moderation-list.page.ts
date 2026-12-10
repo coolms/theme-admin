@@ -57,7 +57,7 @@ const PAGE_SIZE = 50;
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [StateComponent, CmsListPageComponent, DataGridComponent],
     template: `
-        <cms-list-page
+        <cms-list-page #listPage
             title="Comment moderation"
             icon="chat-square-text"
             subtitle="Review comments awaiting approval"
@@ -71,7 +71,7 @@ const PAGE_SIZE = 50;
             @if (loadFailure() !== null) {
                 <cms-state kind="error" title="Failed to load the moderation queue" [error]="loadFailure()" actionLabel="Retry" (acted)="retryLoad()" />
             }
-            <coolms-datagrid
+            <coolms-datagrid [rowMenu]="listPage"
                 [hidden]="loadFailure() !== null"
                 gridId="comment:moderation"
                 [configBaseUrl]="configBaseUrl()"

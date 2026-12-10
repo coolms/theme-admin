@@ -647,7 +647,7 @@ const BROWSE_CHANNELS = 'browse-channels';
                                 <ng-container [ngTemplateOutlet]="msgBubble" [ngTemplateOutletContext]="{ $implicit: m, inThread: true, prev: i > 0 ? threadMessages()[i - 1] : null }" />
                             }
                             @if (threadMessages().length <= 1) {
-                                <p class="msg__tp-empty">No replies yet — start the discussion below.</p>
+                                <p class="msg__tp-empty">No replies yet. Start the discussion below.</p>
                             }
                         }
                     </div>
@@ -748,7 +748,7 @@ const BROWSE_CHANNELS = 'browse-channels';
                             @for (g of reactionGroups(m); track g.emoji) {
                                 <button type="button" class="msg__reaction" [class.msg__reaction--mine]="g.mine"
                                         [disabled]="!canReact()" (click)="toggleReaction(m, g.emoji)"
-                                        [title]="g.mine ? 'You reacted — click to remove' : 'React with ' + g.emoji">
+                                        [title]="g.mine ? 'You reacted. Click to remove.' : 'React with ' + g.emoji">
                                     <span class="msg__reaction-emoji">{{ g.emoji }}</span>
                                     <span class="msg__reaction-count">{{ g.count }}</span>
                                 </button>

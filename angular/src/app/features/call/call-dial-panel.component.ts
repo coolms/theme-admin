@@ -77,7 +77,7 @@ import { CallOverlayPreferencesService } from './call-overlay-preferences.servic
                     <div class="dial__attempt dial__attempt--failed" role="alert">
                         <i class="bi bi-telephone-x"></i>
                         <span class="dial__attempt-text">
-                            Call not placed — retry?
+                            Call not placed. Retry?
                             @if (a.reason) {
                                 <span class="dial__reason">{{ a.reason }}</span>
                             }
@@ -215,7 +215,7 @@ export class CallDialPanelComponent implements OnInit {
             const placed = this.attempts.placed();
             if (placed !== null) {
                 this.attempts.placed.set(null);
-                this.toast.success(`Calling ${placed.number} — your phone will ring.`);
+                this.toast.success(`Calling ${placed.number}. Your phone will ring.`);
                 this.drawer.close();
             }
         });

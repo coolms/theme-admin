@@ -49,6 +49,7 @@ import { DesignerService, type DraftVersion, isOlderDraftRefusal } from './desig
 import { DraftConflictBannerComponent } from './shared/draft-conflict-banner.component';
 import { draftConflictOf, type DraftConflict } from './shared/draft-conflict';
 import { DesignerI18nService } from './designer-i18n.service';
+import { PendingEdit } from './shared/pending-edit';
 
 /**
  * Slice 5 -- DMN DRD (Decision Requirements Diagram) designer page.
@@ -204,7 +205,14 @@ export class DecisionDrdEditorPage implements AfterViewInit, OnDestroy {
      * but pushes no command, so subscribing to the editor would mark a
      * freshly opened draft dirty before the user touched it.
      */
-    readonly dirty = signal(false);
+    private readonly dirtyState = signal(false);
+    /** The page's element, whose focused field may hold an edit not yet committed. */
+    private readonly pendingEdit = new PendingEdit(inject<ElementRef<HTMLElement>>(ElementRef).nativeElement);
+    /** Unsaved work. A field's edit still in progress is committed first, so it counts (Esc, a route change, closing the tab). */
+    dirty(): boolean {
+        this.pendingEdit.commit();
+        return this.dirtyState();
+    }
 
     private shellEditor?: Editor;
     private drdEditor?: DmnDrdEditor;
@@ -298,7 +306,7 @@ export class DecisionDrdEditorPage implements AfterViewInit, OnDestroy {
         // Two of the three guard layers wire up here; the third is
         // `canDeactivate` on this page's route.
         this.destroyRef.onDestroy(
-            this.shellEditor.commands.onChange(() => this.dirty.set(true)),
+            this.shellEditor.commands.onChange(() => this.dirtyState.set(!this.shellEditor!.commands.atSavedPoint)),
         );
         this.destroyRef.onDestroy(this.unsaved.watch(this, () => this.dirty(), {
             save: () => this.saveChanges(),
@@ -413,7 +421,8 @@ export class DecisionDrdEditorPage implements AfterViewInit, OnDestroy {
 
     /** The conflict banner's Reload: the draft as it is now, and its version, in place of the edits. */
     protected reloadAfterConflict(): void {
-        this.dirty.set(false);
+        this.dirtyState.set(false);
+        this.shellEditor?.commands.markSaved();
         void this.loadDraft(this.definitionKey);
     }
 
@@ -430,7 +439,8 @@ export class DecisionDrdEditorPage implements AfterViewInit, OnDestroy {
             this.draftVersion = await firstValueFrom(this.designer.saveDraft(this.definitionKey, xml, this.draftVersion));
             this.lastSavedAt.set(new Date().toISOString());
             this.readCatalogRow();
-            this.dirty.set(false);
+            this.dirtyState.set(false);
+            this.shellEditor?.commands.markSaved();
             this.toast.success('Draft saved.');
         } catch (err) {
             const conflict = draftConflictOf(err);
@@ -454,7 +464,8 @@ export class DecisionDrdEditorPage implements AfterViewInit, OnDestroy {
             saved = true;
             this.lastSavedAt.set(new Date().toISOString());
             this.readCatalogRow();
-            this.dirty.set(false);
+            this.dirtyState.set(false);
+            this.shellEditor?.commands.markSaved();
             const result = await firstValueFrom(this.designer.deploy(this.definitionKey));
             this.latestVersion.set(result.version);
             this.readCatalogRow();
@@ -573,7 +584,7 @@ export class DecisionDrdEditorPage implements AfterViewInit, OnDestroy {
         const id = target.id;
         if (this.connectSource === null) {
             this.connectSource = id;
-            this.connectHint.set(`Connecting from "${id}" — click the requiring decision.`);
+            this.connectHint.set(`Connecting from "${id}". Click the requiring decision.`);
             return;
         }
         if (id === this.connectSource) return; // a node can't require itself

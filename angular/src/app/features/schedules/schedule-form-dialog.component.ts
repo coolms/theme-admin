@@ -103,7 +103,7 @@ import {
                             [value]="handler()"
                             [allowClear]="false"
                             [entityLabel]="'handler'"
-                            [placeholder]="loadingHandlers() ? 'Loading handlers…' : '— Pick a handler —'"
+                            [placeholder]="loadingHandlers() ? 'Loading handlers…' : 'Pick a handler'"
                             (valueChange)="handler.set($event)" />
                     @if (handlerHint()) {
                         <div class="cms-field-hint">{{ handlerHint() }}</div>
