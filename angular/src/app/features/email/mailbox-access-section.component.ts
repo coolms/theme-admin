@@ -61,10 +61,10 @@ const REFUSED: MailboxAccessAnswer = { state: 'denied', reasonText: null };
                             } @else {
                                 <span class="mas__level-text">{{ p.levelLabel }}</span>
                             }
-                            @if (can('email.mailbox.access.remove')) {
+                            @if (can('email.mailbox.access.revoke')) {
                                 <button type="button" class="cms-btn cms-btn-sm cms-btn-ghost" data-test="access-remove"
                                         [disabled]="busy()" [attr.aria-label]="'Remove ' + p.person" (click)="remove(p)">
-                                    @if (locked('email.mailbox.access.remove')) { <i class="bi bi-lock"></i> }
+                                    @if (locked('email.mailbox.access.revoke')) { <i class="bi bi-lock"></i> }
                                     Remove
                                 </button>
                             }
@@ -93,7 +93,7 @@ const REFUSED: MailboxAccessAnswer = { state: 'denied', reasonText: null };
                                         <li>
                                             <button type="button" (click)="pick(c)">
                                                 <span class="mas__name">{{ c.person }}</span>
-                                                @if (c.identifier !== c.person) { <span class="mas__id">{{ c.identifier }}</span> }
+                                                @if (c.identifier && c.identifier !== c.person) { <span class="mas__id">{{ c.identifier }}</span> }
                                             </button>
                                         </li>
                                     }
@@ -148,6 +148,8 @@ const REFUSED: MailboxAccessAnswer = { state: 'denied', reasonText: null };
 })
 export class MailboxAccessSectionComponent implements OnInit {
     readonly mailboxId = input.required<string>();
+    /** The mailbox's owner, as the server names them: listed first; left out when the server gives no name. */
+    readonly owner = input<{ userId: string; name: string } | null>(null);
 
     private readonly email = inject(EmailService);
     private readonly errors = inject(ErrorHandlerService);
@@ -163,7 +165,7 @@ export class MailboxAccessSectionComponent implements OnInit {
     private readonly answers = signal<Record<MailboxAccessAction, MailboxAccessAnswer>>({
         'email.mailbox.access.grant': REFUSED,
         'email.mailbox.access.change': REFUSED,
-        'email.mailbox.access.remove': REFUSED,
+        'email.mailbox.access.revoke': REFUSED,
     });
 
     protected readonly query = signal('');
@@ -205,7 +207,7 @@ export class MailboxAccessSectionComponent implements OnInit {
     protected load(): void {
         this.loading.set(this.people().length === 0);
         this.failure.set(null);
-        forkJoin([this.email.mailboxAccess(this.mailboxId()), this.email.mailboxAccessCapabilities(this.mailboxId())])
+        forkJoin([this.email.mailboxAccess(this.mailboxId(), this.owner()), this.email.mailboxAccessCapabilities(this.mailboxId())])
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe({
                 next: ([access, answers]) => {
@@ -243,7 +245,7 @@ export class MailboxAccessSectionComponent implements OnInit {
 
     protected pick(c: MailboxAccessCandidate): void {
         this.picked.set(c);
-        this.query.set(c.identifier === c.person ? c.person : `${c.person} (${c.identifier})`);
+        this.query.set(!c.identifier || c.identifier === c.person ? c.person : `${c.person} (${c.identifier})`);
         this.candidates.set([]);
     }
 
@@ -251,7 +253,7 @@ export class MailboxAccessSectionComponent implements OnInit {
         const who = this.picked();
         const level = this.newLevel();
         if (who === null || level === '') return;
-        this.write(this.email.setMailboxAccess(this.mailboxId(), who.userId, level), () => {
+        this.write(this.email.giveMailboxAccess(this.mailboxId(), who.userId, level), () => {
             this.picked.set(null);
             this.query.set('');
         });
@@ -259,7 +261,7 @@ export class MailboxAccessSectionComponent implements OnInit {
 
     protected changeLevel(p: MailboxAccessPerson, level: string): void {
         if (level === p.level) return;
-        this.write(this.email.setMailboxAccess(this.mailboxId(), p.userId, level));
+        this.write(this.email.changeMailboxAccess(this.mailboxId(), p.rowId, level));
     }
 
     protected remove(p: MailboxAccessPerson): void {
@@ -269,7 +271,7 @@ export class MailboxAccessSectionComponent implements OnInit {
             confirmLabel: 'Remove',
             danger: true,
         }).pipe(filter(Boolean), takeUntilDestroyed(this.destroyRef))
-            .subscribe(() => this.write(this.email.removeMailboxAccess(this.mailboxId(), p.userId)));
+            .subscribe(() => this.write(this.email.removeMailboxAccess(this.mailboxId(), p.rowId)));
     }
 
     /** One write, then the list read again; a refusal is the server's sentence. */

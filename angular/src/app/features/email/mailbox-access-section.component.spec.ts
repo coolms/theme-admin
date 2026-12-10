@@ -16,15 +16,15 @@ describe('MailboxAccessSectionComponent', () => {
     const ACCESS: MailboxAccessDto = {
         levels: [{ key: 'read', label: 'Read' }, { key: 'send', label: 'Read and send' }],
         people: [
-            { userId: 'u-own', person: 'Olga Owner', identifier: 'olga@example.test', level: null, levelLabel: null, owner: true },
-            { userId: 'u-bob', person: 'Bob Reader', identifier: 'bob@example.test', level: 'read', levelLabel: 'Read', owner: false },
+            { rowId: '', userId: 'u-own', person: 'Olga Owner', identifier: 'olga@example.test', level: null, levelLabel: null, owner: true },
+            { rowId: 'd-bob', userId: 'u-bob', person: 'Bob Reader', identifier: 'bob@example.test', level: 'read', levelLabel: 'Read', owner: false },
         ],
     };
     const allowed: MailboxAccessAnswer = { state: 'allowed', reasonText: null };
     const ALL: Record<MailboxAccessAction, MailboxAccessAnswer> = {
         'email.mailbox.access.grant': allowed,
         'email.mailbox.access.change': allowed,
-        'email.mailbox.access.remove': allowed,
+        'email.mailbox.access.revoke': allowed,
     };
 
     let email: jasmine.SpyObj<EmailService>;
@@ -32,11 +32,12 @@ describe('MailboxAccessSectionComponent', () => {
 
     function render(answers = ALL): ComponentFixture<MailboxAccessSectionComponent> {
         email = jasmine.createSpyObj<EmailService>('EmailService', [
-            'mailboxAccess', 'mailboxAccessCapabilities', 'setMailboxAccess', 'removeMailboxAccess', 'mailboxAccessCandidates',
+            'mailboxAccess', 'mailboxAccessCapabilities', 'giveMailboxAccess', 'changeMailboxAccess', 'removeMailboxAccess', 'mailboxAccessCandidates',
         ]);
         email.mailboxAccess.and.returnValue(of(ACCESS));
         email.mailboxAccessCapabilities.and.returnValue(of(answers));
-        email.setMailboxAccess.and.returnValue(of({}));
+        email.giveMailboxAccess.and.returnValue(of({}));
+        email.changeMailboxAccess.and.returnValue(of({}));
         email.removeMailboxAccess.and.returnValue(of({}));
         email.mailboxAccessCandidates.and.returnValue(of([
             { userId: 'u-bob', person: 'Bob Reader', identifier: 'bob@example.test' },
@@ -81,7 +82,7 @@ describe('MailboxAccessSectionComponent', () => {
         select.value = 'send';
         select.dispatchEvent(new Event('change'));
 
-        expect(email.setMailboxAccess).toHaveBeenCalledOnceWith('mb-1', 'u-bob', 'send');
+        expect(email.changeMailboxAccess).withContext('a change names the access row').toHaveBeenCalledOnceWith('mb-1', 'd-bob', 'send');
         expect(email.mailboxAccess).toHaveBeenCalledTimes(2);
     });
 
@@ -93,7 +94,7 @@ describe('MailboxAccessSectionComponent', () => {
 
         confirmed = true;
         (row(f, 'u-bob').querySelector('[data-test="access-remove"]') as HTMLButtonElement).click();
-        expect(email.removeMailboxAccess).toHaveBeenCalledOnceWith('mb-1', 'u-bob');
+        expect(email.removeMailboxAccess).toHaveBeenCalledOnceWith('mb-1', 'd-bob');
     });
 
     it('finds people who may be added, leaves out who already has access, and adds the one picked at the level chosen', fakeAsync(() => {
@@ -116,7 +117,7 @@ describe('MailboxAccessSectionComponent', () => {
         f.detectChanges();
         (el(f).querySelector('[data-test="access-grant"]') as HTMLButtonElement).click();
 
-        expect(email.setMailboxAccess).toHaveBeenCalledOnceWith('mb-1', 'u-cat', 'send');
+        expect(email.giveMailboxAccess).toHaveBeenCalledOnceWith('mb-1', 'u-cat', 'send');
     }));
 
     it('offers nothing the caller may not do, and says the server\'s reason', () => {
@@ -124,7 +125,7 @@ describe('MailboxAccessSectionComponent', () => {
         const f = render({
             'email.mailbox.access.grant': refused,
             'email.mailbox.access.change': refused,
-            'email.mailbox.access.remove': refused,
+            'email.mailbox.access.revoke': refused,
         });
 
         expect(el(f).querySelector('[data-test="access-add"]')).toBeNull();
