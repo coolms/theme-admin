@@ -3,6 +3,21 @@
 <head>
 <meta charset="utf-8">
 <base target="_blank">
+<!-- The frame rules every host shares: coolms/design-tokens dist/mail-frame.css. -->
+<style>
+html,body{font-size:15px;line-height:1.5;overflow-wrap:break-word;}
+img{max-width:100%;height:auto;}
+hr{max-width:100%;box-sizing:border-box;}
+:where(a[href]){color:var(--cms-mail-link, LinkText);text-decoration:underline;}
+:where(td a[href],th a[href]){overflow-wrap:anywhere;}
+.cms-mail-wide-frame{position:relative;max-width:100%;}
+.cms-mail-wide{max-width:100%;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;}
+.cms-mail-wide-frame::before,.cms-mail-wide-frame::after{content:"";position:absolute;top:0;bottom:12px;width:24px;pointer-events:none;opacity:0;}
+.cms-mail-wide-frame::before{left:0;background:linear-gradient(to right,#fff,rgba(255,255,255,0));}
+.cms-mail-wide-frame::after{right:0;background:linear-gradient(to left,#fff,rgba(255,255,255,0));}
+.cms-mail-overflows:not(.cms-mail-at-start)::before,.cms-mail-overflows:not(.cms-mail-at-end)::after{opacity:1;}
+:where(.cms-mail-word p){margin:0;}
+</style>
 </head>
 <body></body>
 </html>
