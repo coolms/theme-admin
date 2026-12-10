@@ -13,6 +13,7 @@ import { BpmnEditorPage } from './bpmn-editor.page';
 import { DmnEditorPage } from './dmn-editor.page';
 import { StateMachineEditorPage } from './state-machine-editor.page';
 import { DecisionDrdEditorPage } from './decision-drd-editor.page';
+import { DefinitionsApiService } from '../definitions/definitions-api.service';
 import { DesignerService, type DraftVersion } from './designer.service';
 import { DesignerI18nService } from './designer-i18n.service';
 
@@ -152,6 +153,7 @@ describe('Designer pages -- two sessions on one draft', () => {
         TestBed.configureTestingModule({
             providers: [
                 provideRouter([]),
+                { provide: DefinitionsApiService, useValue: { catalogRow: () => of(null) } },
                 {
                     provide: ActivatedRoute,
                     useValue: { snapshot: { get paramMap() { return convertToParamMap({ key: routeKey }); }, queryParamMap: convertToParamMap({}) } },

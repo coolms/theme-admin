@@ -6,6 +6,7 @@ import {
     effect, inject,
     linkedSignal, signal, untracked, viewChild, viewChildren,
 } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { Location, NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -403,6 +404,11 @@ const MAILBOX_TARGETED_ACTIONS: ReadonlySet<string> = new Set(['mailbox-settings
                                     </button>
                                 }
                             </app-mail-server-search>
+                        } @else if (mailboxRefused()) {
+                            <!-- The open mailbox's folders were refused (403): its mail cannot be read by this person, which
+                                 is no empty folder. The server's sentence says why. -->
+                            <cms-state kind="error" data-test="mailbox-refused" title="This mailbox's mail cannot be read."
+                                       [error]="foldersFailure()" />
                         } @else if (messagesFailure() !== null) {
                             <!-- A failed read of the folder's messages stands in place of the message list, with
                                  Retry reading it again. The mailbox pane is not touched. -->
@@ -1835,6 +1841,11 @@ export class EmailMailboxPageComponent implements OnInit {
     readonly folderTree = signal<EmailFolderTreeNodeDto[] | null>(null);
     /** Why the tree could not be read: the rail shows it with Retry, and no rows. */
     readonly foldersFailure = signal<unknown>(null);
+    /** The open mailbox's folders were refused (403): nothing in it is read, and the list says so. */
+    readonly mailboxRefused = computed(() => {
+        const failure = this.foldersFailure();
+        return failure instanceof HttpErrorResponse && failure.status === 403;
+    });
     /** The rail's rows: the server's tree, its counts as they stand now. */
     readonly folderRows = computed(() => folderRows(this.folderTree() ?? [], this.folders(), this.mailboxReadOnly()));
     /** Whether the person may make a top-level folder, as the tree says; false until it answers. */
@@ -6124,6 +6135,11 @@ export class EmailMailboxPageComponent implements OnInit {
             this.foldersFailure.set(tree.failure);
             if (list !== null) {
                 this.patchMailboxUnread(id, list);
+            }
+            // A mailbox whose folders were refused is not read further: its messages would be refused too.
+            if (this.mailboxRefused()) {
+                this.messages.set([]);
+                return;
             }
             const selectable = this.folderRows().filter(row => row.selectable);
             const current = this.selectedFolder();
