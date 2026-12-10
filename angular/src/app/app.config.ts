@@ -11,6 +11,7 @@ import {
     provideCoolmsEditorFormField,
 } from '@coolms/editor-angular';
 import { CentrifugoNotificationStreamService, CheckboxFieldWidgetComponent, CodeEditorComponent, DateFieldWidgetComponent, DynamicRecordListComponent, FileEditorRegistry, NOTIFICATION_STREAM, OptionSourceFilterWidgetComponent, provideDataGridFilterWidget, provideDialogsCloseOnNavigation, provideFloatingScroll, provideFieldWidget, TagFieldWidgetComponent, TaxonomyFieldWidgetComponent, TextareaFieldWidgetComponent, TextFieldWidgetComponent } from '@coolms/ui-angular';
+import { MembershipsFieldComponent } from './features/identity/memberships-field.component';
 import { provideVfsNodeWatch } from './features/vfs/vfs-node-watch.provider';
 import { provideImageEditorRailMode } from './features/image-editor/image-editor-rail-mode.provider';
 import { SHEET_DOCUMENT_MIME, SheetEditorDialogComponent } from '@coolms/sheet-editor-angular';
@@ -162,6 +163,8 @@ export const appConfig: ApplicationConfig = {
         // Taxonomy module's field-widget: a field declared `type: taxonomy`
         // renders the category multi-picker (scoped tree + inline create).
         provideFieldWidget('taxonomy', TaxonomyFieldWidgetComponent),
+        // The user dialog's Groups field: memberships, the primary group, the administrators' group apart.
+        provideFieldWidget('memberships', MembershipsFieldComponent),
         // DataGrid filter-widget registry (the operator-aware sibling of the
         // field-widget registry): a column declaring `filterWidget.kind:
         // 'option-source'` renders the grouped multi-select in the filter row.

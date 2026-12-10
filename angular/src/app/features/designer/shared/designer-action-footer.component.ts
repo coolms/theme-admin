@@ -1,6 +1,7 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
 import { DateTimePipe } from '@coolms/ui-angular';
+import type { DefinitionCatalogDto } from '../../definitions/definitions.types';
 
 /**
  * UI-polish -- the shared bottom bar for all four designer surfaces
@@ -42,7 +43,12 @@ import { DateTimePipe } from '@coolms/ui-angular';
                     <span class="designer-action-footer__saved">Saved {{ ts | appDateTime }}</span>
                 }
                 <ng-content />
-                @if (deployedVersion() && deployedVersion()! > 0) {
+                @if (draftLine(); as line) {
+                    <!-- Where the draft stands, as the catalog serves it. -->
+                    <span class="badge border" [class]="line.tone" data-part="draft-state">
+                        {{ line.text }}@if (line.deployedAt) { {{ line.deployedAt | appDateTime }}}
+                    </span>
+                } @else if (deployedVersion() && deployedVersion()! > 0) {
                     <span class="badge bg-success">Deployed v{{ deployedVersion() }}</span>
                 } @else if (showDraftBadge()) {
                     <span class="badge bg-light text-dark border">{{ draftLabel() }}</span>
@@ -138,6 +144,34 @@ export class DesignerActionFooterComponent {
     readonly showDraftBadge = input<boolean>(true);
     /** Optional connect-mode hint shown on the left while connecting. */
     readonly connectHint = input<string | null>(null);
+    /**
+     * The definition's catalog row: where its draft stands against the deployed version. When given, the status says
+     * that in full in place of the deployed-version badge; null leaves the badge.
+     */
+    readonly catalogRow = input<DefinitionCatalogDto | null>(null);
+
+    /** The draft's standing in words, its tone, and the deploy date the line ends with. */
+    protected readonly draftLine = computed((): { text: string; tone: string; deployedAt: string | null } | null => {
+        const row = this.catalogRow();
+        const state = row?.draftState;
+        if (!row || !state) return null;
+        const version = row.latestVersion ?? null;
+        const at = row.deployedAt ?? null;
+        if (version === null || version < 1) {
+            return state === 'none' ? null : { text: 'Changes not deployed', tone: 'bg-light text-dark', deployedAt: null };
+        }
+        const deployed = `version ${version} deployed`;
+        switch (state) {
+            case 'none':
+                return { text: `Version ${version} deployed`, tone: 'bg-success text-white', deployedAt: at };
+            case 'changes_not_deployed':
+                return { text: `Changes not deployed, ${deployed}`, tone: 'bg-light text-dark', deployedAt: at };
+            case 'older_draft': {
+                const from = row.draftBaseVersion ? ` (from version ${row.draftBaseVersion})` : '';
+                return { text: `Older draft${from}, ${deployed}`, tone: 'bg-warning text-dark', deployedAt: at };
+            }
+        }
+    });
 
     readonly save = output<void>();
     readonly deploy = output<void>();
