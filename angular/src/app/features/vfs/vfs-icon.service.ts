@@ -2,7 +2,9 @@ import { Injectable } from '@angular/core';
 import { VfsNodeDto } from '@coolms/ui-angular';
 
 /**
- * Shared icon logic for VFS nodes.
+ * Shared icon logic for VFS nodes. Every folder is drawn alike, a system one too: whether a node is the platform's is
+ * not something a person acts on (what it refuses says so, in the server's words), and a fill that differs by it read
+ * as a meaning it does not have.
  *
  * Used by VfsFilesComponent and VfsTreeComponent so the icon/color
  * semantics are defined in a single place.
@@ -15,7 +17,7 @@ export class VfsIconService {
 
     /** Bootstrap Icons class name for the primary icon of a node. */
     nodeIcon(node: VfsNodeDto): string {
-        if (node.type === 'directory') return node.isSystem ? 'bi-folder2' : 'bi-folder-fill';
+        if (node.type === 'directory') return 'bi-folder-fill';
         if (node.type === 'package')   return 'bi-file-earmark-text';
         if (node.type === 'resource')  return 'bi-link-45deg';
         if (node.type === 'symlink')   return 'bi-arrow-return-right';
@@ -50,7 +52,7 @@ export class VfsIconService {
 
     /** CSS color-class for the icon element. */
     nodeIconClass(node: VfsNodeDto): string {
-        if (node.type === 'directory') return node.isSystem ? 'vfs-icon--system' : 'vfs-icon--directory';
+        if (node.type === 'directory') return 'vfs-icon--directory';
         if (node.type === 'resource')  return 'vfs-icon--resource';
         if (node.type === 'package')   return 'vfs-icon--package';
         if (node.type === 'symlink')   return 'vfs-icon--symlink';
