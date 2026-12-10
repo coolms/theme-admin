@@ -167,7 +167,8 @@ interface PaneBody {
                         <!-- Access is given, changed and taken away one person at a time, each its own write: nothing to Save. -->
                         <cms-settings-pane [title]="current().title" icon="people" owner="Mail" [help]="current().help"
                                            settingKey="email.mailbox.access" [editable]="false">
-                            <app-mailbox-access-section [mailboxId]="mb.id" />
+                            <app-mailbox-access-section [mailboxId]="mb.id"
+                                [owner]="mb.ownerUserId && mb.ownerName ? { userId: mb.ownerUserId, name: mb.ownerName } : null" />
                         </cms-settings-pane>
                     }
                     @case ('delete') {

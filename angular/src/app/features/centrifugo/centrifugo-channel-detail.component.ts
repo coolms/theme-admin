@@ -63,6 +63,7 @@ import {
                 <span class="crumb crumb--active"><code>{{ channel() }}</code></span>
             </nav>
 
+            @if (keepsPresence() !== false) {
             <!-- Presence -->
             <section class="cms-centrifugo-channel__card">
                 <header class="cms-centrifugo-channel__card-head">
@@ -74,6 +75,8 @@ import {
 
                 @if (presenceLoading() && !presence()) {
                     <div class="cms-centrifugo-channel__placeholder">Loading…</div>
+                } @else if (presenceNotKept(); as said) {
+                    <div class="cms-centrifugo-channel__empty" data-test="presence-not-kept">{{ said }}</div>
                 } @else if (presenceError()) {
                     <div class="cms-centrifugo-channel__empty">
                         Presence is unavailable for this channel.
@@ -120,7 +123,9 @@ import {
                     }
                 }
             </section>
+            }
 
+            @if (keepsHistory() !== false) {
             <!-- History -->
             <section class="cms-centrifugo-channel__card">
                 <header class="cms-centrifugo-channel__card-head">
@@ -147,6 +152,8 @@ import {
 
                 @if (historyLoading() && !history()) {
                     <div class="cms-centrifugo-channel__placeholder">Loading…</div>
+                } @else if (historyNotKept(); as said) {
+                    <div class="cms-centrifugo-channel__empty" data-test="history-not-kept">{{ said }}</div>
                 } @else if (historyError()) {
                     <div class="cms-centrifugo-channel__empty">
                         History is unavailable for this channel.
@@ -181,6 +188,7 @@ import {
                     }
                 }
             </section>
+            }
         </div>
     `,
     styles: [`
@@ -315,13 +323,32 @@ export class CentrifugoChannelDetailComponent implements OnInit {
 
     protected readonly disconnectingFor = signal<string | null>(null);
 
+    /** Whether the channel's namespace keeps presence / history: false leaves the section out; null when unknown. */
+    protected readonly keepsPresence = signal<boolean | null>(null);
+    protected readonly keepsHistory = signal<boolean | null>(null);
+    /** The server's sentence when it says the namespace keeps no presence / history (409 not-kept). */
+    protected readonly presenceNotKept = signal<string | null>(null);
+    protected readonly historyNotKept = signal<string | null>(null);
+
     ngOnInit(): void {
         const name = this.route.snapshot.paramMap.get('name') ?? '';
         this.channel.set(name);
-        if (name !== '') {
-            this.loadPresence();
-            this.loadHistory();
-        }
+        if (name === '') return;
+        // The namespace's settings decide which sections the channel has; unknown, both are read as before.
+        this.admin.getNamespaces()
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe({
+                next: answer => {
+                    const ns = (answer?.namespaces ?? []).find(n => n.name === namespaceOf(name));
+                    if (ns !== undefined) {
+                        this.keepsPresence.set(ns.presence === true);
+                        this.keepsHistory.set(Number(ns.historySize) > 0);
+                    }
+                    if (this.keepsPresence() !== false) this.loadPresence();
+                    if (this.keepsHistory() !== false) this.loadHistory();
+                },
+                error: () => { this.loadPresence(); this.loadHistory(); },
+            });
     }
 
     loadPresence(): void {
@@ -329,11 +356,13 @@ export class CentrifugoChannelDetailComponent implements OnInit {
         if (channel === '') { return; }
         this.presenceLoading.set(true);
         this.presenceError.set(null);
+        this.presenceNotKept.set(null);
         this.admin.getChannelPresence(channel)
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe({
                 next: p => { this.presence.set(p); this.presenceLoading.set(false); },
                 error: (err: Error) => {
+                    this.presenceNotKept.set(notKept(err));
                     this.presenceError.set(err.message ?? 'Failed to fetch presence.');
                     this.presenceLoading.set(false);
                 },
@@ -345,11 +374,13 @@ export class CentrifugoChannelDetailComponent implements OnInit {
         if (channel === '') { return; }
         this.historyLoading.set(true);
         this.historyError.set(null);
+        this.historyNotKept.set(null);
         this.admin.getChannelHistory(channel, this.limit(), this.reverse())
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe({
                 next: h => { this.history.set(h); this.historyLoading.set(false); },
                 error: (err: Error) => {
+                    this.historyNotKept.set(notKept(err));
                     this.historyError.set(err.message ?? 'Failed to fetch history.');
                     this.historyLoading.set(false);
                 },
@@ -418,4 +449,24 @@ export class CentrifugoChannelDetailComponent implements OnInit {
             return String(data);
         }
     }
+}
+
+/**
+ * A channel's namespace, as the realtime server reads it: the part before `:`, or, for this platform's dotted names,
+ * before the first dot (`notifications.broadcast` is in `notifications`).
+ */
+export function namespaceOf(channel: string): string {
+    const colon = channel.indexOf(':');
+    if (colon > 0) return channel.slice(0, colon);
+    const dot = channel.indexOf('.');
+    return dot > 0 ? channel.slice(0, dot) : '';
+}
+
+/** The server's sentence when it says the namespace keeps no presence or history (409 not-kept); null otherwise. */
+export function notKept(err: unknown): string | null {
+    const e = err as { status?: unknown; error?: { type?: unknown; detail?: unknown } } | null;
+    if (e?.status !== 409) return null;
+    const type = typeof e.error?.type === 'string' ? e.error.type : '';
+    const detail = typeof e.error?.detail === 'string' ? e.error.detail.trim() : '';
+    return type.endsWith('/errors/centrifugo/not-kept') && detail !== '' ? detail : null;
 }
