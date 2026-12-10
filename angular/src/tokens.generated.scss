@@ -33,11 +33,13 @@
     --cms-border-color: var(--cms-border);
     --cms-border-strong: var(--cms-btn-border);
     --cms-active-bg: var(--cms-info-subtle);
+    --cms-selection-bg: #fbdba7;
     --cms-font-mono: ui-monospace, 'SFMono-Regular', Menlo, monospace;
     --cms-border: #e5e7eb;
     --cms-border-light: #f0f2f5;
     --cms-border-control: #868c96;
     --cms-canvas-bg: var(--cms-sidebar-bg);
+    --cms-canvas-text-muted: var(--cms-sidebar-text-muted);
     --cms-overlay-scrim: rgba(0, 0, 0, .55);
     --cms-checker-light: rgba(255, 255, 255, .07);
     --cms-checker-dark: rgba(255, 255, 255, .03);
@@ -75,6 +77,7 @@
     --cms-info-subtle: #dbeafe;
     --cms-info-subtle-border: #bfdbfe;
     --cms-code-bg: #1e1e1e;
+    --cms-code-inline-bg: #f0f2f5;
     --cms-code-text: #d4d4d4;
     --cms-paper: #ffffff;
     --cms-paper-text: #111827;
@@ -182,6 +185,21 @@
     --cms-spinner-stroke: 2px;
     --cms-spinner-duration: 800ms;
     --cms-state-delay: 300ms;
+    --cms-state-icon-size-page: 32px;
+    --cms-state-icon-size-block: 24px;
+    --cms-state-icon-color: var(--cms-text-muted);
+    --cms-state-gap: var(--cms-space-3);
+    --cms-state-text-gap: var(--cms-space-1);
+    --cms-state-measure: 48ch;
+    --cms-state-page-padding-block: var(--cms-space-8);
+    --cms-state-page-padding-inline: var(--cms-space-4);
+    --cms-state-title-size: var(--cms-font-size-body);
+    --cms-state-title-weight: var(--cms-font-weight-semibold);
+    --cms-state-title-color: var(--cms-text);
+    --cms-state-description-size: var(--cms-font-size-body);
+    --cms-state-description-color: var(--cms-text-muted);
+    --cms-state-block-size: var(--cms-font-size-body);
+    --cms-state-block-color: var(--cms-text-muted);
 }
 
 :root[data-theme='dark'] {
@@ -195,6 +213,7 @@
     --cms-bg: #0f1722;
     --cms-surface: #1a2332;
     --cms-surface-muted: #243044;
+    --cms-selection-bg: #4a3c18;
     --cms-border: #2d3f57;
     --cms-border-light: #212d3f;
     --cms-border-control: #6b7f96;
@@ -225,6 +244,7 @@
     --cms-warning-subtle-border: #5c4318;
     --cms-info-subtle: #16263f;
     --cms-info-subtle-border: #24405f;
+    --cms-code-inline-bg: #212d3f;
     --cms-desk: #0b111a;
     --cms-meta: #a78bfa;
     --cms-meta-subtle: #251d3a;

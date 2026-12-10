@@ -247,6 +247,77 @@ describe('MessageFrameComponent', () => {
         expect(frame.getBoundingClientRect().height).withContext('a short message').toBeLessThan(100);
     });
 
+    // An invented marketing letter laid out in a fixed 640 px table: a picture, a heading and a button.
+    const LAYOUT = '<table id="last" width="640" style="width:640px" cellpadding="0" cellspacing="0"><tr><td>'
+        + '<img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" width="640" height="200" alt="Banner">'
+        + '<h1>Autumn offers</h1><p>Every line of this letter is part of its layout.</p>'
+        + '<table width="200"><tr><td style="background:#f7a600;padding:12px"><a href="https://example.com/go">Open</a></td></tr></table>'
+        + '</td></tr></table>';
+    // An invented report: a data table with header cells and twelve columns of figures.
+    const DATA = '<p>Monthly figures follow.</p><table id="last" border="1" style="width:900px"><tr>'
+        + Array.from({ length: 12 }, (_, i) => `<th>Month ${i + 1}</th>`).join('') + '</tr><tr>'
+        + Array.from({ length: 12 }, (_, i) => `<td>${(i + 1) * 1000}</td>`).join('') + '</tr></table>';
+
+    it('zooms a fixed layout wider than the frame whole, so nothing is cut off at the side', async () => {
+        f.componentInstance.html.set(LAYOUT);
+        const frame = await written();
+        await frames();
+        const doc = frame.contentDocument!;
+
+        expect(Number(doc.documentElement.style.getPropertyValue('zoom'))).withContext('zoomed whole').toBeLessThan(1);
+        expect(doc.documentElement.scrollWidth).withContext('nothing to scroll sideways').toBeLessThanOrEqual(frame.clientWidth + 1);
+        expect(doc.querySelector('.cms-mail-wide')).withContext('no box: the layout is one piece').toBeNull();
+        expect(frame.clientHeight).toBeGreaterThanOrEqual(frameContentHeight(doc));
+    });
+
+    it('puts a wide data table in a box that scrolls sideways, and leaves the text around it at full size', async () => {
+        f.componentInstance.html.set(DATA);
+        const frame = await written();
+        await frames();
+        const doc = frame.contentDocument!;
+        const box = doc.querySelector<HTMLElement>('.cms-mail-wide');
+
+        expect(box).withContext('the table is boxed').not.toBeNull();
+        expect(box!.scrollWidth).toBeGreaterThan(box!.clientWidth);
+        expect(doc.documentElement.style.getPropertyValue('zoom')).withContext('not zoomed').toBe('');
+        expect(doc.documentElement.scrollWidth).withContext('the frame itself does not scroll sideways').toBeLessThanOrEqual(frame.clientWidth + 1);
+        expect(box!.closest('.cms-mail-wide-frame')!.classList).toContain('cms-mail-overflows');
+    });
+
+    it('keeps a message that centres itself centred, in a frame wider than it', async () => {
+        f.componentInstance.width.set(1000);
+        f.componentInstance.html.set('<table id="last" align="center" width="600" style="width:600px"><tr><td>A centred letter.</td></tr></table>');
+        const frame = await written();
+        await frames();
+        const doc = frame.contentDocument!;
+        const table = doc.getElementById('last')!.getBoundingClientRect();
+        const view = doc.documentElement.clientWidth;
+
+        expect(Math.abs(table.left - (view - table.right))).withContext('as much room left as right').toBeLessThanOrEqual(2);
+    });
+
+    it('fits a second message shown in the same frame again, at the same width', async () => {
+        f.componentInstance.html.set(LAYOUT);
+        const frame = await written();
+        await frames();
+        f.componentInstance.html.set(DATA);
+        f.detectChanges();
+        await frames();
+        await frames();
+        const doc = frame.contentDocument!;
+
+        expect(doc.documentElement.style.getPropertyValue('zoom')).withContext('the layout\'s zoom is undone').toBe('');
+        expect(doc.querySelector('.cms-mail-wide')).withContext('the new message\'s table is boxed').not.toBeNull();
+    });
+
+    it('leaves a message that fits alone', async () => {
+        const frame = await loaded();
+        const doc = frame.contentDocument!;
+
+        expect(doc.documentElement.style.getPropertyValue('zoom')).toBe('');
+        expect(doc.querySelector('.cms-mail-wide')).toBeNull();
+    });
+
     it('runs no script from the mail', async () => {
         await loaded();
         expect((window as unknown as Record<string, unknown>)['__mailScriptRan']).toBeUndefined();

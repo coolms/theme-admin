@@ -10,10 +10,17 @@
  * page's observer watching an element of another document is reported as a resize loop by the browser, whatever the
  * callback does.
  *
+ * Each fit first fits the message to the frame's width by the rule every host shares (fitWideMail, from
+ * coolms/design-tokens): a layout wider than the frame is zoomed whole, a wide data table or code is put in a box that
+ * scrolls sideways with a shade at the side there is more, and a message that fits is left alone. A box's own scroll
+ * marks its frame at once.
+ *
  * Links: the frame may open nothing itself, so the host listens for clicks on its links, keeps the frame from
  * following them, and opens an http(s) or mailto address in a new tab with no opener and no referrer. Any other
  * scheme (javascript:, data:, file:, ...) does nothing.
  */
+import { MAIL_WIDE_BOX, fitWideMail, markWideBox } from '../../../vendor/design-tokens/dist/mail-frame.js';
+
 /** How long a change waits for an animation frame before the frame is measured without one. */
 export const FIT_FALLBACK_MS = 100;
 
@@ -37,6 +44,8 @@ export class MessageFrameFit {
             if (frame.contentDocument !== doc) {
                 return;
             }
+            // The message fitted to the frame's width first (at the width of the last fit, only its marks are read).
+            fitWideMail(doc, frame.clientWidth);
             // The frame's own border (and padding), whatever its box-sizing: its content box must hold the document.
             const height = frameContentHeight(doc) + (frame.offsetHeight - frame.clientHeight);
             // Written only when it moves by a whole pixel, so the observer settles instead of chasing subpixels.
@@ -98,8 +107,17 @@ export class MessageFrameFit {
             }
         };
         doc.addEventListener('click', onClick);
+        // A box's own scroll marks its frame at once; scroll does not bubble, so it is caught on its way down.
+        const onScroll = (event: Event): void => {
+            const box = event.target as { classList?: DOMTokenList } | null;
+            if (box !== null && box.classList?.contains(MAIL_WIDE_BOX) === true) {
+                markWideBox(box as HTMLElement);
+            }
+        };
+        doc.addEventListener('scroll', onScroll, { capture: true, passive: true });
         this.unlisten = () => {
             doc.removeEventListener('click', onClick);
+            doc.removeEventListener('scroll', onScroll, true);
             doc.removeEventListener('load', later, true);
             doc.removeEventListener('error', later, true);
         };

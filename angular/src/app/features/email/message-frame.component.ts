@@ -51,6 +51,8 @@ export class MessageFrameComponent {
 
     /** The frame whose page has loaded, ready to be written into. */
     private readonly ready = signal<HTMLIFrameElement | null>(null);
+    /** What this frame's document holds now: a message is written only when it differs, so a fit is never undone. */
+    private written: { readonly doc: Document; readonly html: string } | null = null;
 
     constructor() {
         inject(DestroyRef).onDestroy(() => this.fit.stop());
@@ -71,10 +73,17 @@ export class MessageFrameComponent {
         this.ready.set(frame);
     }
 
+    /**
+     * The message into the frame's document. Writing the same message into the same document again would replace what
+     * the fit made of it (its boxes) with nothing to fit it again, so it is written only when the document or the
+     * message is new.
+     */
     private write(frame: HTMLIFrameElement, html: string): void {
         const doc = frame.contentDocument;
-        if (doc !== null && doc.body !== null) {
-            writeMessage(doc, html);
+        if (doc === null || doc.body === null || (this.written?.doc === doc && this.written.html === html)) {
+            return;
         }
+        writeMessage(doc, html);
+        this.written = { doc, html };
     }
 }

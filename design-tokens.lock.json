@@ -1,15 +1,27 @@
 {
   "repository": "coolms/design-tokens",
-  "tag": "v0.36.0",
-  "commit": "f6c0293f514a51a6adc1d98cc4c56273a99eafab",
+  "tag": "v0.40.2",
+  "commit": "fbd0084f579fd874f982cdedeeb1694b81a2ef78",
   "files": {
     "dist/coolms-tokens.scss": {
       "to": "angular/src/tokens.generated.scss",
-      "sha256": "650a577b486b56770e349f855ef43be4cef903fd9d159dba5a142d9e28f1611b"
+      "sha256": "d7aad49cb093655a4b247dfbe4c344d490bf60018dc96604a68c57c59aeb0456"
     },
     "contract/fixtures/header-give-way.json": {
       "to": "angular/src/app/features/ui-kit/header-give-way.fixture.json",
       "sha256": "b43ddaf8cff636ce3d06a7cee8bfa5e3142f62021eba8af4573ddb24cd5d7b19"
+    },
+    "dist/mail-frame.js": {
+      "to": "angular/src/vendor/design-tokens/dist/mail-frame.js",
+      "sha256": "a59ef6355933b685a01166f99f14e5c6859db0324185151007fbb733a3128749"
+    },
+    "dist/mail-frame.d.ts": {
+      "to": "angular/src/vendor/design-tokens/dist/mail-frame.d.ts",
+      "sha256": "2a80b22d4c03813eb83b698b1ec6b1aa3f012d783bc92fc31a29ac4af90e1e31"
+    },
+    "dist/mail-frame.css": {
+      "to": "angular/src/vendor/design-tokens/dist/mail-frame.css",
+      "sha256": "330ae6246a42ca4b16fb22de975ee0cff4136d0a2cc8868a2fca62c5002b1b02"
     }
   }
 }
