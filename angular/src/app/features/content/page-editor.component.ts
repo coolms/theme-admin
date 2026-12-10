@@ -1858,6 +1858,8 @@ export class PageEditorComponent implements OnInit {
                     },
                 });
         }
+    }
+
     /**
      * A language body's save, over the version this editor read: refused, unsent, while an earlier refusal of it waits
      * for the person's choice; a 412 or a 404 opens that choice.
