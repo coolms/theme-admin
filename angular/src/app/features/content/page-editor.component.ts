@@ -1192,7 +1192,7 @@ export class PageEditorComponent implements OnInit {
     private readonly contentCache = signal<Record<string, string>>({});
 
     /** The version of each language body this editor read or saved: its own, never another editor's. */
-    private readonly bodyVersions = inject(PageBodyVersions);
+    private readonly bodyVersions = inject(PageBodyVersions, { optional: true }) ?? new PageBodyVersions();
 
     /**
      * A language whose body save was refused because it moved on (412) or went (404) since it was read. Its body is
