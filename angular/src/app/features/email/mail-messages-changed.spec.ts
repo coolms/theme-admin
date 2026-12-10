@@ -2,7 +2,7 @@ import { EnvironmentInjector, createEnvironmentInjector, signal } from '@angular
 import { TestBed, fakeAsync, tick } from '@angular/core/testing';
 import { CentrifugoClientService } from '@coolms/ui-angular';
 import { NEVER } from 'rxjs';
-import { RealtimeChannelsService } from '../../core/realtime-channels.service';
+import { RealtimeChannelsService } from '../../realtime/realtime-channels.service';
 import { EmailLiveEventsService } from './email-live-events.service';
 import { type EmailFolderDto, type EmailMessageDto } from './email.types';
 import { MailLiveFollower, type MailView, readMessagesChanged } from './mail-messages-changed';

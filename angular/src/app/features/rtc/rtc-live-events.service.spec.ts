@@ -2,7 +2,7 @@ import { EnvironmentInjector, createEnvironmentInjector, signal } from '@angular
 import { TestBed } from '@angular/core/testing';
 import { CentrifugoClientService } from '@coolms/ui-angular';
 import { RtcLiveEventsService } from './rtc-live-events.service';
-import { RealtimeChannelsService } from '../../core/realtime-channels.service';
+import { RealtimeChannelsService } from '../../realtime/realtime-channels.service';
 import { RtcCallChannelNudge } from './rtc.types';
 
 /**

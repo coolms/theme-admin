@@ -8,7 +8,7 @@ import { type MailAliasesChangedEvent, readAliasesChanged } from './mail-aliases
 import { type MailDraftsChangedEvent, readDraftsChanged } from './mail-drafts-changed';
 import { type MailFlagRefusedEvent, readFlagRefused } from './mail-flag-refused';
 import { type MailFolderJobEvent, readFolderJobEvent } from './mail-folder-actions';
-import { RealtimeChannelsService } from '../../core/realtime-channels.service';
+import { RealtimeChannelsService } from '../../realtime/realtime-channels.service';
 import { type MailMessagesChangedEvent, readMessagesChanged } from './mail-messages-changed';
 
 /**

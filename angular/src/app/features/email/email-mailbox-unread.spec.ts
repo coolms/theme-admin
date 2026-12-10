@@ -15,7 +15,7 @@ import {
 import { ContactsService } from '../contacts/contacts.service';
 import { CrumbNamesService } from '../../shell/crumb-names.service';
 import { type EmailLiveEvent, EmailLiveEventsService } from './email-live-events.service';
-import { RealtimeChannelsService } from '../../core/realtime-channels.service';
+import { RealtimeChannelsService } from '../../realtime/realtime-channels.service';
 import { EmailMailboxPageComponent } from './email-mailbox.page';
 import { EmailService } from './email.service';
 import { type EmailFolderDto, type EmailFolderTreeNodeDto, type EmailMailboxDto } from './email.types';

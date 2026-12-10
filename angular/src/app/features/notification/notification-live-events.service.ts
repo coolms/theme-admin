@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
-import { RealtimeChannelsService } from '../../core/realtime-channels.service';
+import { RealtimeChannelsService } from '../../realtime/realtime-channels.service';
 
 import { CentrifugoClientService } from '@coolms/ui-angular';
 

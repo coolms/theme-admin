@@ -7,7 +7,7 @@ import { AuthState, ErrorHandlerService } from '@coolms/core-angular';
 import { CentrifugoClientService, ConfirmDialogService, DateTimeFormatService, ToastService } from '@coolms/ui-angular';
 
 import { EmailLiveEventsService } from './email-live-events.service';
-import { RealtimeChannelsService } from '../../core/realtime-channels.service';
+import { RealtimeChannelsService } from '../../realtime/realtime-channels.service';
 import { EmailService } from './email.service';
 import { type MailAlias, type MailAliasesDto } from './mail-aliases';
 import { MailboxAliasesSectionComponent } from './mailbox-aliases-section.component';

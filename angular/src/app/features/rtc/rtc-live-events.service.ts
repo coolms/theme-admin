@@ -3,7 +3,7 @@ import { Subscription } from 'centrifuge';
 import { Observable } from 'rxjs';
 
 import { CentrifugoClientService } from '@coolms/ui-angular';
-import { RealtimeChannelsService } from '../../core/realtime-channels.service';
+import { RealtimeChannelsService } from '../../realtime/realtime-channels.service';
 import { RtcCallChannelNudge, RtcCallState, RtcIncomingCallNudge } from './rtc.types';
 
 /**
