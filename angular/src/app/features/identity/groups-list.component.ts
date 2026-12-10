@@ -26,6 +26,7 @@ import {
     ToastService,
 } from '@coolms/ui-angular';
 import { GroupRoleGrantsDialogComponent } from './group-role-grants-dialog.component';
+import { GroupMembersDialogComponent } from './group-members-dialog.component';
 import { GroupCreateDialogComponent } from './group-create-dialog.component';
 
 @Component({
@@ -175,6 +176,7 @@ export class GroupsListComponent implements OnInit {
         if (event.action === 'edit')        this.openEdit(group);
         if (event.action === 'delete')      this.confirmDelete(group);
         if (event.action === 'role-grants') this.openRoleGrants(group);
+        if (event.action === 'members')     this.openMembers(group);
     }
 
     onToolbarAction(id: string): void {
@@ -186,6 +188,7 @@ export class GroupsListComponent implements OnInit {
         if (id === 'edit')        this.openEdit(group);
         if (id === 'delete')      this.confirmDelete(group);
         if (id === 'role-grants') this.openRoleGrants(group);
+        if (id === 'members')     this.openMembers(group);
     }
 
     private openCreate(): void {
@@ -209,6 +212,13 @@ export class GroupsListComponent implements OnInit {
      */
     private openRoleGrants(group: IdentityGroupDto): void {
         this.dialog.open(GroupRoleGrantsDialogComponent, { data: group }).closed
+            .pipe(filter(Boolean), takeUntilDestroyed(this.destroyRef))
+            .subscribe(() => this.grid.reload());
+    }
+
+    /** Who belongs to the group; the grid is read again when a member was added or removed (its count column). */
+    private openMembers(group: IdentityGroupDto): void {
+        this.dialog.open(GroupMembersDialogComponent, { data: group }).closed
             .pipe(filter(Boolean), takeUntilDestroyed(this.destroyRef))
             .subscribe(() => this.grid.reload());
     }
