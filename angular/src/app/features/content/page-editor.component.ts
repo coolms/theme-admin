@@ -14,7 +14,7 @@ import { FormsModule } from '@angular/forms';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpErrorResponse } from '@angular/common/http';
-import { catchError, concat, forkJoin, of, Observable, throwError } from 'rxjs';
+import { catchError, concat, defer, forkJoin, of, Observable, throwError } from 'rxjs';
 import { concatMap, tap, toArray } from 'rxjs/operators';
 import { Store } from '@ngxs/store';
 import { CoolmsEditorComponent } from '@coolms/editor-angular';
@@ -39,6 +39,7 @@ import { PageHistoryPanelComponent } from './page-history-panel.component';
 import { FileHistoryService } from './file-history.service';
 import { EditorPanelsService, EditorPanelDto } from './editor-panels.service';
 import { PageSizeService, PageSizeOption } from './page-size.service';
+import { PageDetailsVersion } from './page-details-version';
 import { lineRuns, PageBodyVersions } from './page-body-versions';
 import { BodyLine, bodyLines } from './page-version-diff.component';
 import { EditorCollabService } from './editor-collab.service';
@@ -87,7 +88,7 @@ type RailTab = string;
     changeDetection: ChangeDetectionStrategy.OnPush,
     // EditorCollabService is per-editor: its ngOnDestroy unsubscribes the
     // doc presence channel when this dialog closes.
-    providers: [EditorCollabService, PageBodyVersions],
+    providers: [EditorCollabService, PageDetailsVersion, PageBodyVersions],
     imports: [FormsModule, CoolmsEditorComponent, ContentFieldPanelsComponent, FieldWidgetHostComponent, BlockEditorComponent, FileHistoryPanelComponent, PageHistoryPanelComponent, EditorPresenceBarComponent, DateTimeFieldComponent, DrawnByNoticeComponent, PagePropertiesPanelComponent, StateComponent],
     template: `
         <div class="page-editor" [class.page-editor--fullscreen]="fullscreen()" [class.page-editor--landing]="landingMode()">
@@ -310,6 +311,23 @@ type RailTab = string;
                                 <option [value]="t.key">{{ t.label }}</option>
                             }
                         </select>
+                    </div>
+                }
+
+                @if (details.conflict(); as c) {
+                    <div class="page-editor__details-conflict" role="alert" data-test="details-conflict">
+                        <span>
+                            @if (c === 'deleted') {
+                                This page was deleted since you opened it. Your edits to its sections, fields and
+                                page size are still here; saving cannot make it again.
+                            } @else {
+                                This page's sections, fields or page size were saved by someone else since you opened
+                                it. Your edits are still here, and nothing of theirs was overwritten.
+                            }
+                        </span>
+                        <button type="button" class="cms-btn cms-btn-sm" (click)="reloadDetails()">
+                            Reload, discarding my edits to them
+                        </button>
                     </div>
                 }
 
@@ -664,6 +682,14 @@ type RailTab = string;
         .page-editor__review-note-body p { margin: 0; color: var(--cms-text-muted); white-space: pre-line; }
 
         /* Peer-saved banner */
+        .page-editor__details-conflict {
+            display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+            padding: 8px 16px;
+            border-bottom: 1px solid var(--cms-border);
+            background: var(--cms-warning-light);
+            color: var(--cms-text);
+            font-size: .8125rem;
+        }
         .page-editor__peer-saved {
             display: flex; align-items: center; gap: 10px;
             padding: 8px 16px;
@@ -842,6 +868,11 @@ export class PageEditorComponent implements OnInit {
     private readonly history     = inject(FileHistoryService);
     private readonly editorPanels = inject(EditorPanelsService);
     private readonly pageSizeSvc = inject(PageSizeService);
+    /**
+     * The version of the page's details (its package's stored extras), which the sections editor, the Fields panel
+     * and the page-size control all save: one per editor, so each save names the version the one before it wrote.
+     */
+    readonly details = inject(PageDetailsVersion, { optional: true }) ?? new PageDetailsVersion();
     private readonly fieldWidgets = inject(FieldWidgetRegistry);
     private readonly fieldPanelsSvc = inject(ContentFieldPanelsService);
     /** Live presence + peer-save signal for the active variant's doc channel.
@@ -1038,6 +1069,7 @@ export class PageEditorComponent implements OnInit {
                 .pipe(takeUntilDestroyed(this.destroyRef))
                 .subscribe({
                     next: dto => {
+                        this.details.read(dto.version);
                         this.pageSizeOptions.set(dto.options ?? []);
                         this.pageSizeValue.set(dto.pageSize ?? '');
                         this.pageWidthValue.set(dto.pageWidth ?? null);
@@ -1807,6 +1839,27 @@ export class PageEditorComponent implements OnInit {
      * A save refused because the page moved on since it was opened says so: nothing was overwritten (412) or made
      * again (404), and the edits stay in the editor.
      */
+    /** The details notice's Reload: the sections, fields and page size as stored now, in place of the edits. */
+    reloadDetails(): void {
+        this.lastSizePath = '';
+        this.details.reload();
+        const path = this.postPath();
+        if (path) {
+            this.lastSizePath = path;
+            this.pageSizeSvc.fetch(path)
+                .pipe(takeUntilDestroyed(this.destroyRef))
+                .subscribe({
+                    next: dto => {
+                        this.details.read(dto.version);
+                        this.pageSizeValue.set(dto.pageSize ?? '');
+                        this.pageWidthValue.set(dto.pageWidth ?? null);
+                        this.pageSizeDirty.set(false);
+                        this.cdr.markForCheck();
+                    },
+                });
+        }
+    }
+
     /**
      * A language body's save, over the version this editor read: refused, unsent, while an earlier refusal of it waits
      * for the person's choice; a 412 or a 404 opens that choice.
@@ -2202,7 +2255,21 @@ export class PageEditorComponent implements OnInit {
         // Page size -> the Package's extras.pageSize / pageWidthLayout).
         // Same node, same column as the two panels above -- hence `nodeOps`.
         if (this.pageSizeDirty() && p?.vfsPath) {
-            nodeOps.push(this.pageSizeSvc.save(p.vfsPath, this.pageSizeValue() || null, this.pageWidthValue()));
+            const sizePath = p.vfsPath;
+            // `defer`: the version is the one the write before it in the chain left, read when this write starts.
+            nodeOps.push(defer(() => {
+                const version = this.details.forSave();
+                if (version === null) {
+                    return throwError(() => new Error('The page size cannot be saved over: reload the page.'));
+                }
+                return this.pageSizeSvc.save(sizePath, this.pageSizeValue() || null, this.pageWidthValue(), version).pipe(
+                    tap(v => this.details.wrote(v)),
+                    catchError((err: unknown) => {
+                        this.details.refused(err);
+                        return throwError(() => err);
+                    }),
+                );
+            }));
             onSuccess.push(() => this.pageSizeDirty.set(false));
         }
 
