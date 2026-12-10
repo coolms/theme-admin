@@ -92,3 +92,4 @@ import '../../../ui-angular/src/ui/bulk-capabilities.spec';
 import '../../../ui-angular/src/ui/cms-list-page.bulk.spec';
 import '../../../ui-angular/src/ui/row-menu-source.spec';
 import '../../../ui-angular/src/ui/selection-cardinality.spec';
+import '../../../ui-angular/src/ui/disabled-reason.directive.spec';
