@@ -826,7 +826,7 @@ export class PageEditorComponent implements OnInit {
      * The version of the page's details (its package's stored extras), which the sections editor, the Fields panel
      * and the page-size control all save: one per editor, so each save names the version the one before it wrote.
      */
-    readonly details = inject(PageDetailsVersion);
+    readonly details = inject(PageDetailsVersion, { optional: true }) ?? new PageDetailsVersion();
     private readonly fieldWidgets = inject(FieldWidgetRegistry);
     private readonly fieldPanelsSvc = inject(ContentFieldPanelsService);
     /** Live presence + peer-save signal for the active variant's doc channel.
