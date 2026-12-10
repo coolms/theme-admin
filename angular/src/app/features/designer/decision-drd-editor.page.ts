@@ -508,7 +508,7 @@ export class DecisionDrdEditorPage implements AfterViewInit, OnDestroy {
         const id = target.id;
         if (this.connectSource === null) {
             this.connectSource = id;
-            this.connectHint.set(`Connecting from "${id}" — click the requiring decision.`);
+            this.connectHint.set(`Connecting from "${id}". Click the requiring decision.`);
             return;
         }
         if (id === this.connectSource) return; // a node can't require itself

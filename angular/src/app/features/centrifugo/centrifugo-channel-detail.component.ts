@@ -368,7 +368,7 @@ export class CentrifugoChannelDetailComponent implements OnInit {
 
     async onDisconnect(userId: string | undefined, clientId: string): Promise<void> {
         if (userId === undefined || userId === '') {
-            this.toast.error('Cannot disconnect -- presence row has no user id.');
+            this.toast.error('Cannot disconnect: presence row has no user id.');
             return;
         }
         const confirmed = await firstValueFrom(

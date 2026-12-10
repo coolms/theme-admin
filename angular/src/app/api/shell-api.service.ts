@@ -22,7 +22,7 @@ export class ShellApiService {
     /** The API manifest `AppInitService.load()` fetched; throws before it did. */
     get manifest(): ApiManifest {
         const m = this.store.selectSnapshot(AppConfigState.manifest);
-        if (!m) throw new Error('ApiManifest not loaded — call AppInitService.load() first');
+        if (!m) throw new Error('ApiManifest not loaded. Call AppInitService.load() first.');
         return m;
     }
 

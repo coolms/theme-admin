@@ -142,7 +142,7 @@ export const SETTINGS_PANE_SLOT = 'settings.pane';
                             @if ('site' === scopeMode() && activeSite()) {
                                 <p class="cms-field-hint">
                                     Showing this site's settings. Fields it has not overridden are inherited from the
-                                    platform, and Reset drops only this site's overrides &mdash; it does not change the
+                                    platform, and Reset drops only this site's overrides. It does not change the
                                     platform.
                                 </p>
                             }

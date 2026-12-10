@@ -711,7 +711,7 @@ export class DocumentLibraryPage implements OnInit {
         }
 
         void this.nativeDialog.confirm({
-            title: 'Converted — some things did not carry over',
+            title: 'Converted, but some things did not carry over',
             message: [
                 `"${template.name}" is now editable here, and your original file is kept beside it.`,
                 '',
@@ -916,7 +916,7 @@ export class DocumentLibraryPage implements OnInit {
 
         ref.closed.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((result) => {
             if (result?.generationId) {
-                this.toast.info('Generation started -- viewing progress now.');
+                this.toast.info('Generation started. Viewing progress now.');
                 this.router.navigate(['/documents/generations', result.generationId]);
             }
         });
@@ -943,7 +943,7 @@ export class DocumentLibraryPage implements OnInit {
             // BOTH registries miss.
             this.openInRegisteredEditor(
                 instance.vfsPath ?? '',
-                'No in-browser viewer for this format — use Download.',
+                'No in-browser viewer for this format. Use Download.',
             );
 
             return;
@@ -1005,11 +1005,8 @@ export class DocumentLibraryPage implements OnInit {
      * right format (DocxViewer for DOCX, PdfViewer for PDF, ...).
      *
      * Native templates (`native: true`) open whatever editor the
-     * `FileEditorRegistry` has for their MIME -- `text/x-dtmpl` is already
-     * registered to `DtmplEditorDialogComponent`. This used to be a
-     * "coming soon" toast, while the SAME file opened fine from the VFS file
-     * manager, which routes through that registry. Nothing needed building:
-     * Documents simply never asked.
+     * `FileEditorRegistry` has for their MIME, as the VFS file manager does
+     * (`text/x-dtmpl` is registered to `DtmplEditorDialogComponent`).
      */
     /**
      * Open a native template in whatever editor is registered for its MIME.
@@ -1416,7 +1413,7 @@ export class DocumentLibraryPage implements OnInit {
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe({
                 next: (newInstance) => {
-                    this.toast.info('Regenerating — new instance pending.');
+                    this.toast.info('Regenerating. A new instance is pending.');
                     this.state.refreshInstancesRequested$.next();
                     this.state.selectInstance(newInstance);
                 },

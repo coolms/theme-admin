@@ -45,14 +45,14 @@ import { CmsListPageComponent, DataGridComponent, type DataGridData } from '@coo
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [CmsListPageComponent, DataGridComponent],
     template: `
-        <cms-list-page
+        <cms-list-page #listPage
             title="MCP Tools"
             icon="robot"
             subtitle="Every tool exposed to external AI agents via POST /api/mcp/rpc, with the authorization gate on each"
             toolbarTreeSlug="navi.toolbar.mcp.tools"
             [footerCount]="footerLabel()"
             (actionClick)="onToolbarAction($event)">
-            <coolms-datagrid
+            <coolms-datagrid [rowMenu]="listPage"
                 gridId="mcp:tools"
                 [configBaseUrl]="configBaseUrl()"
                 [externalData]="gridData()">

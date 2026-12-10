@@ -79,7 +79,7 @@ import type { CockpitElementTimingDto, CockpitTimingReportDto } from './cockpit.
                     <div class="card__body">
                         @if (r.elements.length === 0) {
                             <p class="empty">
-                                No timing data yet — an element accrues dwell only once a token has
+                                No timing data yet. An element accrues dwell only once a token has
                                 advanced through it. Run some instances of this process to populate.
                             </p>
                         } @else {

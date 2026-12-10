@@ -541,7 +541,7 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
         const isViewer = versionNumber !== null;
         this.title.set(
             isViewer
-                ? `Workflow: ${key} — v${versionNumber} (read-only)`
+                ? `Workflow: ${key}, v${versionNumber} (read-only)`
                 : `Workflow: ${key}`,
         );
 
@@ -558,6 +558,9 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
         this.shellEditor = createEditor(this.hostRef.nativeElement, {
             t: this.i18n.translate,
             surface: 'bpmn-lite',
+            // The element palette on the left of the canvas, the properties on the right (an editor has a palette;
+            // a pinned version is display-only and gets none).
+            paletteRail: !isViewer,
             // Save / Deploy are NOT wired into the shell toolbar -- they
             // live in the page footer (Image-Editor chrome). Fit is wired
             // in both modes (a read-only viewer benefits from re-fit too).
@@ -605,14 +608,13 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
         // change emit.
         this.xrefs = new XRefs();
 
-        // F-8 redesign -- the Palette mounts into the Toolbar's
-        // `paletteHost` (creation subgroup) so Connect + element
-        // palette items cluster as create-tools in the action bar
-        // (Figma / Camunda Modeler convention). The Sidebar is now
-        // property-panel-only + auto-toggles based on selection.
-        if (!isViewer && this.shellEditor.toolbar !== undefined) {
+        // The Palette mounts into the shell's palette rail, on the left of the canvas, its tiles each showing their
+        // element's shape and name; the toolbar's create-tools cluster stays the place for a shell without a rail.
+        // The Sidebar is property-panel-only, on the right, and auto-toggles based on selection.
+        const paletteHost = this.shellEditor.paletteRail?.host ?? this.shellEditor.toolbar?.paletteHost;
+        if (!isViewer && paletteHost !== undefined) {
             this.palette = new Palette({
-                host: this.shellEditor.toolbar.paletteHost,
+                host: paletteHost,
                 editor: this.bpmnEditor,
             });
         }
@@ -773,7 +775,7 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
                             + 'read-only, or fork it to VFS to take local '
                             + 'ownership and edit.'
                         : 'This workflow is shipped by a module. Its body lives '
-                            + 'in the module\'s bundled resource — there is no '
+                            + 'in the module\'s bundled resource. There is no '
                             + 'editable draft. Fork to VFS to take local '
                             + 'ownership and start editing.',
                     // Drives the read-only "View" action. Viewing a
@@ -900,7 +902,7 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
                 this.designer.forkWorkflowToVfs(this.definitionKey),
             );
             this.toast.success(
-                `Forked "${this.definitionKey}" to VFS — draft ready to edit.`,
+                `Forked "${this.definitionKey}" to VFS. The draft is ready to edit.`,
             );
             await this.loadDraft(this.definitionKey);
         } catch (err) {
@@ -1020,9 +1022,10 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
      *
      * Each fetch runs independently so a slow / failing form
      * catalog doesn't block the handler catalog (or vice versa).
-     * Errors raise a toast + leave the scope empty -- the field
-     * renderer gracefully degrades to an empty dropdown so the
-     * author can still hand-type a value + save the draft.
+     * Both lists are optional: a failed load (an account without the
+     * right, a fault) raises no toast and leaves the scope empty, so the
+     * field shows its declared empty state and the author can still
+     * save the draft.
      */
     private async populateXRefs(): Promise<void> {
         if (this.xrefs === undefined) return;
@@ -1041,10 +1044,8 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
                     })),
                 );
             })
-            .catch((err: unknown) => {
-                this.toast.error(
-                    `Failed to load handler catalog: ${errorMessage(err)}`,
-                );
+            .catch(() => {
+                // Optional: the field shows its empty state.
             });
 
         const formsTask = firstValueFrom(this.designer.listForms())
@@ -1058,10 +1059,8 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
                     })),
                 );
             })
-            .catch((err: unknown) => {
-                this.toast.error(
-                    `Failed to load form catalog: ${errorMessage(err)}`,
-                );
+            .catch(() => {
+                // Optional: the field shows its empty state.
             });
 
         await Promise.all([handlersTask, formsTask]);

@@ -125,7 +125,7 @@ type FieldModel = Record<string, unknown>;
                         [labelOf]="labelOfField"
                         [embedded]="true"
                         paletteLabel="Add field"
-                        emptyText="No fields yet — add one from the palette above (click or drag).">
+                        emptyText="No fields yet. Add one from the palette above (click or drag).">
                         <ng-template let-field let-i="index">
                             <div class="fb__field">
                                 <div class="fb__row">
@@ -600,7 +600,7 @@ export class FormBuilderPageComponent implements OnInit {
         const src = this.source();
         if (this.isNew() || !src) return 'Form Builder';
         switch (src) {
-            case 'shipped': return 'Shipped by a module — saving creates an editable override';
+            case 'shipped': return 'Shipped by a module. Saving creates an editable override';
             case 'db':      return 'Stored as a database override';
             case 'file':    return 'Stored as a user file';
             default:        return 'Form Builder';

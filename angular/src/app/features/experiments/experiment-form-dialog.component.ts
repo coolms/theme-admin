@@ -54,9 +54,9 @@ const KEY_RE = /^[a-z0-9][a-z0-9_-]*$/;
                            placeholder="e.g. hero-cta" [attr.autofocus]="isEdit ? null : ''" />
                     <div class="cms-field-hint">
                         @if (isEdit) {
-                            The key is permanent — it identifies the experiment's cookie + counters.
+                            The key is permanent. It identifies the experiment's cookie + counters.
                         } @else {
-                            Stable identifier — lowercase letters, digits, <code>-</code> or <code>_</code>.
+                            Stable identifier: lowercase letters, digits, hyphens or underscores.
                             Cannot change after creation.
                         }
                     </div>
@@ -73,7 +73,7 @@ const KEY_RE = /^[a-z0-9][a-z0-9_-]*$/;
                     <label class="cms-label">Variants</label>
                     <div class="cms-field-hint">
                         @if (isEdit) {
-                            Keys are frozen (the counters are keyed by them) — edit labels and weights only.
+                            Keys are frozen (the counters are keyed by them). Edit labels and weights only.
                         } @else {
                             At least two. Weights are relative (<code>1 / 1</code> = an even split);
                             a weight of <code>0</code> pauses an arm without dropping its history.
@@ -254,13 +254,13 @@ export class ExperimentFormDialogComponent {
         }
         for (const v of rows) {
             if (!KEY_RE.test(v.key)) {
-                return `Variant key “${v.key || '(empty)'}” is invalid — use lowercase letters, digits, “-” or “_”.`;
+                return `Variant key "${v.key || '(empty)'}" is invalid. Use lowercase letters, digits, "-" or "_".`;
             }
             if (v.label === '') {
                 return `Variant “${v.key}” needs a label.`;
             }
             if (!Number.isFinite(v.weight) || v.weight < 0) {
-                return `Variant “${v.key}” has an invalid weight — use 0 or a positive number.`;
+                return `Variant "${v.key}" has an invalid weight. Use 0 or a positive number.`;
             }
         }
         const keys = rows.map(v => v.key);

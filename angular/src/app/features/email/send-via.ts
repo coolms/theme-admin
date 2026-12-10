@@ -46,7 +46,7 @@ export function sendViaHint(via: SendVia, read?: SendApi | null): string {
                 : `Mail goes through ${name} only. A send it does not take fails; it never goes by SMTP instead.`;
         case 'auto':
             if (api.available === false) return `Mail goes by SMTP. ${sendApiWhyNot(api)}`;
-            if (api.available === null) return `Mail goes through ${name} if it can be used -- not checked yet; the first send finds out -- else by SMTP.`;
+            if (api.available === null) return `Mail goes through ${name} if it can be used, else by SMTP. Whether it can is not checked yet: the first send finds out.`;
             return `Mail goes through ${name}, or by SMTP if ${name} cannot be used for this mailbox. A message refused one way is never sent the other.`;
     }
 }

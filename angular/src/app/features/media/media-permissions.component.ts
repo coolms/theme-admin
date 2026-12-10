@@ -30,7 +30,7 @@ import { MediaAssetDto } from './media.types';
             <!-- Header -->
             <div class="cms-dialog-header">
                 <i class="bi" [ngClass]="'bi-' + (data.icon ?? 'key')" style="color: var(--cms-accent)"></i>
-                <span style="flex:1">Permissions — {{ asset().originalFilename }}</span>
+                <span style="flex:1">Permissions: {{ asset().originalFilename }}</span>
                 <button type="button" class="cms-dialog-close" (click)="dialogRef.close()" title="Close">
                     <i class="bi bi-x-lg"></i>
                 </button>

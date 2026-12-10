@@ -105,14 +105,14 @@ function decodeTokens(value: string): string[] {
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [DataGridComponent, CmsListPageComponent],
     template: `
-        <cms-list-page
+        <cms-list-page #listPage
             title="Definitions"
             icon="journal-bookmark"
             toolbarTreeSlug="navi.toolbar.definition.catalog"
             [toolbarContext]="toolbarContext()"
             [footerCount]="footerLabel()"
             (actionClick)="onToolbarAction($event)">
-            <coolms-datagrid
+            <coolms-datagrid [rowMenu]="listPage"
                 gridId="definition:catalog"
                 [configBaseUrl]="configBaseUrl()"
                 [externalData]="gridData()"

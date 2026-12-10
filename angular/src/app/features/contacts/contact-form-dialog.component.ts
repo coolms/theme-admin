@@ -51,8 +51,8 @@ export interface ContactFormDialogData {
                 <div>
                     <label class="cms-label">Visibility</label>
                     <select class="cms-select" [(ngModel)]="visibility">
-                        <option value="personal">Personal — only you</option>
-                        <option value="shared">Shared — company directory</option>
+                        <option value="personal">Personal: only you</option>
+                        <option value="shared">Shared: company directory</option>
                     </select>
                     <div class="cms-field-hint">
                         Shared contacts are visible to everyone; only administrators can create or edit them.
@@ -75,13 +75,13 @@ export interface ContactFormDialogData {
 
                 <div>
                     <label class="cms-label">Emails</label>
-                    <app-tag-input [(ngModel)]="emails" placeholder="name@example.com — press Enter" />
+                    <app-tag-input [(ngModel)]="emails" placeholder="name@example.com, press Enter" />
                     <div class="cms-field-hint">The first email is treated as the primary.</div>
                 </div>
 
                 <div>
                     <label class="cms-label">Phones</label>
-                    <app-tag-input [(ngModel)]="phones" placeholder="+1 555 0100 — press Enter" />
+                    <app-tag-input [(ngModel)]="phones" placeholder="+1 555 0100, press Enter" />
                 </div>
 
                 @if (error()) {

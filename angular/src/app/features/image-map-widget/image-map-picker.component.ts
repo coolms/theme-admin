@@ -47,7 +47,7 @@ export interface ImageMapPick {
             } @else if (filtered().length === 0) {
                 <div class="imp__msg">
                     @if (all().length === 0) {
-                        No image maps yet — create one under Image Maps first.
+                        No image maps yet. Create one under Image Maps first.
                     } @else {
                         No maps match.
                     }

@@ -35,7 +35,7 @@ import { ApplyNginxChanges } from './section.actions';
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [StateComponent, DataGridComponent, CmsListPageComponent],
     template: `
-        <cms-list-page
+        <cms-list-page #listPage
             title="Site Sections"
             icon="layout-text-sidebar"
             toolbarTreeSlug="navi.toolbar.section.sections"
@@ -50,7 +50,7 @@ import { ApplyNginxChanges } from './section.actions';
             @if (loadFailure() !== null) {
                 <cms-state kind="error" title="Failed to load sections" [error]="loadFailure()" actionLabel="Retry" (acted)="retryLoad()" />
             }
-            <coolms-datagrid
+            <coolms-datagrid [rowMenu]="listPage"
                 [hidden]="loadFailure() !== null"
                 gridId="section:sections"
                 [configBaseUrl]="configBaseUrl()"
@@ -235,7 +235,7 @@ export class SectionsListComponent implements OnInit {
                 if (written > 0) parts.push(`wrote ${written}`);
                 if (removed > 0) parts.push(`removed ${removed}`);
                 const summary = 0 === parts.length
-                    ? 'No nginx changes — all configs already up to date.'
+                    ? 'No nginx changes. All configs are already up to date.'
                     : `Applied: ${parts.join(', ')}. Run: ${result.reloadCommand}`;
                 this.toast.success(summary, 'nginx vhost generator');
                 // A skip with no reason reads as a failure. The backend states

@@ -43,7 +43,7 @@ const ALL_TIERS = ['config', 'content', 'runtime'] as const;
                        [disabled]="isEdit" placeholder="edge-berlin"
                        autocomplete="off">
                 @if (isEdit) {
-                    <p class="hint">The slug is the edge's stable handle — re-registering under a new slug creates a NEW edge.</p>
+                    <p class="hint">The slug is the edge's stable handle. Re-registering under a new slug creates a NEW edge.</p>
                 }
             </div>
             <div class="field">
@@ -53,13 +53,13 @@ const ALL_TIERS = ['config', 'content', 'runtime'] as const;
             <div class="field">
                 <label class="cms-label" for="se-url">Base URL</label>
                 <input id="se-url" class="cms-input" [(ngModel)]="url" placeholder="https://edge.example.intra" autocomplete="off">
-                <p class="hint">The edge's own sync-ingest URL — where the controller sends nudges.</p>
+                <p class="hint">The edge's own sync-ingest URL, where the controller sends nudges.</p>
             </div>
             <div class="field">
                 <label class="cms-label" for="se-cred">Push credential reference</label>
                 <input id="se-cred" class="cms-input" [(ngModel)]="credentialRef"
                        placeholder="sync.edge.berlin.token" autocomplete="off">
-                <p class="hint">Secret-store NAME of the bearer the controller uses to call the edge — never the raw token. Empty = pull-only.</p>
+                <p class="hint">Secret-store NAME of the bearer the controller uses to call the edge, never the raw token. Empty = pull-only.</p>
             </div>
             <div class="field">
                 <label class="cms-label" for="se-principal">Inbound principal (UUID or email)</label>
@@ -87,7 +87,7 @@ const ALL_TIERS = ['config', 'content', 'runtime'] as const;
                         }
                     </div>
                     @if (tiers().length === 0) {
-                        <p class="hint warn">No tiers selected — this edge will receive NOTHING.</p>
+                        <p class="hint warn">No tiers selected. This edge will receive NOTHING.</p>
                     }
                 }
             </div>
@@ -109,7 +109,7 @@ const ALL_TIERS = ['config', 'content', 'runtime'] as const;
                     </div>
                     <p class="hint">Only the ticked <code>/content/&lt;slug&gt;</code> subtrees sync; shared trees (media, docs, assets) always flow. Composes with the tier scope above.</p>
                     @if (sections().length === 0) {
-                        <p class="hint warn">No sections selected — this edge receives shared trees only, no site content.</p>
+                        <p class="hint warn">No sections selected. This edge receives shared trees only, no site content.</p>
                     }
                     <p class="hint warn">A sections-scoped edge cannot take snapshots (bundles are whole-tier): bootstrap it unscoped, then re-apply.</p>
                 }

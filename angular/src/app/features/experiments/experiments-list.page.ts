@@ -120,7 +120,7 @@ import { ExperimentFormDialogComponent } from './experiment-form-dialog.componen
                             </p>
                         } @else if (exp.totalExposures === 0) {
                             <p class="cms-exp__hint cms-exp__hint--inset">
-                                No exposures recorded yet — rates appear once visitors are bucketed.
+                                No exposures recorded yet. Rates appear once visitors are bucketed.
                             </p>
                         }
 
@@ -143,7 +143,7 @@ import { ExperimentFormDialogComponent } from './experiment-form-dialog.componen
                                             </span>
                                         }
                                         @if (r.weight === 0) {
-                                            <span class="cms-exp__paused" title="Weight 0 — assignment paused">paused</span>
+                                            <span class="cms-exp__paused" title="Weight 0: assignment paused">paused</span>
                                         }
                                     </span>
                                     <span class="cms-exp__bar-wrap">
@@ -395,8 +395,8 @@ export class ExperimentsListComponent implements OnInit {
         const label = w?.label ?? exp.winner;
         const conf = Math.round((exp.confidence ?? 0) * 100);
         return exp.significant
-            ? { text: `${label} wins — ${conf}% confidence.`, significant: true }
-            : { text: `${label} leading — ${conf}% confidence (not yet significant).`, significant: false };
+            ? { text: `${label} wins with ${conf}% confidence.`, significant: true }
+            : { text: `${label} leads with ${conf}% confidence (not yet significant).`, significant: false };
     }
 
     openCreate(): void {
@@ -440,7 +440,7 @@ export class ExperimentsListComponent implements OnInit {
             },
             error: () => {
                 this.setPending(exp.key, false);
-                this.toast.error('Failed to change the experiment status — please retry');
+                this.toast.error('Failed to change the experiment status. Please retry.');
             },
         });
     }
@@ -467,7 +467,7 @@ export class ExperimentsListComponent implements OnInit {
             },
             error: () => {
                 this.setPending(exp.key, false);
-                this.toast.error('Failed to delete the experiment — please retry');
+                this.toast.error('Failed to delete the experiment. Please retry.');
             },
         });
     }

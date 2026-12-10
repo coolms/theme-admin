@@ -17,8 +17,8 @@ import { ModalComponent } from '@coolms/ui-angular';
  * Three options, matching Google Calendar's wording:
  *  - **only this event** -> backend `POST /exception` (reschedule)
  *    or `POST /skip` (delete)
- *  - **this and following events** -> not implemented yet; disabled here with a
- *    "(coming soon)" hint
+ *  - **this and following events** -> 'following': the caller changes or ends the
+ *    series from this occurrence on
  *  - **all events** -> backend PATCH or DELETE on the canonical base
  *    row (existing single-row write paths)
  *

@@ -647,7 +647,7 @@ const BROWSE_CHANNELS = 'browse-channels';
                                 <ng-container [ngTemplateOutlet]="msgBubble" [ngTemplateOutletContext]="{ $implicit: m, inThread: true, prev: i > 0 ? threadMessages()[i - 1] : null }" />
                             }
                             @if (threadMessages().length <= 1) {
-                                <p class="msg__tp-empty">No replies yet — start the discussion below.</p>
+                                <p class="msg__tp-empty">No replies yet. Start the discussion below.</p>
                             }
                         }
                     </div>

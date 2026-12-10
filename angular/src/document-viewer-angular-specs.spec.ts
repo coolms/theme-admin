@@ -7,3 +7,4 @@
  */
 import '../../../document-viewer-angular/src/download-refusal.spec';
 import '../../../document-viewer-angular/src/file-download.service.spec';
+import '../../../document-viewer-angular/src/host-download.spec';

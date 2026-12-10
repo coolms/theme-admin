@@ -71,6 +71,11 @@ export interface ThemeTemplateSourceDto {
     readonly origin:  'package' | 'override';
     /** Server's verdict on whether Override is offerable; do not re-derive it. */
     readonly canOverride: boolean;
+    /**
+     * Whether the VFS copy says something the package does not (other bytes, or no packaged file). A copy a theme
+     * publish left byte-identical to the package does not: the dialog says nothing about it.
+     */
+    readonly differsFromPackage: boolean;
 }
 
 /** Result of creating an override. */

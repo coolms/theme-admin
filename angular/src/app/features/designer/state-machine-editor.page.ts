@@ -374,7 +374,7 @@ export class StateMachineEditorPage implements AfterViewInit, OnDestroy {
         const id = target.id;
         if (this.connectSource === null) {
             this.connectSource = id;
-            this.connectHint.set(`Connecting from "${id}" — click the target state.`);
+            this.connectHint.set(`Connecting from "${id}". Click the target state.`);
             return;
         }
         if (id === this.connectSource) return; // self-transition not authored here

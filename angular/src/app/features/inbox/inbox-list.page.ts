@@ -66,7 +66,7 @@ import { InboxTab, InboxTaskDto, TaskState } from './inbox.types';
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [StateComponent, DataGridComponent, CmsListPageComponent, TabStripComponent],
     template: `
-        <cms-list-page
+        <cms-list-page #listPage
             title="Inbox"
             icon="inbox"
             toolbarTreeSlug="navi.toolbar.inbox.tasks"
@@ -86,7 +86,7 @@ import { InboxTab, InboxTaskDto, TaskState } from './inbox.types';
             @if (loadFailure() !== null) {
                 <cms-state kind="error" title="Failed to load inbox tasks" [error]="loadFailure()" actionLabel="Retry" (acted)="retryLoad()" />
             }
-            <coolms-datagrid
+            <coolms-datagrid [rowMenu]="listPage"
                 [hidden]="loadFailure() !== null"
                 gridId="inbox:tasks"
                 [configBaseUrl]="configBaseUrl()"

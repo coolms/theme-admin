@@ -102,7 +102,7 @@ import { displayUrlFor } from '../media/display-urls';
                                         <span class="page-tile__chip"
                                               [class.page-tile__chip--published]="isPublished(variant)"
                                               [class.page-tile__chip--review]="isInReview(variant)"
-                                              [title]="variant.locale + ' — ' + statusLabel(variant)">
+                                              [title]="variant.locale + ': ' + statusLabel(variant)">
                                             {{ variant.locale }}
                                         </span>
                                     }

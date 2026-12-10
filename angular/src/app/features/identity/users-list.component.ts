@@ -35,7 +35,7 @@ import { UserEditDialogComponent } from './user-edit-dialog.component';
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [DataGridComponent, CmsListPageComponent, DeclaredRowsNoticeComponent],
     template: `
-        <cms-list-page
+        <cms-list-page #listPage
             title="Users"
             icon="people-fill"
             toolbarTreeSlug="navi.toolbar.identity.users"
@@ -47,7 +47,7 @@ import { UserEditDialogComponent } from './user-edit-dialog.component';
                  the backend YAML. Column filter row (text/boolean/date) is rendered by the
                  DataGrid itself and pre-built RQL expressions are included in loadMore events. -->
             <cms-declared-rows-notice [source]="rows" />
-            <coolms-datagrid
+            <coolms-datagrid [rowMenu]="listPage"
                 gridId="identity:users"
                 entityAlias="user"
                 [hidden]="!rows.showsRows()"

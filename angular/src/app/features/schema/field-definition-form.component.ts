@@ -305,7 +305,7 @@ type TabIndex = 0 | 1 | 2;
                                 The field label is the source text in the default
                                 locale ({{ defaultLocaleCode() }}); existing
                                 translations are shown below. Edit, add, or clear the
-                                label for other locales here — emptying a box removes
+                                label for other locales here; emptying a box removes
                                 that translation, reverting to the source label.
                             </div>
                             <div class="fdf-opt-i18n__table">
@@ -344,7 +344,7 @@ type TabIndex = 0 | 1 | 2;
                             <div class="cms-field-hint fdf-opt-i18n__hint">
                                 The option label is the source text in the default locale
                                 ({{ defaultLocaleCode() }}); existing translations are shown
-                                below. Edit, add, or clear labels for other locales here —
+                                below. Edit, add, or clear labels for other locales here;
                                 emptying a box removes that translation, reverting the option
                                 to its source label.
                             </div>
