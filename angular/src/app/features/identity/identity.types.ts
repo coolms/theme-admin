@@ -149,10 +149,34 @@ export interface IdentityUserDto {
     uiPrefs:       Record<string, unknown>;
 }
 
+/**
+ * One group a person can be given, as GET /auth/group-choices lists it: its label (null when it has none: the key
+ * then stands in, as a hint), its key, its one-line description, whether it is the administrators' group (drawn
+ * apart), whether its rights act only in an elevated session, and the server's note on it (the administrators' group
+ * and any elevation group carry one).
+ */
+export interface GroupChoiceDto {
+    id:          string;
+    label:       string | null;
+    name:        string;
+    description: string | null;
+    admin:       boolean;
+    elevation:   boolean;
+    note?:       string | null;
+}
+
+/** A person's groups as the user dialog edits them: every membership, the primary group among them. */
+export interface MembershipsValue {
+    groupIds:       string[];
+    primaryGroupId: string | null;
+}
+
 export interface UpdateUserDto {
     firstName?: string | null;
     lastName?:  string | null;
     isActive?:  boolean;
+    /** Why the account is made inactive: the server requires it then, and records it with who and when. */
+    deactivatedReason?: string | null;
 }
 
 export interface CreateUserDto {
@@ -161,6 +185,11 @@ export interface CreateUserDto {
     firstName?:  string | null;
     lastName?:   string | null;
     isActive?:   boolean;
+    /** Why the account is created inactive: required by the server when isActive is false. */
+    deactivatedReason?: string | null;
+    /** Sent only when the form has the Groups field: every membership, the primary group among them. */
+    groupIds?:       string[];
+    primaryGroupId?: string | null;
 }
 
 export interface CreateGroupDto {

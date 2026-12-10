@@ -881,3 +881,44 @@ export interface SystemMailSendAsDto {
     /** Why the provider's list could not be read; only the own address is offered then. */
     unreadable: string | null;
 }
+
+/** One level of access to a mailbox, as the server names it: its key and its words ("Read", "Read and send"). */
+export interface MailboxAccessLevel {
+    readonly key: string;
+    readonly label: string;
+}
+
+/**
+ * One person with access to a mailbox: the owner first (`owner` true, no level, never removed or changed), then each
+ * person given access, with their level and its words. `person` is the person's label (their name, else their sign-in
+ * name); `identifier` is how they sign in.
+ */
+export interface MailboxAccessPerson {
+    readonly userId: string;
+    readonly person: string;
+    readonly identifier: string;
+    readonly level: string | null;
+    readonly levelLabel: string | null;
+    readonly owner: boolean;
+}
+
+/** GET /email/mailboxes/{id}/access: the levels the server offers and the people with access. */
+export interface MailboxAccessDto {
+    readonly levels: readonly MailboxAccessLevel[];
+    readonly people: readonly MailboxAccessPerson[];
+}
+
+/** A person who may be given access, as the mailbox's candidates search finds them. */
+export interface MailboxAccessCandidate {
+    readonly userId: string;
+    readonly person: string;
+    readonly identifier: string;
+}
+
+/** What the caller may do on a mailbox's access, and the server's sentence when it may not. */
+export interface MailboxAccessAnswer {
+    readonly state: 'allowed' | 'elevate' | 'denied';
+    readonly reasonText: string | null;
+}
+
+export type MailboxAccessAction = 'email.mailbox.access.grant' | 'email.mailbox.access.change' | 'email.mailbox.access.remove';

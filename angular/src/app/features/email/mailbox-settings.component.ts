@@ -14,7 +14,7 @@ import {
     UnsavedChangesService,
 } from '@coolms/ui-angular';
 
-import { EmailDelegationsCardComponent } from './email-delegations-card.component';
+import { MailboxAccessSectionComponent } from './mailbox-access-section.component';
 import { EmailService, type MailboxAction } from './email.service';
 import { EmailMailboxDto } from './email.types';
 import { MailboxAliasesSectionComponent } from './mailbox-aliases-section.component';
@@ -38,7 +38,7 @@ const PANES: readonly MailboxPane[] = [
     { id: 'sync', title: 'Sync', help: 'Whether new mail is fetched, and how much past mail.' },
     { id: 'filters', title: 'Filters', help: 'Sort arriving mail: where it goes, and how it is marked.' },
     { id: 'rules', title: 'Rules', help: 'What arriving mail starts.' },
-    { id: 'access', title: 'Access', help: 'Who else may read this shared mailbox, and send from it.' },
+    { id: 'access', title: 'Access', help: 'Who else may read this mailbox, and send from it.' },
     { id: 'delete', title: 'Delete this mailbox', help: '' },
 ];
 
@@ -63,7 +63,7 @@ interface PaneBody {
  * Each pane saves only its own fields, naming the version of the settings it was read at (If-Match); a save's answer
  * is the page's new read, laid under what another pane holds unsaved. What the caller may change is the server's
  * capability answer for the mailbox: a delegate who may only read them sees every pane read-only, with no Save, and
- * no Delete. Access is a shared mailbox's; Delete is last, and asks. What reads the mailbox's mail is its people's: an
+ * no Delete. Delete is last, and asks. What reads the mailbox's mail is its people's: an
  * administrator who may not read it is not offered the addresses it sends from.
  */
 @Component({
@@ -72,7 +72,7 @@ interface PaneBody {
     imports: [
         CmsSettingsShellComponent, CmsSettingsPaneComponent,
         MailboxDetailsSectionComponent, MailboxConnectionSectionComponent, MailboxInboundSectionComponent,
-        EmailDelegationsCardComponent, MailboxFiltersSectionComponent, MailboxAliasesSectionComponent,
+        MailboxAccessSectionComponent, MailboxFiltersSectionComponent, MailboxAliasesSectionComponent,
     ],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
@@ -164,10 +164,10 @@ interface PaneBody {
                         </cms-settings-pane>
                     }
                     @case ('access') {
-                        <!-- Delegations are granted and revoked one by one, each its own write: nothing to Save. -->
+                        <!-- Access is given, changed and taken away one person at a time, each its own write: nothing to Save. -->
                         <cms-settings-pane [title]="current().title" icon="people" owner="Mail" [help]="current().help"
                                            settingKey="email.mailbox.access" [editable]="false">
-                            <app-email-delegations-card [mailboxId]="mb.id" />
+                            <app-mailbox-access-section [mailboxId]="mb.id" />
                         </cms-settings-pane>
                     }
                     @case ('delete') {
@@ -231,12 +231,11 @@ export class MailboxSettingsComponent implements HasUnsavedChanges {
     /** The Connection pane's section, for its Test connection button in the pane's footer. */
     readonly connection = viewChild(MailboxConnectionSectionComponent);
 
-    /** The panes this caller is shown: Access only for a shared mailbox, Access and Delete only to who may change it. */
+    /** The panes this caller is shown: Access and Delete only to who may change the mailbox, of either kind. */
     readonly panes = computed((): MailboxPane[] => {
-        const mb = this.mailbox();
         const mayChange = this.access()['email.mailbox.update'] !== 'denied';
 
-        return PANES.filter(p => ('addresses' !== p.id || this.addressesOffered()) && ('access' !== p.id || (mayChange && 'shared' === mb?.kind)) && ('delete' !== p.id || mayChange));
+        return PANES.filter(p => ('addresses' !== p.id || this.addressesOffered()) && ('access' !== p.id || mayChange) && ('delete' !== p.id || mayChange));
     });
 
     readonly sections = computed((): CmsSettingsSection[] =>
