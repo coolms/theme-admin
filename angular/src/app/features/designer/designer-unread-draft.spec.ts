@@ -11,6 +11,7 @@ import { BpmnEditorPage } from './bpmn-editor.page';
 import { DmnEditorPage } from './dmn-editor.page';
 import { StateMachineEditorPage } from './state-machine-editor.page';
 import { DecisionDrdEditorPage } from './decision-drd-editor.page';
+import { DefinitionsApiService } from '../definitions/definitions-api.service';
 import { DesignerService } from './designer.service';
 import { DesignerI18nService } from './designer-i18n.service';
 
@@ -37,6 +38,7 @@ describe('Designer pages -- a draft that could not be read is never saved over',
             getDraft: jasmine.createSpy('getDraft').and.returnValue(decision.pipe(map(xml => ({ xml, version: 'd1' })))),
             saveDraft: jasmine.createSpy('saveDraft').and.returnValue(of('d2')),
             deploy: jasmine.createSpy('deploy').and.returnValue(of({ version: 2 })),
+            getDecisionVersion: jasmine.createSpy('getDecisionVersion').and.returnValue(decision),
             getStateMachineDraft: jasmine.createSpy('getStateMachineDraft').and.returnValue(machine),
             saveStateMachineDraft: jasmine.createSpy('saveStateMachineDraft').and.returnValue(of({ key: 'order', body: '{}', latestVersion: 1 })),
             deployStateMachine: jasmine.createSpy('deployStateMachine').and.returnValue(of({ version: 2 })),
@@ -49,6 +51,7 @@ describe('Designer pages -- a draft that could not be read is never saved over',
                     useValue: { snapshot: { get paramMap() { return convertToParamMap({ key: routeKey }); }, queryParamMap: convertToParamMap({}) } },
                 },
                 { provide: DesignerService, useValue: designer },
+                { provide: DefinitionsApiService, useValue: { catalogRow: () => of(null) } },
                 { provide: DesignerI18nService, useValue: { ensureLoaded: () => Promise.resolve(), translate: (k: string) => k } },
                 { provide: ToastService, useValue: { success: () => undefined, error: () => undefined, info: () => undefined } },
                 { provide: UnsavedChangesService, useValue: { watch: () => () => undefined } },
@@ -73,9 +76,10 @@ describe('Designer pages -- a draft that could not be read is never saved over',
         return f;
     }
 
-    async function decisionPage(): Promise<ComponentFixture<DmnEditorPage>> {
+    async function decisionPage(version: number | null = null): Promise<ComponentFixture<DmnEditorPage>> {
         const f = TestBed.createComponent(DmnEditorPage);
         f.componentRef.setInput('key', 'discount');
+        f.componentRef.setInput('version', version);
         f.detectChanges();
         await settled(f);
         return f;
@@ -220,5 +224,37 @@ describe('Designer pages -- a draft that could not be read is never saved over',
         expect(page.draftUnread()).toBeFalse();
         await page.onSave();
         expect(designer['saveDraft']).toHaveBeenCalledTimes(1);
+    });
+
+    it('decision table on a deployed version: that version is read, never the draft, shown read only, and nothing is saved', async () => {
+        configure(draft(''), of(''));
+        const f = await decisionPage(3);
+        const page = f.componentInstance as unknown as { draftUnread(): boolean; dirty(): boolean };
+        const el = f.nativeElement as HTMLElement;
+
+        expect(designer['getDecisionVersion']).toHaveBeenCalledWith('discount', 3);
+        expect(designer['getDraft']).not.toHaveBeenCalled();
+        expect(page.draftUnread()).toBeFalse();
+        expect(el.querySelector('.coolms-designer__dmn-table--read-only')).withContext('the table read only').not.toBeNull();
+        const labels = [...el.querySelectorAll('app-designer-action-footer button')].map(b => (b.textContent || '').trim());
+        expect(labels).not.toContain('Save');
+        expect(labels).not.toContain('Deploy');
+        expect(page.dirty()).toBeFalse();
+    });
+
+    it('decision table on a deployed version: Retry after a failed read reads that version again, never the draft', async () => {
+        configure(draft(''), failed() as Observable<string>);
+        const f = await decisionPage(3);
+        const page = f.componentInstance as unknown as { draftUnread(): boolean; retryLoad(): void; isLoading(): boolean };
+        expect(page.draftUnread()).withContext('the subject: the version read failed').toBeTrue();
+
+        designer['getDecisionVersion'].and.returnValue(of(''));
+        page.retryLoad();
+        await settled(f);
+
+        expect(designer['getDecisionVersion']).toHaveBeenCalledTimes(2);
+        expect(designer['getDecisionVersion'].calls.mostRecent().args).toEqual(['discount', 3]);
+        expect(designer['getDraft']).not.toHaveBeenCalled();
+        expect(page.draftUnread()).withContext('read now, so shown').toBeFalse();
     });
 });
