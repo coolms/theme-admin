@@ -102,7 +102,7 @@ describe('PageEditorComponent -- a body that could not be read is never written'
         editor.onTitleChange('About us');
         editor.saveAll();
 
-        expect(pages.saveContent).toHaveBeenCalledWith('p1', 'en', '<p>the stored body</p>');
+        expect(pages.saveContent).toHaveBeenCalledWith('p1', 'en', '<p>the stored body</p>', jasmine.anything());
     });
 
     it('Publish after the body read failed writes nothing and publishes nothing, and says why', () => {
@@ -133,6 +133,6 @@ describe('PageEditorComponent -- a body that could not be read is never written'
         editor.saveAll();
 
         expect(editor.activeBodyUnreadable()).toBeFalse();
-        expect(pages.saveContent).toHaveBeenCalledWith('p1', 'en', '<p>read at last</p>');
+        expect(pages.saveContent).toHaveBeenCalledWith('p1', 'en', '<p>read at last</p>', jasmine.anything());
     });
 });
