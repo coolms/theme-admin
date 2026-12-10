@@ -202,3 +202,20 @@ export interface UpdateGroupDto {
     label?:       string | null;
     description?: string | null;
 }
+
+/** One member of a group, as GET /auth/groups/{id}/members answers it. */
+export interface GroupMemberDto {
+    readonly id: string;
+    /** Absent when the person has none: shown as "No name". */
+    readonly name?: string | null;
+    /** This group is the person's primary group. */
+    readonly primary: boolean;
+    readonly state: 'active' | 'deactivated';
+}
+
+/** A person who may be added to a group. */
+export interface GroupMemberCandidateDto {
+    readonly userId: string;
+    readonly name?: string | null;
+    readonly identifier?: string | null;
+}
