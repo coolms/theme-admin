@@ -70,11 +70,18 @@ describe('MailboxSettingsOverPage -- a mailbox\'s settings over another page', (
         email = jasmine.createSpyObj<EmailService>('EmailService', [
             'getMailbox', 'mailboxCapabilities', 'listInboundWorkflowOptions', 'listDelegations', 'listAliases', 'getSendAs',
             'listFilters', 'listFilterFolders', 'listFolders', 'authorizeMailbox', 'deleteMailbox',
+            'mailboxAccess', 'mailboxAccessCapabilities',
         ]);
         email.getMailbox.and.returnValue(of(MAILBOX));
         email.mailboxCapabilities.and.returnValue(of({ 'email.mailbox.update': 'allowed', 'email.mailbox.authorize': 'allowed' }));
         email.listInboundWorkflowOptions.and.returnValue(of([]));
         email.listDelegations.and.returnValue(of([]));
+        email.mailboxAccess.and.returnValue(of({ levels: [], people: [] }));
+        email.mailboxAccessCapabilities.and.returnValue(of({
+            'email.mailbox.access.grant': { state: 'allowed', reasonText: null },
+            'email.mailbox.access.change': { state: 'allowed', reasonText: null },
+            'email.mailbox.access.remove': { state: 'allowed', reasonText: null },
+        }));
         email.listFilters.and.returnValue(of([]));
         email.listAliases.and.returnValue(throwError(() => REFUSED));
         email.getSendAs.and.returnValue(throwError(() => REFUSED));
@@ -137,7 +144,8 @@ describe('MailboxSettingsOverPage -- a mailbox\'s settings over another page', (
 
         discard = true;
         await pick('Access');
-        expect(dialog()!.querySelector('app-email-delegations-card')).not.toBeNull();
+        expect(dialog()!.querySelector('app-mailbox-access-section')).not.toBeNull();
+        expect(email.mailboxAccess).toHaveBeenCalledOnceWith('m-1');
         expect(toast.error).not.toHaveBeenCalled();
     });
 

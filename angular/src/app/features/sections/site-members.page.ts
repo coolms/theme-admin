@@ -54,7 +54,8 @@ import {
  * No new backend endpoints -- this ship consumes only existing ones.
  *
  * Note on `assignUserGroups` semantics: the Identity endpoint
- * replaces the whole group list, so add/remove operations fetch
+ * replaces the whole group list (every membership, the primary group
+ * among them; a null primary keeps it), so add/remove operations fetch
  * the user's current groups via `GET /api/v1/auth/users/{id}`
  * first, mutate the list locally, then POST the full set.
  */
@@ -739,7 +740,7 @@ export class SiteMembersPageComponent implements OnInit {
                 if (existing.includes(groupId)) {
                     return of(null);
                 }
-                return this.identityApi.assignUserGroups(userId, [...existing, groupId]);
+                return this.identityApi.assignUserGroups(userId, [...existing, groupId], null);
             }),
             takeUntilDestroyed(this.destroyRef),
         ).subscribe({
@@ -785,7 +786,7 @@ export class SiteMembersPageComponent implements OnInit {
                 // POST with empty array would trigger the backend's
                 // `user`-group fallback (see UserAssignGroupsProcessor).
                 // Keeping the user in *some* group is the safer default.
-                return this.identityApi.assignUserGroups(m.userId, remaining);
+                return this.identityApi.assignUserGroups(m.userId, remaining, null);
             }),
             takeUntilDestroyed(this.destroyRef),
         ).subscribe({
