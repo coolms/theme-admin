@@ -3,7 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { HttpClient } from '@angular/common/http';
 import { DialogRef } from '@angular/cdk/dialog';
 import { Store } from '@ngxs/store';
-import { AppConfigState, ErrorHandlerService } from '@coolms/core-angular';
+import { AppConfigState, ElevationService, ErrorHandlerService } from '@coolms/core-angular';
 import { map } from 'rxjs';
 
 /** A kind of definition the caller may create, as GET /definitions/kinds answers it. */
@@ -43,6 +43,8 @@ export function kindsOf(answer: unknown): DefinitionKind[] {
 /**
  * New definition: the kinds the server lets this person create, each in the server's words, and the new
  * definition's key, checked against the kind's pattern. The kind's editor then opens on an empty draft of that key.
+ * The server offers an administrator's kinds in an elevated session only: to a person who may elevate and has not, the
+ * dialog says so and offers it, and the kinds are read again after.
  */
 @Component({
     selector: 'app-new-definition-dialog',
@@ -63,7 +65,9 @@ export function kindsOf(answer: unknown): DefinitionKind[] {
                 } @else if (failure() !== null) {
                     <div class="cms-field-hint" data-test="kinds-not-read">The kinds could not be read. {{ failure() }}</div>
                 } @else if (kinds().length === 0) {
-                    <div class="cms-field-hint" data-test="kinds-none">There is no kind of definition you may create.</div>
+                    @if (!mayElevate()) {
+                        <div class="cms-field-hint" data-test="kinds-none">There is no kind of definition you may create.</div>
+                    }
                 } @else {
                     <fieldset class="nd__kinds">
                         <legend class="cms-label">Kind</legend>
@@ -80,6 +84,16 @@ export function kindsOf(answer: unknown): DefinitionKind[] {
                            placeholder="e.g. invoice.approval" autocomplete="off" data-test="new-key" />
                     @if (keyProblem(); as p) { <div class="cms-field-hint nd__problem" data-test="key-problem">{{ p }}</div> }
                 }
+                @if (!loading() && failure() === null && mayElevate()) {
+                    <div class="nd__elevate" data-test="kinds-elevate">
+                        <span class="cms-field-hint">
+                            {{ kinds().length === 0 ? 'Creating a definition needs an elevated session.' : 'An elevated session offers more kinds.' }}
+                        </span>
+                        <button type="button" class="cms-btn cms-btn-sm" (click)="elevate()" data-test="elevate">
+                            <i class="bi bi-shield-lock" aria-hidden="true"></i> Elevate
+                        </button>
+                    </div>
+                }
             </div>
             <div class="cms-dialog-footer">
                 <button type="button" class="cms-btn cms-btn-sm" (click)="ref.close()">Cancel</button>
@@ -94,6 +108,7 @@ export function kindsOf(answer: unknown): DefinitionKind[] {
         .nd__kinds { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
         .nd__kind { display: flex; align-items: center; gap: 8px; }
         .nd__problem { color: var(--cms-danger-text); }
+        .nd__elevate { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
     `],
 })
 export class NewDefinitionDialogComponent implements OnInit {
@@ -101,6 +116,7 @@ export class NewDefinitionDialogComponent implements OnInit {
     private readonly http = inject(HttpClient);
     private readonly store = inject(Store);
     private readonly errors = inject(ErrorHandlerService);
+    private readonly elevation = inject(ElevationService);
     private readonly destroyRef = inject(DestroyRef);
 
     protected readonly loading = signal(true);
@@ -119,7 +135,25 @@ export class NewDefinitionDialogComponent implements OnInit {
 
     protected readonly ready = computed(() => this.chosen() !== null && this.key().trim() !== '' && this.keyProblem() === null);
 
+    /** Whether this person may elevate and has not: the server may then offer more kinds. */
+    protected mayElevate(): boolean {
+        return this.elevation.mayElevate() && !this.elevation.elevated();
+    }
+
     ngOnInit(): void {
+        this.load();
+    }
+
+    /** The Elevate button: the prompt, then the kinds again, elevated here or already in another tab. */
+    protected elevate(): void {
+        this.elevation.offerFor().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+            next: () => { if (this.elevation.elevated()) this.load(); },
+            error: (err: unknown) => this.failure.set(this.errors.humanize(err)),
+        });
+    }
+
+    /** The kinds offered now; the kind already chosen stays chosen while it is still offered. */
+    private load(): void {
         const apiBase = this.store.selectSnapshot(AppConfigState.manifest)?.apiBase ?? '/api/v1';
         this.http.get<unknown>(`${apiBase}/definitions/kinds`).pipe(
             map(kindsOf),
@@ -127,7 +161,7 @@ export class NewDefinitionDialogComponent implements OnInit {
         ).subscribe({
             next: kinds => {
                 this.kinds.set(kinds);
-                this.chosen.set(kinds[0] ?? null);
+                this.chosen.set(kinds.find(k => k.kind === this.chosen()?.kind) ?? kinds[0] ?? null);
                 this.loading.set(false);
             },
             error: (err: unknown) => {

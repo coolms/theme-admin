@@ -3,7 +3,8 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { DialogRef } from '@angular/cdk/dialog';
 import { Store } from '@ngxs/store';
-import { ErrorHandlerService } from '@coolms/core-angular';
+import { ElevationService, ErrorHandlerService } from '@coolms/core-angular';
+import { of } from 'rxjs';
 import { kindsOf, NewDefinitionDialogComponent } from './new-definition-dialog.component';
 
 /** New definition: the kinds come from the server, in its words; the key is checked against the kind's pattern. */
@@ -15,9 +16,11 @@ describe('NewDefinitionDialogComponent -- a new definition of a kind the server 
     ];
     let http: HttpTestingController;
     let closed: unknown;
+    let elevation: { may: boolean; elevated: boolean };
 
-    function opened() {
+    function opened(may = false) {
         closed = undefined;
+        elevation = { may, elevated: false };
         TestBed.configureTestingModule({
             imports: [NewDefinitionDialogComponent],
             providers: [
@@ -26,6 +29,14 @@ describe('NewDefinitionDialogComponent -- a new definition of a kind the server 
                 { provide: DialogRef, useValue: { close: (v?: unknown) => (closed = v) } },
                 { provide: Store, useValue: { selectSnapshot: () => ({ apiBase: '/api/v1' }) } },
                 { provide: ErrorHandlerService, useValue: { humanize: () => 'refused' } },
+                {
+                    provide: ElevationService,
+                    useValue: {
+                        mayElevate: () => elevation.may,
+                        elevated: () => elevation.elevated,
+                        offerFor: () => { elevation.elevated = true; return of(true); },
+                    },
+                },
             ],
         });
         http = TestBed.inject(HttpTestingController);
@@ -70,6 +81,36 @@ describe('NewDefinitionDialogComponent -- a new definition of a kind the server 
         http.expectOne('/api/v1/definitions/kinds').flush([]);
         f.detectChanges();
         expect(el(f).querySelector('[data-test="kinds-none"]')).not.toBeNull();
+        expect(el(f).querySelector('[data-test="elevate"]')).withContext('and cannot elevate').toBeNull();
+    });
+
+    it('offers elevation to an administrator who is offered no kind yet, and reads the kinds again after it', () => {
+        const f = opened(true);
+        http.expectOne('/api/v1/definitions/kinds').flush([]);
+        f.detectChanges();
+        expect(el(f).querySelector('[data-test="kinds-none"]')).withContext('never told there is none').toBeNull();
+
+        el(f).querySelector<HTMLButtonElement>('[data-test="elevate"]')!.click();
+        http.expectOne('/api/v1/definitions/kinds').flush(KINDS);
+        f.detectChanges();
+        expect(el(f).querySelectorAll('[data-kind]').length).toBe(3);
+        expect(el(f).querySelector('[data-test="elevate"]')).toBeNull();
+    });
+
+    it('keeps the kind chosen and the key typed when the kinds are read again', () => {
+        const f = opened(true);
+        http.expectOne('/api/v1/definitions/kinds').flush(KINDS.slice(1));
+        f.detectChanges();
+        const key = el(f).querySelector<HTMLInputElement>('[data-test="new-key"]')!;
+        key.value = 'invoice.approval';
+        key.dispatchEvent(new Event('input'));
+        f.detectChanges();
+
+        el(f).querySelector<HTMLButtonElement>('[data-test="elevate"]')!.click();
+        http.expectOne('/api/v1/definitions/kinds').flush(KINDS);
+        f.detectChanges();
+        expect(el(f).querySelector<HTMLInputElement>('[data-kind="decision"]')!.checked).toBeTrue();
+        expect(el(f).querySelector<HTMLInputElement>('[data-test="new-key"]')!.value).toBe('invoice.approval');
     });
 });
 
