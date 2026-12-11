@@ -16,7 +16,7 @@ import { RtcService } from './rtc.service';
 import { RtcIncomingCallNudge } from './rtc.types';
 
 /**
- * The ring, `rtc.user.{myId}` (Dmitry, 2026-09-28): subscribed when BOTH the signed-in user and
+ * The ring, `rtc.user.{myId}`: subscribed when BOTH the signed-in user and
  * the realtime connection are ready, and again after every reconnect. It was subscribed on the
  * user alone, in one pipe -- a subscribe made before the connection was up, or lost with it,
  * was never made again, and one failed subscribe ended the ring for the whole session: a

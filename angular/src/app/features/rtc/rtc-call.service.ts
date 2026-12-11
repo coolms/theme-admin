@@ -73,7 +73,7 @@ export interface ActiveCall {
      * The highest version of the call's state this client has seen, on a record or on a
      * `call.state` ({@link RtcCallDto.version}); 0 until one is seen. Anything with a lower
      * version is older than what the view already shows and is not applied: the read made on
-     * subscribing can return after the channel has moved on (Dmitry, 2026-09-28).
+     * subscribing can return after the channel has moved on.
      */
     readonly version: number;
 }
@@ -122,13 +122,13 @@ export class RtcCallService {
         );
         // The ring, `rtc.user.{myId}`, for the whole session: subscribed once BOTH are ready --
         // the signed-in user known and the realtime connection up -- and again after every
-        // reconnect (Dmitry, 2026-09-28). It was subscribed on the user alone, in one pipe:
+        // reconnect. It was subscribed on the user alone, in one pipe:
         // a subscribe begun before the connection was up, or lost with it, was never made again,
         // and a single failed one ended the ring for the rest of the session. A subscribe that
         // fails now ends only itself; the next time the connection comes up it is made again.
         // Each time the server confirms the subscription the calls ringing now are read: the ring
         // channel keeps no history, and a ring published before the confirmation is never
-        // delivered (Dmitry, 2026-09-29: "The app and the admin read it after every rtc.user
+        // delivered ("The app and the admin read it after every rtc.user
         // subscribe confirmation, including after reconnects, and apply it under the version rule").
         const connected$ = toObservable(this.live.isConnected).pipe(startWith(this.live.isConnected()));
         combineLatest([userId$, connected$])

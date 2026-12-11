@@ -13,8 +13,8 @@ import { SchedulesApiService } from './schedules-api.service';
 /**
  * The New Schedule dialog draws what is set outside its template.
  *
- * Angular 22 renders it OnPush, and three of its values lived in plain fields (Dmitry's
- * sweep, 2026-09-28): the spec the trigger sub-dialog returns, the trigger kind and the
+ * Angular 22 renders it OnPush, and three of its values lived in plain fields: the spec the
+ * trigger sub-dialog returns, the trigger kind and the
  * handler. Each spec does what the person does -- choose, type, configure, pick -- and reads
  * the PAGE after, so it holds whatever the component keeps its state in. The control is in
  * the second: typing a cron spec (a template event) does draw its summary, so this

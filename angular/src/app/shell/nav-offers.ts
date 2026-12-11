@@ -6,7 +6,7 @@ import { type NaviAccess, type NaviGraphNode, naviAccessOf } from '@coolms/core-
  * (its `meta.resource`, e.g. `/api/v1/chat/conversations`, or the normalised `GET <path>`) to this account now.
  *
  * The server lists an item only when the caller may call its resource, so this is the account's own grant, asked
- * once with the navigation the layout loads anyway (Dmitry, 2026-10-06: "an account sees in any theme exactly what
+ * once with the navigation the layout loads anyway ("an account sees in any theme exactly what
  * its groups grant"). A top-bar tile or a panel that reads a module's routes shows, and starts its polling and its
  * realtime subscriptions, only where this is true: outside the module's group every one of those calls is refused,
  * and a tile that kept asking would fail quietly forever.

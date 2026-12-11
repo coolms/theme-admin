@@ -5,7 +5,7 @@ import { SOMETHING_WENT_WRONG, refusalWords } from '@coolms/core-angular';
 const ENGINE_ERRORS = [TypeError, RangeError, ReferenceError, SyntaxError, EvalError, URIError];
 
 /**
- * What a failure says to a person, everywhere in the admin (Dmitry, 2026-12-11: a failed load names the reason from the
+ * What a failure says to a person, everywhere in the admin (a failed load names the reason from the
  * server's declared problem type, never the raw response text). In the server's declared words or the general phrase,
  * never the transport's own text ("Http failure response for ...: 403 Forbidden"), a raw body or a status number.
  *

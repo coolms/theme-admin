@@ -4,7 +4,7 @@ import { Store } from '@ngxs/store';
 import { MediaService } from './media.service';
 
 /**
- * The Media Library shows the icon the file-kind catalogue declares (Dmitry, 2026-11-30: each kind declares its icon
+ * The Media Library shows the icon the file-kind catalogue declares (each kind declares its icon
  * once, every surface shows the same one). An asset whose kind the server names reads it from the theme config's
  * table; one without (an older server, or a kind the table does not hold) keeps the icon by its type.
  */

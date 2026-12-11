@@ -355,7 +355,7 @@ export class MediaService {
     }
 
     /**
-     * An asset's icon: the one the file-kind catalogue declares for its kind (Dmitry, 2026-11-30: "each kind declares
+     * An asset's icon: the one the file-kind catalogue declares for its kind ("each kind declares
      * its icon once, every surface shows the same one"), read from the theme config's table. An asset the server names
      * no known kind for keeps the icon by its type.
      */

@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { SOMETHING_WENT_WRONG } from '@coolms/core-angular';
 import { failureWords } from './failure-words';
 
-/** What a failure says to a person (Dmitry, 2026-12-11): the server's declared words, never the transport's text. */
+/** What a failure says to a person: the server's declared words, never the transport's text. */
 describe('failureWords', () => {
     const at = 'http://localhost:8080/api/v1/centrifugo/admin/channels';
 

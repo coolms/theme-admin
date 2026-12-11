@@ -24,7 +24,7 @@ interface AccountEntry {
  * what every signed-in person may do with their own account -- their profile,
  * "Sign out" (this session) and "Sign out everywhere" (every session and device).
  *
- * The account, not admin navigation (Dmitry, 2026-09-26). The menu used to be
+ * The account, not admin navigation. The menu used to be
  * the navi.admin.topbar tree, which only an admin may read: a signed-in person
  * without the admin role got a 403 and an empty menu -- no way to sign out at
  * all (measured with the call harness's plain-user account). So the entries are
