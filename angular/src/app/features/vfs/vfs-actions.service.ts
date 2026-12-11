@@ -2,7 +2,7 @@ import {
     inject,
     Injectable,
 } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Dialog } from '@angular/cdk/dialog';
 import { firstValueFrom } from 'rxjs';
 import { Store } from '@ngxs/store';
@@ -427,21 +427,34 @@ export class VfsActionsService {
         return new Promise(resolve => {
             ref.closed.subscribe(payload => {
                 if (!payload) { resolve(); return; }
-
-                const url  = `${this.baseUrl()}/vfs/files/permissions`;
-                const body = { ...payload, path: node.path };
-
-                this.http.patch(url, body, {
-                    headers: { 'Content-Type': 'application/merge-patch+json' },
-                }).subscribe({
-                    next:  () => { this.reload(); resolve(); },
-                    error: err => {
-                        if (this.isAuthenticated()) void this.showError(err);
-                        resolve();
-                    },
-                });
+                void this.sendMode({ ...payload, path: node.path }).then(() => resolve());
             });
         });
+    }
+
+    /**
+     * Sends a mode change. A change that opens routes to everyone is refused once by the server (409, its count and up
+     * to five of the routes by name); the person is asked that once, and a yes sends the same change again, confirmed.
+     * The server never applies such a change unconfirmed, so nothing here can skip the question.
+     */
+    private async sendMode(body: ChmodPayload & { path: string }, confirmed: RouteOpening | null = null): Promise<void> {
+        const url = `${this.baseUrl()}/vfs/files/permissions`;
+        const sent = confirmed === null ? body : { ...body, confirmed: true, confirmedRoutes: confirmed.routes };
+        try {
+            await firstValueFrom(this.http.patch(url, sent, {
+                headers: { 'Content-Type': 'application/merge-patch+json' },
+            }));
+            this.reload();
+        } catch (err) {
+            // Asked once per count: a confirmed retry refused again for a count that moved (routes added or gone below
+            // meanwhile) is a new question, with the new number; refused again for the same count, it says why.
+            const opening = openingOf(err);
+            if (opening !== null && (confirmed === null || opening.routes !== confirmed.routes)) {
+                if (await this.nativeDialog.confirm(openingQuestion(opening))) await this.sendMode(body, opening);
+                return;
+            }
+            if (this.isAuthenticated()) await this.showError(err);
+        }
     }
 
     chown(node: VfsNodeDto): Promise<void> {
@@ -532,4 +545,49 @@ export class VfsActionsService {
     private reload(): void {
         this.state.reload();
     }
+}
+
+/** The refusal a mode change that opens routes to everyone meets until it is confirmed. */
+export const OPENS_TO_EVERYONE = '/errors/vfs/opens-to-everyone';
+
+/**
+ * A change that opens a route node to everyone, as the server's 409 names it: the node, how many routes it reaches
+ * (the node and every route below it, whose access the node's mode gates) and up to five of them by path. The confirmed
+ * retry sends `routes` back, so a count that moved meanwhile is asked again.
+ */
+export interface RouteOpening {
+    readonly path: string;
+    readonly routes: number;
+    readonly sample: readonly string[];
+}
+
+/** The opening a refusal names, or null when it is any other refusal. */
+export function openingOf(err: unknown): RouteOpening | null {
+    if (!(err instanceof HttpErrorResponse) || err.status !== 409) return null;
+    const body = err.error as { type?: unknown; path?: unknown; routes?: unknown; sample?: unknown } | null;
+    if (body === null || typeof body !== 'object' || body.type !== OPENS_TO_EVERYONE) return null;
+    const routes = typeof body.routes === 'number' && body.routes > 0 ? body.routes : 1;
+    const sample = Array.isArray(body.sample) ? body.sample.filter((s): s is string => typeof s === 'string') : [];
+    return { path: typeof body.path === 'string' ? body.path : '', routes, sample };
+}
+
+/**
+ * The one question: the node opened to everyone (every signed-in person who is neither its owner
+ * nor in its group; never someone not signed in), the count of routes it reaches, and up to five of them by name.
+ */
+export function openingQuestion(opening: RouteOpening): {
+    title: string; message: string; confirmLabel: string; cancelLabel: string;
+} {
+    const n = opening.routes;
+    const names = opening.sample.slice(0, 5);
+    const more = n > names.length ? `, and ${n - names.length} more` : '';
+    const what = opening.path !== '' ? opening.path : 'This node';
+    const reach = n === 1 ? 'It reaches 1 route' : `It reaches ${n} routes`;
+    return {
+        title:        'Open to everyone?',
+        message:      `${what} opens to every signed-in person who is not its owner or in its group. `
+            + `${reach}${names.length > 0 ? `: ${names.join(', ')}${more}` : ''}.`,
+        confirmLabel: 'Open to everyone',
+        cancelLabel:  'Cancel',
+    };
 }
