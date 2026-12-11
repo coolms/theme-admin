@@ -15,7 +15,7 @@ import { Store } from '@ngxs/store';
 import { filter, switchMap } from 'rxjs';
 import { CalendarDto } from './calendars.types';
 import { CalendarsApiService } from './calendars-api.service';
-import { IdentityApiService } from '../identity/identity-api.service';
+import { calendarOwnerName, calendarParentName } from './calendar-names';
 import { AuthState, ErrorHandlerService, ConfigService, LayoutConfig } from '@coolms/core-angular';
 import {
     CmsDetailFooterComponent,
@@ -89,9 +89,6 @@ import { type FcViewName, viewTitle } from './view-title.util';
                 <cms-page-header
                     [title]="cal.label || cal.slug || 'Calendar'"
                     icon="calendar3">
-                    @if (cal.slug && cal.slug !== cal.label) {
-                        <span header-meta class="chip chip--slug">{{ cal.slug }}</span>
-                    }
                 </cms-page-header>
 
                 <!-- Two-column body. The .page__body container is
@@ -112,19 +109,17 @@ import { type FcViewName, viewTitle } from './view-title.util';
                                 About this calendar
                             </h3>
                             <dl class="meta">
-                                <dt>Timezone</dt><dd>{{ cal.tz ?? 'UTC' }}</dd>
+                                <dt>Timezone</dt>
+                                <dd>
+                                    {{ cal.tz ?? 'UTC' }}
+                                    <div class="meta__hint" data-test="tz-hint">New events start in this time zone, and repeating and all-day events keep to it; everyone sees times in their own zone.</div>
+                                </dd>
                                 @if (cal.parentId) {
                                     <dt>Inherits</dt>
-                                    <dd>{{ shortenId(cal.parentId) }}</dd>
+                                    <dd>{{ parentName(cal.parentId) }}</dd>
                                 }
                                 <dt>Owner</dt>
-                                <dd [title]="cal.ownerId ?? ''">
-                                    @if (cal.ownerId) {
-                                        {{ ownerLabel() || shortenId(cal.ownerId) }}
-                                    } @else {
-                                        —
-                                    }
-                                </dd>
+                                <dd data-test="owner">{{ cal.ownerId ? ownerName() : '—' }}</dd>
                             </dl>
                             <button type="button" class="side-card__btn"
                                     (click)="openSettings('shares')">
@@ -338,6 +333,7 @@ import { type FcViewName, viewTitle } from './view-title.util';
         }
         .meta dt { color: var(--cms-text-muted, #4b5563); }
         .meta dd { margin: 0; color: var(--cms-text); }
+        .meta__hint { margin-top: 2px; font-size: .75rem; color: var(--cms-text-muted); }
         .side-card__btn {
             display: flex;
             align-items: center;
@@ -368,7 +364,6 @@ export class CalendarDetailPageComponent implements OnInit {
     private readonly route       = inject(ActivatedRoute);
     private readonly router      = inject(Router);
     private readonly calendarsApi = inject(CalendarsApiService);
-    private readonly identityApi = inject(IdentityApiService);
     private readonly toast       = inject(ToastService);
     private readonly errors      = inject(ErrorHandlerService);
     private readonly titleSvc    = inject(PageTitleService);
@@ -417,14 +412,18 @@ export class CalendarDetailPageComponent implements OnInit {
     readonly allCalendars = signal<CalendarDto[]>([]);
 
     /**
-     * Human-readable owner label (fullName falling back to identifier),
-     * resolved via a side fetch when calendar.ownerId is set. Empty
-     * string while pending or unresolvable so the sidebar template can
-     * gracefully fall back to the shortened UUID. Cleared on every
-     * calendar reload so a re-route to a different calendar doesn't
-     * carry the previous owner across.
+     * The owner as a person's name (the person-label rule: "No name" when there is none, or none the viewer may read;
+     * never a login, an address or an id). The calendar's own `ownerLabel`, else the one the calendar list serves for
+     * it; no lookup of the person, which needs rights the viewer may not hold.
      */
-    readonly ownerLabel = signal<string>('');
+    readonly ownerName = computed<string>(() => {
+        return calendarOwnerName(this.calendar(), this.allCalendars());
+    });
+
+    /** The calendar this one inherits from, by its name; "—" while the list has not answered. */
+    parentName(parentId: string | null | undefined): string {
+        return calendarParentName(parentId, this.allCalendars());
+    }
 
     /**
      * First day of FullCalendar's displayed period (== `view.currentStart`).
@@ -511,7 +510,6 @@ export class CalendarDetailPageComponent implements OnInit {
     private loadCalendar(slug: string): void {
         this.loading.set(true);
         this.error.set(null);
-        this.ownerLabel.set('');
         this.calendarsApi.getCalendar(slug).pipe(
             takeUntilDestroyed(this.destroyRef),
         ).subscribe({
@@ -519,33 +517,11 @@ export class CalendarDetailPageComponent implements OnInit {
                 this.calendar.set(cal);
                 this.loading.set(false);
                 this.titleSvc.set(cal.label ?? `Calendar ${slug}`);
-                this.resolveOwnerLabel(cal.ownerId);
             },
             error: (err: unknown) => {
                 this.loading.set(false);
                 this.error.set(this.errors.humanize(err));
             },
-        });
-    }
-
-    /**
-     * Side fetch to swap the owner UUID for a human-readable label in
-     * the "About this calendar" sidebar block. Best-effort: if the user
-     * can't be fetched (permissions, deleted, etc) we silently fall back
-     * to the shortened UUID display the template already renders. The
-     * full UUID is preserved in the [title] tooltip on the <dd> so the
-     * id is still discoverable for support / debugging.
-     */
-    private resolveOwnerLabel(ownerId: string | null | undefined): void {
-        if (!ownerId) {
-            this.ownerLabel.set('');
-            return;
-        }
-        this.identityApi.getUser(ownerId).pipe(
-            takeUntilDestroyed(this.destroyRef),
-        ).subscribe({
-            next: user => this.ownerLabel.set(user.fullName || user.identifier || ''),
-            error: () => this.ownerLabel.set(''),
         });
     }
 
