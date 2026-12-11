@@ -53,6 +53,7 @@ import { CatalogRowReader } from '../definitions/catalog-row-reader';
 import { errorMessage, sentence } from './shared/error-message';
 import { DesignerService, type DraftVersion, formChoices, isOlderDraftRefusal } from './designer.service';
 import { DraftConflictBannerComponent } from './shared/draft-conflict-banner.component';
+import { ModuleShippedCardComponent } from './shared/module-shipped-card.component';
 import { draftConflictOf, type DraftConflict } from './shared/draft-conflict';
 import { DesignerI18nService } from './designer-i18n.service';
 import { PendingEdit } from './shared/pending-edit';
@@ -123,7 +124,8 @@ import { rememberPanelWidth } from './panel-width';
     CmsPageHeaderComponent,
     DesignerActionFooterComponent,
     LoadingComponent,
-    DraftConflictBannerComponent
+    DraftConflictBannerComponent,
+    ModuleShippedCardComponent,
 ],
     template: `
         @if (!embedded()) {
@@ -154,56 +156,15 @@ import { rememberPanelWidth } from './panel-width';
               first or click through to the read-only viewer.
             -->
             @if (contributorBanner(); as banner) {
-                <div
-                    class="bpmn-editor-page__contributor-banner"
-                    role="alert"
-                    aria-live="polite"
-                >
-                    <div class="bpmn-editor-page__contributor-banner-inner">
-                        <h2 class="bpmn-editor-page__contributor-banner-title">
-                            <span class="badge bg-info text-dark me-2"
-                                >Shipped by module</span
-                            >
-                            {{ banner.title }}
-                        </h2>
-                        <p class="bpmn-editor-page__contributor-banner-body">
-                            {{ banner.message }}
-                        </p>
-                        <div class="bpmn-editor-page__contributor-banner-actions">
-                            @if (banner.viewVersion !== null) {
-                                <!--
-                                  Viewing a module-shipped workflow must not
-                                  require forking it. The deployed body is
-                                  already served read-only; a plain navigation
-                                  re-mounts this page in the existing viewer
-                                  mode (Save/Deploy/Connect suppressed).
-                                -->
-                                <button
-                                    type="button"
-                                    class="cms-btn cms-btn-primary"
-                                    (click)="onViewReadOnly(banner.viewVersion!)"
-                                >
-                                    View v{{ banner.viewVersion }} (read-only)
-                                </button>
-                            }
-                            <button
-                                type="button"
-                                class="cms-btn"
-                                [disabled]="forkPending()"
-                                (click)="onForkToVfs()"
-                            >
-                                {{ forkPending() ? 'Forking…' : 'Fork to VFS to edit' }}
-                            </button>
-                            <button
-                                type="button"
-                                class="cms-btn"
-                                (click)="onLeaveBanner()"
-                            >
-                                {{ embedded() ? 'Close' : 'Back to dashboard' }}
-                            </button>
-                        </div>
-                    </div>
-                </div>
+                <app-module-shipped-card
+                    [name]="catalogRow()?.displayName || definitionKey"
+                    [version]="banner.viewVersion"
+                    [busy]="forkPending()"
+                    [closeLabel]="embedded() ? 'Close' : 'Back to dashboard'"
+                    (view)="onViewReadOnly($event)"
+                    (copy)="onForkToVfs()"
+                    (closed)="onLeaveBanner()"
+                />
             }
 
             <!-- Why what is shown cannot be changed, and the way to change it where there is one. -->
@@ -319,36 +280,6 @@ import { rememberPanelWidth } from './panel-width';
                 flex-shrink: 0;
             }
             .bpmn-editor-page__read-only > span { flex: 1; }
-            .bpmn-editor-page__contributor-banner {
-                flex: 1;
-                display: grid;
-                place-items: center;
-                padding: 24px;
-            }
-            .bpmn-editor-page__contributor-banner-inner {
-                max-width: 640px;
-                padding: 32px;
-                border: 1px solid var(--cms-btn-border);
-                border-radius: var(--cms-radius-md, 8px);
-                background: var(--cms-surface-muted);
-                box-shadow: var(--cms-shadow-sm, 0 1px 3px rgba(0,0,0,.08));
-            }
-            .bpmn-editor-page__contributor-banner-title {
-                font: 600 18px/1.3 system-ui, sans-serif;
-                margin: 0 0 12px;
-                display: flex;
-                align-items: center;
-            }
-            .bpmn-editor-page__contributor-banner-body {
-                font: 14px/1.5 system-ui, sans-serif;
-                color: var(--cms-text-body);
-                margin: 0 0 20px;
-            }
-            .bpmn-editor-page__contributor-banner-actions {
-                display: flex;
-                gap: 8px;
-                flex-wrap: wrap;
-            }
         `,
     ],
 })
@@ -452,6 +383,11 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
         }
         if (pinned !== null) {
             if (!this.viewNotice()) return null;
+            if (row?.latestVersionSource === 'contributor') {
+                return row.hasDraft
+                    ? { text: `This is version ${pinned}, as shipped by a module. It cannot be changed here; your editable copy is kept as a draft.`, action: null }
+                    : { text: `This is version ${pinned}, as shipped by a module. It cannot be changed here; make an editable copy to change it.`, action: 'Make an editable copy' };
+            }
             const latest = row?.latestVersion ?? null;
             return latest === pinned
                 ? { text: `This is version ${pinned} as deployed. A deployed version cannot be changed; editing starts a new draft from it.`, action: `New draft from version ${pinned}` }
@@ -869,15 +805,7 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
                 const shippedVersion = contributorSourceVersion(err);
                 this.contributorBanner.set({
                     title: this.definitionKey,
-                    message: shippedVersion !== null
-                        ? 'This workflow is shipped by a module, so it has no '
-                            + 'editable draft. You can view the deployed body '
-                            + 'read-only, or fork it to VFS to take local '
-                            + 'ownership and edit.'
-                        : 'This workflow is shipped by a module. Its body lives '
-                            + 'in the module\'s bundled resource. There is no '
-                            + 'editable draft. Fork to VFS to take local '
-                            + 'ownership and start editing.',
+                    message: '',
                     // Drives the read-only "View" action. Viewing a
                     // module's workflow should never require forking it.
                     viewVersion: shippedVersion,
@@ -991,7 +919,27 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
             if (granted || this.elevation.elevated()) this.reopenEditable();
             return;
         }
+        if (this.catalogRow()?.latestVersionSource === 'contributor') {
+            await this.copyThenEdit();
+            return;
+        }
         await this.newDraftFrom(pinned);
+    }
+
+    /** A module's workflow, viewed: an editable copy is made, and the draft opens to edit. */
+    private async copyThenEdit(): Promise<void> {
+        if (this.forkPending() || !this.definitionKey) return;
+        this.forkPending.set(true);
+        this.startingDraft.set(true);
+        try {
+            await firstValueFrom(this.designer.forkWorkflowToVfs(this.definitionKey));
+            this.reopenEditable();
+        } catch (err) {
+            this.toast.error(`The editable copy was not made: ${errorMessage(err)}`);
+        } finally {
+            this.forkPending.set(false);
+            this.startingDraft.set(false);
+        }
     }
 
     /**
@@ -1074,12 +1022,10 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
             await firstValueFrom(
                 this.designer.forkWorkflowToVfs(this.definitionKey),
             );
-            this.toast.success(
-                `Forked "${this.definitionKey}" to VFS. The draft is ready to edit.`,
-            );
+            this.toast.success(`An editable copy of "${this.definitionKey}" is ready to edit.`);
             await this.loadDraft(this.definitionKey);
         } catch (err) {
-            this.toast.error(`Fork failed: ${errorMessage(err)}`);
+            this.toast.error(`The editable copy was not made: ${errorMessage(err)}`);
         } finally {
             this.forkPending.set(false);
         }
