@@ -5,7 +5,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { Store } from '@ngxs/store';
 import { Observable, of, throwError } from 'rxjs';
-import { UserPreferencesService } from '@coolms/core-angular';
+import { ElevationService, UserPreferencesService } from '@coolms/core-angular';
 import { KeyboardScopeService, ToastService, UnsavedChangesService } from '@coolms/ui-angular';
 import { bpmnLiteModelToJson, emptyBpmnLiteModel } from '@coolms/designer/bpmn-lite';
 import { emptyStateMachineModel } from '@coolms/designer/state-machine';
@@ -160,6 +160,7 @@ describe('Designer pages -- two sessions on one draft', () => {
                     useValue: { snapshot: { get paramMap() { return convertToParamMap({ key: routeKey }); }, queryParamMap: convertToParamMap({}) } },
                 },
                 { provide: DesignerService, useValue: designer },
+                { provide: ElevationService, useValue: { refresh: () => of({ elevated: true, mayElevate: true }), offerFor: () => of(true), elevated: () => true } },
                 { provide: DesignerI18nService, useValue: { ensureLoaded: () => Promise.resolve(), translate: (k: string) => k } },
                 { provide: ToastService, useValue: { success: () => undefined, error: () => undefined, info: () => undefined } },
                 { provide: UserPreferencesService, useValue: { getPanelState: () => null, setPanelState: () => undefined } },

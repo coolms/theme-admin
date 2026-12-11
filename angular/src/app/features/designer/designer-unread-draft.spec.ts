@@ -3,7 +3,7 @@ import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { map, of, throwError, type Observable } from 'rxjs';
-import { UserPreferencesService } from '@coolms/core-angular';
+import { ElevationService, UserPreferencesService } from '@coolms/core-angular';
 import { KeyboardScopeService, ToastService, UnsavedChangesService } from '@coolms/ui-angular';
 import { bpmnLiteModelToJson, emptyBpmnLiteModel } from '@coolms/designer/bpmn-lite';
 import { emptyStateMachineModel } from '@coolms/designer/state-machine';
@@ -52,6 +52,7 @@ describe('Designer pages -- a draft that could not be read is never saved over',
                     useValue: { snapshot: { get paramMap() { return convertToParamMap({ key: routeKey }); }, queryParamMap: convertToParamMap({}) } },
                 },
                 { provide: DesignerService, useValue: designer },
+                { provide: ElevationService, useValue: { refresh: () => of({ elevated: true, mayElevate: true }), offerFor: () => of(true), elevated: () => true } },
                 { provide: DefinitionsApiService, useValue: { catalogRow: () => of(null) } },
                 { provide: DesignerI18nService, useValue: { ensureLoaded: () => Promise.resolve(), translate: (k: string) => k } },
                 { provide: ToastService, useValue: { success: () => undefined, error: () => undefined, info: () => undefined } },
@@ -121,7 +122,7 @@ describe('Designer pages -- a draft that could not be read is never saved over',
         const page = f.componentInstance as unknown as { draftUnread(): boolean; loadError(): string | null; onSave(): Promise<void> };
 
         expect(page.draftUnread()).toBeTrue();
-        expect(page.loadError()).toContain('Failed to parse body');
+        expect(page.loadError()).toContain('stored in a form the editor cannot read');
         await page.onSave();
         expect(designer['saveWorkflowDraft']).not.toHaveBeenCalled();
     });
