@@ -7,8 +7,10 @@
     "exclude": [],
     "include": [
         "src/core-angular-specs.vitest.ts",
+        "src/ui-angular-specs.vitest.ts",
         "src/vitest-setup.ts",
         "src/**/*.d.ts",
-        "../../core-angular/src/**/*.spec.ts"
+        "../../core-angular/src/**/*.spec.ts",
+        "../../ui-angular/src/**/*.spec.ts"
     ]
 }

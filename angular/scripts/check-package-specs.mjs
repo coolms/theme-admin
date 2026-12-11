@@ -29,7 +29,7 @@ const PACKAGES = join(HERE, '..', '..', '..');
 /** bridge file under src/, and the package whose specs it must cover. */
 const BRIDGES = [
     { bridge: 'src/core-angular-specs.vitest.ts', pkg: 'core-angular' },
-    { bridge: 'src/ui-angular-specs.spec.ts',   pkg: 'ui-angular' },
+    { bridge: 'src/ui-angular-specs.vitest.ts', pkg: 'ui-angular' },
     { bridge: 'src/editor-angular-specs.spec.ts', pkg: 'editor-angular' },
     { bridge: 'src/dtmpl-angular-specs.spec.ts', pkg: 'dtmpl-angular' },
     { bridge: 'src/document-viewer-angular-specs.spec.ts', pkg: 'document-viewer-angular' },
