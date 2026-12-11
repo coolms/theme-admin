@@ -809,15 +809,39 @@ export class DocumentLibraryPage implements OnInit {
         }
         const kept = keptAs(inspected, choice);
         const withErrors = new Set(inspected.filter(f => f.errors.length > 0).map(f => f.name));
-        for (const file of files) {
+        // A name already taken asks: Keep both (the next free numbered name, chosen by the server) or Cancel that file;
+        // this path never writes over a file. With more to go, the answer may stand for the rest.
+        let standing: UploadClashResult['answer'] | null = null;
+        for (const [i, file] of files.entries()) {
             const as = kept[file.name] ?? 'document';
-            try {
-                const node = await firstValueFrom(this.uploads.keep(file, folderPath, as));
-                this.toast.success(as === 'template'
-                    ? `Kept ${node.name ?? file.name} as a template${withErrors.has(file.name) ? '; open it to fix its tag errors' : ''}.`
-                    : `Uploaded ${node.name ?? file.name}.`);
-            } catch (err: unknown) {
-                this.toast.error(`Failed to upload ${file.name}: ${this.extractUploadErrorMessage(err)}`);
+            let keepBoth = false;
+            for (;;) {
+                try {
+                    const node = await firstValueFrom(this.uploads.keep(file, folderPath, as, keepBoth));
+                    this.toast.success(as === 'template'
+                        ? `Kept ${node.name ?? file.name} as a template${withErrors.has(file.name) ? '; open it to fix its tag errors' : ''}.`
+                        : `Uploaded ${node.name ?? file.name}.`);
+                } catch (err: unknown) {
+                    if (!keepBoth && isNameAlreadyTaken(err)) {
+                        let answer: UploadClashResult['answer'] | null = standing;
+                        if (answer === null) {
+                            const ref = this.dialog.open<UploadClashResult, UploadClashDialogData>(UploadClashDialogComponent, {
+                                hasBackdrop: true,
+                                data: { name: file.name, remaining: files.length - i - 1, canReplace: false },
+                            });
+                            const result = await firstValueFrom(ref.closed);
+                            answer = result?.answer ?? 'cancel';
+                            if (result?.forTheRest) standing = answer;
+                        }
+                        if (answer === 'keepBoth') {
+                            keepBoth = true;
+                            continue;
+                        }
+                        break;
+                    }
+                    this.toast.error(`Failed to upload ${file.name}: ${this.extractUploadErrorMessage(err)}`);
+                }
+                break;
             }
         }
         this.refresh();
