@@ -236,4 +236,35 @@ describe('DeclaredSectionComponent', () => {
 
         expect(button(el, 'Save changes').disabled).toBe(true);
     });
+    it('says each choice in the server\'s words; a value it gives no words for reads as before', () => {
+        const el = draw([key({ choiceLabels: { monday: 'Monday (ISO)' } })]);
+        const labels = [...el.querySelectorAll('option')].map(o => o.textContent?.trim());
+        expect(labels).toEqual(['Monday (ISO)', 'Sunday']);
+    });
+
+    it('draws no field for a hidden key, and never sends it', () => {
+        const el = draw([key({}), key({ key: 'lastMailboxId', type: 'string', choices: null, hidden: true, value: 'm9' })]);
+        expect(el.querySelectorAll('.field').length).toBe(1);
+        expect(el.textContent).not.toContain('lastMailboxId');
+    });
+
+    it('lists the values the person\'s own data allows, from its choicesFrom, keeping a held value the list lacks', () => {
+        const FROM = '/api/v1/auth/me/settings/mail/choices/defaultMailboxId';
+        const el = draw([key({
+            key: 'defaultMailboxId', type: 'string', label: 'Send from', choices: null, choicesFrom: FROM, value: 'gone',
+        })]);
+        http.expectOne(FROM).flush([{ value: 'm1', label: 'Work' }, { value: 'm2', label: 'Home' }]);
+        fixture.detectChanges();
+        const options = [...el.querySelectorAll('option')].map(o => [o.value, o.textContent?.trim()]);
+        expect(options).toEqual([['gone', 'gone'], ['m1', 'Work'], ['m2', 'Home']]);
+    });
+
+    it('a list that cannot be read says why and keeps the held value as the only choice', () => {
+        const FROM = '/api/v1/auth/me/settings/calendar/choices/defaultCalendarSlug';
+        const el = draw([key({ key: 'defaultCalendarSlug', type: 'string', choices: null, choicesFrom: FROM, value: 'mine' })]);
+        http.expectOne(FROM).flush({ type: '/errors/403', detail: 'You may not list these calendars.' }, { status: 403, statusText: 'Forbidden' });
+        fixture.detectChanges();
+        expect([...el.querySelectorAll('option')].map(o => o.value)).toEqual(['mine']);
+        expect(el.querySelector('.field-note')?.textContent?.trim()).toBe('You may not list these calendars.');
+    });
 });
