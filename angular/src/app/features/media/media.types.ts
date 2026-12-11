@@ -32,6 +32,8 @@ export interface MediaStableUrls {
 export interface MediaAssetDto {
     id:               string;
     mimeType:         string;
+    /** The file kind the server's catalogue names for it (its icon is the catalogue's); absent on an older server. */
+    fileKind?:        string | null;
     fileSize:         number;
     colorspace:       string;
     status:           MediaStatus;
