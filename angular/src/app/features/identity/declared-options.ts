@@ -30,16 +30,20 @@ function offered(k: DeclaredKey, locales: ReadonlyArray<{ code: string; label: s
     if ('timezone' === k.type) {
         return ZONES;
     }
-    return (k.choices ?? []).map(choice => ({ value: choice, label: words(choice) }));
+    return (k.choices ?? []).map(choice => ({ value: choice, label: k.choiceLabels?.[choice] ?? words(choice) }));
 }
 
-/** What a declared key offers. A value the server holds stays selectable even when the list no longer has it. */
+/**
+ * What a declared key offers: the list fetched from its `choicesFrom` when it has one, else its own choices. A value
+ * the server holds stays selectable even when the list no longer has it.
+ */
 export function optionsFor(
     k: DeclaredKey,
     locales: ReadonlyArray<{ code: string; label: string }>,
     held: unknown,
+    fetched: ReadonlyArray<Option> | null = null,
 ): ReadonlyArray<Option> {
-    const options = offered(k, locales);
+    const options = fetched ?? offered(k, locales);
     return 'string' !== typeof held || '' === held || options.some(o => o.value === held)
         ? options
         : [{ value: held, label: held }, ...options];

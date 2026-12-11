@@ -1,18 +1,21 @@
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import {
     ChangeDetectionStrategy,
     Component,
     computed,
     DestroyRef,
+    effect,
     inject,
     input,
     output,
     signal,
+    untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AppConfigState, CmsLoaderComponent } from '@coolms/core-angular';
 import { Store } from '@ngxs/store';
 
+import { failureWords } from '../../shared/failure-words';
 import { colourInForce, type Option, optionsFor } from './declared-options';
 import { type DeclaredKey, type DeclaredSection, DeclaredSettingsService } from './declared-settings.service';
 
@@ -47,6 +50,20 @@ import { type DeclaredKey, type DeclaredSection, DeclaredSettingsService } from 
         }
         @for (k of drawn(); track k.key) {
             <div class="field">
+                @if (k.choicesFrom) {
+                    <label class="field-label" [attr.for]="id(k)">{{ k.label }}</label>
+                    <select class="cms-input"
+                            [id]="id(k)"
+                            [disabled]="fixed(k)"
+                            (change)="setText(k, $event)">
+                        @for (o of options(k); track o.value) {
+                            <option [value]="o.value" [selected]="o.value === current(k)">{{ o.label }}</option>
+                        }
+                    </select>
+                    @if (choiceFailures()[k.key]; as why) {
+                        <span class="field-note" role="status">{{ why }}</span>
+                    }
+                } @else {
                 @switch (k.type) {
                     @case ('boolean') {
                         <label class="field-row">
@@ -101,6 +118,7 @@ import { type DeclaredKey, type DeclaredSection, DeclaredSettingsService } from 
                         </select>
                     }
                 }
+                }
                 @if (k.locked) {
                     <span class="field-note">Set by your administrator</span>
                 } @else if (k.own !== null && !k.readOnly) {
@@ -126,6 +144,7 @@ import { type DeclaredKey, type DeclaredSection, DeclaredSettingsService } from 
 })
 export class DeclaredSectionComponent {
     private readonly settings = inject(DeclaredSettingsService);
+    private readonly http = inject(HttpClient);
     private readonly store = inject(Store);
     private readonly destroyRef = inject(DestroyRef);
 
@@ -147,8 +166,38 @@ export class DeclaredSectionComponent {
             .map(k => [k.key, edits[k.key]]));
     });
     protected readonly changed = computed(() => Object.keys(this.unsaved()).length > 0);
-    /** A structure has no form here: it is set by the client that declared it. */
-    protected readonly drawn = computed(() => this.section().keys.filter(k => 'structure' !== k.type));
+    /** A structure, or a key the server marks hidden, has no form here: it is set by the client that declared it. */
+    protected readonly drawn = computed(() =>
+        this.section().keys.filter(k => 'structure' !== k.type && true !== k.hidden));
+
+    /** The lists fetched from each drawn key's `choicesFrom`, by key; a key still loading or refused has none. */
+    private readonly fetchedChoices = signal<Readonly<Record<string, ReadonlyArray<Option>>>>({});
+    /** Why a key's list could not be read, by key: its held value stays the only choice. */
+    protected readonly choiceFailures = signal<Readonly<Record<string, string>>>({});
+
+    constructor() {
+        // Each drawn key that lists its values from the person's own data reads them once per section read.
+        effect(() => {
+            const keys = this.drawn().filter(k => typeof k.choicesFrom === 'string' && k.choicesFrom !== '');
+            untracked(() => {
+                this.fetchedChoices.set({});
+                this.choiceFailures.set({});
+                for (const k of keys) {
+                    this.http.get<ReadonlyArray<Option>>(k.choicesFrom as string)
+                        .pipe(takeUntilDestroyed(this.destroyRef))
+                        .subscribe({
+                            next: list => this.fetchedChoices.update(all => ({
+                                ...all,
+                                [k.key]: (Array.isArray(list) ? list : []).filter(o =>
+                                    o !== null && typeof o.value === 'string' && typeof o.label === 'string'),
+                            })),
+                            error: (err: unknown) =>
+                                this.choiceFailures.update(all => ({ ...all, [k.key]: failureWords(err) })),
+                        });
+                }
+            });
+        });
+    }
 
     protected readonly colourInForce = colourInForce;
 
@@ -167,7 +216,7 @@ export class DeclaredSectionComponent {
 
     protected options(k: DeclaredKey): ReadonlyArray<Option> {
         const locales = this.store.selectSnapshot(AppConfigState.manifest)?.supportedLocales ?? [];
-        return optionsFor(k, locales, k.value);
+        return optionsFor(k, locales, k.value, k.choicesFrom ? (this.fetchedChoices()[k.key] ?? []) : null);
     }
 
     protected setChecked(k: DeclaredKey, event: Event): void {

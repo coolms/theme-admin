@@ -13,6 +13,12 @@ export interface DeclaredKey {
     readonly min: number | null;
     readonly max: number | null;
     readonly choices: ReadonlyArray<string> | null;
+    /** The words for each value of a choice key, as the server gives them. */
+    readonly choiceLabels?: Readonly<Record<string, string>> | null;
+    /** A route listing the values the person's own data allows, as [{ value, label }]; null when the choices are fixed. */
+    readonly choicesFrom?: string | null;
+    /** Stored and answered for its own client, never drawn in the form. */
+    readonly hidden?: boolean;
     readonly nullable: boolean;
     readonly readOnly: boolean;
     /** The value in force. */
