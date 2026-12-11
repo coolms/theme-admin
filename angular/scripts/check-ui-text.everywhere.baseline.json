@@ -24,6 +24,5 @@
  "src/app/features/call/call-dial-panel.component.ts\tCalling X — your phone will ring.",
  "src/app/features/designer/decision-drd-editor.page.ts\tConnecting from \"X\" — click the requiring decision.",
  "src/app/features/designer/state-machine-editor.page.ts\tConnecting from \"X\" — click the target state.",
- "src/app/features/navi/navi-nodes-list.component.ts\tNodes — X",
  "ui-angular/src/centrifugo/centrifugo-admin.service.ts\tApiManifest not loaded -- call AppInitService.load() first."
 ]
