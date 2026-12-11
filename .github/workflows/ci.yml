@@ -190,10 +190,17 @@ jobs:
 
       - name: Sibling packages (public)
         run: |
+          # A pull request whose branch also exists in a sibling (a change made across two packages, such as specs and
+          # the target that runs them) takes that sibling at the same branch; everything else, and every push, develop.
           for p in core-angular ui-angular sheet-editor-angular editor-angular dtmpl-angular \
                    image-editor-angular document-viewer-angular pdf-angular document-engine designer; do
-            git clone --quiet --depth 1 --branch develop "https://github.com/coolms/$p.git" "sources/$p"
-            echo "$p $(git -C "sources/$p" rev-parse --short HEAD)"
+            ref=develop
+            if [ -n "${GITHUB_HEAD_REF:-}" ] \
+               && git ls-remote --exit-code --heads "https://github.com/coolms/$p.git" "refs/heads/$GITHUB_HEAD_REF" > /dev/null; then
+              ref=$GITHUB_HEAD_REF
+            fi
+            git clone --quiet --depth 1 --branch "$ref" "https://github.com/coolms/$p.git" "sources/$p"
+            echo "$p $ref $(git -C "sources/$p" rev-parse --short HEAD)"
           done
 
       # Private, read with a read-only deploy key; GitHub's host key is pinned. A pull request
