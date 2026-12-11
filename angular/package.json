@@ -50,7 +50,7 @@
     "@codemirror/state": "^6.6.0",
     "@codemirror/theme-one-dark": "^6.1.3",
     "@codemirror/view": "^6.40.0",
-    "@coolms/calendar-client": "0.1.0-alpha.3",
+    "@coolms/calendar-client": "0.1.0-alpha.4",
     "@coolms/ddoc": "0.1.0-alpha.1",
     "@coolms/editor-client": "0.1.0-alpha.4",
     "@fullcalendar/angular": "^7.0.2",
