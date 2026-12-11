@@ -9,7 +9,7 @@ import { DesignerService } from './designer.service';
 
 /**
  * A definition whose draft is older than its deployed version opens on the deployed version, read only, and offers
- * the draft: Open draft, or Discard draft, asked first (the product owner, 2026-12-02). The template is not rendered:
+ * the draft: Open draft, or a new draft from the deployed version, replacing the older one, asked first (2026-12-02, 2026-12-11). The template is not rendered:
  * what is asked is which version the dialog opens and what it sends.
  */
 describe('DesignerEditorDialogComponent -- an older draft opens on the deployed version', () => {
@@ -61,27 +61,27 @@ describe('DesignerEditorDialogComponent -- an older draft opens on the deployed 
         expect(designer.discardDraft).not.toHaveBeenCalled();
     });
 
-    it('Discard draft: asked first as a danger action, then the draft is dropped and opens as the deployed version', async () => {
+    it('New draft from version 3: asked once as a danger action naming the draft it replaces, then the draft opens as version 3', async () => {
         const d = await dialog(older);
         await d.discardDraft();
-        expect(confirm.open).toHaveBeenCalledWith(jasmine.objectContaining({ danger: true, confirmLabel: 'Discard draft' }));
+        expect(confirm.open).toHaveBeenCalledWith(jasmine.objectContaining({ danger: true, confirmLabel: 'Replace draft', title: 'Start a new draft from version 3?', message: 'This replaces your older draft, made from version 2, and its changes are lost.' }));
         expect(designer.discardDraft).toHaveBeenCalledWith('decisions', 'demo.discount_tier');
         expect(d.deployed()).toBeNull();
     });
 
-    it('Discard draft answered No: nothing is sent and the deployed version stays', async () => {
+    it('New draft answered No: nothing is sent and the deployed version stays', async () => {
         const d = await dialog(older, undefined, false);
         await d.discardDraft();
         expect(designer.discardDraft).not.toHaveBeenCalled();
         expect(d.deployed()).toEqual({ version: 3, base: 2 });
     });
 
-    it('a workflow discards through the workflow route; a refused discard says so and stays on the deployed version', async () => {
+    it('a workflow discards through the workflow route; a refused new draft says so and stays on the deployed version', async () => {
         const d = await dialog({ ...older, definitionKey: 'claim' }, { surface: 'bpmn-lite', key: 'claim' });
         designer.discardDraft.and.returnValue(throwError(() => new Error('refused')));
         await d.discardDraft();
         expect(designer.discardDraft).toHaveBeenCalledWith('workflows', 'claim');
-        expect(toast.error).toHaveBeenCalledWith(jasmine.stringContaining('The draft was not discarded'));
+        expect(toast.error).toHaveBeenCalledWith(jasmine.stringContaining('The new draft was not started'));
         expect(d.deployed()).not.toBeNull();
     });
 
@@ -89,5 +89,16 @@ describe('DesignerEditorDialogComponent -- an older draft opens on the deployed 
         expect((await dialog(older, { surface: 'bpmn-lite', key: 'claim', version: 1 })).deployed()).toBeNull();
         TestBed.resetTestingModule();
         expect((await dialog(new Error('unread'))).deployed()).toBeNull();
+    });
+
+    it('Edit or a new draft from the page: the editor is made again on the editable draft, no version pinned', async () => {
+        const d = await dialog(older, { surface: 'bpmn-lite', key: 'claim', version: 3 });
+        expect(d.pinned()).toBe(3);
+        const before = d.generation();
+        d.openEditable();
+        expect(d.pinned()).toBeNull();
+        expect(d.viewerVersion()).toBeNull();
+        expect(d.deployed()).toBeNull();
+        expect(d.generation()).toBe(before + 1);
     });
 });

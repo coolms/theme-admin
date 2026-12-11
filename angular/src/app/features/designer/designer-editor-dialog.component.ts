@@ -131,23 +131,24 @@ export type DesignerEditorDialogData =
             @if (deployed(); as shown) {
                 <div class="designer-editor-dialog__older-draft" role="status" data-test="older-draft-banner">
                     <span>
-                        This is version {{ shown.version }}, as deployed.
+                        This is version {{ shown.version }}, as deployed. A deployed version cannot be changed.
                         @if (shown.base) { Your older draft, made from version {{ shown.base }}, is kept and not shown. }
                         @else { Your older draft is kept and not shown. }
                     </span>
                     <button type="button" class="cms-btn cms-btn-sm" data-choice="open-draft" (click)="openDraft()">Open draft</button>
-                    <button type="button" class="cms-btn cms-btn-sm cms-btn-danger" data-choice="discard-draft"
-                            [disabled]="discarding()" (click)="discardDraft()">Discard draft</button>
+                    <button type="button" class="cms-btn cms-btn-sm cms-btn-primary" data-choice="new-draft"
+                            [disabled]="discarding()" (click)="discardDraft()">New draft from version {{ shown.version }}</button>
                 </div>
             }
             <div class="designer-editor-dialog__body">
+              @for (g of [generation()]; track g) {
                 @if (checking()) {
                     <div class="designer-editor-dialog__checking" role="status">Reading where the draft stands…</div>
                 } @else if (deployed(); as shown) {
                     <!-- The deployed version, read only: a branch of its own, so Open draft recreates the editor. -->
                     @switch (surface) {
                         @case ('bpmn-lite') {
-                            <app-bpmn-editor-page [key]="key" [version]="shown.version" [embedded]="true" (cancel)="close()" />
+                            <app-bpmn-editor-page [key]="key" [version]="shown.version" [embedded]="true" [viewNotice]="false" (cancel)="close()" />
                         }
                         @case ('dmn-table') {
                             <app-dmn-editor-page [key]="key" [version]="shown.version" [embedded]="true" (cancel)="close()" />
@@ -176,9 +177,10 @@ export type DesignerEditorDialogData =
                             @if (viewerVersion() === null) {
                                 <app-bpmn-editor-page
                                     [key]="key"
-                                    [version]="version"
+                                    [version]="pinned()"
                                     [embedded]="true"
                                     (viewReadOnly)="viewerVersion.set($event)"
+                                    (editDraft)="openEditable()"
                                     (cancel)="close()"
                                 />
                             } @else {
@@ -186,6 +188,7 @@ export type DesignerEditorDialogData =
                                     [key]="key"
                                     [version]="viewerVersion()"
                                     [embedded]="true"
+                                    (editDraft)="openEditable()"
                                     (cancel)="close()"
                                 />
                             }
@@ -211,6 +214,7 @@ export type DesignerEditorDialogData =
                         }
                     }
                 }
+              }
             </div>
         </div>
     `,
@@ -311,6 +315,10 @@ export class DesignerEditorDialogComponent {
     /** True while the catalog row is read, before the dialog knows which to open. */
     readonly checking = signal<boolean>(false);
     readonly discarding = signal<boolean>(false);
+    /** The version the editor is pinned to: as opened, until the person starts a draft from it. */
+    readonly pinned = signal<number | null>(null);
+    /** Bumped to recreate the hosted editor, which decides read-only or editable once, as it mounts. */
+    readonly generation = signal<number>(0);
 
     /**
      * Normalized mount params, resolved once from either opener shape
@@ -359,6 +367,7 @@ export class DesignerEditorDialogComponent {
             this.resolveError = null;
         }
 
+        this.pinned.set(this.version);
         this.fullscreen.set(this.size.maximized(this.editorKind));
         void this.chooseWhatOpens();
         // The backdrop and Esc close through close(), so unsaved changes are asked about whichever way it is closed.
@@ -401,15 +410,27 @@ export class DesignerEditorDialogComponent {
         this.deployed.set(null);
     }
 
-    /** The older draft dropped, asked first; the draft then reads as the deployed version, opened editable. */
+    /** The editable draft opened in place of what is shown: the hosted editor is made again, without a version. */
+    openEditable(): void {
+        this.deployed.set(null);
+        this.viewerVersion.set(null);
+        this.pinned.set(null);
+        this.generation.update(n => n + 1);
+    }
+
+    /**
+     * A new draft from the deployed version: the older draft is replaced, asked once first; the draft then reads as
+     * the deployed version, opened editable.
+     */
     async discardDraft(): Promise<void> {
         const shown = this.deployed();
         const module = this.module;
         if (shown === null || module === null) return;
+        const from = shown.base ? `, made from version ${shown.base},` : '';
         const yes = await firstValueFrom(this.confirm.open({
-            title: 'Discard the older draft?',
-            message: `Its changes are lost. The editor opens version ${shown.version} to go on from.`,
-            confirmLabel: 'Discard draft',
+            title: `Start a new draft from version ${shown.version}?`,
+            message: `This replaces your older draft${from} and its changes are lost.`,
+            confirmLabel: 'Replace draft',
             danger: true,
         }));
         if (!yes) return;
@@ -418,7 +439,7 @@ export class DesignerEditorDialogComponent {
             await firstValueFrom(this.designer.discardDraft(module === 'workflow' ? 'workflows' : 'decisions', this.key));
             this.deployed.set(null);
         } catch (err) {
-            this.toast.error(`The draft was not discarded: ${errorMessage(err)}`);
+            this.toast.error(`The new draft was not started: ${errorMessage(err)}`);
         } finally {
             this.discarding.set(false);
         }

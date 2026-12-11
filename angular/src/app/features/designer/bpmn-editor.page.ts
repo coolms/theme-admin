@@ -8,6 +8,7 @@ import {
     HostListener,
     OnDestroy,
     ViewChild,
+    computed,
     inject,
     input,
     output,
@@ -36,6 +37,7 @@ import {
 
 import {
     CmsPageHeaderComponent,
+    ConfirmDialogService,
     KeyboardScopeService,
     LoadingComponent,
     StateComponent,
@@ -54,7 +56,7 @@ import { DraftConflictBannerComponent } from './shared/draft-conflict-banner.com
 import { draftConflictOf, type DraftConflict } from './shared/draft-conflict';
 import { DesignerI18nService } from './designer-i18n.service';
 import { PendingEdit } from './shared/pending-edit';
-import { UserPreferencesService } from '@coolms/core-angular';
+import { ElevationService, UserPreferencesService } from '@coolms/core-angular';
 import { rememberPanelWidth } from './panel-width';
 
 /**
@@ -204,9 +206,22 @@ import { rememberPanelWidth } from './panel-width';
                 </div>
             }
 
+            <!-- Why what is shown cannot be changed, and the way to change it where there is one. -->
+            @if (readOnlyLine(); as line) {
+                <div class="bpmn-editor-page__read-only" role="status" data-test="read-only">
+                    <i class="bi bi-eye" aria-hidden="true"></i>
+                    <span>{{ line.text }}</span>
+                    @if (line.action) {
+                        <button type="button" class="cms-btn cms-btn-sm cms-btn-primary" data-test="read-only-action"
+                                [disabled]="startingDraft()" (click)="onReadOnlyAction()">{{ line.action }}</button>
+                    }
+                </div>
+            }
+
+            <!-- Not shown when nothing could be read: a blank canvas under an error reads as an empty process. -->
             <div
                 class="bpmn-editor-page__chrome"
-                [class.d-none]="contributorBanner() !== null || draftUnread()"
+                [class.d-none]="contributorBanner() !== null || draftUnread() || loadError() !== null"
             >
                 <div #host class="bpmn-editor-page__host"></div>
                 <!--
@@ -222,11 +237,12 @@ import { rememberPanelWidth } from './panel-width';
                 <app-designer-action-footer
                     [catalogRow]="effectiveVersion() === null ? catalogRow() : null"
                     [savedAt]="lastSavedAt()"
-                    [deployedVersion]="latestVersion()"
+                    [deployedVersion]="effectiveVersion() ?? latestVersion()"
                     [connectHint]="connectActive() ? 'Click a source element, then a target to connect.' : null"
-                    draftLabel="Workflow draft · not deployed"
-                    [showSave]="effectiveVersion() === null"
-                    [showDeploy]="effectiveVersion() === null"
+                    draftLabel="Not deployed yet"
+                    [showDraftBadge]="catalogRow() !== null"
+                    [showSave]="effectiveVersion() === null && !draftReadOnly()"
+                    [showDeploy]="effectiveVersion() === null && !draftReadOnly()"
                     [showCancel]="embedded()"
                     (save)="onSave()"
                     (deploy)="onDeploy()"
@@ -292,6 +308,17 @@ import { rememberPanelWidth } from './panel-width';
                 z-index: 5;
                 font: 500 14px/1.4 sans-serif;
             }
+            .bpmn-editor-page__read-only {
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                padding: 8px 16px;
+                border-bottom: 1px solid var(--cms-info-subtle-border);
+                background: var(--cms-info-subtle);
+                color: var(--cms-text);
+                flex-shrink: 0;
+            }
+            .bpmn-editor-page__read-only > span { flex: 1; }
             .bpmn-editor-page__contributor-banner {
                 flex: 1;
                 display: grid;
@@ -343,6 +370,8 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
     private readonly catalog = new CatalogRowReader(this.destroyRef);
     readonly catalogRow = this.catalog.row;
     private readonly keyboardScope = inject(KeyboardScopeService);
+    private readonly elevation = inject(ElevationService);
+    private readonly confirm = inject(ConfirmDialogService);
     private readonly pageEl = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
 
     /**
@@ -401,6 +430,38 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
      * component in viewer mode without touching the browser location.
      */
     readonly viewReadOnly = output<number>();
+    /** Embedded only: open the editable draft; the host recreates this page without a version. */
+    readonly editDraft = output<void>();
+    /** Whether this page says above the canvas why it cannot be changed; false where the host says it. */
+    readonly viewNotice = input<boolean>(true);
+    /**
+     * The draft is shown to read only: changing it needs an elevated session, which this one is not. Elevation is
+     * offered when the person starts to change it, never before the read.
+     */
+    readonly draftReadOnly = signal<boolean>(false);
+    /** True while a new draft is being started from the version shown. */
+    readonly startingDraft = signal<boolean>(false);
+
+    /** Why what is shown cannot be changed, in one sentence, and the action that changes it where there is one. */
+    protected readonly readOnlyLine = computed((): { text: string; action: string | null } | null => {
+        if (this.loadError() !== null || this.contributorBanner() !== null || this.isLoading()) return null;
+        const row = this.catalogRow();
+        const pinned = this.effectiveVersion();
+        if (row?.retiredAt) {
+            return { text: 'This workflow is retired, so it cannot be edited. Restore it on the Definitions page to edit it.', action: null };
+        }
+        if (pinned !== null) {
+            if (!this.viewNotice()) return null;
+            const latest = row?.latestVersion ?? null;
+            return latest === pinned
+                ? { text: `This is version ${pinned} as deployed. A deployed version cannot be changed; editing starts a new draft from it.`, action: `New draft from version ${pinned}` }
+                : { text: `This is version ${pinned} as deployed. A deployed version cannot be changed.`, action: null };
+        }
+        if (this.draftReadOnly()) {
+            return { text: 'You can read this workflow. Changing it needs an elevated session.', action: 'Edit' };
+        }
+        return null;
+    });
 
     private shellEditor?: Editor;
     private bpmnEditor?: BpmnLiteEditor;
@@ -571,9 +632,12 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
         // Publish it so the TEMPLATE (Save/Deploy visibility) agrees with
         // the mount decision, whichever source supplied the version.
         this.effectiveVersion.set(versionNumber);
-        const isViewer = versionNumber !== null;
+        if (versionNumber === null) {
+            this.draftReadOnly.set(await this.changeNeedsElevation());
+        }
+        const isViewer = versionNumber !== null || this.draftReadOnly();
         this.title.set(
-            isViewer
+            versionNumber !== null
                 ? `Workflow: ${key}, v${versionNumber} (read-only)`
                 : `Workflow: ${key}`,
         );
@@ -827,7 +891,7 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
                 // Banner ONLY -- see the note in `loadVersion`. The inline
                 // banner is the durable surface AND carries Retry; a
                 // duplicate toast just says the same thing twice.
-                this.loadError.set(`Failed to load draft: ${errorMessage(err)}`);
+                this.loadError.set(`This workflow could not be opened. ${sentence(errorMessage(err))}`);
                 this.loadErrorFailure.set(err);
                 this.draftUnread.set(true);
             }
@@ -867,9 +931,7 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
              * stay for ACTIONS the user just triggered (Save / Deploy /
              * Fork), where there is no inline surface to carry them.
              */
-            this.loadError.set(
-                `Failed to load version v${version}: ${errorMessage(err)}`,
-            );
+            this.loadError.set(`Version ${version} of this workflow could not be opened. ${sentence(errorMessage(err))}`);
             this.loadErrorFailure.set(err);
         } finally {
             this.isLoading.set(false);
@@ -903,9 +965,79 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
                     ? parseErr.message
                     : errorMessage(parseErr);
             // Not an empty diagram: the stored one could not be read, so the blank is not shown and never saved over it.
-            this.loadError.set(`Failed to parse body: ${msg}`);
+            this.loadError.set(`This workflow is stored in a form the editor cannot read, so it is not shown. ${sentence(msg)}`);
             this.draftUnread.set(true);
         }
+    }
+
+    /**
+     * Whether a change would need an elevated session this one is not: an account that may elevate and has not. An
+     * account that cannot elevate opens the draft as before, and the server answers its first change.
+     */
+    private async changeNeedsElevation(): Promise<boolean> {
+        try {
+            const state = await firstValueFrom(this.elevation.refresh());
+            return !state.elevated && state.mayElevate === true;
+        } catch {
+            return false;
+        }
+    }
+
+    /** The read-only line's action: Edit elevates first; on a deployed version, a new draft is started from it. */
+    protected async onReadOnlyAction(): Promise<void> {
+        const pinned = this.effectiveVersion();
+        if (pinned === null) {
+            const granted = await firstValueFrom(this.elevation.offerFor());
+            if (granted || this.elevation.elevated()) this.reopenEditable();
+            return;
+        }
+        await this.newDraftFrom(pinned);
+    }
+
+    /**
+     * Starts the draft again from the version shown: a draft that exists already is replaced, asked once first, and
+     * the editable draft opens.
+     */
+    private async newDraftFrom(version: number): Promise<void> {
+        let row = this.catalogRow();
+        try {
+            row = await this.catalog.fresh(this.definitions.catalogRow('workflow', this.definitionKey));
+        } catch {
+            // The row last read decides.
+        }
+        const state = row?.draftState ?? 'none';
+        if (state !== 'none') {
+            const what = state === 'older_draft'
+                ? `the older draft${row?.draftBaseVersion ? `, made from version ${row.draftBaseVersion},` : ''}`
+                : 'the draft with changes not deployed';
+            const yes = await firstValueFrom(this.confirm.open({
+                title: `Start a new draft from version ${version}?`,
+                message: `This replaces ${what} and its changes are lost.`,
+                confirmLabel: 'Replace draft',
+                danger: true,
+            }));
+            if (!yes) return;
+        }
+        this.startingDraft.set(true);
+        try {
+            if (state !== 'none') {
+                await firstValueFrom(this.designer.discardDraft('workflows', this.definitionKey));
+            }
+            this.reopenEditable();
+        } catch (err) {
+            this.toast.error(`The new draft was not started: ${errorMessage(err)}`);
+        } finally {
+            this.startingDraft.set(false);
+        }
+    }
+
+    /** Opens the editable draft: the dialog recreates this page; the routed page loads again without a version. */
+    private reopenEditable(): void {
+        if (this.embedded()) {
+            this.editDraft.emit();
+            return;
+        }
+        window.location.assign(window.location.pathname);
     }
 
     /**
@@ -1287,4 +1419,12 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
             this.toast.error(`Deploy failed: ${errorMessage(err)}`);
         }
     }
+}
+
+/** A reason as a sentence: capitalised and ending in a full stop. */
+function sentence(reason: string): string {
+    const t = reason.trim();
+    if (t === '') return '';
+    const s = t.charAt(0).toUpperCase() + t.slice(1);
+    return /[.!?]$/.test(s) ? s : `${s}.`;
 }
