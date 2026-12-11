@@ -39,6 +39,9 @@ import { DocumentPageStateService } from './document-page-state.service';
 import type { NodeDto } from '../../vfs/vfs.types';
 import { filenameOf } from './vfs-location.helpers';
 import { DocumentUploadDialog, DocumentUploadDialogData } from './document-upload.dialog';
+import { DocumentsUploadService } from '../upload/documents-upload.service';
+import { UploadKindDialogComponent, type UploadKindDialogData } from '../upload/upload-kind-dialog.component';
+import { asksTheQuestion, keptAs, type InspectedFile, type UploadChoice } from '../upload/upload-kind';
 import { FormatInfoService } from './format-info.service';
 import {
     extensionForSourceMime,
@@ -224,6 +227,7 @@ export class DocumentLibraryPage implements OnInit {
     private readonly templatesSvc = inject(WordTemplateService);
     private readonly nativeDocuments = inject(NativeDocumentService);
     private readonly aggregator = inject(DocumentAggregatorService);
+    private readonly uploads = inject(DocumentsUploadService);
     private readonly formatInfo = inject(FormatInfoService);
     private readonly instances = inject(DocumentInstanceService);
     private readonly dialog = inject(Dialog);
@@ -477,9 +481,10 @@ export class DocumentLibraryPage implements OnInit {
         // VFS at the current folder, no template detour.
         this.state.uploadDocumentsRequested$
             .pipe(takeUntilDestroyed(this.destroyRef))
-            .subscribe((files) =>
-                this.uploadDocumentsTo(files, this.state.currentPath().replace(/\/+$/, '')),
-            );
+            .subscribe((files) => {
+                const folder = this.state.currentPath().replace(/\/+$/, '');
+                void this.uploadByKind(files, folder, () => this.uploadDocumentsTo(files, folder));
+            });
 
         // -- "New folder here" targets the RIGHT-CLICKED folder.
         this.state.newFolderInRequested$
@@ -756,13 +761,56 @@ export class DocumentLibraryPage implements OnInit {
     }
 
     /**
-     * E6 -- direct upload path used by the empty-area dropzone. One POST
-     * per file against `folderPath` via the same aggregator the upload
-     * dialog uses. Toast-success per file; on the last completion the
-     * folder reloads and the most recent template becomes selected.
+     * Files dropped on the list: the server inspects them first and stores nothing; one question covers the batch
+     * (asked only of a person who may keep a template here); each file is then stored as chosen. A server without the
+     * inspection keeps the former upload below.
      */
     private uploadFiles(files: File[], folderPath: string): void {
         if (files.length === 0) return;
+        void this.uploadByKind(files, folderPath, () => this.uploadFilesAsBefore(files, folderPath));
+    }
+
+    /** `before` is how this entry point uploaded until the server inspected files, kept for a server without it. */
+    private async uploadByKind(files: readonly File[], folderPath: string, before: () => void): Promise<void> {
+        let inspected: InspectedFile[] | null;
+        try {
+            inspected = await firstValueFrom(this.uploads.inspect(files, folderPath));
+        } catch (err: unknown) {
+            this.toast.error(`The files could not be checked: ${this.extractUploadErrorMessage(err)}`);
+            return;
+        }
+        if (inspected === null) {
+            before();
+            return;
+        }
+        let choice: UploadChoice = 'documents';
+        if (asksTheQuestion(inspected)) {
+            const ref = this.dialog.open<UploadChoice | null, UploadKindDialogData>(UploadKindDialogComponent, {
+                hasBackdrop: true,
+                data: { files: inspected },
+            });
+            const answer = await firstValueFrom(ref.closed);
+            if (!answer) return;
+            choice = answer;
+        }
+        const kept = keptAs(inspected, choice);
+        const withErrors = new Set(inspected.filter(f => f.errors.length > 0).map(f => f.name));
+        for (const file of files) {
+            const as = kept[file.name] ?? 'document';
+            try {
+                const node = await firstValueFrom(this.uploads.keep(file, folderPath, as));
+                this.toast.success(as === 'template'
+                    ? `Kept ${node.name ?? file.name} as a template${withErrors.has(file.name) ? '; open it to fix its tag errors' : ''}.`
+                    : `Uploaded ${node.name ?? file.name}.`);
+            } catch (err: unknown) {
+                this.toast.error(`Failed to upload ${file.name}: ${this.extractUploadErrorMessage(err)}`);
+            }
+        }
+        this.refresh();
+    }
+
+    /** The upload as it was before the server inspected files: every file through the templates aggregator. */
+    private uploadFilesAsBefore(files: File[], folderPath: string): void {
         let remaining = files.length;
         let lastUploaded: DocumentTemplate | null = null;
         const onSettled = (template: DocumentTemplate | null): void => {
@@ -1347,7 +1395,8 @@ export class DocumentLibraryPage implements OnInit {
             if (0 === files.length) {
                 return;
             }
-            this.uploadDocumentsTo(files, this.state.currentPath().replace(/\/+$/, ''));
+            const folder = this.state.currentPath().replace(/\/+$/, '');
+            void this.uploadByKind(files, folder, () => this.uploadDocumentsTo(files, folder));
         });
         input.click();
     }
