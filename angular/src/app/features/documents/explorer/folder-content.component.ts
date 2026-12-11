@@ -1,4 +1,5 @@
 
+import { failureWords } from '../../../shared/failure-words';
 import { CmsDropzoneDirective, CmsItemInteractionsDirective, ContextMenuService, DataGridComponent, DataGridData, FileEditorRegistry, PageFooterService, type CmsDropzoneConfig, type CmsSelectionChange } from '@coolms/ui-angular';
 import { type DocumentTemplate } from '../shared/document-explorer.types';
 
@@ -740,7 +741,7 @@ export class FolderContentComponent implements OnDestroy {
                     if (token !== this.loadToken) {
                         return;
                     }
-                    this.folderError.set(err.message ?? 'Failed to load folder.');
+                    this.folderError.set(failureWords(err));
                     this.loadingFolder.set(false);
                 },
             });

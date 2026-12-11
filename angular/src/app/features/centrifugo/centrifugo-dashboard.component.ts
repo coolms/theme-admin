@@ -21,6 +21,7 @@ import {
     CmsPageHeaderComponent,
     DataGridComponent,
     LayoutActionsService,
+    StateComponent,
     type CentrifugoChannelsListDto,
     type CentrifugoNamespacesListDto,
     type CentrifugoNodeInfoDto,
@@ -55,6 +56,7 @@ import { CentrifugoPublishDialogComponent } from './centrifugo-publish-dialog.co
         DecimalPipe,
         CmsPageHeaderComponent,
         DataGridComponent,
+        StateComponent,
     ],
     template: `
         <cms-page-header
@@ -75,15 +77,14 @@ import { CentrifugoPublishDialogComponent } from './centrifugo-publish-dialog.co
                 </header>
                 @if (infoLoading() && !info()) {
                     <div class="cms-centrifugo__placeholder">Loading…</div>
-                } @else if (infoError()) {
-                    <div class="cms-centrifugo__error" role="alert">
-                        {{ infoError() }}
-                    </div>
+                } @else if (infoError() !== null) {
+                    <cms-state kind="error" title="Node info could not be loaded" [error]="infoError()"
+                               actionLabel="Retry" (acted)="loadInfo()" />
                 } @else {
                     @if (info(); as i) {
                         <dl class="cms-centrifugo__stats">
                             <div><dt>Version</dt><dd>{{ i.version }}</dd></div>
-                            <div><dt>Node</dt><dd><code>{{ i.name }}</code></dd></div>
+                            <div><dt>Node</dt><dd>{{ i.name }}</dd></div>
                             <div><dt>Clients</dt><dd>{{ i.numClients | number }}</dd></div>
                             <div><dt>Users</dt><dd>{{ i.numUsers | number }}</dd></div>
                             <div><dt>Channels</dt><dd>{{ i.numChannels | number }}</dd></div>
@@ -97,14 +98,12 @@ import { CentrifugoPublishDialogComponent } from './centrifugo-publish-dialog.co
             <section class="cms-centrifugo__card">
                 <header class="cms-centrifugo__card-head">
                     <h2>Namespaces</h2>
-                    <span class="cms-centrifugo__hint">
-                        Declared by backend modules via <code>Extension::prepend</code>.
-                    </span>
                 </header>
                 @if (namespacesLoading() && !namespaces()) {
                     <div class="cms-centrifugo__placeholder">Loading…</div>
-                } @else if (namespacesError()) {
-                    <div class="cms-centrifugo__error" role="alert">{{ namespacesError() }}</div>
+                } @else if (namespacesError() !== null) {
+                    <cms-state kind="error" title="Namespaces could not be loaded" [error]="namespacesError()"
+                               actionLabel="Retry" (acted)="loadNamespaces()" />
                 } @else {
                     @if (namespaces(); as ns) {
                         @if (ns.count === 0) {
@@ -143,8 +142,9 @@ import { CentrifugoPublishDialogComponent } from './centrifugo-publish-dialog.co
 
                 @if (channelsLoading() && !channels()) {
                     <div class="cms-centrifugo__placeholder">Loading…</div>
-                } @else if (channelsError()) {
-                    <div class="cms-centrifugo__error" role="alert">{{ channelsError() }}</div>
+                } @else if (channelsError() !== null) {
+                    <cms-state kind="error" title="Active channels could not be loaded" [error]="channelsError()"
+                               actionLabel="Retry" (acted)="reloadChannels()" />
                 } @else {
                     @if (channels(); as ch) {
                         @if (ch.count === 0) {
@@ -315,11 +315,11 @@ export class CentrifugoDashboardComponent implements OnInit {
 
     protected readonly info = signal<CentrifugoNodeInfoDto | null>(null);
     protected readonly infoLoading = signal<boolean>(false);
-    protected readonly infoError = signal<string | null>(null);
+    protected readonly infoError = signal<unknown>(null);
 
     protected readonly namespaces = signal<CentrifugoNamespacesListDto | null>(null);
     protected readonly namespacesLoading = signal<boolean>(false);
-    protected readonly namespacesError = signal<string | null>(null);
+    protected readonly namespacesError = signal<unknown>(null);
 
     protected readonly configBaseUrl = computed(() =>
         this.store.selectSnapshot(AppConfigState.manifest)?.dataGrid?.configBase ?? '',
@@ -359,7 +359,7 @@ export class CentrifugoDashboardComponent implements OnInit {
 
     protected readonly channels = signal<CentrifugoChannelsListDto | null>(null);
     protected readonly channelsLoading = signal<boolean>(false);
-    protected readonly channelsError = signal<string | null>(null);
+    protected readonly channelsError = signal<unknown>(null);
     protected readonly pattern = signal<string>('');
 
     private readonly patternChange$ = new Subject<string>();
@@ -385,8 +385,8 @@ export class CentrifugoDashboardComponent implements OnInit {
                     this.channelsLoading.set(true);
                     this.channelsError.set(null);
                     return this.admin.getChannels(p === '' ? null : p).pipe(
-                        catchError((err: Error) => {
-                            this.channelsError.set(err.message ?? 'Failed to fetch channels.');
+                        catchError((err: unknown) => {
+                            this.channelsError.set(err);
                             this.channelsLoading.set(false);
                             return of(null);
                         }),
@@ -439,8 +439,8 @@ export class CentrifugoDashboardComponent implements OnInit {
                     this.info.set(i);
                     this.infoLoading.set(false);
                 },
-                error: (err: Error) => {
-                    this.infoError.set(err.message ?? 'Failed to fetch node info.');
+                error: (err: unknown) => {
+                    this.infoError.set(err);
                     this.infoLoading.set(false);
                 },
             });
@@ -456,8 +456,8 @@ export class CentrifugoDashboardComponent implements OnInit {
                     this.namespaces.set(n);
                     this.namespacesLoading.set(false);
                 },
-                error: (err: Error) => {
-                    this.namespacesError.set(err.message ?? 'Failed to fetch namespaces.');
+                error: (err: unknown) => {
+                    this.namespacesError.set(err);
                     this.namespacesLoading.set(false);
                 },
             });
@@ -477,8 +477,8 @@ export class CentrifugoDashboardComponent implements OnInit {
                     this.channels.set(ch);
                     this.channelsLoading.set(false);
                 },
-                error: (err: Error) => {
-                    this.channelsError.set(err.message ?? 'Failed to fetch channels.');
+                error: (err: unknown) => {
+                    this.channelsError.set(err);
                     this.channelsLoading.set(false);
                 },
             });

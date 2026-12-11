@@ -1,3 +1,4 @@
+import { failureWords } from '../../shared/failure-words';
 import {
     ChangeDetectionStrategy,
     Component,
@@ -718,7 +719,7 @@ export class NotificationDrawerContentComponent {
                             this.polling.fetchNow();
                         },
                         error: (err: Error) => {
-                            this.toast.error(err.message || 'Failed to clear notifications.');
+                            this.toast.error(failureWords(err));
                         },
                     });
             });

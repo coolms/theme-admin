@@ -1,3 +1,4 @@
+import { failureWords } from '../../shared/failure-words';
 import {
     ChangeDetectionStrategy,
     Component,
@@ -284,10 +285,7 @@ export class CollectionsTreeComponent implements OnInit {
         const path = this.state.currentDir() + '/' + name;
         this.svc.createCollection(path).pipe(
             catchError((err) => {
-                const detail: string = err?.error?.detail
-                    ?? err?.error?.['hydra:description']
-                    ?? err?.message
-                    ?? 'Failed to create collection.';
+                const detail: string = failureWords(err);
                 this.toast.error(detail);
                 return EMPTY;
             }),
@@ -369,10 +367,7 @@ export class CollectionsTreeComponent implements OnInit {
             filter((result): result is DeleteNodeDialogResult => result !== null && result !== undefined),
             switchMap(result => this.svc.deleteCollection(collection.path, result.recursive).pipe(
                 catchError((err) => {
-                    const detail: string = err?.error?.detail
-                        ?? err?.error?.['hydra:description']
-                        ?? err?.message
-                        ?? 'Failed to delete collection.';
+                    const detail: string = failureWords(err);
                     this.toast.error(detail);
                     return EMPTY;
                 }),
@@ -394,10 +389,7 @@ export class CollectionsTreeComponent implements OnInit {
         const target = collection.path.replace(/\/[^/]+$/, '/' + newName);
         this.svc.moveNode(collection.path, target).pipe(
             catchError((err) => {
-                const detail: string = err?.error?.detail
-                    ?? err?.error?.['hydra:description']
-                    ?? err?.message
-                    ?? 'Failed to rename collection.';
+                const detail: string = failureWords(err);
                 this.toast.error(detail);
                 return EMPTY;
             }),
@@ -417,10 +409,7 @@ export class CollectionsTreeComponent implements OnInit {
     private reloadCollections(): void {
         this.svc.listCollections('/media', 5).pipe(
             catchError((err) => {
-                const detail: string = err?.error?.detail
-                    ?? err?.error?.['hydra:description']
-                    ?? err?.message
-                    ?? 'Failed to load collections.';
+                const detail: string = failureWords(err);
                 this.toast.error(detail);
                 return of([]);
             }),

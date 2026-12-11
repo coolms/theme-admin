@@ -1,3 +1,4 @@
+import { failureWords } from '../../shared/failure-words';
 import {
     ChangeDetectionStrategy,
     Component,
@@ -456,7 +457,7 @@ export class MediaDetailComponent {
             const refreshed = await firstValueFrom(this.svc.get(resolvedUuid));
             this.saved.emit(refreshed);
         } catch (error) {
-            const message = error instanceof Error ? error.message : 'unknown error';
+            const message = failureWords(error);
             this.toast.error('Could not open editor: ' + message);
         } finally {
             this.editorOpening.set(false);

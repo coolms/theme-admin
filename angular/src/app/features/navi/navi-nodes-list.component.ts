@@ -34,7 +34,7 @@ import { NaviNodeFormComponent } from './navi-node-form.component';
     imports: [StateComponent, DataGridComponent, CmsListPageComponent],
     template: `
         <!-- The toolbar tree slug is a string literal and unrelated to
-             treeSlug() (route param). The page title is dynamic (Nodes — {slug}). -->
+             treeSlug() (route param). The page title is dynamic (Nodes: {slug}). -->
         <cms-list-page #listPage
             [title]="pageTitle()"
             icon="diagram-3"
@@ -118,7 +118,7 @@ export class NaviNodesListComponent implements OnInit {
         this.treeSlug.set(slug);
         // The cms-list-page header title binds to pageTitle() (computed from
         // treeSlug); only the browser tab title still needs a manual push.
-        this.titleSvc.set(`Nodes — ${slug}`);
+        this.titleSvc.set(`Nodes: ${slug}`);
     }
 
     /**

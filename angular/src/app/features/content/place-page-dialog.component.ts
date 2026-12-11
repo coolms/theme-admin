@@ -1,3 +1,4 @@
+import { failureWords } from '../../shared/failure-words';
 import {
     ChangeDetectionStrategy,
     Component,
@@ -228,7 +229,7 @@ export class PlacePageDialogComponent {
                     this.busy.set(false);
                     // The surface's OWN permissions decide this, per site and
                     // per surface -- so the server's reason is the useful one.
-                    this.toast.error(e.error?.detail ?? e.message ?? 'Could not place the page.');
+                    this.toast.error(failureWords(e));
                 },
             });
     }
@@ -249,7 +250,7 @@ export class PlacePageDialogComponent {
                 },
                 error: (e: { error?: { detail?: string }; message?: string }) => {
                     this.busy.set(false);
-                    this.toast.error(e.error?.detail ?? e.message ?? 'Could not remove the placement.');
+                    this.toast.error(failureWords(e));
                 },
             });
     }

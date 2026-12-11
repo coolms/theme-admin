@@ -1,3 +1,4 @@
+import { failureWords } from '../../shared/failure-words';
 import {
     ChangeDetectionStrategy,
     Component,
@@ -207,7 +208,7 @@ export class CentrifugoPublishDialogComponent {
                 },
                 error: (err: Error) => {
                     this.sending.set(false);
-                    this.toast.error(err.message ?? 'Failed to publish.');
+                    this.toast.error(failureWords(err));
                 },
             });
     }

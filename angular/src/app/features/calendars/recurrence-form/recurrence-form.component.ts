@@ -1,3 +1,4 @@
+import { failureWords } from '../../../shared/failure-words';
 import {
     ChangeDetectionStrategy,
     Component,
@@ -605,10 +606,7 @@ export class RecurrenceFormComponent implements OnInit, OnChanges {
                     // Surface the backend's message -- usually "Invalid RRULE",
                     // tz unknown, etc. Helpful while the user is mid-edit.
                     const detail =
-                        err?.error?.['hydra:description']
-                        ?? err?.error?.detail
-                        ?? err?.message
-                        ?? 'Preview unavailable.';
+                        failureWords(err);
                     this.previewError.set(String(detail));
                     this.preview.set([]);
                 },

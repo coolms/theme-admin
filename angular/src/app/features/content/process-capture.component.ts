@@ -1,3 +1,4 @@
+import { failureWords } from '../../shared/failure-words';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import {
     ChangeDetectionStrategy,
@@ -310,6 +311,6 @@ export class ProcessCaptureComponent implements OnDestroy {
 
     private message(err: HttpErrorResponse): string {
         const body = err.error as { detail?: string } | null;
-        return body?.detail ?? err.message;
+        return failureWords(err);
     }
 }

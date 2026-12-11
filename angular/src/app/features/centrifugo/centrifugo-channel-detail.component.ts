@@ -1,3 +1,4 @@
+import { failureWords } from '../../shared/failure-words';
 import { CommonModule, DecimalPipe } from '@angular/common';
 import {
     ChangeDetectionStrategy,
@@ -363,7 +364,7 @@ export class CentrifugoChannelDetailComponent implements OnInit {
                 next: p => { this.presence.set(p); this.presenceLoading.set(false); },
                 error: (err: Error) => {
                     this.presenceNotKept.set(notKept(err));
-                    this.presenceError.set(err.message ?? 'Failed to fetch presence.');
+                    this.presenceError.set(failureWords(err));
                     this.presenceLoading.set(false);
                 },
             });
@@ -381,7 +382,7 @@ export class CentrifugoChannelDetailComponent implements OnInit {
                 next: h => { this.history.set(h); this.historyLoading.set(false); },
                 error: (err: Error) => {
                     this.historyNotKept.set(notKept(err));
-                    this.historyError.set(err.message ?? 'Failed to fetch history.');
+                    this.historyError.set(failureWords(err));
                     this.historyLoading.set(false);
                 },
             });
@@ -422,7 +423,7 @@ export class CentrifugoChannelDetailComponent implements OnInit {
                 },
                 error: (err: Error) => {
                     this.disconnectingFor.set(null);
-                    this.toast.error(err.message ?? 'Failed to disconnect.');
+                    this.toast.error(failureWords(err));
                 },
             });
     }
