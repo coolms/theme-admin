@@ -39,6 +39,7 @@ import { DocumentPageStateService } from './document-page-state.service';
 import type { NodeDto } from '../../vfs/vfs.types';
 import { filenameOf } from './vfs-location.helpers';
 import { DocumentUploadDialog, DocumentUploadDialogData } from './document-upload.dialog';
+import { isNameAlreadyTaken, UploadClashDialogComponent, type UploadClashDialogData, type UploadClashResult } from '../../vfs/dialogs/upload-clash-dialog.component';
 import { DocumentSaveAsService, extensionOf, isNameTaken, keepBothName, refusalOf, savedName, type SaveAs } from '../save-as/save-as';
 import { DocumentsUploadService } from '../upload/documents-upload.service';
 import { UploadKindDialogComponent, type UploadKindDialogData } from '../upload/upload-kind-dialog.component';
@@ -1414,33 +1415,52 @@ export class DocumentLibraryPage implements OnInit {
         input.click();
     }
 
+    /**
+     * Uploads the files one after another. A name already taken asks: Replace, Keep both (the next free numbered name,
+     * chosen by the server) or Cancel that file; with more files to go, the answer may stand for the rest.
+     */
     private uploadDocumentsTo(files: readonly File[], folderPath: string): void {
-        let remaining = files.length;
-        let failed = 0;
-        for (const file of files) {
-            this.vfsApi
-                .uploadBinary(file, folderPath)
-                .pipe(takeUntilDestroyed(this.destroyRef))
-                .subscribe({
-                    next: () => {
-                        if (0 === --remaining) {
-                            this.finishDocumentUpload(files.length, failed);
-                        }
-                    },
-                    error: (err: Error) => {
-                        failed += 1;
-                        this.toast.error(`${file.name}: ${err.message}`);
-                        if (0 === --remaining) {
-                            this.finishDocumentUpload(files.length, failed);
-                        }
-                    },
-                });
-        }
+        void this.uploadDocumentsOneByOne(files, folderPath);
     }
 
-    private finishDocumentUpload(total: number, failed: number): void {
+    private async uploadDocumentsOneByOne(files: readonly File[], folderPath: string): Promise<void> {
+        let uploaded = 0;
+        let standing: UploadClashResult['answer'] | null = null;
+        for (const [i, file] of files.entries()) {
+            try {
+                await firstValueFrom(this.vfsApi.uploadBinary(file, folderPath));
+                uploaded += 1;
+                continue;
+            } catch (err: unknown) {
+                if (!isNameAlreadyTaken(err)) {
+                    this.toast.error(`${file.name}: ${this.extractUploadErrorMessage(err)}`);
+                    continue;
+                }
+            }
+            let answer: UploadClashResult['answer'] | null = standing;
+            if (answer === null) {
+                const ref = this.dialog.open<UploadClashResult, UploadClashDialogData>(UploadClashDialogComponent, {
+                    hasBackdrop: true,
+                    data: { name: file.name, remaining: files.length - i - 1 },
+                });
+                const result = await firstValueFrom(ref.closed);
+                answer = result?.answer ?? 'cancel';
+                if (result?.forTheRest) standing = answer;
+            }
+            if (answer === 'cancel') continue;
+            try {
+                await firstValueFrom(this.vfsApi.uploadBinary(file, folderPath, answer === 'replace' ? 'replace' : 'keepBoth'));
+                uploaded += 1;
+            } catch (err: unknown) {
+                this.toast.error(`${file.name}: ${this.extractUploadErrorMessage(err)}`);
+            }
+        }
+        this.finishDocumentUpload(uploaded);
+    }
+
+    private finishDocumentUpload(uploaded: number): void {
         this.state.refreshInstancesRequested$.next();
-        const uploaded = total - failed;
+        this.refresh();
         if (uploaded > 0) {
             this.toast.success(`Uploaded ${uploaded} document${1 === uploaded ? '' : 's'}`);
         }
