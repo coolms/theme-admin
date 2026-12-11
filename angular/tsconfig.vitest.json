@@ -1,0 +1,14 @@
+{
+    "extends": "./tsconfig.json",
+    "compilerOptions": {
+        "outDir": "./out-tsc/vitest",
+        "types": ["vitest/globals"]
+    },
+    "exclude": [],
+    "include": [
+        "src/core-angular-specs.vitest.ts",
+        "src/vitest-setup.ts",
+        "src/**/*.d.ts",
+        "../../core-angular/src/**/*.spec.ts"
+    ]
+}
