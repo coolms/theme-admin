@@ -34,11 +34,13 @@ export class DocumentsUploadService {
     }
 
     /** Stores one file in the folder, as a template or as a document; a refusal comes back with the server's reason. */
-    keep(file: File, folderPath: string, as: 'template' | 'document'): Observable<NodeDto> {
+    keep(file: File, folderPath: string, as: 'template' | 'document', keepBoth = false): Observable<NodeDto> {
         const form = new FormData();
         form.append('file', file, file.name);
         form.append('path', `${folderPath.replace(/\/+$/, '')}/${file.name}`);
         form.append('as', as);
+        // A name already taken: refused (409), or kept beside it under the next free numbered name.
+        if (keepBoth) form.append('keepBoth', '1');
         return this.http.post<NodeDto>(`${this.apiBase}/vfs/files/upload`, form);
     }
 }

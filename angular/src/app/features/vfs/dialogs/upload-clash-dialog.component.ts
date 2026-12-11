@@ -9,6 +9,8 @@ export interface UploadClashDialogData {
     readonly name: string;
     /** How many more files of this upload are still to go: offers "the same for the rest" when there are some. */
     readonly remaining: number;
+    /** Whether Replace is offered: false where the upload cannot write over a file (then Keep both or Cancel). */
+    readonly canReplace?: boolean;
 }
 
 export interface UploadClashResult {
@@ -39,7 +41,10 @@ export function isNameAlreadyTaken(err: unknown): boolean {
                 </button>
             </div>
             <div class="cms-dialog-body">
-                <p class="ucd__text">Replace it with the file you are uploading, or keep both: the upload then gets a numbered name.</p>
+                <p class="ucd__text">
+                    @if (data.canReplace !== false) { Replace it with the file you are uploading, or keep both: the upload then gets a numbered name. }
+                    @else { Keep both: the upload gets a numbered name. Or leave this file out. }
+                </p>
                 @if (data.remaining > 0) {
                     <label class="ucd__rest">
                         <input type="checkbox" [checked]="forTheRest()" (change)="forTheRest.set(!forTheRest())"
@@ -50,7 +55,9 @@ export function isNameAlreadyTaken(err: unknown): boolean {
             </div>
             <div class="cms-dialog-footer">
                 <button type="button" class="cms-btn cms-btn-sm" data-test="clash-cancel" (click)="answer('cancel')">Cancel</button>
-                <button type="button" class="cms-btn cms-btn-sm" data-test="clash-replace" (click)="answer('replace')">Replace</button>
+                @if (data.canReplace !== false) {
+                    <button type="button" class="cms-btn cms-btn-sm" data-test="clash-replace" (click)="answer('replace')">Replace</button>
+                }
                 <button type="button" class="cms-btn cms-btn-primary cms-btn-sm" data-test="clash-keep-both"
                         (click)="answer('keepBoth')">Keep both</button>
             </div>

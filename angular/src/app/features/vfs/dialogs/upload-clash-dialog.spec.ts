@@ -35,6 +35,19 @@ describe('An upload whose name is already taken', () => {
         expect(close).toHaveBeenCalledOnceWith({ answer: 'replace', forTheRest: true });
     });
 
+    it('where the upload cannot write over a file: Keep both or Cancel, no Replace', () => {
+        const close = jasmine.createSpy('close');
+        TestBed.configureTestingModule({
+            imports: [UploadClashDialogComponent],
+            providers: [{ provide: DialogRef, useValue: { close } }, { provide: DIALOG_DATA, useValue: { name: 'Offer.docx', remaining: 0, canReplace: false } }],
+        });
+        const f = TestBed.createComponent(UploadClashDialogComponent);
+        f.detectChanges();
+        const el = f.nativeElement as HTMLElement;
+        expect(el.querySelector('[data-test="clash-replace"]')).toBeNull();
+        expect(el.querySelector('[data-test="clash-keep-both"]')).not.toBeNull();
+    });
+
     it('a 409 is a taken name; another refusal is not', () => {
         expect(isNameAlreadyTaken(new HttpErrorResponse({ status: 409 }))).toBeTrue();
         expect(isNameAlreadyTaken(new HttpErrorResponse({ status: 403 }))).toBeFalse();

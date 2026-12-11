@@ -91,6 +91,13 @@ describe('DocumentsUploadService -- inspect first, then store as chosen', () => 
         expect(form.get('path')).toBe('/docs/hr/a.docx');
         expect(form.get('as')).toBe('template');
         store.flush({});
+        expect(form.get('keepBoth')).withContext('only when asked').toBeNull();
+
+        svc.keep(new File(['x'], 'a.docx'), '/docs/hr', 'document', true).subscribe();
+        const again = http.expectOne('/api/v1/vfs/files/upload');
+        expect((again.request.body as FormData).get('keepBoth')).toBe('1');
+        expect((again.request.body as FormData).get('overwrite')).withContext('this path never writes over a file').toBeNull();
+        again.flush({});
     });
 });
 
