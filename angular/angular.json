@@ -83,6 +83,7 @@
               "../../designer/src/styles/coolms-designer.css",
               "node_modules/fullcalendar/skeleton.css",
               "node_modules/fullcalendar/themes/classic/theme.css",
+              "node_modules/@coolms/calendar-client/calendar.css",
               "src/styles.scss"
             ],
             "scripts": [],

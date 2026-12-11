@@ -49,20 +49,14 @@ import {
     EventInput,
     DateSelectInfo,
     DatesSetInfo,
-    FormatterInput,
 } from 'fullcalendar';
 import dayGridPlugin from 'fullcalendar/daygrid';
 import timeGridPlugin from 'fullcalendar/timegrid';
 import interactionPlugin from 'fullcalendar/interaction';
-// v7 ships no built-in look: a theme is a plugin AND a stylesheet
-// (the stylesheets are in angular.json). Without both, the grid
-// renders as an unstyled list.
+// FullCalendar 7 ships no look of its own: a theme is a plugin and a stylesheet (both stylesheets are in angular.json).
 import classicTheme from 'fullcalendar/themes/classic';
+import { calendarOptions, calendarZoneName, holidayEvent, itemEvent, type CalendarPrefs } from '@coolms/calendar-client';
 import type { EventResizeDoneInfo } from 'fullcalendar';
-
-/** Subdued background colours for the holiday-overlay events. */
-const HOLIDAY_OFF_COLOR     = '#fef3c7'; // light yellow — non-working holiday
-const HOLIDAY_WORKING_COLOR = '#dcfce7'; // light green — working compensation day
 
 /**
  * -- Calendar Events grid (FullCalendar wrapper, redesigned).
@@ -86,7 +80,7 @@ const HOLIDAY_WORKING_COLOR = '#dcfce7'; // light green — working compensation
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
         <div class="fc-host">
-            <div #fcRoot class="fc-root"></div>
+            <div #fcRoot class="fc-root cms-calendar"></div>
             @if (loadError()) {
                 <p class="error">{{ loadError() }}</p>
             }
@@ -149,58 +143,6 @@ const HOLIDAY_WORKING_COLOR = '#dcfce7'; // light green — working compensation
         }
     `,
     styles: [`
-        /* -- FullCalendar 7 palette, bound to the admin's tokens ----------
-           v7 ships no appearance and HASHES its class names, so custom
-           properties are the only styling API. Binding them to --cms-*
-           gives us both themes from one definition -- those tokens already
-           flip under :root[data-theme='dark']. (FC's own palette.css keys
-           off [data-color-scheme], which this admin never sets, so it would
-           have been stuck in light mode.)
-
-           Borders are deliberately one step softer than FC's defaults: a month
-           grid draws a line every few pixels, and a weight tuned for a white
-           page reads as noise here. */
-        :host {
-            --fc-classic-border:              var(--cms-border-light, var(--cms-border));
-            --fc-classic-strong-border:       var(--cms-border);
-
-            --fc-classic-background:          var(--cms-surface);
-            --fc-classic-foreground:          var(--cms-text);
-            --fc-classic-muted-foreground:    var(--cms-text-muted);
-            --fc-classic-faint-foreground:    var(--cms-text-secondary, var(--cms-text-muted));
-
-            --fc-classic-faint:               var(--cms-surface-muted, #f3f4f6);
-            --fc-classic-muted:               var(--cms-surface-hover, #f3f4f6);
-            --fc-classic-strong:              var(--cms-surface-alt, #f3f4f6);
-
-            --fc-classic-primary:             var(--cms-accent);
-            --fc-classic-primary-foreground:  var(--cms-accent-fg, #1a1a1a);
-
-            /* Today / selection tints, and the current-time line. Without
-               these the palette variables are undefined and today loses its
-               highlight entirely. */
-            --fc-classic-today:               color-mix(in srgb, var(--cms-accent) 10%, transparent);
-            --fc-classic-highlight:           color-mix(in srgb, var(--cms-accent) 22%, transparent);
-            --fc-classic-now:                 var(--cms-danger, #b91c1c);
-
-            /* The default event colour, for items with no colour of their own.
-               The theme wires these into its eventColor / eventContrastColor
-               options (themes/classic/global.js), so this is what an uncoloured
-               chip gets -- previously FC's own slate blue. */
-            --fc-classic-event:               var(--cms-accent);
-            --fc-classic-event-contrast:      var(--cms-accent-fg, #1a1a1a);
-
-            /*  The toolbar buttons. These were NEVER set, which is why the
-               card carried a .fc .fc-button-primary rule -- a v6 selector
-               that matches nothing in v7. The variables are the API; the
-               selector never was. */
-            --fc-classic-button:              var(--cms-btn-bg);
-            --fc-classic-button-border:       var(--cms-btn-border);
-            --fc-classic-button-foreground:   var(--cms-btn-text);
-            --fc-classic-button-strong:       var(--cms-accent);
-            --fc-classic-button-strong-border: var(--cms-accent);
-            --fc-classic-button-outline:      var(--cms-focus-ring);
-        }
         :host { display: flex; flex-direction: column; flex: 1; min-height: 0; }
         .fc-host {
             flex: 1;
@@ -230,63 +172,6 @@ const HOLIDAY_WORKING_COLOR = '#dcfce7'; // light green — working compensation
            size are set on our own wrapper and inherit down; the height comes
            from the flex column above. */
         .fc-host { font-family: inherit; font-size: .85rem; }
-        /* Task + -- hide every native scrollbar inside FC's
-           internal scrollers. FC v6 forces overflow-y: scroll on every
-           region of its scrollgrid (header, all-day row, time-grid
-           body) for alignment math; browsers (especially Windows
-           WebKit) then render scrollbar step-buttons in each region,
-           stacked as "extra scrollbars" on the right edge. The narrow
-           rule was insufficient -- only display:none on the entire
-           scrollbar pseudo (plus the Firefox scrollbar-width:none)
-           silences them all. The grid itself is still scrollable via
-           wheel / touch / keyboard. */
-        /*  .fc-scroller is a v6 name and matches nothing. Every v7 class
-           IS still prefixed fc- before its hash, so an attribute-substring
-           selector reaches them: this is the one selector shape that survives
-           the rename. The buttons and the event cursor moved to the variables
-           above -- there is no selector to write for those any more. */
-        :host ::ng-deep [class*='fc-'] { scrollbar-width: none; }
-        :host ::ng-deep [class*='fc-']::-webkit-scrollbar {
-            width: 0; height: 0; display: none;
-        }
-        :host ::ng-deep [class*='fc-']::-webkit-scrollbar-button,
-        :host ::ng-deep [class*='fc-']::-webkit-scrollbar-track,
-        :host ::ng-deep [class*='fc-']::-webkit-scrollbar-thumb,
-        :host ::ng-deep [class*='fc-']::-webkit-scrollbar-corner {
-            display: none;
-        }
-        /* Visual cue for recurring rows — diagonal stripes overlay. */
-        :host ::ng-deep .fc-ev-recurring {
-            background-image: repeating-linear-gradient(
-                45deg,
-                transparent 0,
-                transparent 6px,
-                rgba(255,255,255,0.25) 6px,
-                rgba(255,255,255,0.25) 12px
-            ) !important;
-        }
-        :host ::ng-deep .fc-ev-recurring::after {
-            content: '\\F4E7'; /* bi-arrow-repeat */
-            font-family: 'bootstrap-icons';
-            margin-left: 4px;
-            opacity: .7;
-        }
-        :host ::ng-deep .fc-ev-cancelled { text-decoration: line-through; opacity: .6; }
-        :host ::ng-deep .fc-ev-tentative { opacity: .75; font-style: italic; }
-
-        /* Holiday backgrounds — pin the text down so it's visible. */
-        /*  .fc-event-title is a v6 name. .fc-ev-holiday-bg is OURS --
-           passed through className (eventClassName()) -- so it still applies, and the
-           text styling goes on it directly. */
-        :host ::ng-deep .fc-ev-holiday-bg {
-            color: var(--cms-warning-text);
-            font-size: .7rem;
-            font-weight: 600;
-            padding: 2px 4px;
-            text-transform: uppercase;
-            letter-spacing: .02em;
-        }
-
         .error {
             color: var(--cms-danger, #b91c1c);
             padding: 8px 16px;
@@ -481,68 +366,16 @@ export class CalendarEventsCardComponent implements OnInit, AfterViewInit, OnDes
 
     /** The zone the calendar is shown in: the person's, else the calendar's, else the browser's ("local"). */
     private displayZone(): string {
-        return this.userPrefs.tz() || this.calendar().tz || Intl.DateTimeFormat().resolvedOptions().timeZone;
+        return calendarZoneName(this.calendarPrefs(), { tz: this.calendar().tz });
     }
 
-    /**
-     * Compute the FullCalendar configuration knobs that depend on the
-     * user's Calendar preferences (time format, date format, week start,
-     * timezone). Centralised so both the initial `new Calendar({...})`
-     * call and the reactive `effect()` above can share one source of
-     * truth, and so future per-view header format tweaks land in one
-     * place.
-     */
-    private buildFcFormatOptions(): {
-        slotHeaderFormat:      FormatterInput;
-        eventTimeFormat:      FormatterInput;
-        timeGridHeaderFormat: FormatterInput;
-        monthHeaderFormat:    FormatterInput;
-        fcLocale:             string;
-        firstDay:             0 | 1;
-        effectiveTz:          string;
-    } {
-        const is24h      = this.userPrefs.timeFormat() === '24h';
-        const dateFmt    = this.userPrefs.dateFormat() || 'yyyy-MM-dd';
-        const isDayFirst = dateFmt.startsWith('dd');
-        const isIsoStyle = dateFmt.startsWith('yyyy');
-        const timeGridHeaderFormat: FormatterInput = isIsoStyle
-            ? { weekday: 'short', month: '2-digit', day: '2-digit' }
-            : isDayFirst
-                ? { weekday: 'short', day: 'numeric', month: 'numeric' }
-                : { weekday: 'short', month: 'numeric', day: 'numeric' };
-        const monthHeaderFormat: FormatterInput = { weekday: 'short' };
-        // [follow-up x3] -- FullCalendar's OBJECT-based slot header
-        // format is partially merged with the plugin's per-view defaults,
-        // and the
-        // merge silently drops `hour: '2-digit'` + `meridiem` overrides
-        // when the active locale's hour12 default conflicts. Function
-        // formatters bypass the merge entirely and let us emit the exact
-        // string we want, which is what the user-prefs contract demands.
-        const pad2 = (n: number): string => String(n).padStart(2, '0');
-        const formatSlotTime = (hour: number, minute: number): string => {
-            if (is24h) {
-                return `${pad2(hour)}:${pad2(minute)}`;
-            }
-            // 12h: 12 -> 12, 13-23 -> 1-11, 0 -> 12. Minute always 2-digit.
-            const h12   = hour === 0 ? 12 : hour > 12 ? hour - 12 : hour;
-            const ampm  = hour < 12 ? 'AM' : 'PM';
-            return `${h12}:${pad2(minute)} ${ampm}`;
-        };
-        const slotHeaderFormat: FormatterInput = (arg) =>
-            formatSlotTime(arg.date.hour, arg.date.minute);
-        const eventTimeFormat: FormatterInput = (arg) =>
-            formatSlotTime(arg.start.hour, arg.start.minute);
-        const fcLocale = (isIsoStyle || isDayFirst) ? 'en-GB' : 'en-US';
-        const effectiveTz = this.userPrefs.tz() || this.calendar().tz || 'local';
-        const firstDay    = this.userPrefs.firstDay();
+    /** The person's calendar preferences, as the shared calendar client takes them. */
+    private calendarPrefs(): CalendarPrefs {
         return {
-            slotHeaderFormat,
-            eventTimeFormat,
-            timeGridHeaderFormat,
-            monthHeaderFormat,
-            fcLocale,
-            firstDay,
-            effectiveTz,
+            timeFormat: this.userPrefs.timeFormat() === '24h' ? '24h' : '12h',
+            dateFormat: this.userPrefs.dateFormat() || 'yyyy-MM-dd',
+            firstDay: this.userPrefs.firstDay(),
+            tz: this.userPrefs.tz() || null,
         };
     }
 
@@ -621,50 +454,17 @@ export class CalendarEventsCardComponent implements OnInit, AfterViewInit, OnDes
         const initialDate = preserveDate ?? new Date();
         const initialView = preserveView ?? this.initialView();
 
-        // Tasks /+ [follow-up] -- pref-driven format opts
-        // come from a shared helper.
-        const opts = this.buildFcFormatOptions();
-
         this.fc = new Calendar(this.fcRootRef.nativeElement, {
-            plugins:        [dayGridPlugin, timeGridPlugin, interactionPlugin, classicTheme],
-            initialView:    initialView,
-            initialDate:    initialDate,
-            // Header is owned by the page toolbar -- turn FC's own off.
-            headerToolbar:  false,
-            timeZone:       opts.effectiveTz,
-            firstDay:       opts.firstDay,
-            // Task -- user-pref-driven locale + time formats.
-            locale:         opts.fcLocale,
-            slotHeaderFormat: opts.slotHeaderFormat,
-            eventTimeFormat: opts.eventTimeFormat,
-            // Task -- per-view dayHeaderFormat. Month view shows
-            // weekday only because each column spans many dates;
-            // Week/Day views show weekday + the column's date.
-            views: {
-                dayGridMonth: { dayHeaderFormat: opts.monthHeaderFormat },
-                timeGridWeek: { dayHeaderFormat: opts.timeGridHeaderFormat },
-                timeGridDay:  { dayHeaderFormat: opts.timeGridHeaderFormat },
-            },
-            // Task -- `expandRows: true` makes the time grid fill
-            // the host container, eliminating the small triangle
-            // scroll-compensation arrows FC otherwise rendered along
-            // the right edge of Week/Day views.
-            expandRows:     true,
-            height:         '100%',
-            selectable:     this.canEdit(),
-            selectMirror:   true,
-            nowIndicator:   true,
-            navLinks:       true,
-            // Task -- explicit Day-view destination for nav-link
-            // clicks. Without this, FC falls back to `dayGridDay`
-            // (Month-grid style, no hour axis) which rendered as a
-            // single empty cell -- not what the user expects when
-            // clicking a weekday header.
-            navLinkDayClick: 'timeGridDay',
-            weekNumbers:    false,
-            dayMaxEvents:   true,
-            editable:       this.canEdit(), // drag enabled when user can edit
-            eventResizableFromStart: true,
+            // The plugins and theme, the zone, week start, locale and formats, the views, and what editing allows:
+            // the same for every interface, from the shared calendar client.
+            ...calendarOptions({
+                prefs:    this.calendarPrefs(),
+                calendar: { tz: this.calendar().tz },
+                view:     initialView,
+                date:     initialDate,
+                canEdit:  this.canEdit(),
+                plugins:  [dayGridPlugin, timeGridPlugin, interactionPlugin, classicTheme],
+            }),
             events: (info, success, failure) =>
                 this.loadEvents(info.start, info.end, success, failure),
             // -- close the cmenu whenever any FC interaction
@@ -750,10 +550,10 @@ export class CalendarEventsCardComponent implements OnInit, AfterViewInit, OnDes
             takeUntilDestroyed(this.destroyRef),
         ).subscribe({
             next: ({ items, holidays }) => {
-                const out: EventInput[] = items.map(item => this.toFcEvent(item));
+                const out: EventInput[] = items.map(item => itemEvent(item));
                 for (const yearItems of holidays) {
                     for (const h of yearItems) {
-                        out.push(this.holidayToBgEvent(h));
+                        out.push(holidayEvent(h));
                     }
                 }
                 success(out);
@@ -806,81 +606,6 @@ export class CalendarEventsCardComponent implements OnInit, AfterViewInit, OnDes
             cursor.setFullYear(cursor.getFullYear() + 1);
         }
         return [...years];
-    }
-
-    private holidayToBgEvent(h: HolidayPreviewItemDto): EventInput {
-        const color = h.isWorking ? HOLIDAY_WORKING_COLOR : HOLIDAY_OFF_COLOR;
-        return {
-            id:              `holiday:${h.ruleId}:${h.date}`,
-            title:           h.ruleLabel,
-            start:           h.date,
-            allDay:          true,
-            display:         'background',
-            color:           color,
-            className:       'fc-ev-holiday-bg ' + (h.isWorking ? 'fc-ev-holiday-working' : 'fc-ev-holiday-off'),
-            // Holidays are read-only; the editor key is the ruleId, not
-            // a calendar item.
-            editable:        false,
-            extendedProps:   { kind: 'holiday', ruleId: h.ruleId, isWorking: h.isWorking },
-        };
-    }
-
-    /** CalendarItemDto -> FullCalendar EventInput. */
-    private toFcEvent(item: CalendarItemDto): EventInput {
-        return {
-            id:              item.id,
-            title:           item.title,
-            start:           item.start,
-            end:             item.end ?? undefined,
-            allDay:          item.allDay,
-            //  FullCalendar 7 renamed this. `backgroundColor` / `borderColor`
-            // appear in ZERO files of the installed package -- v7 reads
-            // `color` and emits it as --fc-event-color. Setting the old names
-            // is why a chosen colour never reached the chip.
-            color:           item.color ?? undefined,
-            // FullCalendar 7 renamed this too: an event's classes are `className`, ONE string. `classNames`
-            // (v6) is kept as an extended prop and never drawn, so no event carried its type, recurring,
-            // tentative or cancelled class; an array under `className` is refused (a warning, no class).
-            className:       this.eventClassName(item),
-            // Recurring items are now drag/resize-enabled.
-            // On drop we prompt for scope ("only this" -> POST exception;
-            // "all events" -> PATCH the canonical row).
-            editable:        true,
-            durationEditable: true,
-            startEditable:   true,
-            extendedProps:   {
-                kind:           'item',
-                description:    item.description,
-                location:       item.location,
-                visibility:     item.visibility,
-                status:         item.status,
-                organizerId:    item.organizerId,
-                originalItemId: item.originalItemId,
-                type:           item.type,
-                recurrence:     item.recurrence,
-                // Flat occurrence projections strip
-                // `recurrence` server-side to prevent FE re-expansion,
-                // so the "is recurring?" check keys off `seriesId`
-                // instead. Non-null = part of a series (base + all
-                // overrides share the parent's seriesId).
-                seriesId:       item.seriesId ?? null,
-                parentItemId:   item.parentItemId ?? null,
-                // The versions this row was read at: a write names the one of the row it changes.
-                version:        item.version ?? null,
-                seriesVersion:  item.seriesVersion ?? null,
-                // The slot of the series this occurrence stands for: what a series action names.
-                recurrenceInstant: item.recurrenceInstant ?? null,
-            },
-        };
-    }
-
-    /** The card's own classes for an event, as the one string FullCalendar 7 takes. */
-    private eventClassName(item: CalendarItemDto): string {
-        const cls = [`fc-ev-type-${item.type}`];
-        if (item.status === 'tentative') cls.push('fc-ev-tentative');
-        if (item.status === 'cancelled') cls.push('fc-ev-cancelled');
-        if (item.recurrence) cls.push('fc-ev-recurring');
-        return cls.join(' ');
     }
 
     private onDateSelect(arg: DateSelectInfo): void {
@@ -1210,7 +935,7 @@ export class CalendarEventsCardComponent implements OnInit, AfterViewInit, OnDes
         // The user can drag an event from the all-day strip into the timed
         // grid (or back), in which case FullCalendar flips arg.event.allDay
         // on its own. Persisting the new flag matters because the editor /
-        // toFcEvent path keys off it for the picker's All-day toggle and
+        // itemEvent path keys off it for the picker's All-day toggle and
         // for FC's row placement on the next refetch.
         const newAllDay = arg.event.allDay;
 
@@ -1218,7 +943,7 @@ export class CalendarEventsCardComponent implements OnInit, AfterViewInit, OnDes
         // "all events"). The recurrenceInstant is the PRE-drag start
         // time -- FullCalendar exposes it via arg.oldEvent. Detection
         // keys off `seriesId` (non-null = part of a series); see
-        // `toFcEvent` for why `recurrence` can't be used here.
+        // `itemEvent` (@coolms/calendar-client) for why `recurrence` can't be used here.
         const seriesId = arg.event.extendedProps['seriesId'] as string | null | undefined;
         if (seriesId) {
             const instant = occurrenceSlotOf(arg.oldEvent.extendedProps, arg.oldEvent.start?.toISOString() ?? null);
