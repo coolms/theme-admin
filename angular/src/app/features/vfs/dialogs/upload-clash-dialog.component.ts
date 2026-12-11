@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { HttpErrorResponse } from '@angular/common/http';
 
-/** The three answers to an upload whose name is taken (Dmitry, 2026-11-29): replace it, keep both, or cancel. */
+/** The three answers to an upload whose name is taken: replace it, keep both, or cancel. */
 export type UploadClashAnswer = 'replace' | 'keepBoth' | 'cancel';
 
 export interface UploadClashDialogData {

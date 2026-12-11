@@ -442,7 +442,7 @@ body {
 // --- Focus -------------------------------------------------------------------
 //
 // One indicator for every interactive element that draws none of its own: a 2px ring in --cms-focus-ring, 3:1 or
-// more against what surrounds it (Dmitry, 2026-10-06, (a); B, the accent-text token). It replaces the browser's own
+// more against what surrounds it. It replaces the browser's own
 // ring, whose colour is the operating system's. :where() keeps it at zero specificity, so a control's own rule wins.
 :where(button, a, [tabindex], summary):focus-visible {
     outline: 2px solid var(--cms-focus-ring);
@@ -480,7 +480,7 @@ body {
 
 // Bootstrap draws its controls' focus from its own variables: a translucent blue, .25rem wide. They are bound here,
 // once, to the ring -- 2px, opaque, --cms-focus-ring -- so every Bootstrap button and close button, and any added
-// later, draws it with no rule of its own (Dmitry, 2026-10-06, from the review of theme-admin#69). Declared on the
+// later, draws it with no rule of its own (from the review of theme-admin#69). Declared on the
 // chrome too: a custom property that names another is resolved where it is declared, so a :root declaration alone
 // would carry the light ring onto the navy.
 :root,
@@ -616,7 +616,7 @@ input[type="radio"] {
     }
 
     // One focus ring for both: a 2px gap in the surface, then a 2px ring in --cms-focus-ring, 3:1 or more
-    // against what surrounds it (Dmitry, 2026-10-06, (a)); the box keeps its own edge.
+    // against what surrounds it; the box keeps its own edge.
     &:focus-visible {
         outline: none;
         box-shadow: 0 0 0 2px var(--cms-focus-gap), 0 0 0 4px var(--cms-focus-ring);
@@ -789,7 +789,7 @@ html .was-validated .form-check-input:is(:valid, :invalid):focus {
 
 .cms-btn-danger {
     // Its edge shows it is a button, so the danger red itself (3:1 or more on every ground); its label the
-    // danger TEXT colour, 4.5:1 or more (Dmitry, 2026-10-06, (a)). --cms-danger-border stays the banners'.
+    // danger TEXT colour, 4.5:1 or more. --cms-danger-border stays the banners'.
     color: var(--cms-danger-text);
     border-color: var(--cms-danger);
 
@@ -866,7 +866,7 @@ html .was-validated .form-check-input:is(:valid, :invalid):focus {
 
 // --- Field focus -------------------------------------------------------------
 //
-// One focus for every field (Dmitry, 2026-10-06): a 2px ring in --cms-focus-ring laid over the field's edge -- an
+// One focus for every field: a 2px ring in --cms-focus-ring laid over the field's edge -- an
 // outline pulled in by the edge's 1px, so the edge itself is ring and a 1px of ring sits outside it. The kit's fields
 // and Bootstrap's take it by their own classes; any other field by `cms-field`, and a box holding a borderless input
 // or an editor by `cms-field-box` (on :focus-within). No component draws a focus of its own for a field.

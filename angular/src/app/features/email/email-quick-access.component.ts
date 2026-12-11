@@ -45,7 +45,7 @@ export class EmailQuickAccessComponent {
 
     /**
      * Its module's item in the admin navigation, as the server answered it to this account: outside the module's
-     * group every call this tile makes is refused, so it neither shows nor asks (Dmitry, 2026-10-06).
+     * group every call this tile makes is refused, so it neither shows nor asks.
      */
     readonly offered = navOffers(this.nav, '/api/v1/email/mailboxes');
 

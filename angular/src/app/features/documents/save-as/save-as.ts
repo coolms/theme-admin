@@ -5,7 +5,7 @@ import { Observable } from 'rxjs';
 import { AppConfigState } from '@coolms/core-angular';
 
 /**
- * Save as template, and Save as document (Dmitry, 2026-12-11): a new file beside the source, the same Office package
+ * Save as template, and Save as document: a new file beside the source, the same Office package
  * with the other declaration (.docx and .dotx, .xlsx and .xltx, .pptx and .potx). The source is never changed.
  */
 export type SaveAs = 'template' | 'document';

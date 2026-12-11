@@ -143,7 +143,7 @@ export class VfsManagerComponent implements OnInit, OnDestroy {
 
     constructor() {
         // The file manager's shortcuts belong to the page: while an editor, a viewer or a dialog is open over it,
-        // none of them fires (Dmitry, 2026-10-14: Del in the image editor deleted the file underneath).
+        // none of them fires (Del in the image editor deleted the file underneath).
         bindKeys(event => this.onKeydown(event));
         // A press anywhere in the manager puts the keyboard here, even where the press itself moves no focus: on a
         // thumbnail's image the drag cancels the press's default (CDK does, for a natively draggable target).

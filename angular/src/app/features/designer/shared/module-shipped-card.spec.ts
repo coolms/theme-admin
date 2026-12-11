@@ -2,7 +2,7 @@ import { vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { ModuleShippedCardComponent } from './module-shipped-card.component';
 
-/** The one card a workflow shipped by a module opens on (Dmitry, 2026-12-11): no internal words, the neutral tag. */
+/** The one card a workflow shipped by a module opens on: no internal words, the neutral tag. */
 describe('ModuleShippedCardComponent', () => {
     function card(inputs: { version?: number | null; hasDraft?: boolean; draftBase?: number | null }) {
         const f = TestBed.createComponent(ModuleShippedCardComponent);

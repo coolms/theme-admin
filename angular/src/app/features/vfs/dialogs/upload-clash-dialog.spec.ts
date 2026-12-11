@@ -7,7 +7,7 @@ import { Store } from '@ngxs/store';
 import { isNameAlreadyTaken, UploadClashDialogComponent } from './upload-clash-dialog.component';
 import { VfsApiService } from '../vfs-api.service';
 
-/** An upload whose name is taken (Dmitry, 2026-11-29): Replace, Keep both, or Cancel; never a silent overwrite. */
+/** An upload whose name is taken: Replace, Keep both, or Cancel; never a silent overwrite. */
 describe('An upload whose name is already taken', () => {
     function dialog(remaining: number) {
         const close = vi.fn();
