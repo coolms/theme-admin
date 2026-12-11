@@ -103,14 +103,14 @@ describe('ProfileCallTabComponent -- the Calls pane on My Profile', () => {
         fixture.detectChanges();
 
         const el = fixture.debugElement.query(de => de.componentInstance instanceof ProfileCallTabComponent);
-        expect(el).withContext('the Calls tab renders the pane through the slot').not.toBeNull();
+        expect(el, 'the Calls tab renders the pane through the slot').not.toBeNull();
 
         return el.componentInstance as ProfileCallTabComponent;
     }
 
     function saveButton(): HTMLButtonElement {
         const btn = (fixture.nativeElement as HTMLElement).querySelector('.tab-footer button.cms-btn-primary');
-        expect(btn).withContext('the pane brings its own Save button').not.toBeNull();
+        expect(btn, 'the pane brings its own Save button').not.toBeNull();
 
         return btn as HTMLButtonElement;
     }
@@ -148,15 +148,15 @@ describe('ProfileCallTabComponent -- the Calls pane on My Profile', () => {
         const host = fixture.nativeElement as HTMLElement;
 
         expect(pane.section()).toBe('call');
-        expect(pane.overlayEnabled).toBeTrue();
+        expect(pane.overlayEnabled).toBe(true);
         expect(pane.autoDismissSeconds).toBe(8);
         expect(pane.sipEndpoint).toBe('PJSIP/1001');
 
-        expect(host.querySelector('#call-dismiss')).withContext('auto-dismiss field').not.toBeNull();
-        expect(host.querySelector('#call-endpoint')).withContext('device field').not.toBeNull();
-        expect(host.querySelector('.phone-card')).withContext('softphone status card').not.toBeNull();
+        expect(host.querySelector('#call-dismiss'), 'auto-dismiss field').not.toBeNull();
+        expect(host.querySelector('#call-endpoint'), 'device field').not.toBeNull();
+        expect(host.querySelector('.phone-card'), 'softphone status card').not.toBeNull();
         expect(saveButton().textContent).toContain('Save changes');
-        expect(host.querySelector('.profile-footer')).withContext('no second footer from the page').toBeNull();
+        expect(host.querySelector('.profile-footer'), 'no second footer from the page').toBeNull();
 
  // Opening the pane re-synced the live overlay as a side effect.
         expect(callPrefs.sipEndpoint()).toBe('PJSIP/1001');
@@ -173,7 +173,7 @@ describe('ProfileCallTabComponent -- the Calls pane on My Profile', () => {
         const req = http.expectOne(`${SETTINGS_URL}/call`);
         expect(req.request.method).toBe('PATCH');
         expect(req.request.body).toEqual(SAVED);
-        expect(pane.saving()).withContext('the button is disabled while the PATCH is in flight').toBeTrue();
+        expect(pane.saving(), 'the button is disabled while the PATCH is in flight').toBe(true);
 
         flushSection(req, { ...SAVED });
 
@@ -181,11 +181,11 @@ describe('ProfileCallTabComponent -- the Calls pane on My Profile', () => {
  // refreshes only in its own ngOnInit, so a value that fails to land
  // here outlives every route change: the user turns the popup off and it
  // keeps popping up until the tab is reloaded.
-        expect(callPrefs.overlayEnabled()).toBeFalse();
+        expect(callPrefs.overlayEnabled()).toBe(false);
         expect(callPrefs.autoDismissSeconds()).toBe(0);
         expect(callPrefs.sipEndpoint()).toBe('PJSIP/2002');
-        expect(pane.saving()).toBeFalse();
-        expect(pane.sipEndpoint).withContext('the form re-seeds from the echo').toBe('PJSIP/2002');
+        expect(pane.saving()).toBe(false);
+        expect(pane.sipEndpoint, 'the form re-seeds from the echo').toBe('PJSIP/2002');
     });
 
  it('re-opening the Calls tab after a save offers the saved values back -- the pane asks the server, not a cache', () => {
@@ -209,21 +209,21 @@ describe('ProfileCallTabComponent -- the Calls pane on My Profile', () => {
         page.activeTab.set('call');
         fixture.detectChanges();
         const host = fixture.nativeElement as HTMLElement;
-        expect(host.querySelector('cms-state[kind="loading"]')).withContext('reading: the loading state').not.toBeNull();
-        expect(host.querySelector('#call-endpoint')).withContext('no form while reading').toBeNull();
+        expect(host.querySelector('cms-state[kind="loading"]'), 'reading: the loading state').not.toBeNull();
+        expect(host.querySelector('#call-endpoint'), 'no form while reading').toBeNull();
 
         http.expectOne(SETTINGS_URL).flush({ detail: 'down' }, { status: 503, statusText: 'Unavailable' });
         fixture.detectChanges();
 
-        expect(host.querySelector('cms-state[kind="error"]')).withContext('the error state').not.toBeNull();
-        expect(host.querySelector('#call-endpoint')).withContext('no form to save defaults from').toBeNull();
-        expect(host.querySelector('.tab-footer')).withContext('no Save').toBeNull();
+        expect(host.querySelector('cms-state[kind="error"]'), 'the error state').not.toBeNull();
+        expect(host.querySelector('#call-endpoint'), 'no form to save defaults from').toBeNull();
+        expect(host.querySelector('.tab-footer'), 'no Save').toBeNull();
 
         (host.querySelector('[data-test="state-action"]') as HTMLButtonElement).click();
         http.expectOne(SETTINGS_URL).flush({ call: STORED });
         fixture.detectChanges();
 
-        expect((host.querySelector('#call-endpoint') as HTMLInputElement | null)).withContext('read again: the form').not.toBeNull();
+        expect((host.querySelector('#call-endpoint') as HTMLInputElement | null), 'read again: the form').not.toBeNull();
         expect(saveButton().textContent).toContain('Save changes');
     });
 
@@ -235,6 +235,6 @@ describe('ProfileCallTabComponent -- the Calls pane on My Profile', () => {
         http.expectOne(`${SETTINGS_URL}/call`).flush({ detail: 'no' }, { status: 422, statusText: 'Unprocessable' });
 
         expect(callPrefs.sipEndpoint()).toBe('PJSIP/1001');
-        expect(pane.saving()).toBeFalse();
+        expect(pane.saving()).toBe(false);
     });
 });

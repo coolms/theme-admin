@@ -1,4 +1,5 @@
-import { type ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
+import { vi } from 'vitest';
+import { type ComponentFixture, TestBed } from '@angular/core/testing';
 
 import type { FolderRow } from './folder-tree.util';
 import { NO_FLAGS } from './mail-folder-actions';
@@ -61,7 +62,7 @@ describe('MailFolderRailComponent -- folder actions', () => {
         expect(el.querySelector(`#${described ?? 'none'}`)?.textContent?.trim()).toBe('Mark all as read is running in this folder.');
         expect(busy.title).toContain('Mark all as read is running in this folder.');
         expect(busy.querySelector('[data-test="folder-name"]')?.textContent?.trim()).toBe('Projects');
-        expect(busy.textContent).withContext('the row\'s name stays the folder\'s alone').not.toContain('is running');
+        expect(busy.textContent, 'the row\'s name stays the folder\'s alone').not.toContain('is running');
 
         const idle = rowEl(el, 'INBOX');
         expect(idle.querySelector('[data-test="folder-busy"]')).toBeNull();
@@ -89,40 +90,42 @@ describe('MailFolderRailComponent -- folder actions', () => {
 
         expect(asks.map(a => a.folder)).toEqual(['INBOX', 'Holder']);
         expect(asks[0].opener).toBe(inbox);
-        expect(f10.defaultPrevented).toBeTrue();
-        expect(rowEl(el, 'Holder').getAttribute('tabindex')).withContext('a holder with actions is focusable').toBe('0');
+        expect(f10.defaultPrevented).toBe(true);
+        expect(rowEl(el, 'Holder').getAttribute('tabindex'), 'a holder with actions is focusable').toBe('0');
     });
 
-    it('a touch held about 500 ms asks for the menu, and the click that ends it selects nothing', fakeAsync(() => {
+    it('a touch held about 500 ms asks for the menu, and the click that ends it selects nothing', async () => {
+        vi.useFakeTimers();
         const el = render();
         const inbox = rowEl(el, 'INBOX');
         inbox.dispatchEvent(pointer('pointerdown', 10, 20));
-        tick(LONG_PRESS_MS - 1);
+        await vi.advanceTimersByTimeAsync(LONG_PRESS_MS - 1);
         expect(asks.length).toBe(0);
-        tick(1);
+        await vi.advanceTimersByTimeAsync(1);
 
         expect(asks.length).toBe(1);
         expect(asks[0].event.clientX).toBe(10);
         inbox.dispatchEvent(pointer('pointerup', 10, 20));
         inbox.click();
-        expect(chosen).withContext('the press opened the menu, not the folder').toEqual([]);
+        expect(chosen, 'the press opened the menu, not the folder').toEqual([]);
         inbox.click();
         expect(chosen).toEqual(['INBOX']);
-    }));
+    });
 
-    it('a touch that moves to scroll, or lifts early, asks for nothing', fakeAsync(() => {
+    it('a touch that moves to scroll, or lifts early, asks for nothing', async () => {
+        vi.useFakeTimers();
         const el = render();
         const inbox = rowEl(el, 'INBOX');
         inbox.dispatchEvent(pointer('pointerdown', 10, 20));
         inbox.dispatchEvent(pointer('pointermove', 10, 60));
-        tick(LONG_PRESS_MS * 2);
+        await vi.advanceTimersByTimeAsync(LONG_PRESS_MS * 2);
         inbox.dispatchEvent(pointer('pointerdown', 10, 20));
-        tick(LONG_PRESS_MS / 2);
+        await vi.advanceTimersByTimeAsync(LONG_PRESS_MS / 2);
         inbox.dispatchEvent(pointer('pointerup', 10, 20));
-        tick(LONG_PRESS_MS * 2);
+        await vi.advanceTimersByTimeAsync(LONG_PRESS_MS * 2);
 
         expect(asks).toEqual([]);
-    }));
+    });
 
     it('New folder sits at the foot of the list only when offered', () => {
         let el = render(ROWS, null);
@@ -133,7 +136,7 @@ describe('MailFolderRailComponent -- folder actions', () => {
         const button = el.querySelector<HTMLButtonElement>('[data-test="new-folder"]');
         expect(button?.textContent?.trim()).toBe('New folder');
         const all = Array.from(el.querySelectorAll('.mbx__folders > *'));
-        expect(all[all.length - 1]).withContext('after every row').toBe(button as Element);
+        expect(all[all.length - 1], 'after every row').toBe(button as Element);
         button?.click();
         expect(created).toBe(1);
         expect(button?.getAttribute('aria-disabled')).toBeNull();
@@ -146,7 +149,7 @@ describe('MailFolderRailComponent -- folder actions', () => {
         expect(button?.getAttribute('aria-disabled')).toBe('true');
         expect(button?.title).toBe('This mailbox is shared with you to read only.');
         const why = el.querySelector(`#${button?.getAttribute('aria-describedby') ?? 'none'}`);
-        expect(why?.textContent?.trim()).withContext('said as its description').toBe('This mailbox is shared with you to read only.');
+        expect(why?.textContent?.trim(), 'said as its description').toBe('This mailbox is shared with you to read only.');
         button?.click();
         expect(created).toBe(0);
     });

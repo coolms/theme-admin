@@ -1,3 +1,5 @@
+import { vi } from 'vitest';
+import type { Mock } from 'vitest';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { Store } from '@ngxs/store';
@@ -29,7 +31,7 @@ const MAILBOXES = [{ id: 'mb1', label: 'Work' }, { id: 'mb2', label: 'Home' }, {
 describe('EmailMailboxPageComponent -- the last mailbox, in the person\'s mail settings', () => {
     let fixture: ComponentFixture<EmailMailboxPageComponent>;
     let settings: MailPreferences;
-    let remember: jasmine.Spy;
+    let remember: Mock;
     const page = (): EmailMailboxPageComponent => fixture.componentInstance;
     const settle = async (): Promise<void> => {
         for (let i = 0; i < 3; i++) {
@@ -48,7 +50,7 @@ describe('EmailMailboxPageComponent -- the last mailbox, in the person\'s mail s
     beforeEach(() => {
         localStorage.removeItem(KEY);
         settings = { ...MAIL_PREFERENCE_DEFAULTS };
-        remember = jasmine.createSpy('rememberLastMailbox');
+        remember = vi.fn();
         TestBed.configureTestingModule({
             imports: [EmailMailboxPageComponent],
             providers: [
@@ -116,7 +118,7 @@ describe('EmailMailboxPageComponent -- the last mailbox, in the person\'s mail s
         localStorage.setItem(KEY, 'mb3');
         await render();
         expect(page().selectedMailboxId()).toBe('mb3');
-        expect(remember).toHaveBeenCalledOnceWith('mb3');
+        expect(remember).toHaveBeenCalledExactlyOnceWith('mb3');
         expect(localStorage.getItem(KEY)).toBeNull();
     });
 
@@ -154,7 +156,7 @@ describe('EmailMailboxPageComponent -- the last mailbox, in the person\'s mail s
         settings = { ...MAIL_PREFERENCE_DEFAULTS, lastMailboxId: 'mb1' };
         await render();
         page().pickMailbox('mb2');
-        expect(remember).toHaveBeenCalledOnceWith('mb2');
+        expect(remember).toHaveBeenCalledExactlyOnceWith('mb2');
         expect(localStorage.getItem(KEY)).toBeNull();
         page().pickMailbox('mb2');
         expect(remember).toHaveBeenCalledTimes(1);

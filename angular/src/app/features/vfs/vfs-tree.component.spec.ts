@@ -1,3 +1,5 @@
+import { vi } from 'vitest';
+import type { Mock } from 'vitest';
 import { provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
@@ -121,7 +123,7 @@ describe('VfsTreeComponent -- a live node event refetches the row by path', () =
     it('asks the stat endpoint by the path it holds for the UUID and replaces that row', () => {
         const docs = dir('docs-id', '/docs', null);
         const { component, http, handler, reconciled } = build([docs]);
-        expect(reconciled[reconciled.length - 1]).withContext('root channel subscribed').toEqual(['root-id']);
+        expect(reconciled[reconciled.length - 1], 'root channel subscribed').toEqual(['root-id']);
 
         handler()({ type: 'node.metadata_changed', nodeId: 'docs-id', parentNodeId: 'root-id', previousParentNodeId: null });
 
@@ -131,7 +133,7 @@ describe('VfsTreeComponent -- a live node event refetches the row by path', () =
 
         expect(component.childrenMap().get('/')?.[0].title).toBe('Documents');
         const first = component.flatNodes()[0];
-        expect(first.kind === 'node' ? first.node.title : null).withContext('the rendered row').toBe('Documents');
+        expect(first.kind === 'node' ? first.node.title : null, 'the rendered row').toBe('Documents');
         http.verify();
     });
 
@@ -172,10 +174,10 @@ describe('VfsTreeComponent -- the right-click menu carries the node\'s capabilit
         };
     }
 
-    function build(): { component: VfsTreeComponent; openFromNodes: jasmine.Spy; whenAllowed: jasmine.Spy; execute: jasmine.Spy } {
-        const openFromNodes = jasmine.createSpy('openFromNodes');
-        const whenAllowed = jasmine.createSpy('whenAllowed');
-        const execute = jasmine.createSpy('execute');
+    function build(): { component: VfsTreeComponent; openFromNodes: Mock; whenAllowed: Mock; execute: Mock } {
+        const openFromNodes = vi.fn();
+        const whenAllowed = vi.fn();
+        const execute = vi.fn();
 
         TestBed.resetTestingModule();
         TestBed.configureTestingModule({
@@ -206,7 +208,7 @@ describe('VfsTreeComponent -- the right-click menu carries the node\'s capabilit
 
         component.onContextMenu(folder(), new MouseEvent('contextmenu'));
 
-        const record = openFromNodes.calls.mostRecent().args[2] as Record<string, unknown>;
+        const record = openFromNodes.mock.lastCall![2] as Record<string, unknown>;
         expect(record['_capabilities']).toEqual({ 'vfs.node.chmod': 'denied' });
     });
 
@@ -215,11 +217,11 @@ describe('VfsTreeComponent -- the right-click menu carries the node\'s capabilit
         const node = folder();
 
         component.onContextMenu(node, new MouseEvent('contextmenu'));
-        const onAction = openFromNodes.calls.mostRecent().args[3] as (id: string) => void;
+        const onAction = openFromNodes.mock.lastCall![3] as (id: string) => void;
         onAction('VfsChmod');
 
         expect(whenAllowed).toHaveBeenCalledTimes(1);
-        const [matched, subjects, act] = whenAllowed.calls.mostRecent().args as [unknown, VfsNodeDto[], () => void];
+        const [matched, subjects, act] = whenAllowed.mock.lastCall! as [unknown, VfsNodeDto[], () => void];
         expect(matched).toBe(chmodNode);
         expect(subjects).toEqual([node]);
         expect(execute).not.toHaveBeenCalled();

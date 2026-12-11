@@ -1,5 +1,5 @@
+import { vi } from 'vitest';
 import { HttpErrorResponse } from '@angular/common/http';
-import { discardPeriodicTasks, fakeAsync, flush, tick } from '@angular/core/testing';
 import { type Observable, Subject, of, throwError } from 'rxjs';
 
 import { type FolderJobDto } from './email.types';
@@ -73,105 +73,112 @@ describe('MailFolderJobs', () => {
         startAnswer = () => of(job());
     });
 
-    it('posts, shows the folder busy, and ends on mail.folders.job done: nothing more is read', fakeAsync(() => {
+    it('posts, shows the folder busy, and ends on mail.folders.job done: nothing more is read', async () => {
+        vi.useFakeTimers();
         const j = jobs();
         j.markRead('mb1', 'Projects');
 
         expect(started).toEqual([['mb1', 'Projects']]);
         expect(j.busyIn('mb1', 'Projects')).toBe('mark-read');
-        expect(j.busyIn('mb2', 'Projects')).withContext('another mailbox').toBeNull();
+        expect(j.busyIn('mb2', 'Projects'), 'another mailbox').toBeNull();
 
         j.heard(heard({ outcome: 'done', count: 12 }));
 
         expect(j.busyIn('mb1', 'Projects')).toBeNull();
         expect(ended.length).toBe(1);
         expect(ended[0][0].outcome).toBe('done');
-        expect(ended[0][1]).withContext('started here').toBeTrue();
-        tick(POLL_MAX_MS * 4);
+        expect(ended[0][1], 'started here').toBe(true);
+        await vi.advanceTimersByTimeAsync(POLL_MAX_MS * 4);
         expect(reads).toEqual([]);
-    }));
+    });
 
-    it('ends on mail.folders.job failed, with its reason, for each reason', fakeAsync(() => {
+    it('ends on mail.folders.job failed, with its reason, for each reason', async () => {
+        vi.useFakeTimers();
         for (const reason of ['server-failed', 'folder-not-found', 'renumbered']) {
             const j = jobs();
             j.markRead('mb1', 'Projects');
             j.heard(heard({ outcome: 'failed', reason }));
 
-            expect(j.busyIn('mb1', 'Projects')).withContext(reason).toBeNull();
-            expect(ended.map(([e, mine]) => [e.outcome, e.reason, mine])).withContext(reason)
+            expect(j.busyIn('mb1', 'Projects'), reason).toBeNull();
+            expect(ended.map(([e, mine]) => [e.outcome, e.reason, mine]), reason)
                 .toEqual([['failed', reason, true]]);
         }
-        flush();
-    }));
+        await vi.runAllTimersAsync();
+    });
 
-    it('a job someone else started is told as theirs', fakeAsync(() => {
+    it('a job someone else started is told as theirs', async () => {
+        vi.useFakeTimers();
         const j = jobs();
         j.heard(heard({ jobId: 'other', outcome: 'failed', reason: 'server-failed' }));
 
-        expect(ended[0][1]).toBeFalse();
-    }));
+        expect(ended[0][1]).toBe(false);
+    });
 
-    it('without realtime, reads the job with a growing wait, and stops at its end', fakeAsync(() => {
+    it('without realtime, reads the job with a growing wait, and stops at its end', async () => {
+        vi.useFakeTimers();
         realtime = false;
         readAnswers = [() => of(job()), () => of(job()), () => of(job({ outcome: 'done', count: 5 }))];
         const j = jobs();
         j.markRead('mb1', 'Projects');
 
-        tick(POLL_FIRST_MS - 1);
-        expect(reads.length).withContext('not before the first wait').toBe(0);
-        tick(1);
+        await vi.advanceTimersByTimeAsync(POLL_FIRST_MS - 1);
+        expect(reads.length, 'not before the first wait').toBe(0);
+        await vi.advanceTimersByTimeAsync(1);
         expect(reads.length).toBe(1);
-        tick(POLL_FIRST_MS * 2 - 1);
-        expect(reads.length).withContext('the second wait is twice the first').toBe(1);
-        tick(1);
+        await vi.advanceTimersByTimeAsync(POLL_FIRST_MS * 2 - 1);
+        expect(reads.length, 'the second wait is twice the first').toBe(1);
+        await vi.advanceTimersByTimeAsync(1);
         expect(reads.length).toBe(2);
         expect(j.busyIn('mb1', 'Projects')).toBe('mark-read');
-        tick(POLL_FIRST_MS * 4);
+        await vi.advanceTimersByTimeAsync(POLL_FIRST_MS * 4);
         expect(reads.length).toBe(3);
         expect(j.busyIn('mb1', 'Projects')).toBeNull();
         expect(ended.map(([e]) => [e.outcome, e.count])).toEqual([['done', 5]]);
 
-        tick(POLL_MAX_MS * 4);
-        expect(reads.length).withContext('nothing read after the end').toBe(3);
-    }));
+        await vi.advanceTimersByTimeAsync(POLL_MAX_MS * 4);
+        expect(reads.length, 'nothing read after the end').toBe(3);
+    });
 
-    it('with realtime up, the job is read only every POLL_MAX_MS; once realtime is down, at each wait', fakeAsync(() => {
+    it('with realtime up, the job is read only every POLL_MAX_MS; once realtime is down, at each wait', async () => {
+        vi.useFakeTimers();
         const j = jobs();
         j.markRead('mb1', 'Projects');
-        tick(POLL_MAX_MS - 1);
-        expect(reads).withContext('realtime up: no read before the longest wait').toEqual([]);
-        tick(1);
+        await vi.advanceTimersByTimeAsync(POLL_MAX_MS - 1);
+        expect(reads, 'realtime up: no read before the longest wait').toEqual([]);
+        await vi.advanceTimersByTimeAsync(1);
         expect(reads.length).toBe(1);
 
         realtime = false;
-        tick(POLL_MAX_MS);
-        expect(reads.length).withContext('read within the longest wait once realtime is down').toBe(2);
+        await vi.advanceTimersByTimeAsync(POLL_MAX_MS);
+        expect(reads.length, 'read within the longest wait once realtime is down').toBe(2);
         j.stop();
-        discardPeriodicTasks();
-    }));
+        vi.clearAllTimers();
+    });
 
-    it('realtime connected but the end event lost: the slow read ends the job', fakeAsync(() => {
+    it('realtime connected but the end event lost: the slow read ends the job', async () => {
+        vi.useFakeTimers();
         readAnswers = [() => of(job({ outcome: 'done', count: 4 }))];
         const j = jobs();
         j.markRead('mb1', 'Projects');
-        tick(POLL_MAX_MS);
+        await vi.advanceTimersByTimeAsync(POLL_MAX_MS);
 
         expect(reads).toEqual(['j1']);
         expect(j.busyIn('mb1', 'Projects')).toBeNull();
         expect(ended.map(([e, mine]) => [e.outcome, mine])).toEqual([['done', true]]);
-        tick(POLL_MAX_MS * 4);
+        await vi.advanceTimersByTimeAsync(POLL_MAX_MS * 4);
         expect(reads.length).toBe(1);
-    }));
+    });
 
-    it('a reconnect reads each followed job once', fakeAsync(() => {
+    it('a reconnect reads each followed job once', async () => {
+        vi.useFakeTimers();
         const j = jobs();
         j.markRead('mb1', 'Projects');
-        tick(POLL_FIRST_MS);
+        await vi.advanceTimersByTimeAsync(POLL_FIRST_MS);
         expect(reads).toEqual([]);
 
         reconnects.next();
-        expect(reads).withContext('one read on the reconnect').toEqual(['j1']);
-        expect(j.busyIn('mb1', 'Projects')).withContext('still running').toBe('mark-read');
+        expect(reads, 'one read on the reconnect').toEqual(['j1']);
+        expect(j.busyIn('mb1', 'Projects'), 'still running').toBe('mark-read');
 
         readAnswers = [() => of(job({ outcome: 'failed', reason: 'server-failed' }))];
         reconnects.next();
@@ -179,11 +186,12 @@ describe('MailFolderJobs', () => {
         expect(j.busyIn('mb1', 'Projects')).toBeNull();
         expect(ended[0][0].reason).toBe('server-failed');
         reconnects.next();
-        expect(reads.length).withContext('nothing followed: nothing read').toBe(2);
-        flush();
-    }));
+        expect(reads.length, 'nothing followed: nothing read').toBe(2);
+        await vi.runAllTimersAsync();
+    });
 
-    it('an end heard before the 202 answers ends the job at once: done, not busy', fakeAsync(() => {
+    it('an end heard before the 202 answers ends the job at once: done, not busy', async () => {
+        vi.useFakeTimers();
         const answer = new Subject<FolderJobDto>();
         startAnswer = () => answer;
         const j = jobs();
@@ -193,11 +201,12 @@ describe('MailFolderJobs', () => {
 
         expect(j.busyIn('mb1', 'Projects')).toBeNull();
         expect(ended.map(([e, mine]) => [e.outcome, mine])).toEqual([['done', false], ['done', true]]);
-        tick(POLL_MAX_MS * 4);
-        expect(reads).withContext('nothing followed').toEqual([]);
-    }));
+        await vi.advanceTimersByTimeAsync(POLL_MAX_MS * 4);
+        expect(reads, 'nothing followed').toEqual([]);
+    });
 
-    it('a failure heard before the 202 answers ends the job as this page\'s, with its reason', fakeAsync(() => {
+    it('a failure heard before the 202 answers ends the job as this page\'s, with its reason', async () => {
+        vi.useFakeTimers();
         const answer = new Subject<FolderJobDto>();
         startAnswer = () => answer;
         const j = jobs();
@@ -206,26 +215,28 @@ describe('MailFolderJobs', () => {
         answer.next(job());
 
         expect(j.busyIn('mb1', 'Projects')).toBeNull();
-        expect(ended[1][1]).withContext('mine: its failure is said').toBeTrue();
+        expect(ended[1][1], 'mine: its failure is said').toBe(true);
         expect(ended[1][0].outcome).toBe('failed');
         expect(ended[1][0].reason).toBe('renumbered');
-        flush();
-    }));
+        await vi.runAllTimersAsync();
+    });
 
-    it('a job the server no longer keeps is let go, and the folders are read again', fakeAsync(() => {
+    it('a job the server no longer keeps is let go, and the folders are read again', async () => {
+        vi.useFakeTimers();
         realtime = false;
         readAnswers = [() => throwError(() => new HttpErrorResponse({ status: 404 }))];
         const j = jobs();
         j.markRead('mb1', 'Projects');
-        tick(POLL_FIRST_MS);
+        await vi.advanceTimersByTimeAsync(POLL_FIRST_MS);
 
         expect(lost.length).toBe(1);
         expect(j.busyIn('mb1', 'Projects')).toBeNull();
-        tick(POLL_MAX_MS * 2);
+        await vi.advanceTimersByTimeAsync(POLL_MAX_MS * 2);
         expect(reads.length).toBe(1);
-    }));
+    });
 
-    it('a repeated click is answered with the same job, followed once', fakeAsync(() => {
+    it('a repeated click is answered with the same job, followed once', async () => {
+        vi.useFakeTimers();
         realtime = false;
         const j = jobs();
         j.markRead('mb1', 'Projects');
@@ -233,22 +244,24 @@ describe('MailFolderJobs', () => {
 
         expect(started.length).toBe(2);
         expect(j.running().size).toBe(1);
-        tick(POLL_FIRST_MS);
-        expect(reads).withContext('one job, one read').toEqual(['j1']);
+        await vi.advanceTimersByTimeAsync(POLL_FIRST_MS);
+        expect(reads, 'one job, one read').toEqual(['j1']);
         j.stop();
-        flush();
-    }));
+        await vi.runAllTimersAsync();
+    });
 
-    it('a job the server answers already ended is not busy at all', fakeAsync(() => {
+    it('a job the server answers already ended is not busy at all', async () => {
+        vi.useFakeTimers();
         startAnswer = () => of(job({ outcome: 'done', count: 0 }));
         const j = jobs();
         j.markRead('mb1', 'Projects');
 
         expect(j.busyIn('mb1', 'Projects')).toBeNull();
         expect(ended.length).toBe(1);
-    }));
+    });
 
-    it('Empty posts the preview\'s numbers and follows its job as Mark all as read\'s', fakeAsync(() => {
+    it('Empty posts the preview\'s numbers and follows its job as Mark all as read\'s', async () => {
+        vi.useFakeTimers();
         startAnswer = () => of(job({ folder: 'Trash', action: 'empty' }));
         const j = jobs();
         j.empty('mb1', 'Trash', 4711, 99);
@@ -258,9 +271,10 @@ describe('MailFolderJobs', () => {
         j.heard(heard({ folder: 'Trash', action: 'empty', outcome: 'done', count: 30 }));
         expect(j.busyIn('mb1', 'Trash')).toBeNull();
         expect(ended[0][0].action).toBe('empty');
-    }));
+    });
 
-    it('Delete starts its job and follows it as the others: busy as delete until it ends', fakeAsync(() => {
+    it('Delete starts its job and follows it as the others: busy as delete until it ends', async () => {
+        vi.useFakeTimers();
         startAnswer = () => of(job({ folder: 'Archive', action: 'delete' }));
         const j = jobs();
         j.remove('mb1', 'Archive');
@@ -270,18 +284,20 @@ describe('MailFolderJobs', () => {
         j.heard(heard({ folder: 'Archive', action: 'delete', outcome: 'done', count: 4 }));
         expect(j.busyIn('mb1', 'Archive')).toBeNull();
         expect(ended[0][0].action).toBe('delete');
-    }));
+    });
 
-    it('a refused Empty is handed to the page as Empty\'s', fakeAsync(() => {
+    it('a refused Empty is handed to the page as Empty\'s', async () => {
+        vi.useFakeTimers();
         startAnswer = () => throwError(() => new HttpErrorResponse({ status: 409, error: { type: '/errors/email/folder-renumbered' } }));
         const j = jobs();
         j.empty('mb1', 'Trash', 1, 2);
 
         expect(refusedActions).toEqual(['empty']);
         expect(j.busyIn('mb1', 'Trash')).toBeNull();
-    }));
+    });
 
-    it('a refusal to start is handed to the page, and nothing is busy', fakeAsync(() => {
+    it('a refusal to start is handed to the page, and nothing is busy', async () => {
+        vi.useFakeTimers();
         const busy = new HttpErrorResponse({ status: 409, error: { type: '/errors/email/folder-busy', action: 'empty' } });
         startAnswer = () => throwError(() => busy);
         const j = jobs();
@@ -289,5 +305,5 @@ describe('MailFolderJobs', () => {
 
         expect(refused).toEqual([busy]);
         expect(j.busyIn('mb1', 'Projects')).toBeNull();
-    }));
+    });
 });

@@ -100,7 +100,7 @@ describe('Archive: the server archives, the page says what it answered', () => {
         expect(seen.shown[0].input.type).toBe('error');
         expect(seen.shown[0].input.message).toBe('Something went wrong. Try again.');
         expect(seen.shown[0].input.action?.label).toBe('Retry');
-        expect(seen.singles).withContext('not retried by itself').toEqual(['a']);
+        expect(seen.singles, 'not retried by itself').toEqual(['a']);
 
         seen.shown[0].input.action?.run();
         expect(seen.singles).toEqual(['a', 'a']);
@@ -118,7 +118,7 @@ describe('Archive: the server archives, the page says what it answered', () => {
         expect(seen.singles).toEqual([]);
         expect(seen.bulks).toEqual([['a', 'b', 'c', 'd']]);
         expect(seen.archived).toEqual([[{ id: 'a', folder: 'Archive' }, { id: 'c', folder: 'Archive' }]]);
-        expect(seen.successes).withContext('one notice: the refusal, which counts the archived').toEqual([]);
+        expect(seen.successes, 'one notice: the refusal, which counts the archived').toEqual([]);
         expect(seen.errors).toEqual(['2 messages of 4 not archived. Messages in this folder cannot be archived.']);
     });
 

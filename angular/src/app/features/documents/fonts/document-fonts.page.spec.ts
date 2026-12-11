@@ -43,7 +43,7 @@ describe('installed document fonts', () => {
         expect(request.request.method).toBe('POST');
 
         const body = request.request.body as FormData;
-        expect(body instanceof FormData).toBeTrue();
+        expect(body instanceof FormData).toBe(true);
         expect([...body.keys()]).toEqual(['file']);
 
         request.flush({ family: 'Brandish', face: 'regular', fileName: 'Brandish.ttf', bytes: 4 });

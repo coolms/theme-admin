@@ -65,7 +65,7 @@ describe('PageService -- a body save names the version it read', () => {
         page();
 
         http.expectNone(r => r.method === 'PUT');
-        expect(failed instanceof PageBodyNotReadError).toBeTrue();
+        expect(failed instanceof PageBodyNotReadError).toBe(true);
     });
 
     it('writes no body whose read failed: a failed read is not a read of an empty body', () => {
@@ -78,7 +78,7 @@ describe('PageService -- a body save names the version it read', () => {
         page();
 
         http.expectNone(r => r.method === 'PUT');
-        expect(failed instanceof PageBodyNotReadError).toBeTrue();
+        expect(failed instanceof PageBodyNotReadError).toBe(true);
     });
 
     it('an answer without its content is not an empty body: the read fails, and no body is written on its version', () => {
@@ -86,14 +86,14 @@ describe('PageService -- a body save names the version it read', () => {
         pages.getContent('p1', 'en').subscribe({ error: e => (readFailed = e) });
         page();
         http.expectOne(BODY).flush({ contentHash: 'h1' });
-        expect(readFailed instanceof PageBodyNotReadError).withContext('the read is not taken as an empty body').toBeTrue();
+        expect(readFailed instanceof PageBodyNotReadError, 'the read is not taken as an empty body').toBe(true);
 
         let failed: unknown = null;
         pages.saveContent('p1', 'en', '').subscribe({ error: e => (failed = e) });
         page();
 
         http.expectNone(r => r.method === 'PUT');
-        expect(failed instanceof PageBodyNotReadError).toBeTrue();
+        expect(failed instanceof PageBodyNotReadError).toBe(true);
     });
 
     it('saves a variant it created with the version its creation answered', () => {

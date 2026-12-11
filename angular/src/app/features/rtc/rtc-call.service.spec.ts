@@ -1,3 +1,5 @@
+import { createSpyObj, type SpyObj } from '../../../testing/spy-obj';
+import { vi } from 'vitest';
 import { EnvironmentInjector, createEnvironmentInjector, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Store } from '@ngxs/store';
@@ -93,7 +95,7 @@ describe('RtcCallService -- a call.signal is applied only when it is the peer\'s
 
     describe('the orchestrator', () => {
         let channel: Subject<RtcCallChannelNudge>;
-        let media: jasmine.SpyObj<RtcMediaController>;
+        let media: SpyObj<RtcMediaController>;
         let service: RtcCallService;
         let injector: EnvironmentInjector;
         /** What the server's record names as the polite peer, for answer() and the GET before media starts. */
@@ -103,8 +105,8 @@ describe('RtcCallService -- a call.signal is applied only when it is the peer\'s
             named = USER_B;
             channel = new Subject<RtcCallChannelNudge>();
             const ring = new Subject<RtcIncomingCallNudge>();
-            media = jasmine.createSpyObj<RtcMediaController>('RtcMediaController', ['start', 'handleSignal', 'setPolite', 'stop']);
-            media.start.and.returnValue(Promise.resolve());
+            media = createSpyObj<RtcMediaController>('RtcMediaController', ['start', 'handleSignal', 'setPolite', 'stop']);
+            media.start.mockReturnValue(Promise.resolve());
             injector = createEnvironmentInjector([
                 RtcCallService,
                 { provide: RtcMediaController, useValue: media },
@@ -137,52 +139,52 @@ describe('RtcCallService -- a call.signal is applied only when it is the peer\'s
         afterEach(() => injector.destroy());
 
         it('drops a signal the signed-in user sent and forwards the peer\'s', () => {
-            expect(service.activeCall()?.callId).withContext('the ring made the call active').toBe(CALL_ID);
+            expect(service.activeCall()?.callId, 'the ring made the call active').toBe(CALL_ID);
             const own: RtcSignal = { type: 'offer', payload: { type: 'offer', sdp: 'own' } };
             const peers: RtcSignal = { type: 'offer', payload: { type: 'offer', sdp: 'peer' } };
 
             channel.next({ type: 'call.signal', callId: CALL_ID, from: USER_B, signal: own });
             channel.next({ type: 'call.signal', callId: CALL_ID, from: USER_A, signal: peers });
 
-            expect(media.handleSignal).toHaveBeenCalledOnceWith(CALL_ID, peers);
+            expect(media.handleSignal).toHaveBeenCalledExactlyOnceWith(CALL_ID, peers);
         });
 
         it('starts the mesh polite when the server names this user', () => {
             named = USER_B;
             service.answer();
 
-            expect(media.start).toHaveBeenCalledOnceWith(CALL_ID, true, 'audio');
+            expect(media.start).toHaveBeenCalledExactlyOnceWith(CALL_ID, true, 'audio');
         });
 
         it('starts the mesh impolite when the server names the other party -- even though this party is the callee', () => {
             named = USER_A;
             service.answer();
 
-            expect(media.start).toHaveBeenCalledOnceWith(CALL_ID, false, 'audio');
+            expect(media.start).toHaveBeenCalledExactlyOnceWith(CALL_ID, false, 'audio');
         });
 
         it('reads the server\'s id whatever its letter case', () => {
             named = USER_B.toUpperCase();
             service.answer();
 
-            expect(media.start).toHaveBeenCalledOnceWith(CALL_ID, true, 'audio');
+            expect(media.start).toHaveBeenCalledExactlyOnceWith(CALL_ID, true, 'audio');
         });
 
         it('starts the mesh impolite when the server names no one', () => {
             named = null;
             service.answer();
 
-            expect(media.start).toHaveBeenCalledOnceWith(CALL_ID, false, 'audio');
+            expect(media.start).toHaveBeenCalledExactlyOnceWith(CALL_ID, false, 'audio');
         });
 
         it('passes on what every call.state says to the running media plane', () => {
             service.answer();
-            media.setPolite.calls.reset();
+            media.setPolite.mockClear();
 
             channel.next({ type: 'call.state', callId: CALL_ID, state: 'connected', politeUserId: USER_A });
             channel.next({ type: 'call.state', callId: CALL_ID, state: 'connected', politeUserId: USER_B });
 
-            expect(media.setPolite.calls.allArgs()).toEqual([[CALL_ID, false], [CALL_ID, true]]);
+            expect(media.setPolite.mock.calls).toEqual([[CALL_ID, false], [CALL_ID, true]]);
             expect(service.activeCall()?.politeUserId).toBe(USER_B);
         });
     });
@@ -400,10 +402,10 @@ describe('RtcCallService -- a call.signal is applied only when it is the peer\'s
             for (const [owner, other] of [[USER_A, USER_B], [USER_B, USER_A]]) {
                 const holds = ufrag(connections.get(owner)?.remoteDescription ?? null);
                 const forIt = (sent.get(other) ?? []).filter(u => u === holds);
-                expect(holds).withContext(`${owner} holds ${other}'s description`)
+                expect(holds, `${owner} holds ${other}'s description`)
                     .toBe(ufrag(connections.get(other)?.localDescription ?? null));
-                expect(forIt.length).withContext(`${other} sent candidates for the description ${owner} holds`).toBeGreaterThan(0);
-                expect(added.get(owner) ?? []).withContext(`${owner}'s connection took in every candidate for ${other}'s description it holds, and no other`)
+                expect(forIt.length, `${other} sent candidates for the description ${owner} holds`).toBeGreaterThan(0);
+                expect(added.get(owner) ?? [], `${owner}'s connection took in every candidate for ${other}'s description it holds, and no other`)
                     .toEqual(forIt);
             }
         }
@@ -434,13 +436,13 @@ describe('RtcCallService -- a call.signal is applied only when it is the peer\'s
             } as unknown as typeof RTCPeerConnection;
             window.RTCPeerConnection = Recording;
             // A real, silent audio track per party: no device, no permission prompt.
-            spyOn(navigator.mediaDevices, 'getUserMedia').and.callFake(() => {
+            vi.spyOn(navigator.mediaDevices, 'getUserMedia').mockImplementation(() => {
                 const context = new AudioContext();
                 audio.push(context);
                 return Promise.resolve(context.createMediaStreamDestination().stream);
             });
             const consoleError = console.error.bind(console);
-            spyOn(console, 'error').and.callFake((...args: unknown[]) => {
+            vi.spyOn(console, 'error').mockImplementation((...args: unknown[]) => {
                 if (typeof args[0] === 'string' && args[0].startsWith('[rtc] applySignal failed')) {
                     sdpErrors.push(String(args[1]));
                     return;
@@ -478,24 +480,24 @@ describe('RtcCallService -- a call.signal is applied only when it is the peer\'s
 
                 const mine = connections.get(polite);
                 const theirs = connections.get(impolite);
-                expect(connections.size).withContext('one peer connection per party').toBe(2);
-                expect(mine).withContext('the polite party\'s connection').toBeDefined();
-                expect(theirs).withContext('the impolite party\'s connection').toBeDefined();
+                expect(connections.size, 'one peer connection per party').toBe(2);
+                expect(mine, 'the polite party\'s connection').toBeDefined();
+                expect(theirs, 'the impolite party\'s connection').toBeDefined();
                 if (mine === undefined || theirs === undefined) {
                     return;
                 }
-                expect(mine.signalingState).withContext('polite connection settled').toBe('stable');
-                expect(theirs.signalingState).withContext('impolite connection settled').toBe('stable');
-                expect(ufrag(mine.localDescription)).withContext('polite connection has a description of its own').not.toBeNull();
-                expect(ufrag(theirs.localDescription)).withContext('impolite connection has a description of its own').not.toBeNull();
-                expect(ufrag(mine.remoteDescription)).withContext('polite connection holds the other one\'s description')
+                expect(mine.signalingState, 'polite connection settled').toBe('stable');
+                expect(theirs.signalingState, 'impolite connection settled').toBe('stable');
+                expect(ufrag(mine.localDescription), 'polite connection has a description of its own').not.toBeNull();
+                expect(ufrag(theirs.localDescription), 'impolite connection has a description of its own').not.toBeNull();
+                expect(ufrag(mine.remoteDescription), 'polite connection holds the other one\'s description')
                     .toBe(ufrag(theirs.localDescription));
-                expect(ufrag(theirs.remoteDescription)).withContext('impolite connection holds the other one\'s description')
+                expect(ufrag(theirs.remoteDescription), 'impolite connection holds the other one\'s description')
                     .toBe(ufrag(mine.localDescription));
                 // Under glare the polite side yields: it rolls its offer back and answers.
-                expect(mine.localDescription?.type).withContext('the side the server named polite is the one that answered').toBe('answer');
-                expect(theirs.localDescription?.type).withContext('the impolite side kept its offer').toBe('offer');
-                expect(sdpErrors).withContext('no description was applied in the wrong state').toEqual([]);
+                expect(mine.localDescription?.type, 'the side the server named polite is the one that answered').toBe('answer');
+                expect(theirs.localDescription?.type, 'the impolite side kept its offer').toBe('offer');
+                expect(sdpErrors, 'no description was applied in the wrong state').toEqual([]);
             }, 10000);
         }
 
@@ -508,10 +510,10 @@ describe('RtcCallService -- a call.signal is applied only when it is the peer\'s
             it(`with every candidate delivered before the descriptions (${lands} offer first), each side applies every candidate of the description it holds`, async () => {
                 await callAndNegotiate(first, USER_B, 'candidates first');
 
-                expect(connections.size).withContext('one peer connection per party').toBe(2);
-                expect(candidateErrors).withContext('a candidate refused (for arriving before the description, or at all)').toEqual([]);
+                expect(connections.size, 'one peer connection per party').toBe(2);
+                expect(candidateErrors, 'a candidate refused (for arriving before the description, or at all)').toEqual([]);
                 expectEachAppliedTheCandidatesOfTheDescriptionItHolds();
-                expect(sdpErrors).withContext('no description was applied in the wrong state').toEqual([]);
+                expect(sdpErrors, 'no description was applied in the wrong state').toEqual([]);
             }, 10000);
         }
 
@@ -526,20 +528,20 @@ describe('RtcCallService -- a call.signal is applied only when it is the peer\'s
                 await callAndNegotiate(first, USER_B, 'each candidate first');
 
                 const polite = connections.get(USER_B);
-                expect(connections.size).withContext('one peer connection per party').toBe(2);
+                expect(connections.size, 'one peer connection per party').toBe(2);
                 if (polite === undefined) {
                     return;
                 }
                 const ignored = offered.get(USER_B)?.[0] ?? null;
-                expect(offered.get(USER_B)?.length).withContext('the polite side offered once: the offer the impolite side ignored').toBe(1);
-                expect(polite.localDescription?.type).withContext('the polite side yielded and answered').toBe('answer');
-                expect(ufrag(polite.localDescription)).withContext('its answer has ICE credentials of its own, not the rolled-back offer\'s')
+                expect(offered.get(USER_B)?.length, 'the polite side offered once: the offer the impolite side ignored').toBe(1);
+                expect(polite.localDescription?.type, 'the polite side yielded and answered').toBe('answer');
+                expect(ufrag(polite.localDescription), 'its answer has ICE credentials of its own, not the rolled-back offer\'s')
                     .not.toBe(ignored);
-                expect((sent.get(USER_B) ?? []).filter(u => u === ignored).length)
-                    .withContext('the ignored offer had candidates, each published before it').toBeGreaterThan(0);
+                expect((sent.get(USER_B) ?? []).filter(u => u === ignored).length, 'the ignored offer had candidates, each published before it')
+                    .toBeGreaterThan(0);
                 expectEachAppliedTheCandidatesOfTheDescriptionItHolds();
-                expect(candidateErrors).withContext('a candidate refused').toEqual([]);
-                expect(sdpErrors).withContext('no description was applied in the wrong state').toEqual([]);
+                expect(candidateErrors, 'a candidate refused').toEqual([]);
+                expect(sdpErrors, 'no description was applied in the wrong state').toEqual([]);
             }, 10000);
         }
 
@@ -552,21 +554,21 @@ describe('RtcCallService -- a call.signal is applied only when it is the peer\'s
 
             const caller = connections.get(USER_A);
             const callee = connections.get(USER_B);
-            expect(connections.size).withContext('one peer connection per party').toBe(2);
+            expect(connections.size, 'one peer connection per party').toBe(2);
             if (caller === undefined || callee === undefined) {
                 return;
             }
-            expect(callee.signalingState).withContext('the callee settled').toBe('stable');
-            expect(caller.signalingState).withContext('the caller settled').toBe('stable');
-            expect(ufrag(callee.remoteDescription)).withContext('the callee holds the caller\'s early offer')
+            expect(callee.signalingState, 'the callee settled').toBe('stable');
+            expect(caller.signalingState, 'the caller settled').toBe('stable');
+            expect(ufrag(callee.remoteDescription), 'the callee holds the caller\'s early offer')
                 .toBe(ufrag(caller.localDescription));
-            expect(ufrag(caller.remoteDescription)).withContext('the caller holds the callee\'s answer')
+            expect(ufrag(caller.remoteDescription), 'the caller holds the callee\'s answer')
                 .toBe(ufrag(callee.localDescription));
-            expect(callee.localDescription?.type).withContext('the callee answered the offer it had kept').toBe('answer');
-            expect((added.get(USER_B) ?? []).length).withContext('the callee applied every candidate the caller sent before its media')
+            expect(callee.localDescription?.type, 'the callee answered the offer it had kept').toBe('answer');
+            expect((added.get(USER_B) ?? []).length, 'the callee applied every candidate the caller sent before its media')
                 .toBe((sent.get(USER_A) ?? []).length);
-            expect(candidateErrors).withContext('a candidate refused').toEqual([]);
-            expect(sdpErrors).withContext('no description was applied in the wrong state').toEqual([]);
+            expect(candidateErrors, 'a candidate refused').toEqual([]);
+            expect(sdpErrors, 'no description was applied in the wrong state').toEqual([]);
         }, 10000);
     });
 });
@@ -590,7 +592,7 @@ describe('RtcCallService -- the caller who subscribed after the call connected',
     let onSubscribed: (() => void) | null;
     /** What the server holds when this party reads the call. */
     let serverState: RtcCallState;
-    let media: jasmine.SpyObj<RtcMediaController>;
+    let media: SpyObj<RtcMediaController>;
     let service: RtcCallService;
     let injector: EnvironmentInjector;
 
@@ -618,8 +620,8 @@ describe('RtcCallService -- the caller who subscribed after the call connected',
         channel = new Subject<RtcCallChannelNudge>();
         onSubscribed = null;
         serverState = 'ringing';
-        media = jasmine.createSpyObj<RtcMediaController>('RtcMediaController', ['start', 'handleSignal', 'setPolite', 'stop']);
-        media.start.and.returnValue(Promise.resolve());
+        media = createSpyObj<RtcMediaController>('RtcMediaController', ['start', 'handleSignal', 'setPolite', 'stop']);
+        media.start.mockReturnValue(Promise.resolve());
         const live: Partial<RtcLiveEventsService> = {
             watchUserRing: () => new Subject<RtcIncomingCallNudge>().asObservable(),
             watchCall: (_callId: string, told?: () => void) => {
@@ -652,14 +654,14 @@ describe('RtcCallService -- the caller who subscribed after the call connected',
     afterEach(() => injector.destroy());
 
     it('reads the call once its subscription is active, and starts its media on the connected it never received', () => {
-        expect(service.activeCall()?.ui).withContext('placed: ringing out').toBe('ringing-out');
-        expect(onSubscribed).withContext('the watch asks to be told when it is subscribed').not.toBeNull();
+        expect(service.activeCall()?.ui, 'placed: ringing out').toBe('ringing-out');
+        expect(onSubscribed, 'the watch asks to be told when it is subscribed').not.toBeNull();
         serverState = 'connected'; // B answered while A was still subscribing: that publication is gone
 
         onSubscribed?.();
 
         expect(service.activeCall()?.ui).toBe('connected');
-        expect(media.start).toHaveBeenCalledOnceWith(CALL_ID, false, 'audio');
+        expect(media.start).toHaveBeenCalledExactlyOnceWith(CALL_ID, false, 'audio');
     });
 
     it('still ringing when it subscribes: nothing starts until the channel says connected, then once', () => {
@@ -714,7 +716,7 @@ describe('RtcCallService -- a read older than the channel is not applied', () =>
     let onSubscribed: (() => void) | null;
     /** Every read, in the order it was made; each answers when the spec says. */
     let reads: Subject<RtcCallDto>[];
-    let media: jasmine.SpyObj<RtcMediaController>;
+    let media: SpyObj<RtcMediaController>;
     let service: RtcCallService;
     let injector: EnvironmentInjector;
 
@@ -748,8 +750,8 @@ describe('RtcCallService -- a read older than the channel is not applied', () =>
         channel = new Subject<RtcCallChannelNudge>();
         onSubscribed = null;
         reads = [];
-        media = jasmine.createSpyObj<RtcMediaController>('RtcMediaController', ['start', 'handleSignal', 'setPolite', 'stop']);
-        media.start.and.returnValue(Promise.resolve());
+        media = createSpyObj<RtcMediaController>('RtcMediaController', ['start', 'handleSignal', 'setPolite', 'stop']);
+        media.start.mockReturnValue(Promise.resolve());
         const live: Partial<RtcLiveEventsService> = {
             watchUserRing: () => new Subject<RtcIncomingCallNudge>().asObservable(),
             watchCall: (_callId: string, told?: () => void) => {
@@ -792,7 +794,7 @@ describe('RtcCallService -- a read older than the channel is not applied', () =>
     afterEach(() => injector.destroy());
 
     it('"connected" arrives on the channel before the read\'s "ringing" returns, and the client stays connected', () => {
-        expect(reads.length).withContext('the catch-up read is in flight').toBe(1);
+        expect(reads.length, 'the catch-up read is in flight').toBe(1);
 
         channel.next({ type: 'call.state', callId: CALL_ID, state: 'connected', politeUserId: USER_B, version: 2 });
         answer(1, record('connected', 2)); // the media plane's roster read
@@ -800,7 +802,7 @@ describe('RtcCallService -- a read older than the channel is not applied', () =>
 
         expect(service.activeCall()?.ui).toBe('connected');
         expect(service.activeCall()?.version).toBe(2);
-        expect(media.setPolite).withContext('told once, by the channel; nothing of the older record was applied').toHaveBeenCalledTimes(1);
+        expect(media.setPolite, 'told once, by the channel; nothing of the older record was applied').toHaveBeenCalledTimes(1);
         expect(media.start).toHaveBeenCalledTimes(1);
         expect(media.stop).not.toHaveBeenCalled();
     });
@@ -809,12 +811,12 @@ describe('RtcCallService -- a read older than the channel is not applied', () =>
         channel.next({ type: 'call.state', callId: CALL_ID, state: 'connected', politeUserId: USER_B, version: 2 });
         answer(1, record('connected', 2));
         channel.next({ type: 'call.state', callId: CALL_ID, state: 'ended', politeUserId: USER_B, version: 3 });
-        expect(service.activeCall()?.ui).withContext('the channel ended it').toBe('ended');
+        expect(service.activeCall()?.ui, 'the channel ended it').toBe('ended');
 
         answer(0, record('connected', 2)); // the catch-up read, taken before the hang-up
 
         expect(service.activeCall()?.ui).toBe('ended');
-        expect(media.start).withContext('media is not started again').toHaveBeenCalledTimes(1);
+        expect(media.start, 'media is not started again').toHaveBeenCalledTimes(1);
     });
 
     it('a read at the version the client holds is applied: it is not older', () => {
@@ -841,7 +843,7 @@ describe('RtcCallService -- a read older than the channel is not applied', () =>
         answer(1, record('connected'));
         answer(0, record('declined'));
 
-        expect(service.activeCall()?.ui).withContext('nothing to order it by').toBe('ended');
+        expect(service.activeCall()?.ui, 'nothing to order it by').toBe('ended');
     });
 });
 
@@ -921,7 +923,7 @@ describe('RtcMediaController -- a remote candidate held before its description',
                 };
             return pc;
         } as unknown as typeof RTCPeerConnection;
-        spyOn(navigator.mediaDevices, 'getUserMedia').and.callFake(() => Promise.resolve(silence()));
+        vi.spyOn(navigator.mediaDevices, 'getUserMedia').mockImplementation(() => Promise.resolve(silence()));
         injector = createEnvironmentInjector([
             RtcMediaController,
             {
@@ -951,7 +953,7 @@ describe('RtcMediaController -- a remote candidate held before its description',
 
         media.handleSignal('call-1', { type: 'candidate', payload: other.candidate });
         await sleep(50);
-        expect(added.get(pc)).withContext('held: there is no remote description yet').toEqual([]);
+        expect(added.get(pc), 'held: there is no remote description yet').toEqual([]);
         media.handleSignal('call-1', { type: 'offer', payload: other.offer });
         await until(() => pc.remoteDescription !== null && pc.signalingState === 'stable');
 
@@ -967,12 +969,12 @@ describe('RtcMediaController -- a remote candidate held before its description',
         await media.start('call-2', true, 'audio');
         const second = await otherParty();
         media.handleSignal('call-2', { type: 'offer', payload: second.offer });
-        expect(connections.length).withContext('a connection per call').toBe(2);
+        expect(connections.length, 'a connection per call').toBe(2);
         const pc = connections[1];
         await until(() => pc.remoteDescription !== null && pc.signalingState === 'stable');
 
-        expect(ufrag(pc.remoteDescription)).withContext('the second call took its offer').toBe(ufrag(second.offer));
-        expect(added.get(pc)).withContext('the first call\'s candidate is not replayed into the second').toEqual([]);
+        expect(ufrag(pc.remoteDescription), 'the second call took its offer').toBe(ufrag(second.offer));
+        expect(added.get(pc), 'the first call\'s candidate is not replayed into the second').toEqual([]);
     });
 
     // A candidate that names no ICE session cannot say whether it is the ignored offer's. Arriving
@@ -1001,7 +1003,7 @@ describe('RtcMediaController -- a remote candidate held before its description',
             media.handleSignal('call-1', { type: 'answer', payload: (other.pc.localDescription as RTCSessionDescription).toJSON() });
             await until(() => pc.signalingState === 'stable' && pc.remoteDescription !== null);
 
-            expect(pc.remoteDescription?.type).withContext('this side kept its offer and took the answer').toBe('answer');
+            expect(pc.remoteDescription?.type, 'this side kept its offer and took the answer').toBe('answer');
             expect(added.get(pc)).toEqual(before ? [candidate] : []);
         });
     }

@@ -1,4 +1,6 @@
-import { TestBed, fakeAsync, tick, type ComponentFixture } from '@angular/core/testing';
+import { createSpyObj, type SpyObj } from '../../../testing/spy-obj';
+import { vi } from 'vitest';
+import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { ErrorHandlerService } from '@coolms/core-angular';
 import { ConfirmDialogService, ToastService } from '@coolms/ui-angular';
@@ -27,19 +29,19 @@ describe('MailboxAccessSectionComponent', () => {
         'email.mailbox.access.revoke': allowed,
     };
 
-    let email: jasmine.SpyObj<EmailService>;
+    let email: SpyObj<EmailService>;
     let confirmed: boolean;
 
     function render(answers = ALL): ComponentFixture<MailboxAccessSectionComponent> {
-        email = jasmine.createSpyObj<EmailService>('EmailService', [
+        email = createSpyObj<EmailService>('EmailService', [
             'mailboxAccess', 'mailboxAccessCapabilities', 'giveMailboxAccess', 'changeMailboxAccess', 'removeMailboxAccess', 'mailboxAccessCandidates',
         ]);
-        email.mailboxAccess.and.returnValue(of(ACCESS));
-        email.mailboxAccessCapabilities.and.returnValue(of(answers));
-        email.giveMailboxAccess.and.returnValue(of({}));
-        email.changeMailboxAccess.and.returnValue(of({}));
-        email.removeMailboxAccess.and.returnValue(of({}));
-        email.mailboxAccessCandidates.and.returnValue(of([
+        email.mailboxAccess.mockReturnValue(of(ACCESS));
+        email.mailboxAccessCapabilities.mockReturnValue(of(answers));
+        email.giveMailboxAccess.mockReturnValue(of({}));
+        email.changeMailboxAccess.mockReturnValue(of({}));
+        email.removeMailboxAccess.mockReturnValue(of({}));
+        email.mailboxAccessCandidates.mockReturnValue(of([
             { userId: 'u-bob', person: 'Bob Reader', identifier: 'bob@example.test' },
             { userId: 'u-cat', person: 'Cat Sender', identifier: 'cat@example.test' },
         ]));
@@ -50,7 +52,7 @@ describe('MailboxAccessSectionComponent', () => {
             providers: [
                 { provide: EmailService, useValue: email },
                 { provide: ErrorHandlerService, useValue: { humanize: () => 'Refused.' } },
-                { provide: ToastService, useValue: jasmine.createSpyObj('ToastService', ['success', 'error']) },
+                { provide: ToastService, useValue: createSpyObj('ToastService', ['success', 'error']) },
                 { provide: ConfirmDialogService, useValue: { open: () => of(confirmed) } },
             ],
         });
@@ -70,7 +72,7 @@ describe('MailboxAccessSectionComponent', () => {
 
         expect(rows).toEqual(['u-own', 'u-bob']);
         expect(text(row(f, 'u-own').querySelector('[data-test="access-owner"]'))).toBe('Owner');
-        expect(row(f, 'u-own').querySelector('select, button')).withContext('the owner is never changed or removed').toBeNull();
+        expect(row(f, 'u-own').querySelector('select, button'), 'the owner is never changed or removed').toBeNull();
         const options = Array.from(row(f, 'u-bob').querySelectorAll('option')).map(o => text(o));
         expect(options).toEqual(['Read', 'Read and send']);
         expect((row(f, 'u-bob').querySelector('select') as HTMLSelectElement).value).toBe('read');
@@ -82,7 +84,7 @@ describe('MailboxAccessSectionComponent', () => {
         select.value = 'send';
         select.dispatchEvent(new Event('change'));
 
-        expect(email.changeMailboxAccess).withContext('a change names the access row').toHaveBeenCalledOnceWith('mb-1', 'd-bob', 'send');
+        expect(email.changeMailboxAccess, 'a change names the access row').toHaveBeenCalledExactlyOnceWith('mb-1', 'd-bob', 'send');
         expect(email.mailboxAccess).toHaveBeenCalledTimes(2);
     });
 
@@ -94,20 +96,21 @@ describe('MailboxAccessSectionComponent', () => {
 
         confirmed = true;
         (row(f, 'u-bob').querySelector('[data-test="access-remove"]') as HTMLButtonElement).click();
-        expect(email.removeMailboxAccess).toHaveBeenCalledOnceWith('mb-1', 'd-bob');
+        expect(email.removeMailboxAccess).toHaveBeenCalledExactlyOnceWith('mb-1', 'd-bob');
     });
 
-    it('finds people who may be added, leaves out who already has access, and adds the one picked at the level chosen', fakeAsync(() => {
+    it('finds people who may be added, leaves out who already has access, and adds the one picked at the level chosen', async () => {
+        vi.useFakeTimers();
         const f = render();
         const input = el(f).querySelector('[data-test="access-add"] input') as HTMLInputElement;
         input.value = 'ca';
         input.dispatchEvent(new Event('input'));
-        tick(300);
+        await vi.advanceTimersByTimeAsync(300);
         f.detectChanges();
 
         const found = Array.from(el(f).querySelectorAll('.mas__found .mas__name')).map(b => text(b));
-        expect(found).withContext('Bob already has access').toEqual(['Cat Sender']);
-        expect(email.mailboxAccessCandidates).toHaveBeenCalledOnceWith('mb-1', 'ca');
+        expect(found, 'Bob already has access').toEqual(['Cat Sender']);
+        expect(email.mailboxAccessCandidates).toHaveBeenCalledExactlyOnceWith('mb-1', 'ca');
 
         (el(f).querySelector('.mas__found button') as HTMLButtonElement).click();
         f.detectChanges();
@@ -117,8 +120,8 @@ describe('MailboxAccessSectionComponent', () => {
         f.detectChanges();
         (el(f).querySelector('[data-test="access-grant"]') as HTMLButtonElement).click();
 
-        expect(email.giveMailboxAccess).toHaveBeenCalledOnceWith('mb-1', 'u-cat', 'send');
-    }));
+        expect(email.giveMailboxAccess).toHaveBeenCalledExactlyOnceWith('mb-1', 'u-cat', 'send');
+    });
 
     it('offers nothing the caller may not do, and says the server\'s reason', () => {
         const refused: MailboxAccessAnswer = { state: 'denied', reasonText: 'Only the owner gives access to this mailbox.' };

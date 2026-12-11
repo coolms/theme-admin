@@ -61,7 +61,7 @@ describe('TemplateVariablesComponent', () => {
     }
 
     it('offers the switch, off, for a plain value and none for a server-filled one', () => {
-        expect(switchFor('customer.name')?.checked).toBeFalse();
+        expect(switchFor('customer.name')?.checked).toBe(false);
         expect(switchFor('metadata.generatedAt')).toBeNull();
         expect((fixture.nativeElement as HTMLElement).textContent).toContain('Filled by the server.');
     });
@@ -100,6 +100,6 @@ describe('TemplateVariablesComponent', () => {
         expect((fixture.nativeElement as HTMLElement).querySelector('[role="alert"]')?.textContent)
             .toContain('A caller can never fill these variables: customer.name.');
         expect(state.templates()[0]).toBe(template);
-        expect(switchFor('customer.name')?.checked).withContext('the switch shows the stored mark again').toBeFalse();
+        expect(switchFor('customer.name')?.checked, 'the switch shows the stored mark again').toBe(false);
     });
 });

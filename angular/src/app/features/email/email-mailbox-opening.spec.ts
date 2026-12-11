@@ -1,4 +1,5 @@
-import { type ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
+import { vi } from 'vitest';
+import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { Store } from '@ngxs/store';
@@ -163,33 +164,34 @@ describe('EmailMailboxPageComponent -- opening a message never waits on its body
 
     const pageOf = (): EmailMailboxPageComponent => fixture.componentInstance;
     const el = (): HTMLElement => fixture.nativeElement as HTMLElement;
-    const draw = (): void => {
+    const draw = async (): Promise<void> => {
         for (let i = 0; i < 3; i++) {
             fixture.detectChanges();
-            tick(20);
+            await vi.advanceTimersByTimeAsync(20);
         }
         fixture.detectChanges();
     };
     const rows = (): HTMLElement[] => Array.from(el().querySelectorAll<HTMLElement>('[data-test="list-scroll"] .mbx__row'));
     const rowOf = (subject: string): HTMLElement =>
         rows().find(r => r.querySelector('.mbx__row-subject')?.textContent?.trim() === subject)!;
-    const choose = (subject: string): void => {
+    const choose = async (subject: string): Promise<void> => {
         rowOf(subject).querySelector<HTMLElement>('.mbx__row-main')!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
-        draw();
+        await draw();
     };
     const pane = (): HTMLElement => el().querySelector<HTMLElement>('[data-test="detail-scroll"]')!;
     const paneText = (): string => (pane().textContent ?? '').replace(/\s+/g, ' ').trim();
-    const list = (rowsShown: EmailMessageDto[]): void => {
+    const list = async (rowsShown: EmailMessageDto[]): Promise<void> => {
         lists[lists.length - 1].next(page(rowsShown));
-        draw();
+        await draw();
     };
     const detail = (m: EmailMessageDto, body: string): EmailMessageDetailDto =>
         ({ ...m, bodyHtml: null, bodyText: body, hasAttachments: false } as unknown as EmailMessageDetailDto);
     const ROWS = [stored('m1', 'First'), stored('m2', 'Second'), server('r-3', 'Third')];
 
-    it('the pane opens at once with the row\'s subject, sender and date and Loading message..., nothing disabled', fakeAsync(() => {
-        list(ROWS);
-        choose('First');
+    it('the pane opens at once with the row\'s subject, sender and date and Loading message..., nothing disabled', async () => {
+        vi.useFakeTimers();
+        await list(ROWS);
+        await choose('First');
 
         expect(details.map(d => d.id)).toEqual(['m1']);
         const loading = pane().querySelector('[data-test="message-loading"]');
@@ -199,120 +201,127 @@ describe('EmailMailboxPageComponent -- opening a message never waits on its body
         expect(head.querySelector('.mbx__detail-subject')?.textContent?.trim()).toBe('First');
         expect(head.textContent).toContain('Sender m1 · m1@example.test');
         expect(head.textContent).toContain('2026-11-14T09:30:00+00:00');
-        expect(el().querySelectorAll('button:disabled, input:disabled').length).withContext('no control is disabled while it loads').toBe(0);
-        expect(seenAsked).withContext('not read before it has loaded').toEqual([]);
+        expect(el().querySelectorAll('button:disabled, input:disabled').length, 'no control is disabled while it loads').toBe(0);
+        expect(seenAsked, 'not read before it has loaded').toEqual([]);
 
         details[0].reply.next(detail(ROWS[0], 'The body of the first'));
-        draw();
+        await draw();
 
         expect(pane().querySelector('[data-test="message-loading"]')).toBeNull();
         expect(paneText()).toContain('The body of the first');
         expect(seenAsked).toEqual(['m1']);
-    }));
+    });
 
-    it('choosing another message aborts the pending load and switches at once; the first never shows', fakeAsync(() => {
-        list(ROWS);
-        choose('First');
-        choose('Second');
+    it('choosing another message aborts the pending load and switches at once; the first never shows', async () => {
+        vi.useFakeTimers();
+        await list(ROWS);
+        await choose('First');
+        await choose('Second');
 
         expect(details.map(d => [d.id, d.aborted])).toEqual([['m1', true], ['m2', false]]);
         expect(pane().querySelector('.mbx__detail-subject')?.textContent?.trim()).toBe('Second');
 
         details[1].reply.next(detail(ROWS[1], 'The body of the second'));
-        draw();
+        await draw();
         expect(pageOf().selectedMessage()?.id).toBe('m2');
-        expect(seenAsked).withContext('the message left before it loaded stays unread').toEqual(['m2']);
-    }));
+        expect(seenAsked, 'the message left before it loaded stays unread').toEqual(['m2']);
+    });
 
-    it('a server row opens the pane at once while it is stored, and a row chosen after it is never overridden', fakeAsync(() => {
-        list(ROWS);
-        choose('Third');
+    it('a server row opens the pane at once while it is stored, and a row chosen after it is never overridden', async () => {
+        vi.useFakeTimers();
+        await list(ROWS);
+        await choose('Third');
 
         expect(stores.map(s => s.id)).toEqual(['r-3']);
-        expect(prefetched).withContext('the server row before or after it, only server rows').toEqual([[]]);
+        expect(prefetched, 'the server row before or after it, only server rows').toEqual([[]]);
         expect(pane().querySelector('.mbx__detail-subject')?.textContent?.trim()).toBe('Third');
         expect(pane().textContent).toContain('Far Away · far@example.test');
         expect(pane().querySelector('[data-test="message-loading"]')).not.toBeNull();
 
-        choose('First');
-        expect(stores[0].aborted).withContext('the store is aborted').toBeTrue();
+        await choose('First');
+        expect(stores[0].aborted, 'the store is aborted').toBe(true);
         details[0].reply.next(detail(ROWS[0], 'The body of the first'));
-        draw();
+        await draw();
         expect(pageOf().selectedMessage()?.id).toBe('m1');
-        expect(details.map(d => d.id)).withContext('the stored message is never opened over the later choice').toEqual(['m1']);
-    }));
+        expect(details.map(d => d.id), 'the stored message is never opened over the later choice').toEqual(['m1']);
+    });
 
-    it('Back and leaving the folder or the mailbox abort the pending load', fakeAsync(() => {
-        list(ROWS);
-        choose('First');
+    it('Back and leaving the folder or the mailbox abort the pending load', async () => {
+        vi.useFakeTimers();
+        await list(ROWS);
+        await choose('First');
         pageOf().closeMessage();
-        draw();
-        expect(details[0].aborted).toBeTrue();
+        await draw();
+        expect(details[0].aborted).toBe(true);
         expect(pane().querySelector('[data-test="message-loading"]')).toBeNull();
 
-        choose('Second');
+        await choose('Second');
         pageOf().selectFolder('Archive');
-        draw();
-        expect(details[1].aborted).withContext('leaving the folder').toBeTrue();
+        await draw();
+        expect(details[1].aborted, 'leaving the folder').toBe(true);
         expect(pane().querySelector('[data-test="message-loading"]')).toBeNull();
 
-        list(ROWS);
-        choose('First');
+        await list(ROWS);
+        await choose('First');
         pageOf().selectMailbox('mb2');
-        draw();
-        expect(details[2].aborted).withContext('leaving the mailbox').toBeTrue();
+        await draw();
+        expect(details[2].aborted, 'leaving the mailbox').toBe(true);
         expect(pageOf().selectedMessage()).toBeNull();
-    }));
+    });
 
-    it('a failed load says why in the pane, never only in a notice, and Try again loads it again', fakeAsync(() => {
-        list(ROWS);
-        choose('First');
+    it('a failed load says why in the pane, never only in a notice, and Try again loads it again', async () => {
+        vi.useFakeTimers();
+        await list(ROWS);
+        await choose('First');
         details[0].reply.error(new HttpErrorResponse({ status: 502, error: { type: '/errors/email/body-unavailable', detail: 'Said for 502.' } }));
-        draw();
+        await draw();
 
         const failed = pane().querySelector('[data-test="open-failed"]')!;
         expect(failed.getAttribute('role')).toBe('alert');
-        expect(failed.textContent).withContext('a declared fault: its detail').toContain('Said for 502.');
-        expect(pane().querySelector('.mbx__detail-subject')?.textContent?.trim()).withContext('the header stays').toBe('First');
+        expect(failed.textContent, 'a declared fault: its detail').toContain('Said for 502.');
+        expect(pane().querySelector('.mbx__detail-subject')?.textContent?.trim(), 'the header stays').toBe('First');
         expect(toasts).toEqual([]);
         expect(seenAsked).toEqual([]);
 
         pane().querySelector<HTMLElement>('[data-test="open-retry"]')!.click();
-        draw();
+        await draw();
         expect(details.map(d => d.id)).toEqual(['m1', 'm1']);
         expect(pane().querySelector('[data-test="message-loading"]')).not.toBeNull();
         details[1].reply.next(detail(ROWS[0], 'At last'));
-        draw();
+        await draw();
         expect(paneText()).toContain('At last');
-    }));
+    });
 
-    it('the one 404 says the message is no longer here and takes its row out, with no Try again', fakeAsync(() => {
-        list(ROWS);
-        choose('Second');
+    it('the one 404 says the message is no longer here and takes its row out, with no Try again', async () => {
+        vi.useFakeTimers();
+        await list(ROWS);
+        await choose('Second');
         details[0].reply.error(new HttpErrorResponse({ status: 404, error: { type: '/errors/not-found', detail: 'This message is not there any more.' } }));
-        draw();
+        await draw();
 
         expect(pane().querySelector('[data-test="open-failed"]')?.textContent).toContain('This message is not there any more.');
         expect(pane().querySelector('[data-test="open-retry"]')).toBeNull();
         expect(rowOf('Second')).toBeUndefined();
         expect(rowOf('First')).toBeDefined();
-    }));
+    });
 
-    it('a server row\'s open names the server rows just before and after it for the server to store', fakeAsync(() => {
-        list([server('r-1', 'One'), server('r-2', 'Two'), stored('m3', 'Three'), server('r-4', 'Four'), server('r-5', 'Five')]);
-        choose('Two');
-        choose('Four');
+    it('a server row\'s open names the server rows just before and after it for the server to store', async () => {
+        vi.useFakeTimers();
+        await list([server('r-1', 'One'), server('r-2', 'Two'), stored('m3', 'Three'), server('r-4', 'Four'), server('r-5', 'Five')]);
+        await choose('Two');
+        await choose('Four');
         expect(prefetched).toEqual([['r-1'], ['r-5']]);
-        choose('Five');
+        await choose('Five');
         expect(prefetched.at(-1)).toEqual(['r-4']);
-    }));
+    });
 
-    it('a stored row\'s open names the stored rows just above and below it for their bodies', fakeAsync(() => {
-        list(ROWS);
-        choose('First');
-        choose('Second');
-        expect(detailPrefetch).withContext('the server row below Second is not named').toEqual([['m2'], ['m1']]);
-    }));
+    it('a stored row\'s open names the stored rows just above and below it for their bodies', async () => {
+        vi.useFakeTimers();
+        await list(ROWS);
+        await choose('First');
+        await choose('Second');
+        expect(detailPrefetch, 'the server row below Second is not named').toEqual([['m2'], ['m1']]);
+    });
 
     describe('the words', () => {
         it('the header from the row: name and address, either alone, nothing', () => {
@@ -325,7 +334,7 @@ describe('EmailMailboxPageComponent -- opening a message never waits on its body
 
         it('a row with no name and no address shows the server\'s sender text, never words of its own', () => {
             expect(openingHeader({ senderText: '(no sender)' }).from).toBe('(no sender)');
-            expect(openingHeader({ fromName: 'Ann', senderText: 'Ann' }).from).withContext('a name is shown as before').toBe('Ann');
+            expect(openingHeader({ fromName: 'Ann', senderText: 'Ann' }).from, 'a name is shown as before').toBe('Ann');
         });
 
         it('the neighbours: server rows only, before and after, none for a ref not listed', () => {

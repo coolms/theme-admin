@@ -1,3 +1,5 @@
+import { createSpyObj, type SpyObj } from '../../../../testing/spy-obj';
+import { vi } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideStore, Store } from '@ngxs/store';
 import { of } from 'rxjs';
@@ -17,14 +19,14 @@ describe('SiteSelectorComponent', () => {
     ];
 
     function setup(initialSections: SiteSectionDto[] = sections): void {
-        const apiStub = jasmine.createSpyObj<SectionsApiService>('SectionsApiService', ['getSections']);
-        apiStub.getSections.and.returnValue(of(initialSections));
+        const apiStub = createSpyObj<SectionsApiService>('SectionsApiService', ['getSections']);
+        apiStub.getSections.mockReturnValue(of(initialSections));
 
-        const prefs = jasmine.createSpyObj<UserPreferencesService>(
+        const prefs = createSpyObj<UserPreferencesService>(
             'UserPreferencesService',
             ['getPageState', 'setPageState'],
         );
-        prefs.getPageState.and.returnValue(null);
+        prefs.getPageState.mockReturnValue(null);
 
         TestBed.configureTestingModule({
             imports: [SiteSelectorComponent],
@@ -63,14 +65,14 @@ describe('SiteSelectorComponent', () => {
 
  it('dispatches SetCurrentSection on selection', () => {
         setup();
-        const dispatchSpy = spyOn(TestBed.inject(Store), 'dispatch').and.callThrough();
+        const dispatchSpy = vi.spyOn(TestBed.inject(Store), 'dispatch');
         fixture = TestBed.createComponent(SiteSelectorComponent);
         store.reset({ ...store.snapshot(), sections: { sections, currentSectionSlug: null, loading: false, error: null } });
         fixture.detectChanges();
         const select = fixture.nativeElement.querySelector('select') as HTMLSelectElement;
         select.value = 'marketing';
         select.dispatchEvent(new Event('change'));
-        const called = dispatchSpy.calls.allArgs().some(args =>
+        const called = dispatchSpy.mock.calls.some(args =>
             args[0] instanceof SetCurrentSection && (args[0] as SetCurrentSection).slug === 'marketing',
         );
         expect(called).toBe(true);
@@ -98,10 +100,10 @@ describe('SiteSelectorComponent', () => {
 
  it('dispatches LoadSections on init when list is empty', () => {
         setup([]);
-        const dispatchSpy = spyOn(TestBed.inject(Store), 'dispatch').and.callThrough();
+        const dispatchSpy = vi.spyOn(TestBed.inject(Store), 'dispatch');
         fixture = TestBed.createComponent(SiteSelectorComponent);
         fixture.detectChanges();
-        const called = dispatchSpy.calls.allArgs().some(args => args[0] instanceof LoadSections);
+        const called = dispatchSpy.mock.calls.some(args => args[0] instanceof LoadSections);
         expect(called).toBe(true);
     });
 });

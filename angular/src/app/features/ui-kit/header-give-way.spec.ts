@@ -101,10 +101,10 @@ describe('the contract\'s shared fixture: a header gives way in the same order i
             for (const e of c.expect) {
                 const plan = firstFit(plans, (p) => drawn(c, p).width <= e.room);
                 const got = drawn(c, plan);
-                expect(got.row).withContext(`row at ${e.room}`).toEqual(e.row);
-                expect([...got.labelled].sort()).withContext(`labelled at ${e.room}`).toEqual([...e.labelled].sort());
-                expect(got.titleCut).withContext(`title cut at ${e.room}`).toBe(e.titleCut);
-                if (e.menu !== undefined) expect(got.menu).withContext(`More at ${e.room}`).toEqual(e.menu);
+                expect(got.row, `row at ${e.room}`).toEqual(e.row);
+                expect([...got.labelled].sort(), `labelled at ${e.room}`).toEqual([...e.labelled].sort());
+                expect(got.titleCut, `title cut at ${e.room}`).toBe(e.titleCut);
+                if (e.menu !== undefined) expect(got.menu, `More at ${e.room}`).toEqual(e.menu);
             }
         });
     }

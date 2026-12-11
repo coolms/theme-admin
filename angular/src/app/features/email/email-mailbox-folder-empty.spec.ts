@@ -198,7 +198,7 @@ describe('EmailMailboxPageComponent -- Empty Trash or Spam', () => {
         ]);
 
         expect(menuOf(page, 'Trash').map(i => [i.id, i.danger === true])).toEqual([['empty', true]]);
-        expect(menuOf(page, 'Junk').map(i => i.id)).withContext('Spam without canEmpty').toEqual([]);
+        expect(menuOf(page, 'Junk').map(i => i.id), 'Spam without canEmpty').toEqual([]);
         expect(menuOf(page, 'INBOX').map(i => i.id)).toEqual(['mark-read']);
         page.onFolderAction('empty', 'Junk');
         page.onFolderAction('empty', 'INBOX');
@@ -232,7 +232,7 @@ describe('EmailMailboxPageComponent -- Empty Trash or Spam', () => {
 
         expect(emptied).toEqual([['Trash', 812, 1700000001]]);
         expect(busyOf(page, 'Trash')).toBe('empty');
-        expect(menuOf(page, 'Trash')).withContext('busy: nothing offered').toEqual([]);
+        expect(menuOf(page, 'Trash'), 'busy: nothing offered').toEqual([]);
 
         // The removed rows arrive as gone; mail that came after the preview (t3 here) is not among them and stays.
         const gone = readMessagesChanged({
@@ -247,7 +247,7 @@ describe('EmailMailboxPageComponent -- Empty Trash or Spam', () => {
         hear(page, 'done');
         expect(busyOf(page, 'Trash')).toBeNull();
         expect(treeAsked).toBe(asked + 1);
-        expect(shown).withContext('done adds nothing').toEqual([]);
+        expect(shown, 'done adds nothing').toEqual([]);
     });
 
     it('a failed Empty says why with Retry, which previews again rather than reusing the numbers', () => {
@@ -295,10 +295,10 @@ describe('EmailMailboxPageComponent -- Empty Trash or Spam', () => {
             const page = build();
             page.onFolderAction('empty', 'Trash');
 
-            expect(errors.length).withContext(String(status)).toBe(1);
-            expect(errors[0]).withContext(String(status)).toBe(expected);
+            expect(errors.length, String(status)).toBe(1);
+            expect(errors[0], String(status)).toBe(expected);
             expect(busyOf(page, 'Trash')).toBeNull();
-            expect(previewsAsked.length).withContext('no second preview').toBe(1);
+            expect(previewsAsked.length, 'no second preview').toBe(1);
         }
     });
 
@@ -308,7 +308,7 @@ describe('EmailMailboxPageComponent -- Empty Trash or Spam', () => {
         page.onFolderAction('empty', 'Trash');
 
         expect(previewActions).toEqual(['empty']);
-        expect(confirms).withContext('no confirm offered').toEqual([]);
+        expect(confirms, 'no confirm offered').toEqual([]);
         expect(errors).toEqual(['Dieser Ordner kann nicht geleert werden.']);
         expect(emptied).toEqual([]);
         expect(busyOf(page, 'Trash')).toBeNull();

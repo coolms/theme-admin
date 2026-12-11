@@ -82,7 +82,7 @@ describe('EmailMailboxPageComponent -- an evicted message in the reader', () => 
         apply(page, gone(10, { reason: 'evicted' }));
 
         expect(page.selectedMessage()?.id).toBe('m2');
-        expect(page.openEvicted()).toBeTrue();
+        expect(page.openEvicted()).toBe(true);
         expect(page.messages().map(m => m.id)).toEqual(['m1']);
     });
 
@@ -92,7 +92,7 @@ describe('EmailMailboxPageComponent -- an evicted message in the reader', () => 
 
         apply(page, gone(10, {}));
 
-        expect(page.openEvicted()).toBeFalse();
+        expect(page.openEvicted()).toBe(false);
         expect(page.messages().map(m => m.id)).toEqual(['m1']);
     });
 });

@@ -1,3 +1,5 @@
+import { vi } from 'vitest';
+import type { Mock } from 'vitest';
 import { provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Dialog } from '@angular/cdk/dialog';
@@ -78,7 +80,7 @@ describe('VfsFilesComponent -- a live node event refetches the row by path', () 
 
     function build(nodes: VfsNodeDto[], currentPath: string): {
         http: HttpTestingController;
-        state: { nodes: WritableSignal<VfsNodeDto[]>; reload: jasmine.Spy };
+        state: { nodes: WritableSignal<VfsNodeDto[]>; reload: Mock };
         events$: Subject<VfsNodeChangeEvent>;
         watched: string[];
     } {
@@ -93,7 +95,7 @@ describe('VfsFilesComponent -- a live node event refetches the row by path', () 
             viewMode:      signal('grid'),
             selectedNodes: signal<VfsNodeDto[]>([]),
             hasMore:       signal(false),
-            reload:        jasmine.createSpy('reload'),
+            reload:        vi.fn(),
         };
 
         TestBed.resetTestingModule();
@@ -146,7 +148,7 @@ describe('VfsFilesComponent -- a live node event refetches the row by path', () 
         const a = node('a-id', '/docs/a.txt', 10);
         const b = node('b-id', '/docs/b.txt', 20);
         const { http, state, events$, watched } = build([a, b], '/docs');
-        expect(watched).withContext('channel subscribed for the listed folder').toEqual(['folder-id']);
+        expect(watched, 'channel subscribed for the listed folder').toEqual(['folder-id']);
 
         events$.next({ type: 'node.content_updated', nodeId: 'b-id', parentNodeId: 'folder-id', previousParentNodeId: null });
 
@@ -156,10 +158,10 @@ describe('VfsFilesComponent -- a live node event refetches the row by path', () 
         const req = http.expectOne(r => r.method === 'GET' && r.urlWithParams === `${API}/vfs/files?path=%2Fdocs%2Fb.txt`);
         req.flush({ ...b, size: 2048, humanSize: '2 KB', updatedAt: '2026-09-14T10:00:00+00:00' });
 
-        expect(state.nodes()[1].size).withContext('the event row carries the stat answer').toBe(2048);
+        expect(state.nodes()[1].size, 'the event row carries the stat answer').toBe(2048);
         expect(state.nodes()[1].updatedAt).toBe('2026-09-14T10:00:00+00:00');
-        expect(state.nodes()[0]).withContext('the other row is the same object').toBe(a);
-        expect(state.reload).withContext('no full-listing reload was needed').not.toHaveBeenCalled();
+        expect(state.nodes()[0], 'the other row is the same object').toBe(a);
+        expect(state.reload, 'no full-listing reload was needed').not.toHaveBeenCalled();
         http.verify();
     });
 
@@ -209,11 +211,11 @@ describe('VfsFilesComponent -- the right-click menu carries the node\'s capabili
     }
 
     function build(selected: VfsNodeDto[] = []): {
-        component: VfsFilesComponent; openFromNodes: jasmine.Spy; whenAllowed: jasmine.Spy; executeOn: jasmine.Spy;
+        component: VfsFilesComponent; openFromNodes: Mock; whenAllowed: Mock; executeOn: Mock;
     } {
-        const openFromNodes = jasmine.createSpy('openFromNodes');
-        const whenAllowed = jasmine.createSpy('whenAllowed');
-        const executeOn = jasmine.createSpy('executeOn');
+        const openFromNodes = vi.fn();
+        const whenAllowed = vi.fn();
+        const executeOn = vi.fn();
         const state = {
             currentPath:     signal('/docs'),
             currentFolderWritable: signal<boolean | null>(null), currentCreatable: signal<readonly string[]>(["docx"]),
@@ -258,7 +260,7 @@ describe('VfsFilesComponent -- the right-click menu carries the node\'s capabili
 
         component.onContextMenu({ item: focusedNode(), event: new MouseEvent('contextmenu') });
 
-        const record = openFromNodes.calls.mostRecent().args[2] as Record<string, unknown>;
+        const record = openFromNodes.mock.lastCall![2] as Record<string, unknown>;
         expect(record['_capabilities']).toEqual({ 'vfs.node.chmod': 'elevate', 'vfs.node.delete': 'denied' });
     });
 
@@ -267,11 +269,11 @@ describe('VfsFilesComponent -- the right-click menu carries the node\'s capabili
         const focused = focusedNode();
 
         component.onContextMenu({ item: focused, event: new MouseEvent('contextmenu') });
-        const onAction = openFromNodes.calls.mostRecent().args[3] as (id: string) => void;
+        const onAction = openFromNodes.mock.lastCall![3] as (id: string) => void;
         onAction('VfsChmod');
 
         expect(whenAllowed).toHaveBeenCalledTimes(1);
-        const [node, subjects, act] = whenAllowed.calls.mostRecent().args as [unknown, VfsNodeDto[], () => void];
+        const [node, subjects, act] = whenAllowed.mock.lastCall! as [unknown, VfsNodeDto[], () => void];
         expect(node).toBe(chmodNode);
         expect(subjects).toEqual([focused]);
         expect(executeOn).not.toHaveBeenCalled();
@@ -288,7 +290,7 @@ describe('VfsFilesComponent -- the right-click menu carries the node\'s capabili
 
         component.onContextMenu({ item: a, event: new MouseEvent('contextmenu') });
 
-        const record = openFromNodes.calls.mostRecent().args[2] as Record<string, unknown>;
+        const record = openFromNodes.mock.lastCall![2] as Record<string, unknown>;
         expect(record['_single']).toBe(false);
         expect(record['_capabilities']).toEqual({ 'vfs.node.delete': 'denied' });
         expect(record['_capabilityRefusals']).toEqual({ 'vfs.node.delete': { refused: 1, of: 3 } });
@@ -299,9 +301,9 @@ describe('VfsFilesComponent -- the right-click menu carries the node\'s capabili
         const { component, openFromNodes, whenAllowed, executeOn } = build([a, b]);
 
         component.onContextMenu({ item: b, event: new MouseEvent('contextmenu') });
-        (openFromNodes.calls.mostRecent().args[3] as (id: string) => void)('VfsDelete');
+        (openFromNodes.mock.lastCall![3] as (id: string) => void)('VfsDelete');
 
-        const [node, subjects, act] = whenAllowed.calls.mostRecent().args as [unknown, VfsNodeDto[], () => void];
+        const [node, subjects, act] = whenAllowed.mock.lastCall! as [unknown, VfsNodeDto[], () => void];
         expect(node).toBe(deleteNode);
         expect(subjects).toEqual([a, b]);
         act();
@@ -314,7 +316,7 @@ describe('VfsFilesComponent -- the right-click menu carries the node\'s capabili
 
         component.onContextMenu({ item: a, event: new MouseEvent('contextmenu') });
 
-        const record = openFromNodes.calls.mostRecent().args[2] as Record<string, unknown>;
+        const record = openFromNodes.mock.lastCall![2] as Record<string, unknown>;
         expect(record['_capabilities']).toEqual({ 'vfs.node.delete': 'allowed' });
         expect(record['_capabilityRefusals']).toEqual({});
     });

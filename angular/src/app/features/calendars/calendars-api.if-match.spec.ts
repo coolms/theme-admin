@@ -72,7 +72,7 @@ describe('CalendarsApiService -- every event write names the version it read', (
             c.send(null).subscribe({ error: e => (failed = e) });
 
             http.expectNone(r => r.url.startsWith(ITEM));
-            expect(failed instanceof CalendarItemNotReadError).toBeTrue();
+            expect(failed instanceof CalendarItemNotReadError).toBe(true);
         });
     }
 
@@ -85,9 +85,9 @@ describe('CalendarsApiService -- every event write names the version it read', (
     });
 
     it('counts only a 412 and an unread event as changed since read', () => {
-        expect(calendarItemChangedSinceRead(new HttpErrorResponse({ status: 412 }))).toBeTrue();
-        expect(calendarItemChangedSinceRead(new CalendarItemNotReadError('e1'))).toBeTrue();
-        expect(calendarItemChangedSinceRead(new HttpErrorResponse({ status: 404 }))).toBeFalse();
-        expect(calendarItemChangedSinceRead(new HttpErrorResponse({ status: 422 }))).toBeFalse();
+        expect(calendarItemChangedSinceRead(new HttpErrorResponse({ status: 412 }))).toBe(true);
+        expect(calendarItemChangedSinceRead(new CalendarItemNotReadError('e1'))).toBe(true);
+        expect(calendarItemChangedSinceRead(new HttpErrorResponse({ status: 404 }))).toBe(false);
+        expect(calendarItemChangedSinceRead(new HttpErrorResponse({ status: 422 }))).toBe(false);
     });
 });

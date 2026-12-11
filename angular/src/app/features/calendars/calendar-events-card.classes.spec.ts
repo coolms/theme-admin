@@ -1,3 +1,4 @@
+import { createSpyObj, type SpyObj } from '../../../testing/spy-obj';
 import { Dialog } from '@angular/cdk/dialog';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
@@ -32,7 +33,7 @@ describe('CalendarEventsCardComponent -- the classes of the events it draws', ()
                 { provide: Dialog, useValue: { open: () => ({ closed: of(null) }) } },
                 { provide: ConfirmDialogService, useValue: { open: () => of(true) } },
                 { provide: ErrorHandlerService, useValue: { humanize: () => 'failed' } },
-                { provide: ToastService, useValue: jasmine.createSpyObj('ToastService', ['success', 'error', 'show']) },
+                { provide: ToastService, useValue: createSpyObj('ToastService', ['success', 'error', 'show']) },
                 { provide: CalendarLiveEventsService, useValue: {} },
                 {
                     provide: UserCalendarPreferencesService,

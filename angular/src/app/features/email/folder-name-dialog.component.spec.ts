@@ -64,7 +64,7 @@ describe('FolderNameDialogComponent', () => {
         answer = () => of({ folder: 'Projects/Mango', from: null });
         const el = render();
 
-        expect(save(el).disabled).withContext('no name yet').toBeTrue();
+        expect(save(el).disabled, 'no name yet').toBe(true);
         type(el, ' Mango ');
         save(el).click();
 
@@ -84,13 +84,13 @@ describe('FolderNameDialogComponent', () => {
         const said = el.querySelector('[data-test="folder-refusal"]');
         expect(said?.textContent?.trim()).toBe('Said by the server.');
         expect(said?.getAttribute('role')).toBe('alert');
-        expect(closed).withContext('the dialog stays open').toEqual([]);
+        expect(closed, 'the dialog stays open').toEqual([]);
         expect(el.querySelector('[data-test="folder-name-input"]')?.getAttribute('aria-invalid')).toBe('true');
-        expect(save(el).disabled).withContext('no retry of the same ask').toBeTrue();
+        expect(save(el).disabled, 'no retry of the same ask').toBe(true);
         expect(el.textContent).not.toContain('Retry');
 
         type(el, 'Mango 2');
-        expect(save(el).disabled).withContext('a changed name may be asked').toBeFalse();
+        expect(save(el).disabled, 'a changed name may be asked').toBe(false);
         expect(asked.length).toBe(1);
     });
 

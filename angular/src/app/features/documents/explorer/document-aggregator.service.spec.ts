@@ -53,8 +53,8 @@ describe('DocumentAggregatorService upload', () => {
      * before conversion existed -- so nothing about the common path changed.
      */
  it('omits convert entirely unless it was asked for', () => {
-        expect(upload().has('convert')).toBeFalse();
-        expect(upload(false).has('convert')).toBeFalse();
+        expect(upload().has('convert')).toBe(false);
+        expect(upload(false).has('convert')).toBe(false);
     });
 
  it('sends convert when the caller asks to make the upload editable', () => {
@@ -76,8 +76,8 @@ describe('DocumentAggregatorService upload', () => {
 
     /** Meaningless without a conversion, so it is not sent at all. */
  it('omits the target when nothing is being converted', () => {
-        expect(upload(false, 'document').has('target')).toBeFalse();
-        expect(upload().has('target')).toBeFalse();
+        expect(upload(false, 'document').has('target')).toBe(false);
+        expect(upload().has('target')).toBe(false);
     });
 
     /** The service does not invent one either -- an unasked-for call still says template. */

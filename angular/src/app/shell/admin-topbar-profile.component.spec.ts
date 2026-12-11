@@ -103,15 +103,15 @@ describe('AdminTopbarProfileComponent -- the menu in the light theme', () => {
 
         // The menu floats in the overlay layer, outside the bar.
         const panel = document.querySelector('.cms-topbar-profile__menu') as HTMLElement;
-        expect(panel).withContext('the menu opened').not.toBeNull();
+        expect(panel, 'the menu opened').not.toBeNull();
         const email = panel.querySelector('.fw-semibold') as HTMLElement;
         const item  = panel.querySelector('.dropdown-item') as HTMLElement;
-        expect(item).withContext('the navi node rendered as a menu entry').not.toBeNull();
+        expect(item, 'the navi node rendered as a menu entry').not.toBeNull();
 
-        expect(getComputedStyle(host.querySelector('.bar')!).color).withContext('the bar ink is what the host set').toBe(BAR_INK);
+        expect(getComputedStyle(host.querySelector('.bar')!).color, 'the bar ink is what the host set').toBe(BAR_INK);
         expect(getComputedStyle(panel).backgroundColor).toBe(SURFACE);
         expect(getComputedStyle(panel).color).toBe(PAGE_INK);
-        expect(getComputedStyle(email).color).withContext('the identity row').toBe(PAGE_INK);
-        expect(getComputedStyle(item).color).withContext('a menu entry').toBe(PAGE_INK);
+        expect(getComputedStyle(email).color, 'the identity row').toBe(PAGE_INK);
+        expect(getComputedStyle(item).color, 'a menu entry').toBe(PAGE_INK);
     });
 });

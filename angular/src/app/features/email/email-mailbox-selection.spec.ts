@@ -1,4 +1,5 @@
-import { type ComponentFixture, TestBed, discardPeriodicTasks, fakeAsync, flush, tick } from '@angular/core/testing';
+import { vi } from 'vitest';
+import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { Store } from '@ngxs/store';
@@ -162,27 +163,27 @@ describe('EmailMailboxPageComponent -- selecting as a desktop file list does', (
     const rowOf = (subject: string): HTMLElement => rows().find(r => r.querySelector('.mbx__row-subject')?.textContent?.trim() === subject)!;
     const last = (): Subject<EmailMessageList> => answers[answers.length - 1];
     /** Lets the virtual viewport draw the rows: its own steps run after a microtask and a render. */
-    const draw = (): void => {
+    const draw = async (): Promise<void> => {
         for (let i = 0; i < 3; i++) {
             fixture.detectChanges();
-            tick(20);
+            await vi.advanceTimersByTimeAsync(20);
         }
         fixture.detectChanges();
     };
-    const answer = (list: EmailMessageList): void => {
+    const answer = async (list: EmailMessageList): Promise<void> => {
         last().next(list);
-        draw();
+        await draw();
     };
-    const click = (target: HTMLElement, init: MouseEventInit = {}): void => {
+    const click = async (target: HTMLElement, init: MouseEventInit = {}): Promise<void> => {
         target.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ...init }));
-        draw();
+        await draw();
     };
     const endLine = (): HTMLElement | null => el().querySelector<HTMLElement>('[data-test="list-end"]');
-    const scrollToEnd = (): void => {
+    const scrollToEnd = async (): Promise<void> => {
         const region = el().querySelector<HTMLElement>('[data-test="list-scroll"]')!;
         region.scrollTop = region.scrollHeight;
         region.dispatchEvent(new Event('scroll'));
-        draw();
+        await draw();
     };
 
     const FIVE = [stored('m-1', 'One'), stored('m-2', 'Two'), stored('m-3', 'Three'), stored('m-4', 'Four'), stored('m-5', 'Five')];
@@ -191,103 +192,108 @@ describe('EmailMailboxPageComponent -- selecting as a desktop file list does', (
     const checked = (): string[] => [...pageOf().selectedIds()].sort();
     const status = (): string => el().querySelector('[data-test="selection-status"]')?.textContent?.trim() ?? '';
     const paneCount = (): string | null => el().querySelector('[data-test="checked-count"]')?.textContent?.replace(/\s+/g, ' ').trim() ?? null;
-    const press = (target: HTMLElement, init: KeyboardEventInit): KeyboardEvent => {
+    const press = async (target: HTMLElement, init: KeyboardEventInit): Promise<KeyboardEvent> => {
         const ev = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init });
         target.dispatchEvent(ev);
-        draw();
+        await draw();
         return ev;
     };
 
-    it('Ctrl or Cmd+click toggles a row without opening it; a plain click clears the checks and opens', fakeAsync(() => {
-        answer(page(FIVE));
-        click(main('Two'), { ctrlKey: true });
-        click(main('Four'), { metaKey: true });
+    it('Ctrl or Cmd+click toggles a row without opening it; a plain click clears the checks and opens', async () => {
+        vi.useFakeTimers();
+        await answer(page(FIVE));
+        await click(main('Two'), { ctrlKey: true });
+        await click(main('Four'), { metaKey: true });
         expect(checked()).toEqual(['m-2', 'm-4']);
-        expect(detailsAsked).withContext('neither opened').toEqual([]);
+        expect(detailsAsked, 'neither opened').toEqual([]);
 
-        click(main('Three'));
-        expect(checked()).withContext('a plain click clears every check').toEqual([]);
+        await click(main('Three'));
+        expect(checked(), 'a plain click clears every check').toEqual([]);
         expect(detailsAsked).toEqual(['m-3']);
-        flush();
-        discardPeriodicTasks();
-    }));
+        await vi.runAllTimersAsync();
+        vi.clearAllTimers();
+    });
 
-    it('Shift+click checks the range from the anchor, on the row or its checkbox; the anchor stays for the next', fakeAsync(() => {
-        answer(page(FIVE));
-        click(main('Two'), { ctrlKey: true });
-        click(main('Four'), { shiftKey: true });
+    it('Shift+click checks the range from the anchor, on the row or its checkbox; the anchor stays for the next', async () => {
+        vi.useFakeTimers();
+        await answer(page(FIVE));
+        await click(main('Two'), { ctrlKey: true });
+        await click(main('Four'), { shiftKey: true });
         expect(checked()).toEqual(['m-2', 'm-3', 'm-4']);
 
         // From the same anchor the other way, on a checkbox: the range follows it, and the box shows its check.
-        click(box('One'), { shiftKey: true });
-        tick();
-        draw();
+        await click(box('One'), { shiftKey: true });
+        await vi.advanceTimersByTimeAsync(0);
+        await draw();
         expect(checked()).toEqual(['m-1', 'm-2']);
-        expect(box('One').checked).withContext('the shift-clicked box is checked').toBeTrue();
-        expect(box('Four').checked).withContext('a row out of the range is not').toBeFalse();
-        expect(detailsAsked).withContext('nothing opened').toEqual([]);
-    }));
+        expect(box('One').checked, 'the shift-clicked box is checked').toBe(true);
+        expect(box('Four').checked, 'a row out of the range is not').toBe(false);
+        expect(detailsAsked, 'nothing opened').toEqual([]);
+    });
 
-    it('keys: Space toggles, Shift+Down checks from the anchor, Shift+Up shrinks it, Ctrl+A checks all, Esc clears', fakeAsync(() => {
-        answer(page(FIVE));
+    it('keys: Space toggles, Shift+Down checks from the anchor, Shift+Up shrinks it, Ctrl+A checks all, Esc clears', async () => {
+        vi.useFakeTimers();
+        await answer(page(FIVE));
         main('Two').focus();
-        const space = press(main('Two'), { key: ' ' });
-        expect(space.defaultPrevented).withContext('Space does not also press the row').toBeTrue();
+        const space = await press(main('Two'), { key: ' ' });
+        expect(space.defaultPrevented, 'Space does not also press the row').toBe(true);
         expect(checked()).toEqual(['m-2']);
         expect(status()).toBe('1 selected');
 
-        press(main('Two'), { key: 'ArrowDown', shiftKey: true });
-        press(main('Three'), { key: 'ArrowDown', shiftKey: true });
+        await press(main('Two'), { key: 'ArrowDown', shiftKey: true });
+        await press(main('Three'), { key: 'ArrowDown', shiftKey: true });
         expect(checked()).toEqual(['m-2', 'm-3', 'm-4']);
-        expect(document.activeElement).withContext('the focus moved with it').toBe(main('Four'));
+        expect(document.activeElement, 'the focus moved with it').toBe(main('Four'));
 
-        press(main('Four'), { key: 'ArrowUp', shiftKey: true });
-        expect(checked()).withContext('going back shrinks the range').toEqual(['m-2', 'm-3']);
+        await press(main('Four'), { key: 'ArrowUp', shiftKey: true });
+        expect(checked(), 'going back shrinks the range').toEqual(['m-2', 'm-3']);
 
-        press(main('Three'), { key: 'a', ctrlKey: true });
+        await press(main('Three'), { key: 'a', ctrlKey: true });
         expect(checked()).toEqual(['m-1', 'm-2', 'm-3', 'm-4', 'm-5']);
         expect(status()).toBe('5 selected');
 
-        const esc = press(main('Three'), { key: 'Escape' });
-        expect(esc.defaultPrevented).toBeTrue();
+        const esc = await press(main('Three'), { key: 'Escape' });
+        expect(esc.defaultPrevented).toBe(true);
         expect(checked()).toEqual([]);
-        expect(status()).withContext('a clear is said').toBe('Selection cleared');
+        expect(status(), 'a clear is said').toBe('Selection cleared');
 
-        const second = press(main('Three'), { key: 'Escape' });
-        expect(second.defaultPrevented).withContext('with none checked Esc is left as it was').toBeFalse();
-        expect(detailsAsked).withContext('no key opened a row while shifting or checking').toEqual([]);
-    }));
+        const second = await press(main('Three'), { key: 'Escape' });
+        expect(second.defaultPrevented, 'with none checked Esc is left as it was').toBe(false);
+        expect(detailsAsked, 'no key opened a row while shifting or checking').toEqual([]);
+    });
 
-    it('Up/Down open the row as a click would, checks unchanged; from two checked they move the focus only and the pane says how many', fakeAsync(() => {
-        answer(page(FIVE));
-        click(main('One'), { ctrlKey: true });
+    it('Up/Down open the row as a click would, checks unchanged; from two checked they move the focus only and the pane says how many', async () => {
+        vi.useFakeTimers();
+        await answer(page(FIVE));
+        await click(main('One'), { ctrlKey: true });
         main('One').focus();
-        press(main('One'), { key: 'ArrowDown' });
-        expect(detailsAsked).withContext('one checked: the row opens').toEqual(['m-2']);
-        expect(checked()).withContext('the check stays').toEqual(['m-1']);
+        await press(main('One'), { key: 'ArrowDown' });
+        expect(detailsAsked, 'one checked: the row opens').toEqual(['m-2']);
+        expect(checked(), 'the check stays').toEqual(['m-1']);
         expect(paneCount()).toBeNull();
 
-        click(main('Three'), { ctrlKey: true });
+        await click(main('Three'), { ctrlKey: true });
         expect(paneCount()).toContain('2 selected');
 
         main('Three').focus();
-        press(main('Three'), { key: 'ArrowDown' });
+        await press(main('Three'), { key: 'ArrowDown' });
         expect(document.activeElement).toBe(main('Four'));
-        expect(detailsAsked).withContext('two checked: the focus moves only').toEqual(['m-2']);
+        expect(detailsAsked, 'two checked: the focus moves only').toEqual(['m-2']);
         expect(paneCount()).toContain('2 selected');
-        flush();
-        discardPeriodicTasks();
-    }));
+        await vi.runAllTimersAsync();
+        vi.clearAllTimers();
+    });
 
-    it('a server row is skipped by a range and never checked by a key', fakeAsync(() => {
-        answer(page([stored('m-1', 'One'), server('r-2', 'On the server'), stored('m-3', 'Three')]));
-        click(main('One'), { ctrlKey: true });
-        click(main('Three'), { shiftKey: true });
+    it('a server row is skipped by a range and never checked by a key', async () => {
+        vi.useFakeTimers();
+        await answer(page([stored('m-1', 'One'), server('r-2', 'On the server'), stored('m-3', 'Three')]));
+        await click(main('One'), { ctrlKey: true });
+        await click(main('Three'), { shiftKey: true });
         expect(checked()).toEqual(['m-1', 'm-3']);
 
         main('On the server').focus();
-        const space = press(main('On the server'), { key: ' ' });
-        expect(checked()).withContext('Space on a server row checks nothing').toEqual(['m-1', 'm-3']);
-        expect(space.defaultPrevented).withContext('...and presses its button as ever').toBeFalse();
-    }));
+        const space = await press(main('On the server'), { key: ' ' });
+        expect(checked(), 'Space on a server row checks nothing').toEqual(['m-1', 'm-3']);
+        expect(space.defaultPrevented, '...and presses its button as ever').toBe(false);
+    });
 });

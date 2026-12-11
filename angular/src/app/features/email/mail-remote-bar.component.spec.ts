@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
@@ -57,11 +58,11 @@ describe('MailRemoteBarComponent: the server\'s image bar in one row', () => {
         expect(bar(el)?.getAttribute('data-remote')).toBe('blocked');
         expect(el.querySelector('.mrb__text')?.textContent?.trim()).toBe(BLOCKED.sentence as string);
         expect(buttons(el).map(b => b.getAttribute('data-action'))).toEqual(['allow-remote-message', 'allow-remote-sender']);
-        expect(buttons(el)[0].classList.contains('cms-btn-primary')).toBeTrue();
-        expect(buttons(el)[1].classList.contains('cms-btn-primary')).toBeFalse();
+        expect(buttons(el)[0].classList.contains('cms-btn-primary')).toBe(true);
+        expect(buttons(el)[1].classList.contains('cms-btn-primary')).toBe(false);
         expect(buttons(el).map(b => b.getAttribute('data-short'))).toEqual(['Load', 'Always']);
         expect(buttons(el)[0].getAttribute('aria-label')).toBe('Load images');
-        expect(el.querySelector('.mrb__close')).withContext('a blocked bar is not a question').toBeNull();
+        expect(el.querySelector('.mrb__close'), 'a blocked bar is not a question').toBeNull();
 
         buttons(el)[0].click();
         expect(acted).toEqual(['allow-remote-message']);
@@ -77,7 +78,7 @@ describe('MailRemoteBarComponent: the server\'s image bar in one row', () => {
         fixture.detectChanges();
         expect(acted).toEqual([]);
         expect(el.querySelector('.mrb__said')?.textContent?.trim()).toBe('This message names no sender address to allow.');
-        expect(bar(el)?.hasAttribute('data-said')).toBeTrue();
+        expect(bar(el)?.hasAttribute('data-said')).toBe(true);
     });
 
     it('a disabled action whose node gives no reason says the Workspace\'s words for one', () => {
@@ -93,14 +94,14 @@ describe('MailRemoteBarComponent: the server\'s image bar in one row', () => {
     it('allowed for this message: the question, Always as the main action, and a close that hides it for this view only', () => {
         const el = render(BY_MESSAGE);
         expect(buttons(el).map(b => b.getAttribute('data-action'))).toEqual(['allow-remote-sender']);
-        expect(buttons(el)[0].classList.contains('cms-btn-primary')).toBeTrue();
+        expect(buttons(el)[0].classList.contains('cms-btn-primary')).toBe(true);
         const close = el.querySelector<HTMLButtonElement>('.mrb__close');
         expect(close).not.toBeNull();
 
         close!.click();
         fixture.detectChanges();
         expect(bar(el)).toBeNull();
-        expect(acted).withContext('closing asks nothing of the server').toEqual([]);
+        expect(acted, 'closing asks nothing of the server').toEqual([]);
     });
 
     it('allowed by the sender: the server\'s sentence and Stop', () => {
@@ -121,7 +122,7 @@ describe('MailRemoteBarComponent: the server\'s image bar in one row', () => {
         const el = render(BLOCKED);
         fixture.componentRef.setInput('busy', 'allow-remote-message');
         fixture.detectChanges();
-        expect(buttons(el).every(b => b.disabled)).toBeTrue();
+        expect(buttons(el).every(b => b.disabled)).toBe(true);
         buttons(el)[1].click();
         expect(acted).toEqual([]);
     });

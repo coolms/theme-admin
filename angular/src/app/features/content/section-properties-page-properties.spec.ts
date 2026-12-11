@@ -203,7 +203,7 @@ describe('Section properties: the folder\'s page properties', () => {
 
     it('takes Escape and the backdrop away from the dialog\'s own close: both ask over a card not saved', () => {
         openDirty();
-        expect(ref.disableClose).toBeTrue();
+        expect(ref.disableClose).toBe(true);
 
         ref.keydownEvents.next(new KeyboardEvent('keydown', { key: 'Escape' }));
         expect(confirms).toBe(1);
@@ -229,7 +229,7 @@ describe('Section properties: the folder\'s page properties', () => {
 
         const promote = Array.from(el.querySelectorAll('button'))
             .find(b => b.textContent?.includes('Make this a content collection')) as HTMLButtonElement;
-        expect(promote.disabled).toBeTrue();
+        expect(promote.disabled).toBe(true);
         expect(el.querySelector('[data-test="page-properties-unsaved"]')).not.toBeNull();
     });
 });

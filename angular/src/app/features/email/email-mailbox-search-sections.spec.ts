@@ -138,18 +138,18 @@ describe('EmailMailboxPageComponent -- the search sections and the notes', () =>
         pageOf().runSearch('report');
         await reply('mb1', 20, 'c1');
         expect(sections().map(s => s.getAttribute('aria-label'))).toEqual(['More results']);
-        expect(asked).withContext('the end is below the view').toEqual(['mb1 first']);
+        expect(asked, 'the end is below the view').toEqual(['mb1 first']);
 
         scrollTo(ends()[0]);
         const seen = { region: region().getBoundingClientRect(), end: ends()[0].getBoundingClientRect() };
-        expect(seen.end.bottom).withContext('the end is inside the region, and that inside the window').toBeLessThanOrEqual(seen.region.bottom + 1);
+        expect(seen.end.bottom, 'the end is inside the region, and that inside the window').toBeLessThanOrEqual(seen.region.bottom + 1);
         expect(seen.end.top).toBeGreaterThanOrEqual(seen.region.top);
         expect(seen.region.bottom).toBeLessThanOrEqual(window.innerHeight);
         await frames(() => asked.length > 1);
         expect(asked).toEqual(['mb1 first', 'mb1 c1']);
         expect(loading()).toEqual(['Loading more results…']);
         await frames(() => false, 10);
-        expect(asked.length).withContext('one call for the page').toBe(2);
+        expect(asked.length, 'one call for the page').toBe(2);
 
         await reply('mb1', 20, null, 20);
         expect(loading()).toEqual([]);
@@ -157,7 +157,7 @@ describe('EmailMailboxPageComponent -- the search sections and the notes', () =>
         expect(el().querySelectorAll('[data-test="server-hit"]').length).toBe(40);
         region().scrollTop = region().scrollHeight;
         await frames(() => false, 10);
-        expect(asked.length).withContext('nothing after the last page').toBe(2);
+        expect(asked.length, 'nothing after the last page').toBe(2);
         pageOf().clearSearch();
     });
 
@@ -166,19 +166,19 @@ describe('EmailMailboxPageComponent -- the search sections and the notes', () =>
         await reply('mb1', 20, 'a1');
         const press = el().querySelector<HTMLButtonElement>('[data-test="server-search-others"]')!;
         expect(press.textContent?.trim()).toBe('Search other mailboxes');
-        expect(asked).withContext('not before the press').toEqual(['mb1 first']);
+        expect(asked, 'not before the press').toEqual(['mb1 first']);
         const head = sections()[0].querySelector<HTMLElement>('.mss__head')!;
         const firstHit = sections()[0].querySelector<HTMLElement>('[data-test="server-hit"]')!;
-        expect(Math.abs(press.getBoundingClientRect().top - head.getBoundingClientRect().bottom)).withContext('right under the head').toBeLessThanOrEqual(1);
-        expect(firstHit.getBoundingClientRect().top).withContext('above every hit').toBeGreaterThanOrEqual(press.getBoundingClientRect().bottom);
+        expect(Math.abs(press.getBoundingClientRect().top - head.getBoundingClientRect().bottom), 'right under the head').toBeLessThanOrEqual(1);
+        expect(firstHit.getBoundingClientRect().top, 'above every hit').toBeGreaterThanOrEqual(press.getBoundingClientRect().bottom);
 
         press.click();
         await frames(() => sections().length > 1);
         await frames(() => false, 5);
-        expect(el().querySelector('[data-test="server-search-others"]')).withContext('one press').toBeNull();
+        expect(el().querySelector('[data-test="server-search-others"]'), 'one press').toBeNull();
         const other = sections()[0].getBoundingClientRect();
         const view = region().getBoundingClientRect();
-        expect(other.top).withContext('its section is in view').toBeGreaterThanOrEqual(view.top - 1);
+        expect(other.top, 'its section is in view').toBeGreaterThanOrEqual(view.top - 1);
         expect(other.top).toBeLessThan(view.bottom);
         await reply('mb2', 20, 'b1');
         expect(sections().map(s => s.getAttribute('aria-label'))).toEqual(['More results: Home', 'More results']);
@@ -187,11 +187,11 @@ describe('EmailMailboxPageComponent -- the search sections and the notes', () =>
         // Straight to the open mailbox's end: the other's is above the view, and asks nothing.
         scrollTo(ends()[1]);
         await frames(() => asked.length > 2);
-        expect(asked).withContext('the open mailbox\'s own').toEqual(['mb1 first', 'mb2 first', 'mb1 a1']);
+        expect(asked, 'the open mailbox\'s own').toEqual(['mb1 first', 'mb2 first', 'mb1 a1']);
 
         scrollTo(ends()[0]);
         await frames(() => asked.length > 3);
-        expect(asked).withContext('the other\'s own').toEqual(['mb1 first', 'mb2 first', 'mb1 a1', 'mb2 b1']);
+        expect(asked, 'the other\'s own').toEqual(['mb1 first', 'mb2 first', 'mb1 a1', 'mb2 b1']);
         pageOf().clearSearch();
     });
 
@@ -202,7 +202,7 @@ describe('EmailMailboxPageComponent -- the search sections and the notes', () =>
         pageOf().searchOtherMailboxes();
         await reply('mb2', 1, null);
         const chip = (): string => sections()[0].querySelector('[data-test="server-hit"]')!.textContent!.replace(/\s+/g, ' ');
-        expect(chip()).withContext('before the names are read').toContain('Inbox');
+        expect(chip(), 'before the names are read').toContain('Inbox');
         expect(chip()).not.toContain('INBOX');
         trees.get('mb2')!.next({ folders: [{ folder: FOLDER, name: 'Entrada', selectable: true, children: [], total: 1, unseen: 0 }], canCreateTop: false, held: false });
         await frames(() => false, 5);
@@ -217,7 +217,7 @@ describe('EmailMailboxPageComponent -- the search sections and the notes', () =>
         const press = el().querySelector<HTMLButtonElement>('[data-test="server-search-others"]')!;
         region().scrollTop += press.getBoundingClientRect().top - region().getBoundingClientRect().top;
         await frames(() => false, 3);
-        expect(sections()[0].getBoundingClientRect().top).withContext('the head is above the view').toBeLessThan(region().getBoundingClientRect().top - 5);
+        expect(sections()[0].getBoundingClientRect().top, 'the head is above the view').toBeLessThan(region().getBoundingClientRect().top - 5);
 
         press.click();
         await frames(() => sections().length > 1);

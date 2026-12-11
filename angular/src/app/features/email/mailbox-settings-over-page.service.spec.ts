@@ -1,3 +1,4 @@
+import { createSpyObj, type SpyObj } from '../../../testing/spy-obj';
 import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { Component, inject } from '@angular/core';
@@ -34,8 +35,8 @@ const REFUSED = new HttpErrorResponse({ status: 403, error: { type: 'about:blank
  * works, Reconnect included. It closes cleanly, asking first while a pane is dirty, and never touches the address.
  */
 describe('MailboxSettingsOverPage -- a mailbox\'s settings over another page', () => {
-    let email: jasmine.SpyObj<EmailService>;
-    let toast: jasmine.SpyObj<ToastService>;
+    let email: SpyObj<EmailService>;
+    let toast: SpyObj<ToastService>;
     let discard: boolean;
     let asked: number;
     let closed: number;
@@ -67,29 +68,29 @@ describe('MailboxSettingsOverPage -- a mailbox\'s settings over another page', (
         asked = 0;
         closed = 0;
         // No call that lists mailboxes, folders or messages is there to be made, but the filters' folders, refused.
-        email = jasmine.createSpyObj<EmailService>('EmailService', [
+        email = createSpyObj<EmailService>('EmailService', [
             'getMailbox', 'mailboxCapabilities', 'listInboundWorkflowOptions', 'listDelegations', 'listAliases', 'getSendAs',
             'listFilters', 'listFilterFolders', 'listFolders', 'authorizeMailbox', 'deleteMailbox',
             'mailboxAccess', 'mailboxAccessCapabilities',
         ]);
-        email.getMailbox.and.returnValue(of(MAILBOX));
-        email.mailboxCapabilities.and.returnValue(of({ 'email.mailbox.update': 'allowed', 'email.mailbox.authorize': 'allowed' }));
-        email.listInboundWorkflowOptions.and.returnValue(of([]));
-        email.listDelegations.and.returnValue(of([]));
-        email.mailboxAccess.and.returnValue(of({ levels: [], people: [] }));
-        email.mailboxAccessCapabilities.and.returnValue(of({
+        email.getMailbox.mockReturnValue(of(MAILBOX));
+        email.mailboxCapabilities.mockReturnValue(of({ 'email.mailbox.update': 'allowed', 'email.mailbox.authorize': 'allowed' }));
+        email.listInboundWorkflowOptions.mockReturnValue(of([]));
+        email.listDelegations.mockReturnValue(of([]));
+        email.mailboxAccess.mockReturnValue(of({ levels: [], people: [] }));
+        email.mailboxAccessCapabilities.mockReturnValue(of({
             'email.mailbox.access.grant': { state: 'allowed', reasonText: null },
             'email.mailbox.access.change': { state: 'allowed', reasonText: null },
             'email.mailbox.access.revoke': { state: 'allowed', reasonText: null },
         }));
-        email.listFilters.and.returnValue(of([]));
-        email.listAliases.and.returnValue(throwError(() => REFUSED));
-        email.getSendAs.and.returnValue(throwError(() => REFUSED));
-        email.listFilterFolders.and.returnValue(throwError(() => REFUSED));
-        email.listFolders.and.returnValue(throwError(() => REFUSED));
-        email.authorizeMailbox.and.returnValue(of({ authorizationUrl: '' }));
-        email.deleteMailbox.and.returnValue(of({}));
-        toast = jasmine.createSpyObj<ToastService>('ToastService', ['success', 'error', 'show']);
+        email.listFilters.mockReturnValue(of([]));
+        email.listAliases.mockReturnValue(throwError(() => REFUSED));
+        email.getSendAs.mockReturnValue(throwError(() => REFUSED));
+        email.listFilterFolders.mockReturnValue(throwError(() => REFUSED));
+        email.listFolders.mockReturnValue(throwError(() => REFUSED));
+        email.authorizeMailbox.mockReturnValue(of({ authorizationUrl: '' }));
+        email.deleteMailbox.mockReturnValue(of({}));
+        toast = createSpyObj<ToastService>('ToastService', ['success', 'error', 'show']);
         TestBed.configureTestingModule({
             imports: [HostComponent],
             providers: [
@@ -113,7 +114,7 @@ describe('MailboxSettingsOverPage -- a mailbox\'s settings over another page', (
     it('opens on the pane asked, by the id alone, with every pane but the addresses; nothing is said of what is refused', async () => {
         await open('connection');
 
-        expect(email.getMailbox).toHaveBeenCalledOnceWith('m-1');
+        expect(email.getMailbox).toHaveBeenCalledExactlyOnceWith('m-1');
         expect(panes()).toEqual(['General', 'Connection', 'Sync', 'Filters', 'Rules', 'Access', 'Delete this mailbox']);
         expect(dialog()!.textContent).toContain('Incoming (IMAP)');
         expect(dialog()!.textContent).not.toContain('Access Denied.');
@@ -133,13 +134,13 @@ describe('MailboxSettingsOverPage -- a mailbox\'s settings over another page', (
     it('the rest works: Reconnect starts the sign-in, filters and access are read, and no folder is spoken of', async () => {
         await open('connection');
         press('Connect')!.click();
-        expect(email.authorizeMailbox).toHaveBeenCalledOnceWith('m-1');
+        expect(email.authorizeMailbox).toHaveBeenCalledExactlyOnceWith('m-1');
         // The stub answers no address (so nothing navigates here): that is said, never followed.
-        expect(toast.error).toHaveBeenCalledOnceWith(jasmine.stringContaining('no address to sign in at'));
-        toast.error.calls.reset();
+        expect(toast.error).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('no address to sign in at'));
+        toast.error.mockClear();
 
         await pick('Filters');
-        expect(email.listFilters).toHaveBeenCalledOnceWith('m-1');
+        expect(email.listFilters).toHaveBeenCalledExactlyOnceWith('m-1');
         press('Add a filter')!.click();
         await settle();
         expect(dialog()!.textContent).not.toContain('could not be read');
@@ -148,12 +149,12 @@ describe('MailboxSettingsOverPage -- a mailbox\'s settings over another page', (
         discard = true;
         await pick('Access');
         expect(dialog()!.querySelector('app-mailbox-access-section')).not.toBeNull();
-        expect(email.mailboxAccess).toHaveBeenCalledOnceWith('m-1', null);
+        expect(email.mailboxAccess).toHaveBeenCalledExactlyOnceWith('m-1', null);
         expect(toast.error).not.toHaveBeenCalled();
     });
 
     it('whoever may read the addresses is offered them', async () => {
-        email.listAliases.and.returnValue(of({ canManage: true, aliases: [] }));
+        email.listAliases.mockReturnValue(of({ canManage: true, aliases: [] }));
         await open('addresses');
         expect(panes()).toContain('Addresses you send from');
         expect(dialog()!.querySelector('app-mailbox-aliases-section')).not.toBeNull();
@@ -167,11 +168,11 @@ describe('MailboxSettingsOverPage -- a mailbox\'s settings over another page', (
 
         expect(dialog()).toBeNull();
         expect(closed).toBe(1);
-        expect(asked).withContext('a clean pane closes without a question').toBe(0);
+        expect(asked, 'a clean pane closes without a question').toBe(0);
         expect(TestBed.inject(Location).path()).toBe(before);
 
         await open();
-        expect(dialog()).withContext('and opens again').not.toBeNull();
+        expect(dialog(), 'and opens again').not.toBeNull();
     });
 
     it('unsaved changes: closing, the scrim and another pane ask; Keep editing keeps them, Discard goes', async () => {
@@ -185,7 +186,7 @@ describe('MailboxSettingsOverPage -- a mailbox\'s settings over another page', (
         await settle();
         await pick('Rules');
         expect(asked).toBe(3);
-        expect(dialog()!.querySelector('[name=enabled]')).withContext('still on Sync').not.toBeNull();
+        expect(dialog()!.querySelector('[name=enabled]'), 'still on Sync').not.toBeNull();
 
         discard = true;
         dialog()!.querySelector<HTMLButtonElement>('[aria-label="Close"]')!.click();
@@ -198,7 +199,7 @@ describe('MailboxSettingsOverPage -- a mailbox\'s settings over another page', (
         await open('delete');
         press('Delete this mailbox')!.click();
         await settle();
-        expect(email.deleteMailbox).toHaveBeenCalledOnceWith('m-1');
+        expect(email.deleteMailbox).toHaveBeenCalledExactlyOnceWith('m-1');
         expect(dialog()).toBeNull();
         expect(closed).toBe(1);
 

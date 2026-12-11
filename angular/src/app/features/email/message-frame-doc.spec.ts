@@ -69,15 +69,15 @@ describe('linksOpenApart', () => {
             + '<img usemap="#m" src="data:,"><map name="m"><area id="area" href="https://example.com/area" target="_self"></map>',
         ));
         for (const id of ['a', 'area']) {
-            expect(out.getElementById(id)!.getAttribute('rel')).withContext(id).toBe('noopener noreferrer');
-            expect(out.getElementById(id)!.getAttribute('target')).withContext(id).toBe('_blank');
+            expect(out.getElementById(id)!.getAttribute('rel'), id).toBe('noopener noreferrer');
+            expect(out.getElementById(id)!.getAttribute('target'), id).toBe('_blank');
         }
     });
 
     it('leaves an anchor with no href untouched', () => {
         const out = parse(linksOpenApart('<p><a name="top" id="n">top</a> <a id="l" href="https://example.com/">l</a></p>'));
-        expect(out.getElementById('n')!.hasAttribute('rel')).toBeFalse();
-        expect(out.getElementById('n')!.hasAttribute('target')).toBeFalse();
+        expect(out.getElementById('n')!.hasAttribute('rel')).toBe(false);
+        expect(out.getElementById('n')!.hasAttribute('target')).toBe(false);
         expect(out.getElementById('l')!.getAttribute('rel')).toBe('noopener noreferrer');
     });
 

@@ -1,3 +1,5 @@
+import { vi } from 'vitest';
+import type { Mock } from 'vitest';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -23,7 +25,7 @@ describe('TerminalComponent, sudo', () => {
     let executed: string[];
     let written: string[];
     let history: string[];
-    let elevate: jasmine.Spy;
+    let elevate: Mock;
     let component: TerminalComponent;
     let host: HTMLElement;
 
@@ -51,7 +53,7 @@ describe('TerminalComponent, sudo', () => {
         executed = [];
         written = [];
         history = [];
-        elevate = jasmine.createSpy('elevate').and.returnValue(of({ elevated: true }));
+        elevate = vi.fn().mockReturnValue(of({ elevated: true }));
 
         TestBed.configureTestingModule({
             imports: [TerminalComponent],
@@ -98,8 +100,8 @@ describe('TerminalComponent, sudo', () => {
         fixture.detectChanges();
         component = fixture.componentInstance;
         const term = (component as unknown as { term: { write(d: string): void; writeln(d: string): void } }).term;
-        spyOn(term, 'write').and.callFake((d: string) => { written.push(d); });
-        spyOn(term, 'writeln').and.callFake((d: string) => { written.push(d + '\n'); });
+        vi.spyOn(term, 'write').mockImplementation((d: string) => { written.push(d); });
+        vi.spyOn(term, 'writeln').mockImplementation((d: string) => { written.push(d + '\n'); });
     });
 
     afterEach(() => {
@@ -116,11 +118,11 @@ describe('TerminalComponent, sudo', () => {
 
         written.length = 0;
         type(PASSWORD);
-        expect(written).withContext('nothing at all is written while the password is typed').toEqual([]);
+        expect(written, 'nothing at all is written while the password is typed').toEqual([]);
         enter();
 
-        expect(elevate).toHaveBeenCalledOnceWith(PASSWORD, undefined);
-        expect(executed).withContext('sent again once, on the grant').toEqual(['sudo ls', 'sudo ls']);
+        expect(elevate).toHaveBeenCalledExactlyOnceWith(PASSWORD, undefined);
+        expect(executed, 'sent again once, on the grant').toEqual(['sudo ls', 'sudo ls']);
         expect(screen()).not.toContain(PASSWORD);
         expect(screen()).not.toMatch(/\*{3,}/);
         expect(history).toEqual(['sudo ls']);
@@ -140,7 +142,7 @@ describe('TerminalComponent, sudo', () => {
 
     it('takes three wrong passwords, then gives up without running the line', () => {
         answers.push(() => throwError(() => REFUSED));
-        elevate.and.returnValue(throwError(() => new HttpErrorResponse({
+        elevate.mockReturnValue(throwError(() => new HttpErrorResponse({
             status: 403, error: { type: '/errors/elevation/wrong-password', detail: 'Wrong password.' },
         })));
         type('sudo ls');
@@ -160,12 +162,9 @@ describe('TerminalComponent, sudo', () => {
 
     it('asks for the code when the server says the password is right and a code is needed, and shows neither', () => {
         answers.push(() => throwError(() => REFUSED));
-        elevate.and.returnValues(
-            throwError(() => new HttpErrorResponse({
+        elevate.mockReturnValueOnce(throwError(() => new HttpErrorResponse({
                 status: 428, error: { type: '/errors/elevation/code-required', detail: 'A code from your authenticator is required.' },
-            })),
-            of({ elevated: true }),
-        );
+            }))).mockReturnValueOnce(of({ elevated: true }));
         type('sudo ls');
         enter();
         type(PASSWORD);
@@ -175,7 +174,7 @@ describe('TerminalComponent, sudo', () => {
         type('123456');
         enter();
 
-        expect(elevate.calls.allArgs()).toEqual([[PASSWORD, undefined], [PASSWORD, '123456']]);
+        expect(elevate.mock.calls).toEqual([[PASSWORD, undefined], [PASSWORD, '123456']]);
         expect(screen()).not.toContain('123456');
         expect(executed).toEqual(['sudo ls', 'sudo ls']);
     });
@@ -191,7 +190,7 @@ describe('TerminalComponent, sudo', () => {
         expect(screen()).toContain('^C');
         written.length = 0;
         type('pwd');
-        expect(screen()).withContext('the shell echoes its own line again').toContain('pwd');
+        expect(screen(), 'the shell echoes its own line again').toContain('pwd');
     });
 
     it('marks the verbs that run only through sudo when Tab lists them', () => {
@@ -215,7 +214,7 @@ describe('TerminalComponent, sudo', () => {
         key('@', { ctrlKey: true, altKey: true });
         enter();
 
-        expect(elevate).toHaveBeenCalledOnceWith('pw\u{1F600}@', undefined);
+        expect(elevate).toHaveBeenCalledExactlyOnceWith('pw\u{1F600}@', undefined);
     });
 
     it('erases one character with Backspace, not half of one', () => {
@@ -227,7 +226,7 @@ describe('TerminalComponent, sudo', () => {
         key('\x7f');
         enter();
 
-        expect(elevate).toHaveBeenCalledOnceWith('ab', undefined);
+        expect(elevate).toHaveBeenCalledExactlyOnceWith('ab', undefined);
     });
 
     it('takes a pasted password into an open prompt, its first line only, and shows none of it', () => {
@@ -240,8 +239,8 @@ describe('TerminalComponent, sudo', () => {
         (host.querySelector('textarea') ?? host).dispatchEvent(paste);
         enter();
 
-        expect(paste.defaultPrevented).toBeTrue();
-        expect(elevate).toHaveBeenCalledOnceWith('Pasted-Secret', undefined);
+        expect(paste.defaultPrevented).toBe(true);
+        expect(elevate).toHaveBeenCalledExactlyOnceWith('Pasted-Secret', undefined);
         expect(screen()).not.toContain('Pasted-Secret');
     });
 
@@ -257,24 +256,24 @@ describe('TerminalComponent, sudo', () => {
 
     it('counts any printable text as a typed character, AltGr included, and no control chord', () => {
         const ev = (init: KeyboardEventInit): KeyboardEvent => new KeyboardEvent('keydown', init);
-        expect(typesCharacter('a', ev({}))).toBeTrue();
-        expect(typesCharacter('\u{1F600}', ev({}))).withContext('outside the basic plane').toBeTrue();
-        expect(typesCharacter('@', ev({ ctrlKey: true, altKey: true }))).withContext('AltGr').toBeTrue();
-        expect(typesCharacter('c', ev({ ctrlKey: true }))).withContext('Ctrl+C').toBeFalse();
-        expect(typesCharacter('x', ev({ altKey: true }))).withContext('Alt+x').toBeFalse();
-        expect(typesCharacter('\x1b[A', ev({}))).withContext('an arrow').toBeFalse();
+        expect(typesCharacter('a', ev({}))).toBe(true);
+        expect(typesCharacter('\u{1F600}', ev({})), 'outside the basic plane').toBe(true);
+        expect(typesCharacter('@', ev({ ctrlKey: true, altKey: true })), 'AltGr').toBe(true);
+        expect(typesCharacter('c', ev({ ctrlKey: true })), 'Ctrl+C').toBe(false);
+        expect(typesCharacter('x', ev({ altKey: true })), 'Alt+x').toBe(false);
+        expect(typesCharacter('\x1b[A', ev({})), 'an arrow').toBe(false);
     });
 
     it('recognises a sudo line by its first word only', () => {
-        expect(isSudoLine('sudo rm /x')).toBeTrue();
-        expect(isSudoLine('  sudo')).toBeTrue();
-        expect(isSudoLine('sudoers')).toBeFalse();
-        expect(isSudoLine('echo sudo')).toBeFalse();
+        expect(isSudoLine('sudo rm /x')).toBe(true);
+        expect(isSudoLine('  sudo')).toBe(true);
+        expect(isSudoLine('sudoers')).toBe(false);
+        expect(isSudoLine('echo sudo')).toBe(false);
     });
 
     it('says the server\'s sentence for a throttled elevation, and the generic sentence for an undeclared failure', () => {
         answers.push(() => throwError(() => REFUSED));
-        elevate.and.returnValue(throwError(() => new HttpErrorResponse({
+        elevate.mockReturnValue(throwError(() => new HttpErrorResponse({
             status: 429, error: { type: '/errors/too-many-attempts', detail: 'Too many elevation attempts. You can try again in 5 minutes.' },
         })));
         type('sudo ls');
@@ -284,7 +283,7 @@ describe('TerminalComponent, sudo', () => {
         expect(screen()).toContain('sudo: Too many elevation attempts. You can try again in 5 minutes.');
 
         answers.push(() => throwError(() => REFUSED));
-        elevate.and.returnValue(throwError(() => new HttpErrorResponse({ status: 429, error: { type: 'about:blank', status: 429 } })));
+        elevate.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 429, error: { type: 'about:blank', status: 429 } })));
         type('sudo ls');
         enter();
         type(PASSWORD);

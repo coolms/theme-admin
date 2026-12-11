@@ -1,3 +1,5 @@
+import { vi } from 'vitest';
+import type { Mock } from 'vitest';
 import { NO_ERRORS_SCHEMA, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -26,14 +28,14 @@ describe('PageEditorComponent -- a page that could not be read', () => {
     const VARIANT = { id: 'v1', pageId: 'p1', locale: 'en', status: 'draft', title: 'Home', extras: {} } as unknown as PageVariantDto;
     const REFUSED = new HttpErrorResponse({ status: 403, statusText: 'Forbidden', error: { detail: 'This needs an elevated session.' } });
 
-    let pages: { [k: string]: jasmine.Spy };
+    let pages: { [k: string]: Mock };
 
     function anEditor(): ComponentFixture<PageEditorComponent> {
         pages = {
-            getPageByVfsPath: jasmine.createSpy('getPageByVfsPath').and.returnValues(throwError(() => REFUSED), of(PAGE)),
-            listPageTypes: jasmine.createSpy('listPageTypes').and.returnValue(of([])),
-            listVariants: jasmine.createSpy('listVariants').and.returnValue(of([VARIANT])),
-            getContent: jasmine.createSpy('getContent').and.returnValue(of({ content: '' })),
+            getPageByVfsPath: vi.fn().mockReturnValueOnce(throwError(() => REFUSED)).mockReturnValueOnce(of(PAGE)),
+            listPageTypes: vi.fn().mockReturnValue(of([])),
+            listVariants: vi.fn().mockReturnValue(of([VARIANT])),
+            getContent: vi.fn().mockReturnValue(of({ content: '' })),
         };
         const collab = { peers: signal([]), peerSaved: signal(null), stop: () => undefined, watch: () => undefined, acknowledgeSaved: () => undefined };
         TestBed.configureTestingModule({
@@ -68,7 +70,7 @@ describe('PageEditorComponent -- a page that could not be read', () => {
         f.detectChanges();
         const root: HTMLElement = f.nativeElement;
 
-        expect(root.querySelector('cms-state')).withContext('the failure state').not.toBeNull();
+        expect(root.querySelector('cms-state'), 'the failure state').not.toBeNull();
         expect(root.textContent).not.toContain('No variants yet');
         expect(f.componentInstance.loadFailure()).toBe(REFUSED);
         expect(pages['listVariants']).not.toHaveBeenCalled();

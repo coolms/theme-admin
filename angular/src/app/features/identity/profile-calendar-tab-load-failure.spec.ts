@@ -45,15 +45,15 @@ describe('ProfileCalendarTabComponent -- a failed read of the calendar list', ()
 
         tab.loadCalendars();
 
-        expect(asked).withContext('the load asked the API').toBe(1);
-        expect(tab.calendarsFailure()).withContext('the failure is held for the banner').toBe(failure);
-        expect(tab.loadingCalendars()).toBeFalse();
-        expect(toasts).withContext('no toast for a failed load').toEqual([]);
+        expect(asked, 'the load asked the API').toBe(1);
+        expect(tab.calendarsFailure(), 'the failure is held for the banner').toBe(failure);
+        expect(tab.loadingCalendars()).toBe(false);
+        expect(toasts, 'no toast for a failed load').toEqual([]);
 
         tab.loadCalendars();
 
-        expect(asked).withContext('Retry asked the API again').toBe(2);
-        expect(tab.calendarsFailure()).withContext('a load that succeeds clears the failure').toBeNull();
+        expect(asked, 'Retry asked the API again').toBe(2);
+        expect(tab.calendarsFailure(), 'a load that succeeds clears the failure').toBeNull();
         expect(tab.calendars().map(c => c.slug)).toEqual(['team']);
         expect(toasts).toEqual([]);
     });

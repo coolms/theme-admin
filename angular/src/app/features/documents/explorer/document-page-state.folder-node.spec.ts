@@ -51,7 +51,7 @@ describe('DocumentPageStateService: the open folder\'s node', () => {
         state.currentPath.set('/docs/b');
         TestBed.tick();
         first.flush({ path: '/docs/a', capabilities: { 'vfs.folder.upload': 'allowed' } });
-        expect(state.currentFolderNode()).withContext('the answer for /docs/a, which is no longer open').toBeNull();
+        expect(state.currentFolderNode(), 'the answer for /docs/a, which is no longer open').toBeNull();
         http.match((r) => r.urlWithParams === '/api/v1/vfs/files?path=%2Fdocs%2Fb').pop()!
             .flush({ path: '/docs/b', capabilities: { 'vfs.folder.upload': 'denied' } });
         expect(state.currentFolderNode()?.path).toBe('/docs/b');

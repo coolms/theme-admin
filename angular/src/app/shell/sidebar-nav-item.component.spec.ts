@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
@@ -127,16 +128,16 @@ describe('SidebarNavItemComponent, a locked section', () => {
     it('shows the section with a lock, its real address, and says it needs an elevated session', () => {
         const el = render(node('elevate'));
 
-        expect(el.querySelector('.cms-nav-item__lock')).withContext('the lock').not.toBeNull();
+        expect(el.querySelector('.cms-nav-item__lock'), 'the lock').not.toBeNull();
         const link = el.querySelector('a.cms-nav-item') as HTMLAnchorElement;
-        expect(link.classList.contains('cms-nav-item--locked')).toBeTrue();
-        expect(link.getAttribute('href')).withContext('its address, not "#"').toBe('/backups');
+        expect(link.classList.contains('cms-nav-item--locked')).toBe(true);
+        expect(link.getAttribute('href'), 'its address, not "#"').toBe('/backups');
         expect(link.getAttribute('title')).toBe('Backups \u2014 needs an elevated session');
         expect(link.getAttribute('aria-label')).toBe('Backups, needs an elevated session');
     });
 
     it('lets a new tab open a locked section at its address, without asking here', () => {
-        const navigate = spyOn(TestBed.inject(Router), 'navigateByUrl').and.resolveTo(true);
+        const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
         const el = render(node('elevate'));
         const link = el.querySelector('a.cms-nav-item') as HTMLAnchorElement;
 
@@ -149,24 +150,24 @@ describe('SidebarNavItemComponent, a locked section', () => {
         });
         link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey: true }));
 
-        expect(preventedByItem).withContext('the browser opens the address').toBeFalse();
+        expect(preventedByItem, 'the browser opens the address').toBe(false);
         expect(asks).toBe(0);
         expect(navigate).not.toHaveBeenCalled();
     });
 
     it('asks for elevation on a click, and opens the section by the router once it is granted', () => {
-        const navigate = spyOn(TestBed.inject(Router), 'navigateByUrl').and.resolveTo(true);
+        const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
         const el = render(node('elevate'));
 
         (el.querySelector('a.cms-nav-item') as HTMLAnchorElement).click();
 
         expect(asks).toBe(1);
-        expect(navigate).toHaveBeenCalledOnceWith('/backups');
+        expect(navigate).toHaveBeenCalledExactlyOnceWith('/backups');
     });
 
     it('opens nothing when the person declines', () => {
         answer = false;
-        const navigate = spyOn(TestBed.inject(Router), 'navigateByUrl').and.resolveTo(true);
+        const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
         const el = render(node('elevate'));
 
         (el.querySelector('a.cms-nav-item') as HTMLAnchorElement).click();
@@ -180,7 +181,7 @@ describe('SidebarNavItemComponent, a locked section', () => {
             const el = render(n);
             expect(el.querySelector('.cms-nav-item__lock')).toBeNull();
             const link = el.querySelector('a.cms-nav-item') as HTMLAnchorElement;
-            expect(link.classList.contains('cms-nav-item--locked')).toBeFalse();
+            expect(link.classList.contains('cms-nav-item--locked')).toBe(false);
             expect(link.getAttribute('href')).toBe('/backups');
         }
         expect(asks).toBe(0);
@@ -209,16 +210,16 @@ describe('SidebarNavItemComponent, a locked section', () => {
     }
 
     it('shows a locked terminal item locked, and opens it through the shell only once elevated', () => {
-        const navigate = spyOn(TestBed.inject(Router), 'navigateByUrl').and.resolveTo(true);
+        const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
         const { el, opened } = renderTerminal(terminal('elevate'));
         const link = el.querySelector('button.cms-nav-item') as HTMLButtonElement;
-        expect(link.classList.contains('cms-nav-item--locked')).withContext('locked, not the special link').toBeTrue();
+        expect(link.classList.contains('cms-nav-item--locked'), 'locked, not the special link').toBe(true);
         expect(link.getAttribute('aria-label')).toBe('Terminal, needs an elevated session');
 
         link.click();
 
-        expect(asks).withContext('the click asks for elevation').toBe(1);
-        expect(opened.map((x) => x.id)).withContext('the shell opens it, after the grant').toEqual(['t']);
+        expect(asks, 'the click asks for elevation').toBe(1);
+        expect(opened.map((x) => x.id), 'the shell opens it, after the grant').toEqual(['t']);
         expect(navigate).not.toHaveBeenCalled();
     });
 
@@ -235,7 +236,7 @@ describe('SidebarNavItemComponent, a locked section', () => {
     it('opens an allowed terminal item through the shell at once, as before', () => {
         const { el, opened } = renderTerminal(terminal('allowed'));
         const link = el.querySelector('button.cms-nav-item') as HTMLButtonElement;
-        expect(link.classList.contains('cms-nav-item--locked')).toBeFalse();
+        expect(link.classList.contains('cms-nav-item--locked')).toBe(false);
 
         link.click();
 
@@ -249,10 +250,10 @@ describe('SidebarNavItemComponent, a locked section', () => {
             meta: { target: '_blank', routerLink: 'https://docs.example.test/' },
         } as NaviGraphNode);
         const link = el.querySelector('a.cms-nav-item') as HTMLAnchorElement;
-        expect(link).withContext('a link, not a button').not.toBeNull();
+        expect(link, 'a link, not a button').not.toBeNull();
         expect(link.getAttribute('href')).toBe('https://docs.example.test/');
         expect(link.getAttribute('target')).toBe('_blank');
         expect(link.getAttribute('rel')).toBe('noopener noreferrer');
-        expect(opened).withContext('the browser opens it').toEqual([]);
+        expect(opened, 'the browser opens it').toEqual([]);
     });
 });

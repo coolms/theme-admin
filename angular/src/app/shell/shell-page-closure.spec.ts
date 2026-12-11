@@ -6,22 +6,22 @@ describe('ShellPageClosure', () => {
         const closure = new ShellPageClosure();
         const list = {};
         const panel = {};
-        expect(closure.closed()).toBeFalse();
+        expect(closure.closed()).toBe(false);
 
         closure.close(list);
         closure.close(list);
         closure.close(panel);
-        expect(closure.closed()).toBeTrue();
+        expect(closure.closed()).toBe(true);
 
         closure.open(list);
-        expect(closure.closed()).withContext('the panel still asks').toBeTrue();
+        expect(closure.closed(), 'the panel still asks').toBe(true);
         closure.open(panel);
-        expect(closure.closed()).toBeFalse();
+        expect(closure.closed()).toBe(false);
     });
 
     it('ignores taking back a report it never had', () => {
         const closure = new ShellPageClosure();
         closure.open({});
-        expect(closure.closed()).toBeFalse();
+        expect(closure.closed()).toBe(false);
     });
 });

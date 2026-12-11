@@ -158,8 +158,8 @@ describe('SectionFormComponent redirect fields', () => {
 
     it('opens a redirect section on the redirect switch, and a site on the site one', () => {
         expect(form({ ...SECTION, redirectTarget: 'https://lemacs.com/', redirectStatus: 302 }).initialValue)
-            .toEqual(jasmine.objectContaining({ kind: 'redirect', redirectStatus: '302' }));
-        expect(form(SECTION).initialValue).toEqual(jasmine.objectContaining({ kind: 'site' }));
+            .toEqual(expect.objectContaining({ kind: 'redirect', redirectStatus: '302' }));
+        expect(form(SECTION).initialValue).toEqual(expect.objectContaining({ kind: 'site' }));
     });
 
     it('sends a redirect whole, empties the target of a former redirect, and sends nothing for a site', () => {

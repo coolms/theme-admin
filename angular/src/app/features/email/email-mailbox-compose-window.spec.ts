@@ -191,10 +191,10 @@ describe('EmailMailboxPageComponent -- the compose window', () => {
             .toEqual(['Minimize', 'Maximize', 'Close']);
         const labels = [...win()!.querySelectorAll('button')].map(b => b.textContent?.trim());
         expect(labels).not.toContain('Cancel');
-        expect(win()!.querySelector('[data-testid="compose-discard"]')).withContext('Discard with no draft saved').not.toBeNull();
+        expect(win()!.querySelector('[data-testid="compose-discard"]'), 'Discard with no draft saved').not.toBeNull();
         expect(el().querySelector('[data-testid="compose-backdrop"]')).toBeNull();
         expect(page().editorProfile).toBe(MAIL_EDITOR_PROFILE);
-        expect(MAIL_EDITOR_PROFILE).withContext('until the mail profile is served').toBe('standard');
+        expect(MAIL_EDITOR_PROFILE, 'until the mail profile is served').toBe('standard');
     });
 
     it('docked: 600 px wide and at most about 70% of the viewport tall; header buttons at least 36 px', async () => {
@@ -204,7 +204,7 @@ describe('EmailMailboxPageComponent -- the compose window', () => {
         expect(box.height).toBeLessThanOrEqual(window.innerHeight * 0.7 + 1);
         for (const b of win()!.querySelectorAll<HTMLElement>('.mbx__compose-head-actions button')) {
             const r = b.getBoundingClientRect();
-            expect(Math.min(r.width, r.height)).withContext(b.getAttribute('aria-label')!).toBeGreaterThanOrEqual(36);
+            expect(Math.min(r.width, r.height), b.getAttribute('aria-label')!).toBeGreaterThanOrEqual(36);
         }
         // The editor takes the height the lines and the foot leave: it grows with the window.
         const editor = (): number => win()!.querySelector<HTMLElement>('.mbx__compose-editor')!.getBoundingClientRect().height;
@@ -212,8 +212,8 @@ describe('EmailMailboxPageComponent -- the compose window', () => {
         win()!.querySelector<HTMLButtonElement>('[data-testid="compose-maximize"]')!.click();
         await settle();
         const taller = win()!.getBoundingClientRect().height - box.height;
-        expect(taller).withContext('Maximize gives more').toBeGreaterThan(0);
-        expect(editor()).withContext('the editor takes it').toBeGreaterThan(docked);
+        expect(taller, 'Maximize gives more').toBeGreaterThan(0);
+        expect(editor(), 'the editor takes it').toBeGreaterThan(docked);
     });
 
     it('From, To, Cc, Bcc and Subject are compact lines, their labels in one column at least 52 px wide', async () => {
@@ -228,11 +228,11 @@ describe('EmailMailboxPageComponent -- the compose window', () => {
         const links = [...to.querySelectorAll<HTMLButtonElement>('.mbx__line-links button')];
         expect(links.map(b => b.textContent!.trim())).toEqual(['Cc', 'Bcc']);
         const toBox = to.getBoundingClientRect();
-        expect(links[1].getBoundingClientRect().right).withContext('at the end of the To line').toBeGreaterThan(toBox.right - 40);
+        expect(links[1].getBoundingClientRect().right, 'at the end of the To line').toBeGreaterThan(toBox.right - 40);
         links[0].click();
         await settle();
         expect([...win()!.querySelectorAll('.mbx__line-label')].map(l => l.textContent!.trim())).toEqual(['From', 'To', 'Cc', 'Subject']);
-        expect(document.activeElement).withContext('the Cc field focused')
+        expect(document.activeElement, 'the Cc field focused')
             .toBe(win()!.querySelector('[data-testid="compose-cc"] input'));
         win()!.querySelector<HTMLButtonElement>('[data-testid="compose-add-bcc"]')!.click();
         await settle();
@@ -241,23 +241,23 @@ describe('EmailMailboxPageComponent -- the compose window', () => {
         const labels = [...win()!.querySelectorAll<HTMLElement>('.mbx__line-label')];
         expect(labels.map(l => l.textContent!.trim())).toEqual(['From', 'To', 'Cc', 'Bcc', 'Subject']);
         const lefts = labels.map(l => Math.round(l.getBoundingClientRect().left));
-        expect(new Set(lefts).size).withContext('one column').toBe(1);
+        expect(new Set(lefts).size, 'one column').toBe(1);
         const fields = [...win()!.querySelectorAll<HTMLElement>('.mbx__line-field')].map(f => Math.round(f.getBoundingClientRect().left));
-        expect(new Set(fields).size).withContext('the fields start together').toBe(1);
-        expect(fields[0] - lefts[0]).withContext('the column at least 52 px, and the gap').toBeGreaterThanOrEqual(52 + 12);
+        expect(new Set(fields).size, 'the fields start together').toBe(1);
+        expect(fields[0] - lefts[0], 'the column at least 52 px, and the gap').toBeGreaterThanOrEqual(52 + 12);
         const widest = Math.max(...labels.map(l => l.getBoundingClientRect().width));
-        expect(fields[0] - lefts[0]).withContext('as wide as the longest label').toBeGreaterThanOrEqual(widest);
-        expect(parseFloat(getComputedStyle(lines).gridTemplateColumns.split(' ')[0])).withContext('the label column')
+        expect(fields[0] - lefts[0], 'as wide as the longest label').toBeGreaterThanOrEqual(widest);
+        expect(parseFloat(getComputedStyle(lines).gridTemplateColumns.split(' ')[0]), 'the label column')
             .toBeCloseTo(Math.max(52, widest), 1);
         for (const line of win()!.querySelectorAll<HTMLElement>('.mbx__line')) {
             const s = getComputedStyle(line);
-            expect(line.getBoundingClientRect().height).withContext('about 40 px').toBeGreaterThanOrEqual(39);
+            expect(line.getBoundingClientRect().height, 'about 40 px').toBeGreaterThanOrEqual(39);
             expect(line.getBoundingClientRect().height).toBeLessThan(48);
-            expect(s.borderBottomWidth).withContext('a thin divider below').toBe('1px');
+            expect(s.borderBottomWidth, 'a thin divider below').toBe('1px');
             expect(s.borderTopWidth).toBe('0px');
         }
         const subject = win()!.querySelector<HTMLInputElement>('[data-testid="compose-subject"]')!;
-        expect(getComputedStyle(subject).borderTopWidth).withContext('not a boxed input').toBe('0px');
+        expect(getComputedStyle(subject).borderTopWidth, 'not a boxed input').toBe('0px');
 
         // Still real labelled fields.
         expect(win()!.querySelector('[data-testid="compose-from"]')!.tagName).toBe('SELECT');
@@ -280,7 +280,7 @@ describe('EmailMailboxPageComponent -- the compose window', () => {
             .map(b => b.getAttribute('aria-label') ?? b.textContent!.trim().split(' ')[0]);
         expect(named).toEqual(['Send', 'Attach files', 'Saved', 'More options', 'Discard draft']);
         expect(foot.querySelector('[data-testid="compose-send"]')!.getAttribute('title')).toBe('Send (Ctrl+Enter)');
-        expect(foot.querySelector('[data-testid="compose-plain-text"]')).withContext('no switch in the foot').toBeNull();
+        expect(foot.querySelector('[data-testid="compose-plain-text"]'), 'no switch in the foot').toBeNull();
         expect(foot.textContent).not.toContain('Rich text');
     });
 
@@ -305,9 +305,9 @@ describe('EmailMailboxPageComponent -- the compose window', () => {
 
         item.click();
         await settle();
-        expect(page().composeRich()).withContext('plain text now').toBeFalse();
+        expect(page().composeRich(), 'plain text now').toBe(false);
         expect(win()!.querySelector('textarea.mbx__compose-text')).not.toBeNull();
-        expect(document.querySelector('[data-testid="compose-more-menu"]')).withContext('the menu closes').toBeNull();
+        expect(document.querySelector('[data-testid="compose-more-menu"]'), 'the menu closes').toBeNull();
         more.click();
         await settle();
         expect(document.querySelector('[data-testid="compose-more-menu"] [role="menuitemcheckbox"]')!.getAttribute('aria-checked')).toBe('true');
@@ -316,7 +316,7 @@ describe('EmailMailboxPageComponent -- the compose window', () => {
         key(document.querySelector('[data-testid="compose-more-menu"] [role="menuitemcheckbox"]')!, { key: 'Escape' });
         await settle();
         expect(document.querySelector('[data-testid="compose-more-menu"]')).toBeNull();
-        expect(page().composeMinimized()).toBeFalse();
+        expect(page().composeMinimized()).toBe(false);
     });
 
     /** More options > Plain text, as the person chooses it. */
@@ -336,14 +336,14 @@ describe('EmailMailboxPageComponent -- the compose window', () => {
         await settle();
 
         await plainTextItem();
-        expect(page().composeRich()).toBeFalse();
+        expect(page().composeRich()).toBe(false);
         const box = win()!.querySelector<HTMLTextAreaElement>('textarea.mbx__compose-text')!;
-        expect(box.value).withContext('the formatted body as text').toBe('Lunch at noon?\nSoup');
+        expect(box.value, 'the formatted body as text').toBe('Lunch at noon?\nSoup');
 
         await plainTextItem();
-        expect(questions).withContext('nothing edited: no question').toEqual([]);
-        expect(page().composeRich()).toBeTrue();
-        expect(page().composeHtml()).withContext('the formatting exactly').toBe(html);
+        expect(questions, 'nothing edited: no question').toEqual([]);
+        expect(page().composeRich()).toBe(true);
+        expect(page().composeHtml(), 'the formatting exactly').toBe(html);
     });
 
     it('Plain text edited: switching back asks first; Keep plain text keeps it, Switch makes the text paragraphs', async () => {
@@ -360,18 +360,18 @@ describe('EmailMailboxPageComponent -- the compose window', () => {
 
         answer = false;
         await plainTextItem();
-        expect(questions.length).withContext('asked').toBe(1);
+        expect(questions.length, 'asked').toBe(1);
         expect(questions[0].title).toBe('Switch back to formatting?');
         expect(questions[0].message).toContain('earlier formatting is lost');
         expect(questions[0].message).toContain('paragraphs');
-        expect(page().composeRich()).withContext('Keep plain text').toBeFalse();
+        expect(page().composeRich(), 'Keep plain text').toBe(false);
         expect(page().composeText).toBe('Lunch at one?\nOr two.\n\nSee you <then>');
 
         answer = true;
         await plainTextItem();
         expect(questions.length).toBe(2);
-        expect(page().composeRich()).toBeTrue();
-        expect(page().composeHtml()).withContext('the edited text as paragraphs, none of it markup')
+        expect(page().composeRich()).toBe(true);
+        expect(page().composeHtml(), 'the edited text as paragraphs, none of it markup')
             .toBe('<p>Lunch at one?<br>Or two.</p><p>See you &lt;then&gt;</p>');
     });
 
@@ -384,11 +384,11 @@ describe('EmailMailboxPageComponent -- the compose window', () => {
         expect([box.left, box.top, box.width, box.height])
             .toEqual([0, 0, document.documentElement.clientWidth, document.documentElement.clientHeight]);
         const head = [...win()!.querySelectorAll<HTMLElement>('.mbx__compose-head-actions button')];
-        expect(head.map(b => b.getAttribute('aria-label'))).withContext('no Maximize').toEqual(['Minimize', 'Close']);
+        expect(head.map(b => b.getAttribute('aria-label')), 'no Maximize').toEqual(['Minimize', 'Close']);
         expect(win()!.querySelector('[data-testid="compose-maximize"]')).toBeNull();
         for (const b of head) {
             const r = b.getBoundingClientRect();
-            expect(Math.min(r.width, r.height)).withContext(b.getAttribute('aria-label')!).toBeGreaterThanOrEqual(44);
+            expect(Math.min(r.width, r.height), b.getAttribute('aria-label')!).toBeGreaterThanOrEqual(44);
         }
     });
 
@@ -410,7 +410,7 @@ describe('EmailMailboxPageComponent -- the compose window', () => {
 
         win()!.querySelector<HTMLButtonElement>('[data-testid="compose-title"]')!.click();
         await settle();
-        expect(page().composeMinimized()).toBeFalse();
+        expect(page().composeMinimized()).toBe(false);
     });
 
     it('Maximize: centred over a dimmed backdrop, modal, the focus kept inside; a click on the backdrop minimizes', async () => {
@@ -422,25 +422,25 @@ describe('EmailMailboxPageComponent -- the compose window', () => {
         expect(win()!.getAttribute('aria-modal')).toBe('true');
         // The viewport a fixed box is placed in: the window without its scrollbars.
         const view = { width: document.documentElement.clientWidth, height: document.documentElement.clientHeight };
-        expect(box.left + box.width / 2).withContext('centred across').toBeCloseTo(view.width / 2, 0);
-        expect(box.top + box.height / 2).withContext('centred down').toBeCloseTo(view.height / 2, 0);
+        expect(box.left + box.width / 2, 'centred across').toBeCloseTo(view.width / 2, 0);
+        expect(box.top + box.height / 2, 'centred down').toBeCloseTo(view.height / 2, 0);
         const backdrop = el().querySelector<HTMLElement>('[data-testid="compose-backdrop"]')!;
         expect(backdrop).not.toBeNull();
         const scrim = backdrop.getBoundingClientRect();
-        expect([scrim.left, scrim.top, scrim.width, scrim.height]).withContext('over the whole viewport').toEqual([0, 0, view.width, view.height]);
-        expect(getComputedStyle(backdrop).backgroundColor).withContext('dimmed').not.toBe('rgba(0, 0, 0, 0)');
+        expect([scrim.left, scrim.top, scrim.width, scrim.height], 'over the whole viewport').toEqual([0, 0, view.width, view.height]);
+        expect(getComputedStyle(backdrop).backgroundColor, 'dimmed').not.toBe('rgba(0, 0, 0, 0)');
         // The focus trap: its anchors on either side of the window, and the focus inside it.
         const anchors = [win()!.previousElementSibling, win()!.nextElementSibling];
         expect(anchors.map(a => a?.classList.contains('cdk-focus-trap-anchor'))).toEqual([true, true]);
         await wait(50);
-        expect(win()!.contains(document.activeElement)).withContext('focus inside').toBeTrue();
+        expect(win()!.contains(document.activeElement), 'focus inside').toBe(true);
         (anchors[1] as HTMLElement).focus();
         await settle();
-        expect(win()!.contains(document.activeElement)).withContext('tabbing past the end wraps inside').toBeTrue();
+        expect(win()!.contains(document.activeElement), 'tabbing past the end wraps inside').toBe(true);
 
         backdrop.click();
         await settle();
-        expect(page().composeMinimized()).toBeTrue();
+        expect(page().composeMinimized()).toBe(true);
         expect(win()!.getAttribute('aria-modal')).toBe('false');
         expect(el().querySelector('[data-testid="compose-backdrop"]')).toBeNull();
     });
@@ -459,15 +459,15 @@ describe('EmailMailboxPageComponent -- the compose window', () => {
 
         key(field, { key: 'Escape' });
         await settle();
-        expect(document.querySelector('.tagin-menu')).withContext('the first Esc closed the list').toBeNull();
-        expect(page().composeMinimized()).withContext('and did not minimize').toBeFalse();
+        expect(document.querySelector('.tagin-menu'), 'the first Esc closed the list').toBeNull();
+        expect(page().composeMinimized(), 'and did not minimize').toBe(false);
 
         key(field, { key: 'Escape' });
         await settle();
-        expect(page().composeMinimized()).toBeTrue();
-        expect(page().composeOpen()).toBeTrue();
+        expect(page().composeMinimized()).toBe(true);
+        expect(page().composeOpen()).toBe(true);
         await eventually(draftCount(1), 'the draft saved');
-        expect(texts()).withContext('the draft kept').toEqual(['Noon?']);
+        expect(texts(), 'the draft kept').toEqual(['Noon?']);
     });
 
     it('Ctrl+Enter and Cmd+Enter send', async () => {
@@ -475,7 +475,7 @@ describe('EmailMailboxPageComponent -- the compose window', () => {
         const box = win()!.querySelector('textarea')!;
 
         const plain = key(box, { key: 'Enter' });
-        expect(plain.defaultPrevented).toBeFalse();
+        expect(plain.defaultPrevented).toBe(false);
         expect(sent).toEqual([]);
         key(box, { key: 'Enter', ctrlKey: true });
         expect(sent).toEqual([{ text: 'Noon?', to: ['ada@example.test'], subject: 'Lunch' }]);
@@ -493,7 +493,7 @@ describe('EmailMailboxPageComponent -- the compose window', () => {
         expect(bars().map(b => b.querySelector('.mbx__compose-bar-to')?.textContent?.trim())).toEqual(['a@example.test', 'b@example.test']);
         const right = win()!.getBoundingClientRect().left;
         for (const bar of bars()) {
-            expect(bar.getBoundingClientRect().right).withContext('a bar left of the open window').toBeLessThanOrEqual(right);
+            expect(bar.getBoundingClientRect().right, 'a bar left of the open window').toBeLessThanOrEqual(right);
         }
 
         // "One" is used again, so "Two" is the one left unused longest.
@@ -506,10 +506,10 @@ describe('EmailMailboxPageComponent -- the compose window', () => {
         expect(MAX_COMPOSE_WINDOWS).toBe(3);
         expect(bars().length + 1).toBe(3);
         expect(bars().map(b => b.querySelector('.mbx__compose-bar-title')?.textContent?.trim())).toEqual(['Three', 'One']);
-        expect(page().composeSubject).withContext('the one being written in').toBe('Four');
+        expect(page().composeSubject, 'the one being written in').toBe('Four');
         const kept = [...server.drafts.values()].map(d => d.subject).sort();
-        expect(kept).withContext('the closed window\'s draft kept').toEqual(['One', 'Three', 'Two']);
-        expect(server.of('create').map(c => c.body!.answers)).withContext('new messages answer nothing').toEqual([null, null, null]);
+        expect(kept, 'the closed window\'s draft kept').toEqual(['One', 'Three', 'Two']);
+        expect(server.of('create').map(c => c.body!.answers), 'new messages answer nothing').toEqual([null, null, null]);
     });
 
     it('the one closed is the one left unused longest, never the one being opened', () => {
@@ -522,9 +522,9 @@ describe('EmailMailboxPageComponent -- the compose window', () => {
 
     it('From shows only when the mailbox has confirmed aliases, listing its own address and them; the choice is sent', async () => {
         await compose(['ada@example.test'], 'Hi', 'Hello');
-        expect(win()!.querySelector('[data-testid="compose-from"]')).withContext('no alias').toBeNull();
+        expect(win()!.querySelector('[data-testid="compose-from"]'), 'no alias').toBeNull();
         page().sendCompose();
-        expect(sent[0].from).withContext('no From sent').toBeUndefined();
+        expect(sent[0].from, 'no From sent').toBeUndefined();
         page().closeCompose();
 
         aliases = { canManage: true, aliases: [
@@ -584,8 +584,8 @@ describe('EmailMailboxPageComponent -- the compose window', () => {
 
         shown[0].action!.run();
         await settle();
-        expect(server.of('create').length).withContext('made again').toBe(2);
-        expect(server.of('create')[1].body).toEqual(jasmine.objectContaining({ to: ['ada@example.test'], subject: 'Lunch', text: 'Noon?', answers: null, quote: false }));
+        expect(server.of('create').length, 'made again').toBe(2);
+        expect(server.of('create')[1].body).toEqual(expect.objectContaining({ to: ['ada@example.test'], subject: 'Lunch', text: 'Noon?', answers: null, quote: false }));
         expect(texts()).toEqual(['Noon?']);
         expect(win()).not.toBeNull();
         expect(page().composeText).toBe('Noon?');
@@ -596,30 +596,30 @@ describe('EmailMailboxPageComponent -- the compose window', () => {
         await compose(['ada@example.test'], 'Lunch', 'Noon?');
         server.hold();
         await wait(700);
-        expect(server.waiting).withContext('the create is on its way').toBe(1);
+        expect(server.waiting, 'the create is on its way').toBe(1);
 
         page().discardDraft();
         await settle();
         expect(win()).toBeNull();
-        expect(server.of('delete')).withContext('nothing deleted before the save lands').toEqual([]);
+        expect(server.of('delete'), 'nothing deleted before the save lands').toEqual([]);
 
         server.release();
         await settle();
         const made = server.of('create');
         expect(made.length).toBe(1);
-        expect(server.of('delete').length).withContext('then the draft it made is deleted').toBe(1);
-        expect(server.drafts.size).withContext('no draft survives the Discard').toBe(0);
-        expect(shown.length).withContext('Undo is offered').toBe(1);
+        expect(server.of('delete').length, 'then the draft it made is deleted').toBe(1);
+        expect(server.drafts.size, 'no draft survives the Discard').toBe(0);
+        expect(shown.length, 'Undo is offered').toBe(1);
     });
 
     it('a Discard while a save is only owed: nothing is written, nothing deleted, no Undo', async () => {
         await compose(['ada@example.test'], 'Lunch', 'Noon?');
-        expect(server.drafts.size).withContext('the save is still owed').toBe(0);
+        expect(server.drafts.size, 'the save is still owed').toBe(0);
 
         page().discardDraft();
         await wait(800);
 
-        expect(server.of('create')).withContext('nothing written after the Discard').toEqual([]);
+        expect(server.of('create'), 'nothing written after the Discard').toEqual([]);
         expect(shown).toEqual([]);
         expect(removed).toEqual([]);
     });
@@ -637,7 +637,7 @@ describe('EmailMailboxPageComponent -- the compose window', () => {
 
         expect(server.of('save').map(c => c.id)).toEqual([first]);
         expect(infos).toEqual([DRAFT_GONE_KEPT]);
-        expect(win()).withContext('the window stays').not.toBeNull();
+        expect(win(), 'the window stays').not.toBeNull();
         expect(page().composeText).toBe('Noon? Or one.');
         expect([...server.drafts.values()].map(d => [d.subject, d.text])).toEqual([['Lunch', 'Noon? Or one.']]);
 
@@ -660,12 +660,12 @@ describe('EmailMailboxPageComponent -- the compose window', () => {
         expect(server.of('read').map(c => c.id)).toEqual([one]);
         bars()[0].click();
         await settle();
-        expect(page().composeText).withContext('the bar restores the newer draft').toBe('first, edited on the phone');
+        expect(page().composeText, 'the bar restores the newer draft').toBe('first, edited on the phone');
 
         server.drafts.delete(two);
         live.next({ type: 'mail.drafts.changed', mailboxId: 'mb1', draftId: two, version: null, answers: null });
         await settle();
-        expect(bars().length).withContext('the window of a draft gone is closed').toBe(0);
+        expect(bars().length, 'the window of a draft gone is closed').toBe(0);
         expect(page().composeText).toBe('first, edited on the phone');
     });
 });

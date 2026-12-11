@@ -1,3 +1,6 @@
+import { createSpyObj, type SpyObj } from '../../../testing/spy-obj';
+import { vi } from 'vitest';
+import type { Mock } from 'vitest';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
 import { ErrorHandlerService } from '@coolms/core-angular';
@@ -25,19 +28,19 @@ describe('ProfileMailTabComponent -- the mail settings, saved over the version r
         { id: 'reads', label: 'Shared, read only', access: 'read_only' },
         { id: 'managed', label: 'Managed', access: 'manager' },
     ];
-    let prefs: { read: jasmine.Spy; save: jasmine.Spy };
-    let toast: jasmine.SpyObj<ToastService>;
+    let prefs: { read: Mock; save: Mock };
+    let toast: SpyObj<ToastService>;
 
     function render(read = of({ prefs: MAIL_PREFERENCE_DEFAULTS, version: 's1' })): ComponentFixture<ProfileMailTabComponent> {
-        prefs.read.and.returnValue(read);
+        prefs.read.mockReturnValue(read);
         const f = TestBed.createComponent(ProfileMailTabComponent);
         f.detectChanges();
         return f;
     }
 
     beforeEach(() => {
-        prefs = { read: jasmine.createSpy('read'), save: jasmine.createSpy('save') };
-        toast = jasmine.createSpyObj<ToastService>('ToastService', ['success', 'error']);
+        prefs = { read: vi.fn(), save: vi.fn() };
+        toast = createSpyObj<ToastService>('ToastService', ['success', 'error']);
         TestBed.configureTestingModule({
             imports: [ProfileMailTabComponent],
             providers: [
@@ -58,20 +61,20 @@ describe('ProfileMailTabComponent -- the mail settings, saved over the version r
 
     it('saves only what changed, naming the version read; the answer becomes the read', () => {
         const stood: MailPreferences = { ...MAIL_PREFERENCE_DEFAULTS, defaultMailboxId: 'own' };
-        prefs.save.and.returnValue(of({ prefs: stood, version: 's2' }));
+        prefs.save.mockReturnValue(of({ prefs: stood, version: 's2' }));
         const tab = render().componentInstance;
 
         tab.set('defaultMailboxId', 'own');
         tab.save();
 
-        expect(prefs.save).toHaveBeenCalledOnceWith({ defaultMailboxId: 'own' }, 's1');
+        expect(prefs.save).toHaveBeenCalledExactlyOnceWith({ defaultMailboxId: 'own' }, 's1');
         expect(tab.read()).toEqual(stood);
-        expect(tab.dirty()).toBeFalse();
+        expect(tab.dirty()).toBe(false);
         expect(toast.success).toHaveBeenCalled();
     });
 
     it('saved elsewhere since: said, Save off, nothing sent again; Reload reads it again', () => {
-        prefs.save.and.returnValue(throwError(() => new MailPreferencesChangedError()));
+        prefs.save.mockReturnValue(throwError(() => new MailPreferencesChangedError()));
         const f = render();
         const tab = f.componentInstance;
 
@@ -79,22 +82,22 @@ describe('ProfileMailTabComponent -- the mail settings, saved over the version r
         tab.save();
         f.detectChanges();
 
-        expect(tab.changedElsewhere()).toBeTrue();
+        expect(tab.changedElsewhere()).toBe(true);
         expect((f.nativeElement as HTMLElement).textContent).toContain('saved somewhere else since you opened them');
         tab.save();
-        expect(prefs.save).withContext('a refused save is not sent again, even when asked').toHaveBeenCalledTimes(1);
+        expect(prefs.save, 'a refused save is not sent again, even when asked').toHaveBeenCalledTimes(1);
         const saveButton = Array.from((f.nativeElement as HTMLElement).querySelectorAll('button'))
             .find(b => b.textContent?.includes('Save changes')) as HTMLButtonElement;
-        expect(saveButton.disabled).toBeTrue();
+        expect(saveButton.disabled).toBe(true);
 
-        prefs.read.calls.reset();
+        prefs.read.mockClear();
         tab.load();
         expect(prefs.read).toHaveBeenCalledTimes(1);
-        expect(tab.changedElsewhere()).toBeFalse();
+        expect(tab.changedElsewhere()).toBe(false);
     });
 
     it('a change the server did not keep is said, not shown as saved', () => {
-        prefs.save.and.returnValue(of({ prefs: MAIL_PREFERENCE_DEFAULTS, version: 's2' }));
+        prefs.save.mockReturnValue(of({ prefs: MAIL_PREFERENCE_DEFAULTS, version: 's2' }));
         const f = render();
         const tab = f.componentInstance;
 
@@ -110,9 +113,9 @@ describe('ProfileMailTabComponent -- the mail settings, saved over the version r
         const f = render(throwError(() => new Error('down')));
         const host = f.nativeElement as HTMLElement;
 
-        expect(f.componentInstance.unreadable()).toBeTrue();
+        expect(f.componentInstance.unreadable()).toBe(true);
         expect(host.querySelector('#mail-default')).toBeNull();
-        expect(Array.from(host.querySelectorAll('button')).some(b => b.textContent?.includes('Save changes'))).toBeFalse();
+        expect(Array.from(host.querySelectorAll('button')).some(b => b.textContent?.includes('Save changes'))).toBe(false);
     });
 
     it('the patch holds only the fields that differ from the read', () => {

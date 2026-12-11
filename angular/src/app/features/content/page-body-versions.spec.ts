@@ -56,7 +56,7 @@ describe('PageBodyVersions -- each editor names the body versions it read', () =
         pages.saveContent('p1', 'en', 'mine', first).subscribe({ error: () => undefined });
         page();
         const fromFirst = http.expectOne(r => r.method === 'PUT' && r.urlWithParams === BODY);
-        expect(fromFirst.request.headers.get('If-Match')).withContext('the first editor read h1, and says so').toBe('"h1"');
+        expect(fromFirst.request.headers.get('If-Match'), 'the first editor read h1, and says so').toBe('"h1"');
         fromFirst.flush({}, { status: 412, statusText: 'Precondition Failed' });
 
         pages.saveContent('p1', 'en', 'theirs', second).subscribe();
@@ -65,7 +65,7 @@ describe('PageBodyVersions -- each editor names the body versions it read', () =
         expect(fromSecond.request.headers.get('If-Match')).toBe('"h2"');
         fromSecond.flush({ contentHash: 'h3' });
 
-        expect(first.of('/content/default/about/en.dtmpl')).withContext('a refused save moves no version').toBe('h1');
+        expect(first.of('/content/default/about/en.dtmpl'), 'a refused save moves no version').toBe('h1');
         expect(second.of('/content/default/about/en.dtmpl')).toBe('h3');
     });
 });

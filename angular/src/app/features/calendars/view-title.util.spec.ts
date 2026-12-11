@@ -43,8 +43,8 @@ describe('calendar view title', () => {
         // Tokyo's 1 September begins on 31 August, 15:00 UTC.
         const start = tokyoMidnight(2026, 9, 1);
 
-        expect(start.getMonth())
-            .withContext('this spec is vacuous unless the browser puts the instant in the previous month')
+        expect(start.getMonth(), 'this spec is vacuous unless the browser puts the instant in the previous month')
+            
             .not.toBe(8);
 
         const title = viewTitle('dayGridMonth', start, tokyoMidnight(2026, 10, 1), dtf, 'en');
@@ -56,8 +56,8 @@ describe('calendar view title', () => {
         // Tokyo's Tuesday 15 September begins on Monday the 14th, 15:00 UTC.
         const start = tokyoMidnight(2026, 9, 15);
 
-        expect(start.getDate())
-            .withContext('this spec is vacuous unless the browser puts the instant on the previous day')
+        expect(start.getDate(), 'this spec is vacuous unless the browser puts the instant on the previous day')
+            
             .not.toBe(15);
 
         const opts: Intl.DateTimeFormatOptions = { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' };

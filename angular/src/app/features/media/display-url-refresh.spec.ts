@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { DestroyRef } from '@angular/core';
 
 import {
@@ -22,51 +23,51 @@ describe('DisplayUrlRefetchGate', () => {
     let gate: DisplayUrlRefetchGate;
 
     beforeEach(() => {
-        jasmine.clock().install();
-        jasmine.clock().mockDate(new Date(T0));
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date(T0));
         refetches = 0;
         gate = new DisplayUrlRefetchGate(() => refetches++);
     });
-    afterEach(() => jasmine.clock().uninstall());
+    afterEach(() => vi.useRealTimers());
 
     it('tells a signed display URL from a stable one', () => {
-        expect(isSignedDisplayUrl(SIGNED)).toBeTrue();
-        expect(isSignedDisplayUrl('/api/v1/vfs/files/preview?path=%2Fmedia%2Fa.png')).toBeFalse();
-        expect(isSignedDisplayUrl('/media/images/public/a.png')).toBeFalse();
-        expect(isSignedDisplayUrl(null)).toBeFalse();
+        expect(isSignedDisplayUrl(SIGNED)).toBe(true);
+        expect(isSignedDisplayUrl('/api/v1/vfs/files/preview?path=%2Fmedia%2Fa.png')).toBe(false);
+        expect(isSignedDisplayUrl('/media/images/public/a.png')).toBe(false);
+        expect(isSignedDisplayUrl(null)).toBe(false);
     });
 
     it('refetches once on a signed image error, and not again within 60 seconds', () => {
-        expect(gate.imageFailed(SIGNED)).toBeTrue();
+        expect(gate.imageFailed(SIGNED)).toBe(true);
         expect(refetches).toBe(1);
 
         // The whole grid failing at once, and the refetched images failing too.
         gate.imageFailed(SIGNED);
-        jasmine.clock().mockDate(new Date(T0 + DISPLAY_URL_ERROR_COOLDOWN_MS - 1));
-        expect(gate.imageFailed(SIGNED)).toBeFalse();
-        expect(refetches).withContext('no second error-driven refetch inside the cooldown').toBe(1);
+        vi.setSystemTime(new Date(T0 + DISPLAY_URL_ERROR_COOLDOWN_MS - 1));
+        expect(gate.imageFailed(SIGNED)).toBe(false);
+        expect(refetches, 'no second error-driven refetch inside the cooldown').toBe(1);
 
-        jasmine.clock().mockDate(new Date(T0 + DISPLAY_URL_ERROR_COOLDOWN_MS));
-        expect(gate.imageFailed(SIGNED)).toBeTrue();
+        vi.setSystemTime(new Date(T0 + DISPLAY_URL_ERROR_COOLDOWN_MS));
+        expect(gate.imageFailed(SIGNED)).toBe(true);
         expect(refetches).toBe(2);
     });
 
     it('ignores an error of a URL that is not signed', () => {
-        expect(gate.imageFailed('/media/images/public/a.png')).toBeFalse();
-        expect(gate.imageFailed('')).toBeFalse();
+        expect(gate.imageFailed('/media/images/public/a.png')).toBe(false);
+        expect(gate.imageFailed('')).toBe(false);
         expect(refetches).toBe(0);
     });
 
     it('is stale 15 minutes after the last full read, never before a first read', () => {
-        expect(gate.isStale()).withContext('nothing read yet').toBeFalse();
+        expect(gate.isStale(), 'nothing read yet').toBe(false);
 
         gate.markFetched();
-        jasmine.clock().mockDate(new Date(T0 + DISPLAY_URL_REFRESH_MS - 1));
-        expect(gate.refetchIfStale()).toBeFalse();
+        vi.setSystemTime(new Date(T0 + DISPLAY_URL_REFRESH_MS - 1));
+        expect(gate.refetchIfStale()).toBe(false);
 
-        jasmine.clock().mockDate(new Date(T0 + DISPLAY_URL_REFRESH_MS));
-        expect(gate.refetchIfStale()).toBeTrue();
-        expect(gate.refetchIfStale()).withContext('the refetch restarts the clock').toBeFalse();
+        vi.setSystemTime(new Date(T0 + DISPLAY_URL_REFRESH_MS));
+        expect(gate.refetchIfStale()).toBe(true);
+        expect(gate.refetchIfStale(), 'the refetch restarts the clock').toBe(false);
         expect(refetches).toBe(1);
     });
 
@@ -93,18 +94,18 @@ describe('DisplayUrlRefetchGate', () => {
             refreshWhileVisible(gate, destroyRef, doc);
             gate.markFetched();
 
-            jasmine.clock().mockDate(new Date(T0 + DISPLAY_URL_REFRESH_MS));
-            jasmine.clock().tick(60_000);
+            vi.setSystemTime(new Date(T0 + DISPLAY_URL_REFRESH_MS));
+            vi.advanceTimersByTime(60_000);
             expect(refetches).toBe(1);
 
             hidden = true;
-            jasmine.clock().mockDate(new Date(T0 + 2 * DISPLAY_URL_REFRESH_MS));
-            jasmine.clock().tick(60_000);
-            expect(refetches).withContext('nothing runs while the page is hidden').toBe(1);
+            vi.setSystemTime(new Date(T0 + 2 * DISPLAY_URL_REFRESH_MS));
+            vi.advanceTimersByTime(60_000);
+            expect(refetches, 'nothing runs while the page is hidden').toBe(1);
 
             hidden = false;
             listener?.();
-            expect(refetches).withContext('becoming visible refetches the stale listing').toBe(2);
+            expect(refetches, 'becoming visible refetches the stale listing').toBe(2);
         });
 
         it('stops its timer and listener on destroy', () => {
@@ -113,8 +114,8 @@ describe('DisplayUrlRefetchGate', () => {
             onDestroy?.();
             expect(listener).toBeNull();
 
-            jasmine.clock().mockDate(new Date(T0 + DISPLAY_URL_REFRESH_MS));
-            jasmine.clock().tick(5 * 60_000);
+            vi.setSystemTime(new Date(T0 + DISPLAY_URL_REFRESH_MS));
+            vi.advanceTimersByTime(5 * 60_000);
             expect(refetches).toBe(0);
         });
     });

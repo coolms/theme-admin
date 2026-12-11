@@ -58,8 +58,8 @@ describe('MediaPickerFieldWidgetComponent', () => {
         expect(widget.options().display).toBe('preset:hero');
 
         mount({ display: 'gigantic' });
-        expect(widget.options().display)
-            .withContext('an unknown display falls back rather than reaching the picker')
+        expect(widget.options().display, 'an unknown display falls back rather than reaching the picker')
+            
             .toBe('thumb');
     });
 
@@ -96,14 +96,14 @@ describe('MediaPickerFieldWidgetComponent', () => {
 
  it('narrows the bound value to what the picker accepts', () => {
         mount({}, '');
-        expect(widget.picked()).withContext('empty string is not a selection').toBeNull();
+        expect(widget.picked(), 'empty string is not a selection').toBeNull();
 
         mount({}, 'uuid-1');
         expect(widget.picked()).toBe('uuid-1');
 
         mount({}, ['uuid-1', '', 42, 'uuid-2']);
-        expect(widget.picked())
-            .withContext('non-strings in a stored array are dropped, not rendered')
+        expect(widget.picked(), 'non-strings in a stored array are dropped, not rendered')
+            
             .toEqual(['uuid-1', 'uuid-2']);
     });
 

@@ -1,3 +1,5 @@
+import { vi } from 'vitest';
+import type { Mock } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { Location } from '@angular/common';
 import { ActivatedRoute, Router, convertToParamMap, type ParamMap } from '@angular/router';
@@ -62,10 +64,10 @@ describe('EmailMailboxPageComponent -- the next message after Archive or Delete'
             }),
         });
         const media = { matches: options.phone === true } as MediaQueryList;
-        if (jasmine.isSpy(window.matchMedia)) {
-            (window.matchMedia as jasmine.Spy).and.returnValue(media);
+        if (vi.isMockFunction(window.matchMedia)) {
+            (window.matchMedia as Mock).mockReturnValue(media);
         } else {
-            spyOn(window, 'matchMedia').and.returnValue(media);
+            vi.spyOn(window, 'matchMedia').mockReturnValue(media);
         }
         TestBed.resetTestingModule();
         TestBed.configureTestingModule({
@@ -169,14 +171,14 @@ describe('EmailMailboxPageComponent -- the next message after Archive or Delete'
             page.onDetailAction('delete');
 
             expect(opened).toEqual(['m2']);
-            expect(markedRead).withContext('m2 was unread').toEqual(['m2']);
-            expect(page.messages().find(m => m.id === 'm2')?.seen).toBeTrue();
+            expect(markedRead, 'm2 was unread').toEqual(['m2']);
+            expect(page.messages().find(m => m.id === 'm2')?.seen).toBe(true);
 
             const read = build();
             open(read, 'm2');
             read.onDetailAction('archive');
             expect(opened).toEqual(['m3']);
-            expect(markedRead).withContext('m3 was read already').toEqual([]);
+            expect(markedRead, 'm3 was read already').toEqual([]);
         });
 
         it('with none left, the message pane is empty', () => {
@@ -188,7 +190,7 @@ describe('EmailMailboxPageComponent -- the next message after Archive or Delete'
             expect(ids(page)).toEqual([]);
             expect(opened).toEqual([]);
             expect(page.selectedMessage()).toBeNull();
-            expect(page.loadingDetail()).toBeFalse();
+            expect(page.loadingDetail()).toBe(false);
         });
 
         it('a row other than the open one leaves the open message open', () => {
@@ -237,7 +239,7 @@ describe('EmailMailboxPageComponent -- the next message after Archive or Delete'
             page.onBulkAction('delete');
 
             expect(ids(page)).toEqual(['m1', 'm2', 'm4', 'm5']);
-            expect(opened).withContext('m4, below, was checked: the nearest unchecked is m2, above').toEqual(['m2']);
+            expect(opened, 'm4, below, was checked: the nearest unchecked is m2, above').toEqual(['m2']);
         });
 
         it('with every row checked, the message pane is empty', () => {
@@ -275,7 +277,7 @@ describe('EmailMailboxPageComponent -- the next message after Archive or Delete'
 
                 expect(opened).toEqual([]);
                 expect(page.selectedMessage()).toBeNull();
-                expect(backs).withContext("the page's own Back").toBe(1);
+                expect(backs, "the page's own Back").toBe(1);
                 query.next(convertToParamMap({}));
                 expect(page.selectedMessage()).toBeNull();
                 expect(ids(page)).toEqual(['m1', 'm2', 'm4', 'm5']);

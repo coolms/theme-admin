@@ -1,3 +1,5 @@
+import { vi } from 'vitest';
+import type { Mock } from 'vitest';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -27,27 +29,27 @@ describe('PageEditorComponent -- a body that could not be read is never written'
     const VARIANT = { id: 'v1', pageId: 'p1', locale: 'en', status: 'draft', title: 'About', extras: {} } as PageVariantDto;
 
     let pages: {
-        listPageTypes: jasmine.Spy;
-        listVariants: jasmine.Spy;
-        getContent: jasmine.Spy;
-        saveContent: jasmine.Spy;
-        updateVariant: jasmine.Spy;
-        publishVariant: jasmine.Spy;
-        submitForReview: jasmine.Spy;
+        listPageTypes: Mock;
+        listVariants: Mock;
+        getContent: Mock;
+        saveContent: Mock;
+        updateVariant: Mock;
+        publishVariant: Mock;
+        submitForReview: Mock;
     };
-    let toast: { error: jasmine.Spy; success: jasmine.Spy };
+    let toast: { error: Mock; success: Mock };
 
     function anEditorWhoseBodyRead(answers: Observable<{ content: string }>): PageEditorComponent {
         pages = {
-            listPageTypes: jasmine.createSpy('listPageTypes').and.returnValue(of([])),
-            listVariants: jasmine.createSpy('listVariants').and.returnValue(of([VARIANT])),
-            getContent: jasmine.createSpy('getContent').and.returnValue(answers),
-            saveContent: jasmine.createSpy('saveContent').and.returnValue(of({ contentHash: 'h2' })),
-            updateVariant: jasmine.createSpy('updateVariant').and.returnValue(of(VARIANT)),
-            publishVariant: jasmine.createSpy('publishVariant').and.returnValue(of({ status: 'published' })),
-            submitForReview: jasmine.createSpy('submitForReview').and.returnValue(of(VARIANT)),
+            listPageTypes: vi.fn().mockReturnValue(of([])),
+            listVariants: vi.fn().mockReturnValue(of([VARIANT])),
+            getContent: vi.fn().mockReturnValue(answers),
+            saveContent: vi.fn().mockReturnValue(of({ contentHash: 'h2' })),
+            updateVariant: vi.fn().mockReturnValue(of(VARIANT)),
+            publishVariant: vi.fn().mockReturnValue(of({ status: 'published' })),
+            submitForReview: vi.fn().mockReturnValue(of(VARIANT)),
         };
-        toast = { error: jasmine.createSpy('error'), success: jasmine.createSpy('success') };
+        toast = { error: vi.fn(), success: vi.fn() };
         const collab = {
             peers: signal([]),
             peerSaved: signal(null),
@@ -86,23 +88,23 @@ describe('PageEditorComponent -- a body that could not be read is never written'
 
     it('a title saved after the body read failed writes the title, never the body', () => {
         const editor = anEditorWhoseBodyRead(aFailedRead());
-        expect(editor.activeBodyUnreadable()).withContext('the read failed, and the editor says so').toBeTrue();
+        expect(editor.activeBodyUnreadable(), 'the read failed, and the editor says so').toBe(true);
 
         editor.onTitleChange('About us');
         editor.saveAll();
 
-        expect(pages.updateVariant).withContext('the title is saved').toHaveBeenCalled();
-        expect(pages.saveContent).withContext('the body is not written').not.toHaveBeenCalled();
+        expect(pages.updateVariant, 'the title is saved').toHaveBeenCalled();
+        expect(pages.saveContent, 'the body is not written').not.toHaveBeenCalled();
     });
 
     it('the control: the same title save after a read that succeeded writes the body it read', () => {
         const editor = anEditorWhoseBodyRead(of({ content: '<p>the stored body</p>' }));
-        expect(editor.activeBodyUnreadable()).toBeFalse();
+        expect(editor.activeBodyUnreadable()).toBe(false);
 
         editor.onTitleChange('About us');
         editor.saveAll();
 
-        expect(pages.saveContent).toHaveBeenCalledWith('p1', 'en', '<p>the stored body</p>', jasmine.anything());
+        expect(pages.saveContent).toHaveBeenCalledWith('p1', 'en', '<p>the stored body</p>', expect.anything());
     });
 
     it('Publish after the body read failed writes nothing and publishes nothing, and says why', () => {
@@ -112,7 +114,7 @@ describe('PageEditorComponent -- a body that could not be read is never written'
 
         expect(pages.saveContent).not.toHaveBeenCalled();
         expect(pages.publishVariant).not.toHaveBeenCalled();
-        expect(toast.error).toHaveBeenCalledWith(jasmine.stringContaining('could not be read'));
+        expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('could not be read'));
     });
 
     it('Submit for review after the body read failed writes nothing and submits nothing', () => {
@@ -126,13 +128,13 @@ describe('PageEditorComponent -- a body that could not be read is never written'
 
     it('"Read it again" reads the body again, and a read that succeeds makes it writable', () => {
         const editor = anEditorWhoseBodyRead(aFailedRead());
-        pages.getContent.and.returnValue(of({ content: '<p>read at last</p>' }));
+        pages.getContent.mockReturnValue(of({ content: '<p>read at last</p>' }));
 
         editor.retryBody();
         editor.onTitleChange('About us');
         editor.saveAll();
 
-        expect(editor.activeBodyUnreadable()).toBeFalse();
-        expect(pages.saveContent).toHaveBeenCalledWith('p1', 'en', '<p>read at last</p>', jasmine.anything());
+        expect(editor.activeBodyUnreadable()).toBe(false);
+        expect(pages.saveContent).toHaveBeenCalledWith('p1', 'en', '<p>read at last</p>', expect.anything());
     });
 });

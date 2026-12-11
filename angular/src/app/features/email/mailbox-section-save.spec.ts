@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { of } from 'rxjs';
 import { type ElevationService } from '@coolms/core-angular';
 
@@ -15,20 +16,20 @@ describe('a mailbox settings section\'s save and its draft', () => {
         }) as unknown as ElevationService;
 
         it('allowed: sends at once', () => {
-            const send = jasmine.createSpy('send');
+            const send = vi.fn();
             afterAccess('allowed', elevation(false, false), send);
             expect(send).toHaveBeenCalledTimes(1);
         });
 
         it('elevate: sends once the session is elevated, and not when the prompt is declined', () => {
-            const send = jasmine.createSpy('send');
+            const send = vi.fn();
             afterAccess('elevate', elevation(false, true), send);
             afterAccess('elevate', elevation(false, false), send);
             expect(send).toHaveBeenCalledTimes(1);
         });
 
         it('denied: sends nothing, even in an elevated session', () => {
-            const send = jasmine.createSpy('send');
+            const send = vi.fn();
             afterAccess('denied', elevation(true, true), send);
             expect(send).not.toHaveBeenCalled();
         });

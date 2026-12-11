@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { Subject, of, type Observable } from 'rxjs';
 import { type ElevationChange, type NaviGraphNode } from '@coolms/core-angular';
 import { navFollowsElevation } from './nav-follows-elevation';

@@ -1,4 +1,5 @@
-import { type ComponentFixture, TestBed, discardPeriodicTasks, fakeAsync, flush, tick } from '@angular/core/testing';
+import { vi } from 'vitest';
+import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { Store } from '@ngxs/store';
@@ -186,26 +187,26 @@ describe('EmailMailboxPageComponent -- the list loads more as it is scrolled', (
     it('asks for the next page with about one and a half screens of rows left below the view, not before', async () => {
         await answer(page(rows(1, 50)));
         const first = asked.length;
-        expect(region().clientHeight).withContext('real layout: the region is a screen tall').toBe(VIEW);
+        expect(region().clientHeight, 'real layout: the region is a screen tall').toBe(VIEW);
 
         await leaveBelow(1.6 * VIEW);
-        expect(asked.length).withContext('1.6 screens left: not yet').toBe(first);
+        expect(asked.length, '1.6 screens left: not yet').toBe(first);
 
         await leaveBelow(1.4 * VIEW);
-        expect(asked.length).withContext('1.4 screens left: the next page').toBe(first + 1);
+        expect(asked.length, '1.4 screens left: the next page').toBe(first + 1);
         expect(asked.at(-1)).toEqual({ folder: FOLDER, page: 2, cursor: null });
 
         await leaveBelow(1.0 * VIEW);
-        expect(asked.length).withContext('one read at a time').toBe(first + 1);
+        expect(asked.length, 'one read at a time').toBe(first + 1);
     });
 
     it('a loading row stands at the list\'s end while the next page reads, and goes with its answer', async () => {
         await answer(page(rows(1, 50)));
-        expect(loadingRow()).withContext('nothing read: no Loading row').toBeNull();
+        expect(loadingRow(), 'nothing read: no Loading row').toBeNull();
 
         await leaveBelow(VIEW);
         expect(loadingRow()?.textContent?.trim()).toBe('Loading older mail…');
-        expect(loadingRow()!.getBoundingClientRect().top).withContext('after the rows')
+        expect(loadingRow()!.getBoundingClientRect().top, 'after the rows')
             .toBeGreaterThanOrEqual(viewport().getBoundingClientRect().bottom - 0.5);
         expect(endRow()).toBeNull();
 
@@ -224,23 +225,24 @@ describe('EmailMailboxPageComponent -- the list loads more as it is scrolled', (
         const retry = endRow()!.querySelector<HTMLElement>('[data-test="list-end-retry"]')!;
         expect(retry.textContent?.trim()).toBe('Retry');
         expect(loadingRow()).toBeNull();
-        expect(pageOf().messagesFailure()).withContext('not the whole list\'s failure').toBeNull();
-        expect(pageOf().messages().length).withContext('the rows shown stay').toBe(50);
-        expect(el().querySelectorAll('[data-test="list-end-retry"]').length).withContext('the only Retry').toBe(1);
-        expect(el().querySelector('[data-test="load-older"]')).withContext('no Load older button').toBeNull();
+        expect(pageOf().messagesFailure(), 'not the whole list\'s failure').toBeNull();
+        expect(pageOf().messages().length, 'the rows shown stay').toBe(50);
+        expect(el().querySelectorAll('[data-test="list-end-retry"]').length, 'the only Retry').toBe(1);
+        expect(el().querySelector('[data-test="load-older"]'), 'no Load older button').toBeNull();
 
         const count = asked.length;
         await leaveBelow(0);
-        expect(asked.length).withContext('scrolling does not retry by itself').toBe(count);
+        expect(asked.length, 'scrolling does not retry by itself').toBe(count);
 
         retry.click();
         await settle();
-        expect(asked.at(-1)).withContext('the same page again').toEqual({ folder: FOLDER, page: 2, cursor: null });
+        expect(asked.at(-1), 'the same page again').toEqual({ folder: FOLDER, page: 2, cursor: null });
         expect(endRow()).toBeNull();
         expect(loadingRow()).not.toBeNull();
     });
 
-    it('a 429 counts down from Retry-After on that row, then offers Retry', fakeAsync(() => {
+    it('a 429 counts down from Retry-After on that row, then offers Retry', async () => {
+        vi.useFakeTimers();
         last().next(page(rows(1, 50), 'c-2'));
         fixture.detectChanges();
         region().scrollTop = 50 * h();
@@ -251,23 +253,23 @@ describe('EmailMailboxPageComponent -- the list loads more as it is scrolled', (
         last().error(failure(429, '3'));
         fixture.detectChanges();
         expect(endRow()?.textContent?.trim()).toBe('Retry in 3 s');
-        expect(endRow()!.querySelector('[data-test="list-end-retry"]')).withContext('no Retry while it counts').toBeNull();
+        expect(endRow()!.querySelector('[data-test="list-end-retry"]'), 'no Retry while it counts').toBeNull();
 
-        tick(1000);
+        await vi.advanceTimersByTimeAsync(1000);
         fixture.detectChanges();
         expect(endRow()?.textContent?.trim()).toBe('Retry in 2 s');
-        tick(2000);
+        await vi.advanceTimersByTimeAsync(2000);
         fixture.detectChanges();
         const retry = endRow()!.querySelector<HTMLElement>('[data-test="list-end-retry"]');
-        expect(retry?.textContent?.trim()).withContext('Retry once the wait ends').toBe('Retry');
+        expect(retry?.textContent?.trim(), 'Retry once the wait ends').toBe('Retry');
         expect(endRow()!.textContent).not.toContain('Retry in');
 
         retry!.click();
         fixture.detectChanges();
         expect(asked.at(-1)).toEqual({ folder: FOLDER, page: 1, cursor: 'c-2' });
-        discardPeriodicTasks();
-        flush();
-    }));
+        vi.clearAllTimers();
+        await vi.runAllTimersAsync();
+    });
 
     it('an answer with X-Server-Pages: unavailable says the same with Retry, the rows shown kept', async () => {
         await answer(page(rows(1, 50), 'c-2'));
@@ -278,26 +280,26 @@ describe('EmailMailboxPageComponent -- the list loads more as it is scrolled', (
         expect(pageOf().messages().length).toBe(50);
         endRow()!.querySelector<HTMLElement>('[data-test="list-end-retry"]')!.click();
         await settle();
-        expect(asked.at(-1)).withContext('the same cursor again').toEqual({ folder: FOLDER, page: 1, cursor: 'c-2' });
+        expect(asked.at(-1), 'the same cursor again').toEqual({ folder: FOLDER, page: 1, cursor: 'c-2' });
     });
 
     it('pages by the cursor an answer gives, and by the next page number where none is given; the last page has none', async () => {
         await answer(page(rows(1, 50), 'c-2'));
         await leaveBelow(VIEW);
-        expect(asked.at(-1)).withContext('the cursor given').toEqual({ folder: FOLDER, page: 1, cursor: 'c-2' });
+        expect(asked.at(-1), 'the cursor given').toEqual({ folder: FOLDER, page: 1, cursor: 'c-2' });
 
         await answer(page(rows(51, 100)));
-        expect(pageOf().hasMore()).withContext('no cursor on the last page').toBeFalse();
+        expect(pageOf().hasMore(), 'no cursor on the last page').toBe(false);
         const count = asked.length;
         await leaveBelow(0);
-        expect(asked.length).withContext('nothing past the last page').toBe(count);
+        expect(asked.length, 'nothing past the last page').toBe(count);
 
         pageOf().selectFolder(FOLDER);
         await answer(page(rows(1, 50)));
         await leaveBelow(VIEW);
-        expect(asked.at(-1)).withContext('no cursor: the next page number').toEqual({ folder: FOLDER, page: 2, cursor: null });
+        expect(asked.at(-1), 'no cursor: the next page number').toEqual({ folder: FOLDER, page: 2, cursor: null });
         await answer(page(rows(51, 60)));
-        expect(pageOf().hasMore()).withContext('a short page is the last').toBeFalse();
+        expect(pageOf().hasMore(), 'a short page is the last').toBe(false);
     });
 
     it('draws only a bounded number of rows for a 2,000-row list, each the same height, as the view moves', async () => {
@@ -305,15 +307,15 @@ describe('EmailMailboxPageComponent -- the list loads more as it is scrolled', (
         const bound = Math.ceil(VIEW / h()) + 2 * 8 + 2;
 
         expect(pageOf().messages().length).toBe(2000);
-        expect(drawn().length).withContext('rows in the page at the top').toBeGreaterThan(0);
+        expect(drawn().length, 'rows in the page at the top').toBeGreaterThan(0);
         expect(drawn().length).toBeLessThanOrEqual(bound);
-        expect(drawn().every(r => Math.abs(r.getBoundingClientRect().height - h()) < 0.5)).withContext('one fixed height').toBeTrue();
-        expect(viewport().getBoundingClientRect().height).withContext('the rows take their whole length').toBeCloseTo(2000 * h(), 0);
+        expect(drawn().every(r => Math.abs(r.getBoundingClientRect().height - h()) < 0.5), 'one fixed height').toBe(true);
+        expect(viewport().getBoundingClientRect().height, 'the rows take their whole length').toBeCloseTo(2000 * h(), 0);
 
         await scrollTo(1000 * h());
         expect(drawn().length).toBeLessThanOrEqual(bound);
-        expect(atTop().subject).withContext('the row the view reached').toBe('Message 1001');
-        expect(rowOf('Message 1')).withContext('the top rows left the page').toBeUndefined();
+        expect(atTop().subject, 'the row the view reached').toBe('Message 1001');
+        expect(rowOf('Message 1'), 'the top rows left the page').toBeUndefined();
     });
 
     it('each row carries aria-posinset and aria-setsize, the folder\'s total from the tree, or -1 when unknown', async () => {
@@ -328,7 +330,7 @@ describe('EmailMailboxPageComponent -- the list loads more as it is scrolled', (
         tree = [{ folder: FOLDER, name: 'Inbox', selectable: true, children: [], total: 100, unseen: 0 }];
         pageOf().retryFolders();
         await answer(page(rows(1, 2000)));
-        expect(drawn()[0].getAttribute('aria-setsize')).withContext('a total that cannot hold the rows: unknown').toBe('-1');
+        expect(drawn()[0].getAttribute('aria-setsize'), 'a total that cannot hold the rows: unknown').toBe('-1');
     });
 
     it('new mail heard while scrolled down keeps the view where it is, and the pill says how many came', async () => {
@@ -340,18 +342,18 @@ describe('EmailMailboxPageComponent -- the list loads more as it is scrolled', (
 
         live.next({ type: 'mail.received', mailboxId: 'mb1', folder: FOLDER, newCount: 3 });
         await settle();
-        expect(asked.at(-1)).withContext('the first page read again').toEqual({ folder: FOLDER, page: 1, cursor: null });
+        expect(asked.at(-1), 'the first page read again').toEqual({ folder: FOLDER, page: 1, cursor: null });
         await answer(page([row(901), row(902), row(903), ...rows(1, 47)]));
 
-        expect(pageOf().messages().length).withContext('nothing shown is dropped').toBe(53);
-        expect(atTop()).withContext('the same row, at the same place').toEqual(before);
+        expect(pageOf().messages().length, 'nothing shown is dropped').toBe(53);
+        expect(atTop(), 'the same row, at the same place').toEqual(before);
         expect(pill()?.textContent?.trim()).toBe('New messages: 3');
-        expect(pill()!.getBoundingClientRect().top).withContext('at the list\'s top')
+        expect(pill()!.getBoundingClientRect().top, 'at the list\'s top')
             .toBeLessThan(region().getBoundingClientRect().top + 40);
 
         pill()!.click();
         await settle();
-        expect(region().scrollTop).withContext('the pill scrolls to the top').toBe(0);
+        expect(region().scrollTop, 'the pill scrolls to the top').toBe(0);
         expect(atTop().subject).toBe('Message 901');
         expect(pill()).toBeNull();
     });
@@ -382,7 +384,7 @@ describe('EmailMailboxPageComponent -- the list loads more as it is scrolled', (
 
         expect(pageOf().selectedCount()).toBe(150);
         expect(el().querySelector('[data-test="bulk-clear"]')?.getAttribute('aria-label')).toBe('Clear selection (150 selected)');
-        expect(asked.length).withContext('no whole-folder selection, no page read for it').toBe(count);
+        expect(asked.length, 'no whole-folder selection, no page read for it').toBe(count);
     });
 
     it('keeps keyboard focus and the open message\'s row through scrolling out of view and back', async () => {
@@ -394,13 +396,13 @@ describe('EmailMailboxPageComponent -- the list loads more as it is scrolled', (
         expect(pageOf().selectedMessage()?.id).toBe('m-2');
 
         await scrollTo(120 * h());
-        expect(rowOf('Message 2')).withContext('scrolled out of the page').toBeUndefined();
-        expect(document.activeElement).withContext('focus stays in the list, not lost to the body').toBe(region());
+        expect(rowOf('Message 2'), 'scrolled out of the page').toBeUndefined();
+        expect(document.activeElement, 'focus stays in the list, not lost to the body').toBe(region());
 
         await scrollTo(0);
         const back = rowOf('Message 2')!;
-        expect(document.activeElement).withContext('focus back on the same control').toBe(back.querySelector('[data-part="main"]'));
-        expect(back.classList.contains('mbx__row--active')).withContext('still the open message').toBeTrue();
+        expect(document.activeElement, 'focus back on the same control').toBe(back.querySelector('[data-part="main"]'));
+        expect(back.classList.contains('mbx__row--active'), 'still the open message').toBe(true);
         expect(back.getAttribute('aria-current')).toBe('true');
     });
 
@@ -412,8 +414,8 @@ describe('EmailMailboxPageComponent -- the list loads more as it is scrolled', (
 
         const count = asked.length;
         await leaveBelow(0);
-        expect(asked.length).withContext('the last page was read').toBe(count);
-        expect(olderAsked).withContext('the older mail is the cursor\'s, not a second read').toBe(0);
+        expect(asked.length, 'the last page was read').toBe(count);
+        expect(olderAsked, 'the older mail is the cursor\'s, not a second read').toBe(0);
         expect(el().querySelector('app-mail-server-search')).toBeNull();
     });
 
@@ -432,6 +434,6 @@ describe('EmailMailboxPageComponent -- the list loads more as it is scrolled', (
         expect(endRow()?.textContent).toContain('Couldn\'t load');
         endRow()!.querySelector<HTMLElement>('[data-test="list-end-retry"]')!.click();
         await settle();
-        expect(searches.map(s => s.page)).withContext('the same page again').toEqual([1, 2, 2]);
+        expect(searches.map(s => s.page), 'the same page again').toEqual([1, 2, 2]);
     });
 });

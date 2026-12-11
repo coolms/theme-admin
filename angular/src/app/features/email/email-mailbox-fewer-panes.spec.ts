@@ -110,43 +110,43 @@ describe('EmailMailboxPageComponent -- fewer panes where three would not fit', (
         await render(1440);
 
         expect(part('.mbx__body').offsetWidth).toBe(1440);
-        expect(shown(rail())).withContext('folders').toBeTrue();
-        expect(shown(list())).withContext('list').toBeTrue();
-        expect(shown(detail())).withContext('message').toBeTrue();
-        expect(shown(foldersControl())).withContext('folders control').toBeFalse();
+        expect(shown(rail()), 'folders').toBe(true);
+        expect(shown(list()), 'list').toBe(true);
+        expect(shown(detail()), 'message').toBe(true);
+        expect(shown(foldersControl()), 'folders control').toBe(false);
         expect(detail().offsetWidth).toBeGreaterThanOrEqual(MAIL_MESSAGE_MIN);
     });
 
     it('under the three minimums (760px): the list and a message pane of at least 360px; the folders behind their control', async () => {
         await render(760);
 
-        expect(shown(rail())).withContext('folders hidden').toBeFalse();
-        expect(shown(part('.mbx__split-folders'))).withContext('no folders splitter').toBeFalse();
-        expect(shown(list())).withContext('list').toBeTrue();
-        expect(shown(detail())).withContext('message').toBeTrue();
+        expect(shown(rail()), 'folders hidden').toBe(false);
+        expect(shown(part('.mbx__split-folders')), 'no folders splitter').toBe(false);
+        expect(shown(list()), 'list').toBe(true);
+        expect(shown(detail()), 'message').toBe(true);
         expect(detail().offsetWidth).toBeGreaterThanOrEqual(MAIL_MESSAGE_MIN);
-        expect(shown(foldersControl())).withContext('folders control').toBeTrue();
+        expect(shown(foldersControl()), 'folders control').toBe(true);
 
         // The control shows the folders in the list's place, at its width; the message keeps its minimum.
         const listWidth = list().offsetWidth;
         foldersControl().click();
         await settle();
-        expect(shown(rail())).withContext('folders shown').toBeTrue();
-        expect(shown(list())).withContext('list put away').toBeFalse();
+        expect(shown(rail()), 'folders shown').toBe(true);
+        expect(shown(list()), 'list put away').toBe(false);
         expect(rail().offsetWidth).toBe(listWidth);
         expect(detail().offsetWidth).toBeGreaterThanOrEqual(MAIL_MESSAGE_MIN);
 
         // Choosing a folder puts them away again.
         fixture.componentInstance.selectFolder('Archive');
         await settle();
-        expect(shown(rail())).toBeFalse();
-        expect(shown(list())).toBeTrue();
+        expect(shown(rail())).toBe(false);
+        expect(shown(list())).toBe(true);
     });
 
     it('just under the three minimums (853px): the list gives way, the message pane keeps 360px', async () => {
         await render(853);
 
-        expect(shown(rail())).toBeFalse();
+        expect(shown(rail())).toBe(false);
         expect(detail().offsetWidth).toBeGreaterThanOrEqual(MAIL_MESSAGE_MIN);
         expect(list().offsetWidth).toBeGreaterThanOrEqual(280);
     });
@@ -154,9 +154,9 @@ describe('EmailMailboxPageComponent -- fewer panes where three would not fit', (
     it('under the two minimums (620px): one pane at a time, the list, as on a phone', async () => {
         await render(620);
 
-        expect(shown(list())).withContext('list').toBeTrue();
-        expect(shown(rail())).withContext('folders').toBeFalse();
-        expect(shown(detail())).withContext('message').toBeFalse();
-        expect(fixture.componentInstance.onePane()).toBeTrue();
+        expect(shown(list()), 'list').toBe(true);
+        expect(shown(rail()), 'folders').toBe(false);
+        expect(shown(detail()), 'message').toBe(false);
+        expect(fixture.componentInstance.onePane()).toBe(true);
     });
 });

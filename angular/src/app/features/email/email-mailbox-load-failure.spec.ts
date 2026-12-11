@@ -85,16 +85,16 @@ describe('EmailMailboxPageComponent -- a failed read of the mailboxes or the mes
 
         page.loadMailboxes();
 
-        expect(mailboxesAsked).withContext('the load asked the API').toBe(1);
-        expect(page.mailboxesFailure()).withContext('the failure is held for the banner').toBe(failure);
-        expect(page.loadingMailboxes()).toBeFalse();
-        expect(page.messagesFailure()).withContext('the message pane is not touched').toBeNull();
-        expect(toasts).withContext('no toast for a failed load').toEqual([]);
+        expect(mailboxesAsked, 'the load asked the API').toBe(1);
+        expect(page.mailboxesFailure(), 'the failure is held for the banner').toBe(failure);
+        expect(page.loadingMailboxes()).toBe(false);
+        expect(page.messagesFailure(), 'the message pane is not touched').toBeNull();
+        expect(toasts, 'no toast for a failed load').toEqual([]);
 
         page.loadMailboxes();
 
-        expect(mailboxesAsked).withContext('Retry asked the API again').toBe(2);
-        expect(page.mailboxesFailure()).withContext('a load that succeeds clears the failure').toBeNull();
+        expect(mailboxesAsked, 'Retry asked the API again').toBe(2);
+        expect(page.mailboxesFailure(), 'a load that succeeds clears the failure').toBeNull();
         expect(page.mailboxes().map(m => m.id)).toEqual(['mb1']);
         expect(page.messagesFailure()).toBeNull();
         expect(toasts).toEqual([]);
@@ -109,16 +109,16 @@ describe('EmailMailboxPageComponent -- a failed read of the mailboxes or the mes
         // The mailboxes read opens the first mailbox, and its folder's messages are read.
         page.loadMailboxes();
 
-        expect(messagesAsked).withContext('the load asked the API').toEqual([1]);
-        expect(page.messagesFailure()).withContext('the failure is held for the banner').toBe(failure);
-        expect(page.mailboxesFailure()).withContext('the mailbox pane is not touched').toBeNull();
+        expect(messagesAsked, 'the load asked the API').toEqual([1]);
+        expect(page.messagesFailure(), 'the failure is held for the banner').toBe(failure);
+        expect(page.mailboxesFailure(), 'the mailbox pane is not touched').toBeNull();
         expect(page.mailboxes().map(m => m.id)).toEqual(['mb1']);
-        expect(toasts).withContext('no toast for a failed load').toEqual([]);
+        expect(toasts, 'no toast for a failed load').toEqual([]);
 
         page.retryMessages();
 
-        expect(messagesAsked).withContext('Retry asked the API again').toEqual([1, 1]);
-        expect(page.messagesFailure()).withContext('a load that succeeds clears the failure').toBeNull();
+        expect(messagesAsked, 'Retry asked the API again').toEqual([1, 1]);
+        expect(page.messagesFailure(), 'a load that succeeds clears the failure').toBeNull();
         expect(page.messages().length).toBe(2);
         expect(page.mailboxesFailure()).toBeNull();
         expect(toasts).toEqual([]);
@@ -130,19 +130,19 @@ describe('EmailMailboxPageComponent -- a failed read of the mailboxes or the mes
         messageAnswers = [() => of(rows(50)), () => throwError(() => failure), () => of([{ id: 'm-next' }])];
         const page = build();
         page.loadMailboxes();
-        expect(page.hasMore()).withContext('a full first page offers more').toBeTrue();
+        expect(page.hasMore(), 'a full first page offers more').toBe(true);
 
         page.loadMore();
 
         expect(messagesAsked).toEqual([1, 2]);
-        expect(page.messagesFailure()).withContext('not the whole list\'s failure').toBeNull();
-        expect(page.listEnd()).withContext('the list\'s end says it').toEqual({ kind: 'failed' });
-        expect(page.messages().length).withContext('the rows read so far stay').toBe(50);
+        expect(page.messagesFailure(), 'not the whole list\'s failure').toBeNull();
+        expect(page.listEnd(), 'the list\'s end says it').toEqual({ kind: 'failed' });
+        expect(page.messages().length, 'the rows read so far stay').toBe(50);
         expect(toasts).toEqual([]);
 
         page.retryListEnd();
 
-        expect(messagesAsked).withContext('the same page asked again').toEqual([1, 2, 2]);
+        expect(messagesAsked, 'the same page asked again').toEqual([1, 2, 2]);
         expect(page.listEnd()).toBeNull();
         expect(page.messages().length).toBe(51);
     });

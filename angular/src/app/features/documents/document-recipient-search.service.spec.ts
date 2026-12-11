@@ -74,7 +74,7 @@ describe('the document forms take a person through the person field', () => {
         const fixture = TestBed.createComponent(ContextInputFormComponent);
         fixture.componentRef.setInput('variables', [person]);
         fixture.detectChanges();
-        expect(fixture.debugElement.query(By.directive(DocumentPersonFieldComponent))).withContext('the form takes a person through it').not.toBeNull();
+        expect(fixture.debugElement.query(By.directive(DocumentPersonFieldComponent)), 'the form takes a person through it').not.toBeNull();
     });
 
     it('in the wizard', () => {
@@ -82,6 +82,6 @@ describe('the document forms take a person through the person field', () => {
         fixture.componentRef.setInput('variables', [{ path: '@recipient.name', filters: [], loopAlias: null, entityType: PERSON_ENTITY_TYPE }]);
         fixture.componentRef.setInput('mode', 'single');
         fixture.detectChanges();
-        expect(fixture.debugElement.query(By.directive(DocumentPersonFieldComponent))).withContext('the Audience step takes a person through it').not.toBeNull();
+        expect(fixture.debugElement.query(By.directive(DocumentPersonFieldComponent)), 'the Audience step takes a person through it').not.toBeNull();
     });
 });

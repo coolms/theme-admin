@@ -26,17 +26,17 @@ describe('togglePanelByRule', () => {
     });
 
     it('does nothing, and does not claim the key, where the account has no item that opens the panel', () => {
-        expect(togglePanelByRule(null, false, elevation, toggle)).toBeFalse();
+        expect(togglePanelByRule(null, false, elevation, toggle)).toBe(false);
         expect([toggled, asks]).toEqual([0, 0]);
     });
 
     it('opens an allowed panel at once', () => {
-        expect(togglePanelByRule('allowed', false, elevation, toggle)).toBeTrue();
+        expect(togglePanelByRule('allowed', false, elevation, toggle)).toBe(true);
         expect([toggled, asks]).toEqual([1, 0]);
     });
 
     it('asks for elevation before it opens a locked panel, and opens it on the grant', () => {
-        expect(togglePanelByRule('elevate', false, elevation, toggle)).toBeTrue();
+        expect(togglePanelByRule('elevate', false, elevation, toggle)).toBe(true);
         expect([toggled, asks]).toEqual([1, 1]);
     });
 

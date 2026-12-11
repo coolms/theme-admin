@@ -1,3 +1,6 @@
+import { createSpyObj, type SpyObj } from '../../../testing/spy-obj';
+import { vi } from 'vitest';
+import type { Mock } from 'vitest';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Dialog } from '@angular/cdk/dialog';
 import { signal, WritableSignal } from '@angular/core';
@@ -54,15 +57,15 @@ describe('CalendarEventsCardComponent -- each write names the row and the versio
         },
     };
 
-    let api: jasmine.SpyObj<CalendarsApiService>;
-    let toast: jasmine.SpyObj<ToastService>;
+    let api: SpyObj<CalendarsApiService>;
+    let toast: SpyObj<ToastService>;
     let scope: 'this' | 'following' | 'all';
     /** What the person answers when asked to confirm. */
     let confirmAnswer: boolean;
     let card: Record<string, (...args: unknown[]) => unknown>;
 
     beforeEach(() => {
-        api = jasmine.createSpyObj<CalendarsApiService>('CalendarsApiService', [
+        api = createSpyObj<CalendarsApiService>('CalendarsApiService', [
             'updateCalendarItem',
             'deleteCalendarItem',
             'createCalendarItemException',
@@ -73,9 +76,9 @@ describe('CalendarEventsCardComponent -- each write names the row and the versio
             'listCalendarItems',
         ]);
         for (const m of Object.keys(api) as (keyof CalendarsApiService)[]) {
-            (api[m] as jasmine.Spy).and.returnValue(of({}));
+            (api[m] as Mock).mockReturnValue(of({}));
         }
-        toast = jasmine.createSpyObj('ToastService', ['success', 'error', 'show']);
+        toast = createSpyObj('ToastService', ['success', 'error', 'show']);
         scope = 'this';
         confirmAnswer = true;
         TestBed.configureTestingModule({
@@ -112,46 +115,46 @@ describe('CalendarEventsCardComponent -- each write names the row and the versio
     it('a status set on an edited occurrence changes its exception, naming the exception\'s version', async () => {
         await fromTheMenu(EDITED, () => card['onCmenuSetStatus']('tentative'));
 
-        expect(api.updateCalendarItem).toHaveBeenCalledOnceWith('exception-1', { status: 'tentative' }, 9);
+        expect(api.updateCalendarItem).toHaveBeenCalledExactlyOnceWith('exception-1', { status: 'tentative' }, 9);
     });
 
     it('"only this" delete of an edited occurrence skips the series\' slot it replaced, at the series\' version', async () => {
         scope = 'this';
         await fromTheMenu(EDITED, () => card['onCmenuDelete']());
 
-        expect(api.skipCalendarItemOccurrence).toHaveBeenCalledOnceWith('base-1', '2026-10-20T07:00:00+00:00', 3);
+        expect(api.skipCalendarItemOccurrence).toHaveBeenCalledExactlyOnceWith('base-1', '2026-10-20T07:00:00+00:00', 3);
     });
 
     it('"this and following" delete of an edited occurrence truncates the series at that slot', async () => {
         scope = 'following';
         await fromTheMenu(EDITED, () => card['onCmenuDelete']());
 
-        expect(api.deleteFollowingCalendarItem).toHaveBeenCalledOnceWith('base-1', '2026-10-20T07:00:00+00:00', 3);
+        expect(api.deleteFollowingCalendarItem).toHaveBeenCalledExactlyOnceWith('base-1', '2026-10-20T07:00:00+00:00', 3);
     });
 
     it('"all events" delete from an edited occurrence deletes the series, not only its exception', async () => {
         scope = 'all';
         await fromTheMenu(EDITED, () => card['onCmenuDelete']());
 
-        expect(api.deleteCalendarItem).toHaveBeenCalledOnceWith('base-1', 3);
+        expect(api.deleteCalendarItem).toHaveBeenCalledExactlyOnceWith('base-1', 3);
     });
 
     it('a shifted plain occurrence is skipped at its rule slot, not at the day it was shifted to', async () => {
         scope = 'this';
         await fromTheMenu(SHIFTED, () => card['onCmenuDelete']());
 
-        expect(api.skipCalendarItemOccurrence).toHaveBeenCalledOnceWith('base-1', '2026-10-20T07:00:00+00:00', 3);
+        expect(api.skipCalendarItemOccurrence).toHaveBeenCalledExactlyOnceWith('base-1', '2026-10-20T07:00:00+00:00', 3);
     });
 
     it('dragging an edited occurrence ("only this") re-edits the series\' slot, at the series\' version', async () => {
         scope = 'this';
         const moved = { ...EDITED, start: new Date('2026-10-20T10:00:00.000Z'), end: new Date('2026-10-20T10:30:00.000Z') };
 
-        card['onEventDrop']({ event: moved, oldEvent: EDITED, revert: jasmine.createSpy('revert') });
+        card['onEventDrop']({ event: moved, oldEvent: EDITED, revert: vi.fn() });
         await Promise.resolve();
         await Promise.resolve();
 
-        expect(api.createCalendarItemException).toHaveBeenCalledOnceWith('base-1', {
+        expect(api.createCalendarItemException).toHaveBeenCalledExactlyOnceWith('base-1', {
             recurrenceInstant: '2026-10-20T07:00:00+00:00',
             newStart: '2026-10-20T10:00:00.000Z',
             newEnd: '2026-10-20T10:30:00.000Z',
@@ -162,11 +165,11 @@ describe('CalendarEventsCardComponent -- each write names the row and the versio
         scope = 'following';
         const moved = { ...EDITED, start: new Date('2026-10-20T10:00:00.000Z'), end: new Date('2026-10-20T10:30:00.000Z') };
 
-        card['onEventDrop']({ event: moved, oldEvent: EDITED, revert: jasmine.createSpy('revert') });
+        card['onEventDrop']({ event: moved, oldEvent: EDITED, revert: vi.fn() });
         await Promise.resolve();
         await Promise.resolve();
 
-        expect(api.splitCalendarItem).toHaveBeenCalledOnceWith('base-1', {
+        expect(api.splitCalendarItem).toHaveBeenCalledExactlyOnceWith('base-1', {
             recurrenceInstant: '2026-10-20T07:00:00+00:00',
             newStart: '2026-10-20T10:00:00.000Z',
             newEnd: '2026-10-20T10:30:00.000Z',
@@ -192,17 +195,17 @@ describe('CalendarEventsCardComponent -- each write names the row and the versio
 
     it('dragging the 5th occurrence of a daily series by two days, "all events", moves the series -- the 1st included -- by two days', async () => {
         scope = 'all';
-        api.getCalendarItem.and.returnValue(of(SERIES) as never);
+        api.getCalendarItem.mockReturnValue(of(SERIES) as never);
         const moved = { ...FIFTH, start: new Date('2026-10-22T07:00:00.000Z'), end: new Date('2026-10-22T07:30:00.000Z') };
 
-        card['onEventDrop']({ event: moved, oldEvent: FIFTH, revert: jasmine.createSpy('revert') });
+        card['onEventDrop']({ event: moved, oldEvent: FIFTH, revert: vi.fn() });
         await Promise.resolve();
         await Promise.resolve();
 
-        expect(api.getCalendarItem).toHaveBeenCalledOnceWith('base-1');
+        expect(api.getCalendarItem).toHaveBeenCalledExactlyOnceWith('base-1');
         // The series' own read says it holds no exception: the calendar's rows are never read for it.
         expect(api.listCalendarItems).not.toHaveBeenCalled();
-        expect(api.updateCalendarItem).toHaveBeenCalledOnceWith('base-1', {
+        expect(api.updateCalendarItem).toHaveBeenCalledExactlyOnceWith('base-1', {
             start: '2026-10-18T07:00:00.000Z',
             end: '2026-10-18T07:30:00.000Z',
             allDay: false,
@@ -212,14 +215,14 @@ describe('CalendarEventsCardComponent -- each write names the row and the versio
 
     it('a skipped date moves with the series in the same write: a skipped 07:00 occurrence moved to 08:00 stays skipped', async () => {
         scope = 'all';
-        api.getCalendarItem.and.returnValue(of({ ...SERIES, recurrence: 'RRULE:FREQ=DAILY;COUNT=10\r\nEXDATE:20261018T070000Z' }) as never);
+        api.getCalendarItem.mockReturnValue(of({ ...SERIES, recurrence: 'RRULE:FREQ=DAILY;COUNT=10\r\nEXDATE:20261018T070000Z' }) as never);
         const later = { ...FIFTH, start: new Date('2026-10-20T08:00:00.000Z'), end: new Date('2026-10-20T08:30:00.000Z') };
 
-        card['onEventDrop']({ event: later, oldEvent: FIFTH, revert: jasmine.createSpy('revert') });
+        card['onEventDrop']({ event: later, oldEvent: FIFTH, revert: vi.fn() });
         await Promise.resolve();
         await Promise.resolve();
 
-        expect(api.updateCalendarItem).toHaveBeenCalledOnceWith('base-1', {
+        expect(api.updateCalendarItem).toHaveBeenCalledExactlyOnceWith('base-1', {
             start: '2026-10-16T08:00:00.000Z',
             end: '2026-10-16T08:30:00.000Z',
             allDay: false,
@@ -229,8 +232,8 @@ describe('CalendarEventsCardComponent -- each write names the row and the versio
 
     it('a series whose rule no move by that difference can keep is not moved: nothing is written, the reason is said', async () => {
         scope = 'all';
-        api.getCalendarItem.and.returnValue(of({ ...SERIES, recurrence: 'RRULE:FREQ=MONTHLY;BYDAY=3FR' }) as never);
-        const revert = jasmine.createSpy('revert');
+        api.getCalendarItem.mockReturnValue(of({ ...SERIES, recurrence: 'RRULE:FREQ=MONTHLY;BYDAY=3FR' }) as never);
+        const revert = vi.fn();
         const nextDay = { ...FIFTH, start: new Date('2026-10-21T07:00:00.000Z'), end: new Date('2026-10-21T07:30:00.000Z') };
 
         card['onEventDrop']({ event: nextDay, oldEvent: FIFTH, revert });
@@ -239,20 +242,20 @@ describe('CalendarEventsCardComponent -- each write names the row and the versio
 
         expect(api.updateCalendarItem).not.toHaveBeenCalled();
         expect(revert).toHaveBeenCalledTimes(1);
-        expect(toast.error).toHaveBeenCalledOnceWith(jasmine.stringContaining('numbered weekday'), 'Nothing was changed');
+        expect(toast.error).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('numbered weekday'), 'Nothing was changed');
     });
 
     it('a series with occurrences edited one by one is moved, from one of them too: the server moves them with it', async () => {
         scope = 'all';
-        api.getCalendarItem.and.returnValue(of({ ...SERIES, exceptionCount: 2 }) as never);
+        api.getCalendarItem.mockReturnValue(of({ ...SERIES, exceptionCount: 2 }) as never);
         // The edited occurrence sits at 08:30 on the 20th; dragged to 10:00 the same day.
         const edited = { ...EDITED, start: new Date('2026-10-20T10:00:00.000Z'), end: new Date('2026-10-20T10:30:00.000Z') };
 
-        card['onEventDrop']({ event: edited, oldEvent: EDITED, revert: jasmine.createSpy('revert') });
+        card['onEventDrop']({ event: edited, oldEvent: EDITED, revert: vi.fn() });
         await Promise.resolve();
         await Promise.resolve();
 
-        expect(api.updateCalendarItem).toHaveBeenCalledOnceWith('base-1', jasmine.objectContaining({
+        expect(api.updateCalendarItem).toHaveBeenCalledExactlyOnceWith('base-1', expect.objectContaining({
             start: '2026-10-16T08:30:00.000Z',
         }), 7);
         expect(api.listCalendarItems).not.toHaveBeenCalled();
@@ -277,27 +280,27 @@ describe('CalendarEventsCardComponent -- each write names the row and the versio
             };
             prefs.tz.set('Europe/Moscow');
             prefs.dateFormat.set('dd.MM.yyyy');
-            api.getCalendarItem.and.returnValue(of(SERIES) as never);
-            api.updateCalendarItem.and.returnValues(throwError(() => LEAVES) as never, of(SERIES) as never);
+            api.getCalendarItem.mockReturnValue(of(SERIES) as never);
+            api.updateCalendarItem.mockReturnValueOnce(throwError(() => LEAVES) as never).mockReturnValueOnce(of(SERIES) as never);
             const confirm = TestBed.inject(ConfirmDialogService);
-            const asked = spyOn(confirm, 'open').and.callThrough();
+            const asked = vi.spyOn(confirm, 'open');
 
-            card['onEventDrop']({ event: nextDay, oldEvent: FIFTH, revert: jasmine.createSpy('revert') });
+            card['onEventDrop']({ event: nextDay, oldEvent: FIFTH, revert: vi.fn() });
             await Promise.resolve();
             await Promise.resolve();
 
-            expect(asked.calls.mostRecent().args[0].message).toContain('"Standup (moved)" on 21.10.2026');
-            const [first, second] = api.updateCalendarItem.calls.allArgs();
+            expect(asked.mock.lastCall![0].message).toContain('"Standup (moved)" on 21.10.2026');
+            const [first, second] = api.updateCalendarItem.mock.calls;
             expect(second).toEqual(['base-1', { ...(first[1] as object), discardExceptions: true }, 7]);
-            expect(toast.success).toHaveBeenCalledOnceWith('All events moved');
+            expect(toast.success).toHaveBeenCalledExactlyOnceWith('All events moved');
         });
 
         it('declined: nothing more is sent, the drag is reverted, and it says the series was left as it is', async () => {
             scope = 'all';
             confirmAnswer = false;
-            api.getCalendarItem.and.returnValue(of(SERIES) as never);
-            api.updateCalendarItem.and.returnValue(throwError(() => LEAVES) as never);
-            const revert = jasmine.createSpy('revert');
+            api.getCalendarItem.mockReturnValue(of(SERIES) as never);
+            api.updateCalendarItem.mockReturnValue(throwError(() => LEAVES) as never);
+            const revert = vi.fn();
 
             card['onEventDrop']({ event: nextDay, oldEvent: FIFTH, revert });
             await Promise.resolve();
@@ -305,20 +308,20 @@ describe('CalendarEventsCardComponent -- each write names the row and the versio
 
             expect(api.updateCalendarItem).toHaveBeenCalledTimes(1);
             expect(revert).toHaveBeenCalledTimes(1);
-            expect(toast.error).toHaveBeenCalledOnceWith('The series was left as it is.', 'Nothing was changed');
+            expect(toast.error).toHaveBeenCalledExactlyOnceWith('The series was left as it is.', 'Nothing was changed');
         });
     });
 
     it('resizing an occurrence, "all events", makes every occurrence as much longer', async () => {
         scope = 'all';
-        api.getCalendarItem.and.returnValue(of(SERIES) as never);
+        api.getCalendarItem.mockReturnValue(of(SERIES) as never);
         const longer = { ...FIFTH, end: new Date('2026-10-20T08:00:00.000Z') };
 
-        card['onEventResize']({ event: longer, oldEvent: FIFTH, revert: jasmine.createSpy('revert') });
+        card['onEventResize']({ event: longer, oldEvent: FIFTH, revert: vi.fn() });
         await Promise.resolve();
         await Promise.resolve();
 
-        expect(api.updateCalendarItem).toHaveBeenCalledOnceWith('base-1', { end: '2026-10-16T08:00:00.000Z', allDay: false }, 7);
+        expect(api.updateCalendarItem).toHaveBeenCalledExactlyOnceWith('base-1', { end: '2026-10-16T08:00:00.000Z', allDay: false }, 7);
     });
 
     describe('an edited occurrence whose slot the server did not answer', () => {
@@ -336,7 +339,7 @@ describe('CalendarEventsCardComponent -- each write names the row and the versio
         });
 
         it('is not moved as part of its series by a drag: nothing is sent, the drag is reverted', async () => {
-            const revert = jasmine.createSpy('revert');
+            const revert = vi.fn();
             const moved = { ...UNSLOTTED, start: new Date('2026-10-20T10:00:00.000Z') };
 
             for (const s of ['this', 'following'] as const) {
@@ -354,7 +357,7 @@ describe('CalendarEventsCardComponent -- each write names the row and the versio
         it('still has its own change from the menu, naming its own version', async () => {
             await fromTheMenu(UNSLOTTED, () => card['onCmenuSetStatus']('tentative'));
 
-            expect(api.updateCalendarItem).toHaveBeenCalledOnceWith('exception-1', { status: 'tentative' }, 9);
+            expect(api.updateCalendarItem).toHaveBeenCalledExactlyOnceWith('exception-1', { status: 'tentative' }, 9);
         });
     });
 });

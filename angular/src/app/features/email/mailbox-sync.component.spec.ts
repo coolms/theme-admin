@@ -1,3 +1,5 @@
+import { vi } from 'vitest';
+import { createSpyObj, type SpyObj } from '../../../testing/spy-obj';
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { ErrorHandlerService } from '@coolms/core-angular';
@@ -17,8 +19,8 @@ function frame(over: Partial<EmailSyncFinishedEvent> = {}): EmailSyncFinishedEve
 }
 
 describe('MailboxSyncComponent', () => {
-    let email: jasmine.SpyObj<EmailService>;
-    let toast: jasmine.SpyObj<ToastService>;
+    let email: SpyObj<EmailService>;
+    let toast: SpyObj<ToastService>;
 
     function make(mailbox: EmailMailboxDto | null = BOX) {
         const fixture = TestBed.createComponent(MailboxSyncComponent);
@@ -35,9 +37,9 @@ describe('MailboxSyncComponent', () => {
     }
 
     beforeEach(() => {
-        email = jasmine.createSpyObj<EmailService>('EmailService', ['syncMailbox']);
-        email.syncMailbox.and.returnValue(of(STARTED));
-        toast = jasmine.createSpyObj<ToastService>('ToastService', ['error']);
+        email = createSpyObj<EmailService>('EmailService', ['syncMailbox']);
+        email.syncMailbox.mockReturnValue(of(STARTED));
+        toast = createSpyObj<ToastService>('ToastService', ['error']);
         TestBed.configureTestingModule({
             imports: [MailboxSyncComponent],
             providers: [
@@ -47,10 +49,10 @@ describe('MailboxSyncComponent', () => {
                 { provide: DateTimeFormatService, useValue: { row: () => '09:12', time: () => '09:12', dayKey: () => '2026-11-05' } },
             ],
         });
-        jasmine.clock().install();
+        vi.useFakeTimers();
     });
 
-    afterEach(() => jasmine.clock().uninstall());
+    afterEach(() => vi.useRealTimers());
 
     it('is a pane row: Refresh, its icon and label, and at the end when the mailbox last synced, nothing when it never has', () => {
         const { el } = make();
@@ -67,9 +69,9 @@ describe('MailboxSyncComponent', () => {
         fixture.detectChanges();
         const refresh = el.querySelector('[data-action=refresh]');
         expect(refresh?.getAttribute('aria-label')).toBe('Sync now');
-        expect(refresh?.hasAttribute('data-pinned')).toBeFalse();
+        expect(refresh?.hasAttribute('data-pinned')).toBe(false);
         press();
-        expect(email.syncMailbox).toHaveBeenCalledOnceWith('mb-1');
+        expect(email.syncMailbox).toHaveBeenCalledExactlyOnceWith('mb-1');
     });
 
     it('with no mailbox open, Refresh is disabled and asks nothing', () => {
@@ -82,7 +84,7 @@ describe('MailboxSyncComponent', () => {
     it('a press asks once, shows the state, and its frame ends it', () => {
         const { el, finished, press, sync, fixture } = make();
         press();
-        expect(email.syncMailbox).toHaveBeenCalledOnceWith('mb-1');
+        expect(email.syncMailbox).toHaveBeenCalledExactlyOnceWith('mb-1');
         expect(el.querySelector('[data-test=mail-syncing]')?.textContent).toContain('Syncing this mailbox');
         expect(el.querySelector('[data-action=refresh]')?.getAttribute('aria-busy')).toBe('true');
         expect(el.querySelector('.cms-pane-toolbar__status')?.textContent).toContain('Synced at 09:12');
@@ -93,7 +95,7 @@ describe('MailboxSyncComponent', () => {
         fixture.detectChanges();
 
         expect(el.querySelector('[data-test=mail-syncing]')?.textContent?.trim()).toBe('');
-        expect(el.querySelector('[data-action=refresh]')?.hasAttribute('aria-busy')).toBeFalse();
+        expect(el.querySelector('[data-action=refresh]')?.hasAttribute('aria-busy')).toBe(false);
         expect(finished).toEqual(['mb-1']);
         expect(toast.error).not.toHaveBeenCalled();
     });
@@ -104,7 +106,7 @@ describe('MailboxSyncComponent', () => {
         sync.frame(frame({ syncId: 'other' }));
         expect(finished).toEqual([]);
         sync.frame(frame({ mailboxId: 'other', syncId: 'elsewhere' }));
-        expect(sync.syncing()).toBeTrue();
+        expect(sync.syncing()).toBe(true);
         expect(finished).toEqual(['other']);
     });
 
@@ -116,9 +118,9 @@ describe('MailboxSyncComponent', () => {
         sync.frame(frame());
         fixture.componentRef.setInput('mailbox', BOX);
         fixture.detectChanges();
-        email.syncMailbox.and.returnValue(of({ ...STARTED, repeated: true }));
+        email.syncMailbox.mockReturnValue(of({ ...STARTED, repeated: true }));
         press();
-        expect(sync.syncing()).toBeFalse();
+        expect(sync.syncing()).toBe(false);
         expect(finished).toEqual(['mb-1', 'mb-1']);
     });
 
@@ -129,7 +131,7 @@ describe('MailboxSyncComponent', () => {
         expect(toast.error).toHaveBeenCalledTimes(1);
         expect(failed.finished).toEqual(['mb-1']);
 
-        toast.error.calls.reset();
+        toast.error.mockClear();
         const skipped = make();
         skipped.press();
         skipped.sync.frame(frame({ outcome: 'skipped' }));
@@ -139,13 +141,13 @@ describe('MailboxSyncComponent', () => {
 
     it('a frame that arrives before the answer still ends the sync', () => {
         const answer = new Subject<MailboxSyncStarted>();
-        email.syncMailbox.and.returnValue(answer);
+        email.syncMailbox.mockReturnValue(answer);
         const { finished, press, sync } = make();
         press();
         sync.frame(frame());
-        expect(sync.syncing()).toBeTrue();
+        expect(sync.syncing()).toBe(true);
         answer.next(STARTED);
-        expect(sync.syncing()).toBeFalse();
+        expect(sync.syncing()).toBe(false);
         expect(finished).toEqual(['mb-1']);
     });
 
@@ -154,28 +156,28 @@ describe('MailboxSyncComponent', () => {
         press();
         sync.frame(frame());
         fixture.detectChanges();
-        email.syncMailbox.and.returnValue(of({ ...STARTED, repeated: true }));
+        email.syncMailbox.mockReturnValue(of({ ...STARTED, repeated: true }));
         press();
-        expect(sync.syncing()).toBeFalse();
+        expect(sync.syncing()).toBe(false);
         expect(finished).toEqual(['mb-1', 'mb-1']);
     });
 
     it('with no frame the list is read after the wait, once', () => {
         const { finished, press, sync } = make();
         press();
-        jasmine.clock().tick(SYNC_ANSWER_WAIT_MS - 1);
-        expect(sync.syncing()).toBeTrue();
-        jasmine.clock().tick(1);
-        expect(sync.syncing()).toBeFalse();
+        vi.advanceTimersByTime(SYNC_ANSWER_WAIT_MS - 1);
+        expect(sync.syncing()).toBe(true);
+        vi.advanceTimersByTime(1);
+        expect(sync.syncing()).toBe(false);
         expect(finished).toEqual(['mb-1']);
-        jasmine.clock().tick(SYNC_ANSWER_WAIT_MS);
+        vi.advanceTimersByTime(SYNC_ANSWER_WAIT_MS);
         expect(finished).toEqual(['mb-1']);
     });
 
     it('a frame later than the wait still ends its sync, and says a failure', () => {
         const { finished, press, sync } = make();
         press();
-        jasmine.clock().tick(SYNC_ANSWER_WAIT_MS);
+        vi.advanceTimersByTime(SYNC_ANSWER_WAIT_MS);
         expect(finished).toEqual(['mb-1']);
 
         sync.frame(frame({ outcome: 'failed' }));
@@ -190,59 +192,59 @@ describe('MailboxSyncComponent', () => {
         const answer = new Subject<MailboxSyncStarted>();
         const { fixture, finished, press, sync } = make();
         press();
-        jasmine.clock().tick(SYNC_ANSWER_WAIT_MS);
+        vi.advanceTimersByTime(SYNC_ANSWER_WAIT_MS);
         fixture.detectChanges();
-        email.syncMailbox.and.returnValue(answer);
+        email.syncMailbox.mockReturnValue(answer);
         press();
 
         sync.frame(frame());
-        expect(sync.syncing()).toBeTrue();
+        expect(sync.syncing()).toBe(true);
 
         answer.next({ ...STARTED, syncId: 's-2' });
         sync.frame(frame({ syncId: 's-2' }));
-        expect(sync.syncing()).toBeFalse();
+        expect(sync.syncing()).toBe(false);
         expect(finished).toEqual(['mb-1', 'mb-1']);
     });
 
     it('an answer to a press left behind changes nothing for the mailbox open now', () => {
         const first = new Subject<MailboxSyncStarted>();
         const second = new Subject<MailboxSyncStarted>();
-        email.syncMailbox.and.returnValues(first, second);
+        email.syncMailbox.mockReturnValueOnce(first).mockReturnValueOnce(second);
         const { fixture, finished, press, sync } = make();
         press();
         fixture.componentRef.setInput('mailbox', { id: 'mb-2' });
         fixture.detectChanges();
         press();
-        expect(sync.syncing()).toBeTrue();
+        expect(sync.syncing()).toBe(true);
 
         first.error(new HttpErrorResponse({ status: 409 }));
-        expect(sync.syncing()).toBeTrue();
+        expect(sync.syncing()).toBe(true);
         expect(toast.error).not.toHaveBeenCalled();
 
         second.next({ ...STARTED, id: 'mb-2', syncId: 's-2' });
         sync.frame(frame({ mailboxId: 'mb-2', syncId: 's-2' }));
-        expect(sync.syncing()).toBeFalse();
+        expect(sync.syncing()).toBe(false);
         expect(finished).toEqual(['mb-2']);
     });
 
     it('an answer arriving after the sync was left behind sets no wait', () => {
         const answer = new Subject<MailboxSyncStarted>();
-        email.syncMailbox.and.returnValue(answer);
+        email.syncMailbox.mockReturnValue(answer);
         const { fixture, finished, press } = make();
         press();
         fixture.componentRef.setInput('mailbox', { id: 'mb-2' });
         fixture.detectChanges();
         answer.next(STARTED);
-        jasmine.clock().tick(SYNC_ANSWER_WAIT_MS);
+        vi.advanceTimersByTime(SYNC_ANSWER_WAIT_MS);
         expect(finished).toEqual([]);
     });
 
     it('a refusal is said in the server\'s words, and the button comes back', () => {
-        email.syncMailbox.and.returnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
+        email.syncMailbox.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
         const { press, sync, finished } = make();
         press();
-        expect(toast.error).toHaveBeenCalledOnceWith('refused');
-        expect(sync.syncing()).toBeFalse();
+        expect(toast.error).toHaveBeenCalledExactlyOnceWith('refused');
+        expect(sync.syncing()).toBe(false);
         expect(finished).toEqual([]);
     });
 
@@ -251,12 +253,12 @@ describe('MailboxSyncComponent', () => {
         press();
         fixture.componentRef.setInput('mailbox', { id: 'mb-2' });
         fixture.detectChanges();
-        expect(sync.syncing()).toBeFalse();
-        jasmine.clock().tick(SYNC_ANSWER_WAIT_MS);
+        expect(sync.syncing()).toBe(false);
+        vi.advanceTimersByTime(SYNC_ANSWER_WAIT_MS);
         expect(finished).toEqual([]);
         sync.frame(frame());
         expect(finished).toEqual(['mb-1']);
-        expect(sync.syncing()).toBeFalse();
+        expect(sync.syncing()).toBe(false);
     });
 });
 
@@ -281,7 +283,7 @@ describe('syncedWords', () => {
     it('says the day as a list row does, in the person\'s zone, with the time', () => {
         const dates = formatter();
         const said = (at: string): string | null => syncedWords(at, dates, NOW);
-        expect(said('2026-11-24T23:30:00Z')).withContext('today in Tokyo, the day before in UTC').toBe('Synced at 08:30');
+        expect(said('2026-11-24T23:30:00Z'), 'today in Tokyo, the day before in UTC').toBe('Synced at 08:30');
         expect(said('2026-11-24T13:44:00Z')).toBe('Synced yesterday at 22:44');
         expect(said('2026-11-20T13:44:00Z')).toBe('Synced Fri at 22:44');
         expect(said('2026-11-04T13:44:00Z')).toBe('Synced Nov 4 at 22:44');

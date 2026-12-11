@@ -167,7 +167,7 @@ describe('EmailMailboxPageComponent -- mail actions at once', () => {
             page.onDetailAction('delete');
 
             expect(ids(page)).toEqual(['m1', 'm2', 'm3', 'm4']);
-            expect(page.selectedMessage()?.id).withContext('the last: the one above opens').toBe('m4');
+            expect(page.selectedMessage()?.id, 'the last: the one above opens').toBe('m4');
             answer('delete', bulk([{ id: 'm5', outcome: 'moved', folder: 'Trash' }]));
             expect(shown.map(s => s.message)).toEqual(['Moved 1 message to Trash.']);
             expect(shown[0].action?.label).toBe('Undo');
@@ -193,9 +193,9 @@ describe('EmailMailboxPageComponent -- mail actions at once', () => {
             page.bulkMarkSeen(true, new Set(['m2']));
             page.bulkFlag(true, new Set(['m1']));
 
-            expect(row(page, 'm2')?.seen).toBeTrue();
-            expect(row(page, 'm1')?.flagged).toBeTrue();
-            expect(page.selectedMessage()?.flagged).withContext('the open message').toBeTrue();
+            expect(row(page, 'm2')?.seen).toBe(true);
+            expect(row(page, 'm1')?.flagged).toBe(true);
+            expect(page.selectedMessage()?.flagged, 'the open message').toBe(true);
             expect(calls.map(c => c.name)).toEqual(['seen', 'flag']);
         });
     });
@@ -212,7 +212,7 @@ describe('EmailMailboxPageComponent -- mail actions at once', () => {
             expect(ids(page)).toEqual(['m1', 'm2', 'm3', 'm4', 'm5']);
             expect(page.selectedMessage()?.id).toBe('m2');
             expect(errors).toEqual(['Said by the server.']);
-            expect(calls.filter(c => c.name === 'archive').length).withContext('nothing asked again').toBe(1);
+            expect(calls.filter(c => c.name === 'archive').length, 'nothing asked again').toBe(1);
         });
 
         it('Archive not completed (502): back as it was, Retry offered and not pressed by itself', () => {
@@ -247,8 +247,8 @@ describe('EmailMailboxPageComponent -- mail actions at once', () => {
             page.bulkMarkSeen(true, new Set(['m2']));
             refuse('seen', new HttpErrorResponse({ status: 422 }));
 
-            expect(row(page, 'm2')?.seen).toBeFalse();
-            expect(errors).withContext('a refusal without a problem body').toEqual(["Couldn't mark as read: Something went wrong. Try again."]);
+            expect(row(page, 'm2')?.seen).toBe(false);
+            expect(errors, 'a refusal without a problem body').toEqual(["Couldn't mark as read: Something went wrong. Try again."]);
         });
 
         it('Move refused (422 no-move): back in its place, open again, the reason said', () => {
@@ -354,7 +354,7 @@ describe('EmailMailboxPageComponent -- mail actions at once', () => {
             ]));
 
             expect(ids(page)).toEqual(['m1', 'm2', 'm4', 'm5']);
-            expect(page.selectedMessage()?.id).withContext('m3 was archived: m5 stays open').toBe('m5');
+            expect(page.selectedMessage()?.id, 'm3 was archived: m5 stays open').toBe('m5');
             expect(errors).toEqual(['2 messages of 3 not archived. Messages in this folder cannot be archived.']);
         });
 
@@ -371,7 +371,7 @@ describe('EmailMailboxPageComponent -- mail actions at once', () => {
             ]));
 
             expect(ids(page)).toEqual(['m2', 'm3', 'm4']);
-            expect(shown.map(s => s.message)).withContext('one notice, the refusal in place of Moved to Trash')
+            expect(shown.map(s => s.message), 'one notice, the refusal in place of Moved to Trash')
                 .toEqual(['The message was not moved to Trash. Said by the server.']);
             expect(shown[0].action?.label).toBe('Undo');
             expect(errors).toEqual([]);
@@ -420,14 +420,14 @@ describe('EmailMailboxPageComponent -- mail actions at once', () => {
             const page = build();
             page.bulkFlag(true, new Set(['m2']));
             answer('flag', null);
-            expect(row(page, 'm2')?.flagged).toBeTrue();
+            expect(row(page, 'm2')?.flagged).toBe(true);
             page.selectedIds.set(new Set(['m2']));
 
             page.onBulkAction('archive');
             refuse('archive', new HttpErrorResponse({ status: 502 }));
 
-            expect(row(page, 'm2')?.flagged).toBeTrue();
-            expect(row(page, 'm2')?.seen).toBeFalse();
+            expect(row(page, 'm2')?.flagged).toBe(true);
+            expect(row(page, 'm2')?.seen).toBe(false);
             expect(ids(page)).toEqual(['m1', 'm2', 'm3', 'm4', 'm5']);
         });
 
@@ -441,7 +441,7 @@ describe('EmailMailboxPageComponent -- mail actions at once', () => {
             refuse('move', new HttpErrorResponse({ status: 404, error: { type: '/errors/email/not-found', detail: 'This message is not there any more.' } }), 1);
 
             expect(ids(page)).toEqual(['m1', 'm3', 'm4', 'm5']);
-            expect(successes).withContext('one notice: the refusal, in place of what was done').toEqual([]);
+            expect(successes, 'one notice: the refusal, in place of what was done').toEqual([]);
             expect(errors).toEqual(['This message is not there any more.']);
         });
     });

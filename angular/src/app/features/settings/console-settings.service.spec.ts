@@ -1,7 +1,8 @@
+import { vi } from 'vitest';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
-import { fakeAsync, TestBed, tick } from '@angular/core/testing';
+import { TestBed } from '@angular/core/testing';
 import { SidebarStateService } from '@coolms/core-angular';
 import { UserCalendarPreferencesService } from '@coolms/ui-angular';
 import { Store } from '@ngxs/store';
@@ -68,27 +69,29 @@ describe('ConsoleSettingsService', () => {
         expect(service.vfsView()).toBeNull();
     });
 
-    it('a read that does not answer lets the console open, with nothing chosen', fakeAsync(() => {
+    it('a read that does not answer lets the console open, with nothing chosen', async () => {
+        vi.useFakeTimers();
         let done = false;
         service.load().subscribe(() => { done = true; });
         const read = http.expectOne(READ);
 
-        tick(4999);
+        await vi.advanceTimersByTimeAsync(4999);
         expect(done).toBe(false);
-        tick(1);
+        await vi.advanceTimersByTimeAsync(1);
 
         expect(done).toBe(true);
         expect(read.cancelled).toBe(true);
         expect(service.pageSize()).toBe(50);
-    }));
+    });
 
-    it('a save that does not answer may have gone through: the next one names the version the server has now', fakeAsync(() => {
+    it('a save that does not answer may have gone through: the next one names the version the server has now', async () => {
+        vi.useFakeTimers();
         answer([key('sidebarCollapsed', false, false)]);
 
         collapsed.set(true);
         TestBed.flushEffects();
         const first = http.expectOne(SAVE);
-        tick(5000);
+        await vi.advanceTimersByTimeAsync(5000);
         expect(first.cancelled).toBe(true);
         http.expectOne(READ).flush([
             { section: 'console', version: 'v2', keys: [key('sidebarCollapsed', true, true)] },
@@ -103,15 +106,16 @@ describe('ConsoleSettingsService', () => {
         expect(next.request.headers.get('If-Match')).toBe('"v2"');
         next.flush({}, { headers: { ETag: '"v3"' } });
         TestBed.flushEffects();
-    }));
+    });
 
-    it('a save that does not answer and was not applied: the value the server holds stands', fakeAsync(() => {
+    it('a save that does not answer and was not applied: the value the server holds stands', async () => {
+        vi.useFakeTimers();
         answer([key('sidebarCollapsed', false, false)]);
 
         collapsed.set(true);
         TestBed.flushEffects();
         http.expectOne(SAVE);
-        tick(5000);
+        await vi.advanceTimersByTimeAsync(5000);
         http.expectOne(READ).flush([
             { section: 'console', version: 'v1', keys: [key('sidebarCollapsed', false, false)] },
         ]);
@@ -119,7 +123,7 @@ describe('ConsoleSettingsService', () => {
 
         expect(collapsed()).toBe(false);
         http.expectNone(SAVE);
-    }));
+    });
 
     it('a read that fails keeps nothing of the last read: it may have been another person', () => {
         answer([key('pageSize', 25, 25), key('viewMode', 'tiles', 'tiles'), key('sidebarCollapsed', false, false)]);
@@ -149,7 +153,7 @@ describe('ConsoleSettingsService', () => {
     }
 
     function deviceMovesTo(zone: string): void {
-        spyOn(Intl, 'DateTimeFormat').and.returnValue({
+        vi.spyOn(Intl, 'DateTimeFormat').mockReturnValue({
             resolvedOptions: () => ({ timeZone: zone }),
         } as unknown as Intl.DateTimeFormat);
         document.dispatchEvent(new Event('visibilitychange'));

@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting, type TestRequest } from '@angular/common/http/testing';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
@@ -73,7 +74,7 @@ describe('MessageSourceComponent', () => {
         const pre = q<HTMLPreElement>('source-text')!;
         expect(pre.tagName).toBe('PRE');
         expect(pre.textContent).toBe(source);
-        expect(pre.childElementCount).withContext('elements parsed from the source').toBe(0);
+        expect(pre.childElementCount, 'elements parsed from the source').toBe(0);
         expect(el().querySelectorAll('script, img, a, b').length).toBe(0);
         expect((window as unknown as Record<string, unknown>)['__sourcePwned']).toBeUndefined();
     });
@@ -84,9 +85,9 @@ describe('MessageSourceComponent', () => {
         open(ID, 320);
         await shown(`${long}\r\nReceived: from a long chain of relays\r\n\r\nbody`);
         const pre = q<HTMLPreElement>('source-text')!;
-        expect(pre.getBoundingClientRect().width).withContext('the source is the pane\'s width').toBeLessThanOrEqual(320.5);
-        expect(pre.scrollWidth).withContext('no line runs past the pane').toBeLessThanOrEqual(pre.clientWidth + 1);
-        expect(el().scrollWidth).withContext('nothing scrolls sideways').toBeLessThanOrEqual(320 + 1);
+        expect(pre.getBoundingClientRect().width, 'the source is the pane\'s width').toBeLessThanOrEqual(320.5);
+        expect(pre.scrollWidth, 'no line runs past the pane').toBeLessThanOrEqual(pre.clientWidth + 1);
+        expect(el().scrollWidth, 'nothing scrolls sideways').toBeLessThanOrEqual(320 + 1);
     });
 
     it('says the source was cut only when the server says so', async () => {
@@ -104,19 +105,19 @@ describe('MessageSourceComponent', () => {
         await shown('Received: first');
         fixture.componentRef.setInput('messageId', 'm-2');
         fixture.detectChanges();
-        expect(q('source-loading')).withContext('loading the second').not.toBeNull();
+        expect(q('source-loading'), 'loading the second').not.toBeNull();
         viewRequest('/api/v1/email/messages/m-2/raw').flush('Received: second', { headers: { 'Content-Type': 'text/plain' } });
         await settle();
         expect(q('source-text')!.textContent).toBe('Received: second');
     });
 
     it('Copy source copies exactly the text shown, and says why not while it loads or when there is none', async () => {
-        const write = spyOn(navigator.clipboard, 'writeText').and.resolveTo();
+        const write = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined);
         open();
         expect(await fixture.componentInstance.copy()).toBe(MESSAGE_SOURCE_WORDS.copyLoading);
         await shown('From: a@example.test\r\n\r\nbody � end');
         expect(await fixture.componentInstance.copy()).toBe(MESSAGE_SOURCE_WORDS.copied);
-        expect(write).toHaveBeenCalledOnceWith(q('source-text')!.textContent!);
+        expect(write).toHaveBeenCalledExactlyOnceWith(q('source-text')!.textContent!);
         el().remove();
         open();
         await refused(404, '/errors/email/message-source-gone');
@@ -126,7 +127,7 @@ describe('MessageSourceComponent', () => {
 
     it('Download message asks for ?download=1 and saves the whole .eml under the name the server gives', async () => {
         const clicked: string[] = [];
-        spyOn(HTMLAnchorElement.prototype, 'click').and.callFake(function (this: HTMLAnchorElement) {
+        vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
             clicked.push(this.download);
         });
         const saved = downloadMessageEml(TestBed.inject(EmailService), ID);

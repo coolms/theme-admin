@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { UserCalendarPreferencesService } from '@coolms/ui-angular';
 
@@ -23,8 +24,8 @@ describe('MiniCalendarComponent', () => {
     let fixture: ComponentFixture<MiniCalendarComponent>;
 
     beforeEach(() => {
-        jasmine.clock().install();
-        jasmine.clock().mockDate(NOW);
+        vi.useFakeTimers();
+        vi.setSystemTime(NOW);
 
         TestBed.configureTestingModule({
             imports: [MiniCalendarComponent],
@@ -43,15 +44,15 @@ describe('MiniCalendarComponent', () => {
         fixture = TestBed.createComponent(MiniCalendarComponent);
     });
 
-    afterEach(() => jasmine.clock().uninstall());
+    afterEach(() => vi.useRealTimers());
 
     const ringed = (): string[] =>
         [...(fixture.nativeElement as HTMLElement).querySelectorAll('.cell--today')]
             .map(el => (el.textContent ?? '').trim());
 
     it('rings the PROFILE\'s today, not the browser\'s', () => {
-        expect(new Date().getDate())
-            .withContext('this spec is vacuous unless the browser puts the moment on another day')
+        expect(new Date().getDate(), 'this spec is vacuous unless the browser puts the moment on another day')
+            
             .not.toBe(11);
 
         fixture.detectChanges();
@@ -74,7 +75,7 @@ describe('MiniCalendarComponent', () => {
 
     it('writes the month in the interface language, not the browser\'s', () => {
         fixture.detectChanges();
-        expect(navigator.language.startsWith('fr')).withContext('this spec is vacuous in a French browser').toBeFalse();
+        expect(navigator.language.startsWith('fr'), 'this spec is vacuous in a French browser').toBe(false);
         expect(fixture.componentInstance.monthLabel()).toBe('mars 2030');
     });
 });

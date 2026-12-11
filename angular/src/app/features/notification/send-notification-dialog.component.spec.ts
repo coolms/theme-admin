@@ -62,7 +62,7 @@ describe('SendNotificationDialogComponent -- the body is plain text', () => {
         type(el, '#cms-send-body', '**not** markup, only text');
         fixture.detectChanges();
 
-        expect(el.querySelector('#cms-send-body')).withContext('the body field is drawn').not.toBeNull();
+        expect(el.querySelector('#cms-send-body'), 'the body field is drawn').not.toBeNull();
         expect(el.querySelector('#cms-send-body-format')).toBeNull();
         expect(el.querySelector('[name="bodyFormat"]')).toBeNull();
         const labels = Array.from(el.querySelectorAll('label')).map((l) => l.textContent?.trim());
@@ -77,7 +77,7 @@ describe('SendNotificationDialogComponent -- the body is plain text', () => {
 
         (el.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
 
-        expect(sent.length).withContext('one send').toBe(1);
+        expect(sent.length, 'one send').toBe(1);
         expect(sent[0]).toEqual({ type: 'manual', title: 'Build finished', body: '**not** markup, only text' });
         expect(Object.keys(sent[0])).not.toContain('bodyFormat');
     });

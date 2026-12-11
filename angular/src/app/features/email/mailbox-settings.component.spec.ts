@@ -1,3 +1,4 @@
+import { createSpyObj, type SpyObj } from '../../../testing/spy-obj';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { Store } from '@ngxs/store';
@@ -22,13 +23,13 @@ describe('MailboxSettingsComponent -- one mailbox\'s settings, a pane at a time'
         imapHost: 'imap.example.test', imapPort: 993, imapSecurity: 'ssl', smtpHost: 'smtp.example.test',
         smtpPort: 465, smtpSecurity: 'ssl', enabled: true, authMethod: 'password', version: 'v7',
     };
-    let email: jasmine.SpyObj<EmailService>;
+    let email: SpyObj<EmailService>;
     let confirmed: boolean;
     let asked: { title?: string; message?: string } | null;
 
     function render(mailbox: EmailMailboxDto, update: 'allowed' | 'elevate' | 'denied', pane: string | null = null) {
-        email.getMailbox.and.returnValue(of(mailbox));
-        email.mailboxCapabilities.and.returnValue(of({ 'email.mailbox.update': update, 'email.mailbox.authorize': update }));
+        email.getMailbox.mockReturnValue(of(mailbox));
+        email.mailboxCapabilities.mockReturnValue(of({ 'email.mailbox.update': update, 'email.mailbox.authorize': update }));
         const fixture = TestBed.createComponent(MailboxSettingsComponent);
         fixture.componentRef.setInput('mailboxId', 'mb-1');
         fixture.componentRef.setInput('paneId', pane);
@@ -42,14 +43,14 @@ describe('MailboxSettingsComponent -- one mailbox\'s settings, a pane at a time'
         Array.from(host.querySelectorAll('cms-settings-pane button')).map(b => (b.textContent ?? '').trim());
 
     beforeEach(() => {
-        email = jasmine.createSpyObj<EmailService>('EmailService', [
+        email = createSpyObj<EmailService>('EmailService', [
             'getMailbox', 'mailboxCapabilities', 'deleteMailbox', 'listInboundWorkflowOptions', 'listDelegations',
             'saveMailboxSection', 'authorizeMailbox', 'testMailbox', 'listAliases', 'mailboxAccess', 'mailboxAccessCapabilities',
         ]);
-        email.listInboundWorkflowOptions.and.returnValue(of([]));
-        email.listDelegations.and.returnValue(of([]));
-        email.deleteMailbox.and.returnValue(of({}));
-        email.testMailbox.and.returnValue(of({ imap: { ok: true }, smtp: { ok: true } }));
+        email.listInboundWorkflowOptions.mockReturnValue(of([]));
+        email.listDelegations.mockReturnValue(of([]));
+        email.deleteMailbox.mockReturnValue(of({}));
+        email.testMailbox.mockReturnValue(of({ imap: { ok: true }, smtp: { ok: true } }));
         confirmed = true;
         asked = null;
         TestBed.configureTestingModule({
@@ -58,7 +59,7 @@ describe('MailboxSettingsComponent -- one mailbox\'s settings, a pane at a time'
                 provideRouter([]),
                 { provide: EmailService, useValue: email },
                 { provide: ConfirmDialogService, useValue: { open: (o: { title?: string; message?: string }) => { asked = o; return of(confirmed); } } },
-                { provide: ToastService, useValue: jasmine.createSpyObj('ToastService', ['success', 'error', 'show']) },
+                { provide: ToastService, useValue: createSpyObj('ToastService', ['success', 'error', 'show']) },
                 { provide: ErrorHandlerService, useValue: { humanize: () => 'failed' } },
                 { provide: ElevationService, useValue: { elevated: () => false, offerFor: () => of(true) } },
                 { provide: Store, useValue: { selectSnapshot: () => ({ apiBase: '/api/v1' }) } },
@@ -69,8 +70,8 @@ describe('MailboxSettingsComponent -- one mailbox\'s settings, a pane at a time'
     it('reads the mailbox and the caller\'s answer for it together, and lists its panes, Delete last', () => {
         const host = render(MAILBOX, 'allowed').nativeElement as HTMLElement;
 
-        expect(email.getMailbox).toHaveBeenCalledOnceWith('mb-1');
-        expect(email.mailboxCapabilities).toHaveBeenCalledOnceWith('mb-1');
+        expect(email.getMailbox).toHaveBeenCalledExactlyOnceWith('mb-1');
+        expect(email.mailboxCapabilities).toHaveBeenCalledExactlyOnceWith('mb-1');
         expect(panes(host)).toEqual(['General', 'Addresses you send from', 'Connection', 'Sync', 'Filters', 'Rules', 'Access', 'Delete this mailbox']);
     });
 
@@ -101,7 +102,7 @@ describe('MailboxSettingsComponent -- one mailbox\'s settings, a pane at a time'
         fixture.componentRef.setInput('mailboxId', 'mb-2');
         fixture.detectChanges();
         expect(email.getMailbox).toHaveBeenCalledTimes(2);
-        expect(email.getMailbox.calls.mostRecent().args).toEqual(['mb-2']);
+        expect(email.getMailbox.mock.lastCall!).toEqual(['mb-2']);
     });
 
     it('draws no back link: the modal\'s close button is the way back', () => {
@@ -115,7 +116,7 @@ describe('MailboxSettingsComponent -- one mailbox\'s settings, a pane at a time'
 
         expect(host.textContent).toContain('You can read these settings; only the mailbox\'s owners can change them.');
         expect(panes(host)).not.toContain('Delete this mailbox');
-        expect(Array.from(host.querySelectorAll('fieldset')).every(f => (f as HTMLFieldSetElement).disabled)).toBeTrue();
+        expect(Array.from(host.querySelectorAll('fieldset')).every(f => (f as HTMLFieldSetElement).disabled)).toBe(true);
         expect(buttons(host)).not.toContain('Save');
     });
 
@@ -128,20 +129,20 @@ describe('MailboxSettingsComponent -- one mailbox\'s settings, a pane at a time'
     it('an administrator refused the addresses is not offered their pane; any other answer offers it', () => {
         const manager: EmailMailboxDto = { ...MAILBOX, access: 'manager' };
         const addresses = 'Addresses you send from';
-        email.listAliases.and.returnValue(throwError(() => new HttpErrorResponse({ status: 403 })));
+        email.listAliases.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 403 })));
         const host = render(manager, 'allowed', 'addresses').nativeElement as HTMLElement;
         expect(panes(host)).toEqual(['General', 'Connection', 'Sync', 'Filters', 'Rules', 'Access', 'Delete this mailbox']);
         expect(host.querySelector('app-mailbox-aliases-section')).toBeNull();
-        expect(host.querySelector('app-mailbox-details-section')).withContext('the first pane instead').not.toBeNull();
+        expect(host.querySelector('app-mailbox-details-section'), 'the first pane instead').not.toBeNull();
 
-        email.listAliases.and.returnValue(of({ canManage: true, aliases: [] }));
+        email.listAliases.mockReturnValue(of({ canManage: true, aliases: [] }));
         expect(panes(render(manager, 'allowed').nativeElement)).toContain(addresses);
-        email.listAliases.and.returnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
-        expect(panes(render(manager, 'allowed').nativeElement)).withContext('a failure is the pane\'s to say').toContain(addresses);
-        email.listAliases.and.returnValue(throwError(() => new HttpErrorResponse({
+        email.listAliases.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+        expect(panes(render(manager, 'allowed').nativeElement), 'a failure is the pane\'s to say').toContain(addresses);
+        email.listAliases.mockReturnValue(throwError(() => new HttpErrorResponse({
             status: 403, headers: new HttpHeaders({ [ELEVATION_REQUIRED_HEADER]: '1' }),
         })));
-        expect(panes(render(manager, 'allowed').nativeElement)).withContext('so is one for want of elevation').toContain(addresses);
+        expect(panes(render(manager, 'allowed').nativeElement), 'so is one for want of elevation').toContain(addresses);
     });
 
     it('its own people are not asked about: their addresses are read when the pane opens', () => {
@@ -165,16 +166,16 @@ describe('MailboxSettingsComponent -- one mailbox\'s settings, a pane at a time'
         const host = fixture.nativeElement as HTMLElement;
         const save = () => Array.from(host.querySelectorAll('cms-settings-pane button'))
             .find(b => 'Save' === (b.textContent ?? '').trim()) as HTMLButtonElement;
-        expect(save().disabled).toBeTrue();
+        expect(save().disabled).toBe(true);
 
-        email.saveMailboxSection.and.returnValue(of({ ...MAILBOX, enabled: false, version: 'v8' }));
+        email.saveMailboxSection.mockReturnValue(of({ ...MAILBOX, enabled: false, version: 'v8' }));
         const box = host.querySelector('[name=enabled]') as HTMLInputElement;
         box.click();
         fixture.detectChanges();
-        expect(save().disabled).toBeFalse();
+        expect(save().disabled).toBe(false);
         save().click();
 
-        expect(email.saveMailboxSection).toHaveBeenCalledOnceWith('mb-1', { enabled: false }, 'v7');
+        expect(email.saveMailboxSection).toHaveBeenCalledExactlyOnceWith('mb-1', { enabled: false }, 'v7');
     });
 
     it('Test connection is the Connection pane\'s, in its footer, and saves nothing', () => {
@@ -215,7 +216,7 @@ describe('MailboxSettingsComponent -- one mailbox\'s settings, a pane at a time'
 
         confirmed = true;
         page.remove(MAILBOX);
-        expect(email.deleteMailbox).toHaveBeenCalledOnceWith('mb-1');
+        expect(email.deleteMailbox).toHaveBeenCalledExactlyOnceWith('mb-1');
         expect(deleted).toBe(1);
     });
 });

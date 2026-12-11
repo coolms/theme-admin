@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { Dialog } from '@angular/cdk/dialog';
 import { HttpHeaders, HttpResponse } from '@angular/common/http';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
@@ -181,7 +182,7 @@ describe('EmailMailboxPageComponent -- show original', () => {
         expect(behindMore()).toEqual(['show-original', 'download-eml']);
         expect(scroll().textContent).toContain('The body of m1.');
         expect(el().querySelector('app-message-source')).toBeNull();
-        expect(sources.size).withContext('no source read while the message shows').toBe(0);
+        expect(sources.size, 'no source read while the message shows').toBe(0);
     });
 
     it('Show original puts the source in the message\'s place in the reading pane, never a viewer over the page', async () => {
@@ -191,12 +192,12 @@ describe('EmailMailboxPageComponent -- show original', () => {
         page().onDetailAction('show-original');
         await settle();
         const original = scroll().querySelector('app-message-source');
-        expect(original).withContext('in the pane\'s scroll region').not.toBeNull();
-        expect(scroll().querySelector('.mbx__detail-head')).withContext('the message\'s header gives way').toBeNull();
+        expect(original, 'in the pane\'s scroll region').not.toBeNull();
+        expect(scroll().querySelector('.mbx__detail-head'), 'the message\'s header gives way').toBeNull();
         expect(scroll().textContent).not.toContain('The body of m1.');
         await sourceShown('m1', 'Received: from relay\r\nSubject: Desk move');
         expect(scroll().querySelector('[data-test="source-text"]')!.textContent).toBe('Received: from relay\r\nSubject: Desk move');
-        expect(dialogs).withContext('no dialog').toBe(0);
+        expect(dialogs, 'no dialog').toBe(0);
         // The row as the source shows, wide: Show message and Copy source in it, Download behind More actions.
         expect(inRow()).toEqual(['reply', 'archive', 'show-message', 'copy-source', 'more']);
         expect(behindMore()).toEqual(['download-eml']);
@@ -230,7 +231,7 @@ describe('EmailMailboxPageComponent -- show original', () => {
         scroll().appendChild(field);
         field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
         await settle();
-        expect(el().querySelector('app-message-source')).withContext('a field holds Escape').not.toBeNull();
+        expect(el().querySelector('app-message-source'), 'a field holds Escape').not.toBeNull();
         field.remove();
         scroll().querySelector<HTMLElement>('[data-test="source-text"]')!
             .dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
@@ -245,11 +246,11 @@ describe('EmailMailboxPageComponent -- show original', () => {
         page().onDetailAction('show-original');
         await settle();
         expect(page().detailFacts()['_view']).toBe('original');
-        expect(page().bulkFacts()['_view']).withContext('no rows checked').toBe('message');
+        expect(page().bulkFacts()['_view'], 'no rows checked').toBe('message');
         open('m2');
         await settle();
-        expect(scroll().querySelector('app-message-source')).withContext('the next message opens in its original').not.toBeNull();
-        expect(sources.has('m2')).withContext('its own source is read').toBeTrue();
+        expect(scroll().querySelector('app-message-source'), 'the next message opens in its original').not.toBeNull();
+        expect(sources.has('m2'), 'its own source is read').toBe(true);
         expect(page().originalShown()).toBe('m2');
         expect(page().detailFacts()['_view']).toBe('original');
         await sourceShown('m2', 'Received: second');
@@ -273,11 +274,11 @@ describe('EmailMailboxPageComponent -- show original', () => {
     });
 
     it('Copy source says what it did in the pane; Download message asks the server for the .eml in either view', async () => {
-        const write = spyOn(navigator.clipboard, 'writeText').and.resolveTo();
+        const write = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined);
         open();
         await settle();
         page().onDetailAction('download-eml');
-        expect(downloads).withContext('from the message').toEqual(['m1']);
+        expect(downloads, 'from the message').toEqual(['m1']);
         page().onDetailAction('show-original');
         await settle();
         page().onDetailAction('copy-source');
@@ -286,10 +287,10 @@ describe('EmailMailboxPageComponent -- show original', () => {
         await sourceShown('m1', 'Received: one');
         page().onDetailAction('copy-source');
         await settle();
-        expect(write).toHaveBeenCalledOnceWith('Received: one');
+        expect(write).toHaveBeenCalledExactlyOnceWith('Received: one');
         expect(el().querySelector('[data-test="source-note"]')!.textContent!.trim()).toBe(MESSAGE_SOURCE_WORDS.copied);
         page().onDetailAction('download-eml');
-        expect(downloads).withContext('from the original').toEqual(['m1', 'm1']);
+        expect(downloads, 'from the original').toEqual(['m1', 'm1']);
         // Another message: the note goes with the one it was said for.
         open('m2');
         await settle();
@@ -310,6 +311,6 @@ describe('EmailMailboxPageComponent -- show original', () => {
         await settle();
         expect(el().textContent).toContain('The movers come at nine.');
         expect(el().textContent).not.toContain('X-SECRET-RAW');
-        expect(reads).withContext('reads of rawBody').toBe(0);
+        expect(reads, 'reads of rawBody').toBe(0);
     });
 });

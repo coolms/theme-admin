@@ -356,7 +356,7 @@ describe('ProfilePageComponent — save handlers over a real render', () => {
 
  it('saveCalendarPrefs caches the echo under its section and clears the spinner', () => {
         page.saveCalendarPrefs('calendar', CALENDAR_SAVED);
-        expect(page.savingCalendar()).withContext('spinner during the request').toBeTrue();
+        expect(page.savingCalendar(), 'spinner during the request').toBe(true);
 
         flushSave('calendar', { ...CALENDAR_SAVED });
 
@@ -364,7 +364,7 @@ describe('ProfilePageComponent — save handlers over a real render', () => {
  // leaves the tab and comes back; a keyless bag there sends the tab to
  // its hardcoded defaults, and the next Save writes THOSE to the server.
         expect(page.settings()['calendar']).toEqual(CALENDAR_SAVED);
-        expect(page.savingCalendar()).toBeFalse();
+        expect(page.savingCalendar()).toBe(false);
     });
 
  it('the Calendar tab, re-opened after a save, offers the saved values back', () => {
@@ -400,7 +400,7 @@ describe('ProfilePageComponent — save handlers over a real render', () => {
  // show a timezone the server does not have.
         expect(calPrefs.tz()).toBe('Europe/Kyiv');
         expect(page.settings()['calendar']).toEqual(SETTINGS_ON_LOAD.calendar);
-        expect(page.savingCalendar()).toBeFalse();
+        expect(page.savingCalendar()).toBe(false);
     });
 
  // -- the settings layout -------------------------------------------------
@@ -409,9 +409,9 @@ describe('ProfilePageComponent — save handlers over a real render', () => {
         const host = fixture.nativeElement as HTMLElement;
         const column = host.querySelector('.cms-settings-shell__list') as HTMLElement;
         const nav = column.querySelector('nav') as HTMLElement;
-        expect(column.firstElementChild?.getAttribute('data-test')).withContext('the card heads the list column').toBe('profile-card');
-        expect(nav.querySelector('[data-test="profile-card"]')).withContext('outside the navigation of the sections').toBeNull();
-        expect(column.querySelector('[data-test="profile-card"] app-user-avatar')).withContext('the avatar is on the card').not.toBeNull();
+        expect(column.firstElementChild?.getAttribute('data-test'), 'the card heads the list column').toBe('profile-card');
+        expect(nav.querySelector('[data-test="profile-card"]'), 'outside the navigation of the sections').toBeNull();
+        expect(column.querySelector('[data-test="profile-card"] app-user-avatar'), 'the avatar is on the card').not.toBeNull();
 
         const entries = () => [...nav.querySelectorAll<HTMLButtonElement>('.cms-settings-shell__item')];
         expect(entries().map(b => b.textContent!.trim())).toEqual(page.tabItems().map(t => t.label));
@@ -422,18 +422,18 @@ describe('ProfilePageComponent — save handlers over a real render', () => {
         // Personal: the pane's Save and Discard, offered once a name differs from the one read.
         const button = (label: string) => [...host.querySelectorAll<HTMLButtonElement>('.cms-settings-pane__buttons button')]
             .find(b => b.textContent!.trim() === label)!;
-        expect(button('Save changes').disabled).withContext('nothing changed yet').toBeTrue();
+        expect(button('Save changes').disabled, 'nothing changed yet').toBe(true);
         // Typed, as a person does: the field's input event is what marks the page for checking.
         const first = host.querySelector<HTMLInputElement>('input[placeholder="First name"]')!;
         first.value = 'Janet';
         first.dispatchEvent(new Event('input'));
         fixture.detectChanges();
         expect(page.firstName).toBe('Janet');
-        expect(button('Save changes').disabled).toBeFalse();
+        expect(button('Save changes').disabled).toBe(false);
         button('Discard').click();
         fixture.detectChanges();
-        expect(page.personalDirty()).withContext('Discard puts the names back').toBeFalse();
-        expect(button('Save changes').disabled).toBeTrue();
+        expect(page.personalDirty(), 'Discard puts the names back').toBe(false);
+        expect(button('Save changes').disabled).toBe(true);
 
         // Another entry opens its own pane, headed by its label, with no Save of the pane's.
         const preferences = page.tabItems().find(t => t.id === 'preferences')!;
@@ -444,21 +444,21 @@ describe('ProfilePageComponent — save handlers over a real render', () => {
         fixture.detectChanges();
         expect(page.activeTab()).toBe('preferences');
         expect(host.querySelector('cms-settings-pane cms-section-header')?.textContent).toContain(preferences.label);
-        expect(host.querySelector('.cms-settings-pane__buttons button')).withContext('the form saves itself').toBeNull();
+        expect(host.querySelector('.cms-settings-pane__buttons button'), 'the form saves itself').toBeNull();
         expect(entries().find(b => b.textContent!.trim() === preferences.label)!.getAttribute('aria-current')).toBe('page');
     });
 
  it('a failed read of the profile shows no card and nothing on it to press; the card returns once it is read', () => {
         const host = fixture.nativeElement as HTMLElement;
-        expect(host.querySelector('[data-test="profile-card"]')).withContext('read: the card is there').not.toBeNull();
+        expect(host.querySelector('[data-test="profile-card"]'), 'read: the card is there').not.toBeNull();
         page.loadFailure.set(new Error('unreachable'));
         fixture.detectChanges();
-        expect(host.querySelector('[data-test="profile-card"]')).withContext('failed: no card').toBeNull();
-        expect(host.querySelector('input[type="file"]')).withContext('no avatar upload').toBeNull();
-        expect(host.querySelector('.color-dot')).withContext('no colour to press').toBeNull();
+        expect(host.querySelector('[data-test="profile-card"]'), 'failed: no card').toBeNull();
+        expect(host.querySelector('input[type="file"]'), 'no avatar upload').toBeNull();
+        expect(host.querySelector('.color-dot'), 'no colour to press').toBeNull();
         page.loadFailure.set(null);
         fixture.detectChanges();
-        expect(host.querySelector('[data-test="profile-card"]')).withContext('read again: the card is back').not.toBeNull();
+        expect(host.querySelector('[data-test="profile-card"]'), 'read again: the card is back').not.toBeNull();
     });
 
  // -- the profile.tab slot -------------------------------------------------
@@ -467,18 +467,18 @@ describe('ProfilePageComponent — save handlers over a real render', () => {
         openTab('guest');
 
         const pane = fixture.nativeElement.querySelector('.guest-pane') as HTMLElement | null;
-        expect(pane).withContext('the bound pane is in the DOM').not.toBeNull();
+        expect(pane, 'the bound pane is in the DOM').not.toBeNull();
         expect(pane!.textContent).toContain('pane for guest');
 
  // The pane owns its whole tab area. The page renders neither the generic
  // form nor a footer of its own around it -- it cannot press a Save
  // button inside a slot, so a footer here would be a dead button.
-        expect(fixture.debugElement.query(de => de.componentInstance instanceof DynamicFormComponent))
-            .withContext('no generic form beside the pane').toBeNull();
-        expect(fixture.nativeElement.querySelector('.profile-footer'))
-            .withContext('no page footer around the pane').toBeNull();
-        expect(fixture.nativeElement.querySelector('.guest-save'))
-            .withContext('the pane brought its own Save').not.toBeNull();
+        expect(fixture.debugElement.query(de => de.componentInstance instanceof DynamicFormComponent), 'no generic form beside the pane')
+            .toBeNull();
+        expect(fixture.nativeElement.querySelector('.profile-footer'), 'no page footer around the pane')
+            .toBeNull();
+        expect(fixture.nativeElement.querySelector('.guest-save'), 'the pane brought its own Save')
+            .not.toBeNull();
     });
 
  it('a bound pane is opened without the page fetching or seeding anything for it', () => {
@@ -491,8 +491,8 @@ describe('ProfilePageComponent — save handlers over a real render', () => {
     });
 
  it('the page decides by the registry key, not by a module name -- unbound sections take the generic form (the Preferences tests below)', () => {
-        expect(page.hasProfileTab('preferences')).toBeFalse();
-        expect(page.hasProfileTab('guest')).toBeTrue();
+        expect(page.hasProfileTab('preferences')).toBe(false);
+        expect(page.hasProfileTab('guest')).toBe(true);
         expect(page.profileTabKey('preferences')).toBe('profile.tab:preferences');
     });
 
@@ -506,7 +506,7 @@ describe('ProfilePageComponent — save handlers over a real render', () => {
         fixture.detectChanges();
 
         const el = fixture.debugElement.query(de => de.componentInstance instanceof DynamicFormComponent);
-        expect(el).withContext('the Preferences tab renders a DynamicFormComponent').not.toBeNull();
+        expect(el, 'the Preferences tab renders a DynamicFormComponent').not.toBeNull();
 
         return el.componentInstance as DynamicFormComponent;
     }
@@ -516,7 +516,7 @@ describe('ProfilePageComponent — save handlers over a real render', () => {
 
  // The surface that had no coverage at all: the form loads a definition,
  // builds its group, and patches it from `settings()['preferences']`.
-        expect(form.loading()).toBeFalse();
+        expect(form.loading()).toBe(false);
         expect(form.formGroup().getRawValue()).toEqual({ theme: 'light', accentColor: '#112233' });
     });
 
@@ -526,7 +526,7 @@ describe('ProfilePageComponent — save handlers over a real render', () => {
 
  // The real chain from here: submit() -> `submitted` -> saveSection().
         form.submit();
-        expect(form.saving()).withContext('form spinner during the request').toBeTrue();
+        expect(form.saving(), 'form spinner during the request').toBe(true);
 
         flushSave('preferences', { theme: 'dark', accentColor: '#3366ff', locale: 'en', pageSize: 20 });
         TestBed.flushEffects();
@@ -544,7 +544,7 @@ describe('ProfilePageComponent — save handlers over a real render', () => {
  // `settingsForm()?.resetSaving()` -- a viewChild call that was
  // unreachable from a spec until this file could exist. Miss it and the
  // button says "Saving..." forever after a successful save.
-        expect(form.saving()).toBeFalse();
+        expect(form.saving()).toBe(false);
         expect(page.settings()['preferences']).toEqual({
             theme: 'dark', accentColor: '#3366ff', locale: 'en', pageSize: 20,
         });
@@ -563,7 +563,7 @@ describe('ProfilePageComponent — save handlers over a real render', () => {
  // viewChild. Without it the user gets a generic toast and no idea which
  // field the server rejected.
         expect(form.serverError()).toBe('accentColor: must be a 6-digit hex colour.');
-        expect(form.saving()).toBeFalse();
+        expect(form.saving()).toBe(false);
         expect(fixture.nativeElement.textContent).toContain('must be a 6-digit hex colour');
 
  // Nothing may be applied from a rejected save.

@@ -153,7 +153,7 @@ describe('CmsDocumentGenerationWizardComponent -- the steps a person sees', () =
     it('for one who may not choose others: no Mode step, no Audience step with nothing else to choose, the document theirs', () => {
         const { wizard, shown } = open('self', [person]);
         expect(shown).toEqual(['output', 'review']);
-        expect(wizard.currentStepId()).withContext('opens on the first step there is').toBe('output');
+        expect(wizard.currentStepId(), 'opens on the first step there is').toBe('output');
         expect(wizard.audience()).toEqual({ recipient: 'u-me' });
     });
 
@@ -166,9 +166,9 @@ describe('CmsDocumentGenerationWizardComponent -- the steps a person sees', () =
         const { wizard, shown, fixture } = open('unknown', [person]);
         expect(shown[0]).toBe('mode');
         expect(wizard.currentStepId()).toBe('mode');
-        expect((fixture.nativeElement as HTMLElement).querySelector('cms-loader')).withContext('the step says it is loading').not.toBeNull();
+        expect((fixture.nativeElement as HTMLElement).querySelector('cms-loader'), 'the step says it is loading').not.toBeNull();
         const mode = wizard.steps().find((step) => step.id === 'mode') as unknown as { canProceed: () => boolean };
-        expect(mode.canProceed()).withContext('Next waits for the answer').toBeFalse();
+        expect(mode.canProceed(), 'Next waits for the answer').toBe(false);
     });
 
     it('for one who may choose: Mode where the template has a person, none where it has not', () => {

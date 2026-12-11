@@ -58,10 +58,10 @@ describe('CollectionDistributionDialogComponent -- reading the settings', () => 
         const dialog = build();
 
         expect(asked).toBe(1);
-        expect(dialog.loadFailure()).withContext('the failure is held for the body').toBe(failure);
+        expect(dialog.loadFailure(), 'the failure is held for the body').toBe(failure);
         expect(dialog.loadFailureText()).toBe('refused');
         expect(state(dialog)).toEqual({ loaded: false, elevate: false, failed: true });
-        expect(toasts).withContext('no toast for a failed read').toEqual([]);
+        expect(toasts, 'no toast for a failed read').toEqual([]);
     });
 
     it('Retry asks again, and a read that succeeds clears the failure and offers the save', () => {
@@ -70,7 +70,7 @@ describe('CollectionDistributionDialogComponent -- reading the settings', () => 
 
         dialog.load();
 
-        expect(asked).withContext('Retry asked the API again').toBe(2);
+        expect(asked, 'Retry asked the API again').toBe(2);
         expect(state(dialog)).toEqual({ loaded: true, elevate: false, failed: false });
         expect(dialog.enabledChannels()).toEqual(['rss']);
         expect(toasts).toEqual([]);

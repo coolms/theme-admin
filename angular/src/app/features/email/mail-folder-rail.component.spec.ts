@@ -60,7 +60,7 @@ describe('MailFolderRailComponent', () => {
         expect(chosen).toEqual([]);
 
         el.querySelectorAll<HTMLButtonElement>('[data-test="folder"]')[4].click();
-        expect(chosen).withContext('a folder that opens does').toEqual(['Alpha']);
+        expect(chosen, 'a folder that opens does').toEqual(['Alpha']);
     });
 
     it('a tree that could not be read shows the error with Retry, and no rows', () => {
@@ -72,7 +72,7 @@ describe('MailFolderRailComponent', () => {
 
         const retry = Array.from(el.querySelectorAll<HTMLButtonElement>('cms-state button'))
             .find(b => (b.textContent ?? '').includes('Retry'));
-        expect(retry).withContext('the error offers Retry').toBeDefined();
+        expect(retry, 'the error offers Retry').toBeDefined();
         retry?.click();
         expect(retried).toBe(1);
     });
@@ -132,11 +132,11 @@ describe('MailFolderRailComponent', () => {
                 const icon = r.querySelector('[data-test="folder-icon"]') as HTMLElement;
                 expect(icon.getAttribute('aria-hidden')).toBe('true');
                 expect(icon.textContent).toBe('');
-                expect(r.firstElementChild).withContext('the icon comes before the name').toBe(icon);
+                expect(r.firstElementChild, 'the icon comes before the name').toBe(icon);
             }
             const inbox = rowsOf(el)[0];
             expect(inbox.querySelector('.mbx__folder-name')?.textContent?.trim()).toBe('Mail that came in');
-            expect(inbox.hasAttribute('aria-label')).toBeFalse();
+            expect(inbox.hasAttribute('aria-label')).toBe(false);
         });
 
         it('the icon is the size of the row\'s text, in its colour', () => {
@@ -168,12 +168,12 @@ describe('MailFolderRailComponent', () => {
                     (r.querySelector(selector) as HTMLElement).getBoundingClientRect().left;
                 const [inbox, holder, child, junk] = rowsOf(el);
 
-                expect(el.getBoundingClientRect().width).withContext('laid out').toBeGreaterThan(0);
-                expect(left(inbox, '[data-test="folder-icon"]')).withContext('the icon at the column edge').toBeCloseTo(edge, 1);
+                expect(el.getBoundingClientRect().width, 'laid out').toBeGreaterThan(0);
+                expect(left(inbox, '[data-test="folder-icon"]'), 'the icon at the column edge').toBeCloseTo(edge, 1);
                 expect(left(holder, '[data-test="folder-icon"]')).toBeCloseTo(edge, 1);
-                expect(left(junk, '.mbx__folder-name')).withContext('names of a level at one x').toBeCloseTo(left(inbox, '.mbx__folder-name'), 1);
+                expect(left(junk, '.mbx__folder-name'), 'names of a level at one x').toBeCloseTo(left(inbox, '.mbx__folder-name'), 1);
                 expect(left(holder, '.mbx__folder-name')).toBeCloseTo(left(inbox, '.mbx__folder-name'), 1);
-                expect(left(child, '[data-test="folder-icon"]')).withContext('a child\'s row from 14px in').toBeCloseTo(edge + 14, 1);
+                expect(left(child, '[data-test="folder-icon"]'), 'a child\'s row from 14px in').toBeCloseTo(edge + 14, 1);
                 expect(left(child, '.mbx__folder-name')).toBeCloseTo(left(inbox, '.mbx__folder-name') + 14, 1);
             } finally {
                 el.remove();
@@ -233,25 +233,25 @@ describe('MailFolderRailComponent', () => {
         function expectRowsKeepTheirShape(el: HTMLElement, oneLine: number, inside: boolean, ctx: string): void {
             for (const r of Array.from(el.querySelectorAll<HTMLElement>('.mbx__folder'))) {
                 const label = `${ctx}: ${r.querySelector('[data-test="folder-name"]')?.textContent?.trim()}`;
-                expect(r.offsetHeight).withContext(`${label}: one line high`).toBe(oneLine);
+                expect(r.offsetHeight, `${label}: one line high`).toBe(oneLine);
                 const name = r.querySelector('[data-test="folder-name"]') as HTMLElement;
-                expect(getComputedStyle(name).whiteSpace).withContext(label).toBe('nowrap');
+                expect(getComputedStyle(name).whiteSpace, label).toBe('nowrap');
                 const badge = r.querySelector<HTMLElement>('[data-test="folder-unread"]');
                 const total = r.querySelector<HTMLElement>('[data-test="folder-total"]');
                 for (const part of [badge, total]) {
                     if (part !== null) {
-                        expect(part.scrollWidth).withContext(`${label}: ${part.textContent} whole`).toBeLessThanOrEqual(part.clientWidth);
+                        expect(part.scrollWidth, `${label}: ${part.textContent} whole`).toBeLessThanOrEqual(part.clientWidth);
                     }
                 }
                 const after = badge ?? total;
                 if (after !== null) {
-                    expect(rect(name).right).withContext(`${label}: the name stops before the counts`).toBeLessThanOrEqual(rect(after).left + 0.5);
+                    expect(rect(name).right, `${label}: the name stops before the counts`).toBeLessThanOrEqual(rect(after).left + 0.5);
                 }
                 if (badge !== null && total !== null) {
-                    expect(rect(badge).right).withContext(`${label}: the badge clear of the total`).toBeLessThanOrEqual(rect(total).left + 0.5);
+                    expect(rect(badge).right, `${label}: the badge clear of the total`).toBeLessThanOrEqual(rect(total).left + 0.5);
                 }
                 if (inside && total !== null) {
-                    expect(rect(total).right).withContext(`${label}: the total inside the row`).toBeLessThanOrEqual(rect(r).right + 0.5);
+                    expect(rect(total).right, `${label}: the total inside the row`).toBeLessThanOrEqual(rect(r).right + 0.5);
                 }
             }
         }
@@ -265,8 +265,8 @@ describe('MailFolderRailComponent', () => {
             it(`${what}: at the minimum, and squeezed below it, every badge and total is whole and clear, every row one line high`, async () => {
                 const { el, needs } = await shown(rows);
                 const oneLine = byName(el, 'Zulu').offsetHeight;
-                expect(oneLine).withContext('laid out').toBeGreaterThan(0);
-                expect(needs.length).withContext('the rail said what it needs').toBeGreaterThan(0);
+                expect(oneLine, 'laid out').toBeGreaterThan(0);
+                expect(needs.length, 'the rail said what it needs').toBeGreaterThan(0);
                 const need = needs[needs.length - 1];
 
                 el.style.width = `${need}px`;
@@ -288,17 +288,17 @@ describe('MailFolderRailComponent', () => {
             const row = byName(el, 'GitHub Notifications');
             const name = row.querySelector('[data-test="folder-name"]') as HTMLElement;
 
-            expect(name.scrollWidth).withContext('the name is cut').toBeGreaterThan(name.clientWidth);
+            expect(name.scrollWidth, 'the name is cut').toBeGreaterThan(name.clientWidth);
             expect(getComputedStyle(name).textOverflow).toBe('ellipsis');
-            expect(name.offsetHeight).withContext('one line').toBe(byName(el, 'Zulu').querySelector<HTMLElement>('[data-test="folder-name"]')?.offsetHeight as number);
+            expect(name.offsetHeight, 'one line').toBe(byName(el, 'Zulu').querySelector<HTMLElement>('[data-test="folder-name"]')?.offsetHeight as number);
             expect(row.title.split('\n')[0]).toBe('GitHub Notifications');
             // Named by its content: the icon, badge and total are hidden from it, and nothing overrides it.
-            expect(row.hasAttribute('aria-label')).toBeFalse();
+            expect(row.hasAttribute('aria-label')).toBe(false);
             for (const part of Array.from(row.children).filter(c => c !== name)) {
-                expect(part.getAttribute('aria-hidden')).withContext(part.className).toBe('true');
+                expect(part.getAttribute('aria-hidden'), part.className).toBe('true');
             }
             expect(name.textContent?.trim()).toBe('GitHub Notifications');
-            expect(byName(el, 'Projects').title).withContext('a heading\'s tooltip is its name').toBe('Projects');
+            expect(byName(el, 'Projects').title, 'a heading\'s tooltip is its name').toBe('Projects');
         });
 
         it('says the widest row\'s need, indent and badge with 6ch of name, over every row, and again as counts change', async () => {
@@ -306,7 +306,7 @@ describe('MailFolderRailComponent', () => {
             fixture.componentRef.setInput('selected', DEEP);
             fixture.detectChanges();
             const need = needs[needs.length - 1];
-            expect(need).withContext('the deep sub-folder\'s indent and five-digit badge are counted').toBeGreaterThan(150);
+            expect(need, 'the deep sub-folder\'s indent and five-digit badge are counted').toBeGreaterThan(150);
 
             el.style.width = `${need}px`;
             await settle();
@@ -321,21 +321,21 @@ describe('MailFolderRailComponent', () => {
             fixture.detectChanges();
             await settle();
             expect(needs.length).toBeGreaterThan(before);
-            expect(needs[needs.length - 1]).withContext('bigger counts need more').toBeGreaterThan(need);
+            expect(needs[needs.length - 1], 'bigger counts need more').toBeGreaterThan(need);
         });
 
         it('a row shows its unread count only; the total, and how much is stored, are said in the tooltip', async () => {
             const { el } = await shown(FIT_ROWS);
 
-            expect(el.querySelectorAll('[data-test="folder-total"]').length).withContext('no total in any row').toBe(0);
-            expect(el.querySelector('.mbx__folder-progress')).withContext('no stored-so-far bar').toBeNull();
+            expect(el.querySelectorAll('[data-test="folder-total"]').length, 'no total in any row').toBe(0);
+            expect(el.querySelector('.mbx__folder-progress'), 'no stored-so-far bar').toBeNull();
             expect(byName(el, 'Important').querySelector('[data-test="folder-unread"]')?.textContent?.trim())
                 .toBe((396).toLocaleString());
             expect(byName(el, 'Important').textContent).not.toContain((4044).toLocaleString());
             expect(byName(el, 'Important').title).toContain(`${(4044).toLocaleString()} messages`);
-            expect(byName(el, 'Important').title).withContext('how much is stored').toContain('still being copied');
-            expect(byName(el, 'Inbox').title).withContext('fully stored').not.toContain('copied');
-            expect(byName(el, 'Zulu').title).withContext('no server count read yet: the platform\'s').toContain('3 messages');
+            expect(byName(el, 'Important').title, 'how much is stored').toContain('still being copied');
+            expect(byName(el, 'Inbox').title, 'fully stored').not.toContain('copied');
+            expect(byName(el, 'Zulu').title, 'no server count read yet: the platform\'s').toContain('3 messages');
         });
     });
 });

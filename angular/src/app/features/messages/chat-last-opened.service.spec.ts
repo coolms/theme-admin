@@ -1,6 +1,7 @@
+import { vi } from 'vitest';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting, type TestRequest } from '@angular/common/http/testing';
-import { TestBed, fakeAsync, tick } from '@angular/core/testing';
+import { TestBed } from '@angular/core/testing';
 import { Store } from '@ngxs/store';
 import { BACKGROUND_REQUEST } from '@coolms/core-angular';
 
@@ -50,7 +51,7 @@ describe('ChatLastOpenedService', () => {
     it('reads the stored id, in the background', () => {
         const got = read();
         const req = answerRead('d2', '"v7"');
-        expect(req.request.context.get(BACKGROUND_REQUEST)).toBeTrue();
+        expect(req.request.context.get(BACKGROUND_REQUEST)).toBe(true);
         expect(got).toEqual(['d2']);
     });
 
@@ -67,29 +68,31 @@ describe('ChatLastOpenedService', () => {
         }
     });
 
-    it('a quick run of opens saves once, the last, a second after it: only that key, If-Match the ETag read', fakeAsync(() => {
+    it('a quick run of opens saves once, the last, a second after it: only that key, If-Match the ETag read', async () => {
+        vi.useFakeTimers();
         service.remember('d1');
-        tick(300);
+        await vi.advanceTimersByTimeAsync(300);
         service.remember('d2');
-        tick(300);
+        await vi.advanceTimersByTimeAsync(300);
         service.remember('d3');
-        tick(LAST_OPENED_DEBOUNCE_MS - 1);
+        await vi.advanceTimersByTimeAsync(LAST_OPENED_DEBOUNCE_MS - 1);
         noRead();
-        tick(1);
+        await vi.advanceTimersByTimeAsync(1);
 
         answerRead('d0', '"v7"');
         const save = patch();
         expect(save.request.body).toEqual({ lastConversationId: 'd3' });
         expect(save.request.headers.get('If-Match')).toBe('"v7"');
         expect(save.request.headers.get('Content-Type')).toBe('application/merge-patch+json');
-        expect(save.request.context.get(BACKGROUND_REQUEST)).toBeTrue();
+        expect(save.request.context.get(BACKGROUND_REQUEST)).toBe(true);
         save.flush({ lastConversationId: 'd3' }, { headers: { ETag: '"v8"' } });
         noPatch();
-    }));
+    });
 
-    it('a section saved since (412) is read again and the save tried once more, naming the new ETag', fakeAsync(() => {
+    it('a section saved since (412) is read again and the save tried once more, naming the new ETag', async () => {
+        vi.useFakeTimers();
         service.remember('d2');
-        tick(LAST_OPENED_DEBOUNCE_MS);
+        await vi.advanceTimersByTimeAsync(LAST_OPENED_DEBOUNCE_MS);
         answerRead('d1', '"v7"');
         patch().flush({ title: 'Precondition Failed' }, { status: 412, statusText: 'Precondition Failed' });
 
@@ -100,11 +103,12 @@ describe('ChatLastOpenedService', () => {
         retry.flush({ lastConversationId: 'd2' });
         noRead();
         noPatch();
-    }));
+    });
 
-    it('a second 412 is not tried again', fakeAsync(() => {
+    it('a second 412 is not tried again', async () => {
+        vi.useFakeTimers();
         service.remember('d2');
-        tick(LAST_OPENED_DEBOUNCE_MS);
+        await vi.advanceTimersByTimeAsync(LAST_OPENED_DEBOUNCE_MS);
         answerRead('d1', '"v7"');
         patch().flush({}, { status: 412, statusText: 'Precondition Failed' });
         answerRead('d1', '"v8"');
@@ -112,33 +116,35 @@ describe('ChatLastOpenedService', () => {
 
         noRead();
         noPatch();
-    }));
+    });
 
-    it('a refusal (422) is dropped silently, not tried again, and the next open still saves', fakeAsync(() => {
+    it('a refusal (422) is dropped silently, not tried again, and the next open still saves', async () => {
+        vi.useFakeTimers();
         service.remember('x9');
-        tick(LAST_OPENED_DEBOUNCE_MS);
+        await vi.advanceTimersByTimeAsync(LAST_OPENED_DEBOUNCE_MS);
         answerRead('d1', '"v7"');
         patch().flush(REFUSED, { status: 422, statusText: 'Unprocessable Content' });
         noRead();
         noPatch();
 
         service.remember('d3');
-        tick(LAST_OPENED_DEBOUNCE_MS);
+        await vi.advanceTimersByTimeAsync(LAST_OPENED_DEBOUNCE_MS);
         answerRead('d1', '"v7"');
         const next = patch();
-        expect(next.request.body).withContext('the next open still saves').toEqual({ lastConversationId: 'd3' });
+        expect(next.request.body, 'the next open still saves').toEqual({ lastConversationId: 'd3' });
         next.flush({ lastConversationId: 'd3' });
-    }));
+    });
 
-    it('saves nothing where the section is not served, or answers no ETag', fakeAsync(() => {
+    it('saves nothing where the section is not served, or answers no ETag', async () => {
+        vi.useFakeTimers();
         service.remember('d1');
-        tick(LAST_OPENED_DEBOUNCE_MS);
+        await vi.advanceTimersByTimeAsync(LAST_OPENED_DEBOUNCE_MS);
         http.expectOne(SECTION).flush({ title: 'Not Found' }, { status: 404, statusText: 'Not Found' });
         noPatch();
 
         service.remember('d2');
-        tick(LAST_OPENED_DEBOUNCE_MS);
+        await vi.advanceTimersByTimeAsync(LAST_OPENED_DEBOUNCE_MS);
         http.expectOne(SECTION).flush({ lastConversationId: null });
         noPatch();
-    }));
+    });
 });

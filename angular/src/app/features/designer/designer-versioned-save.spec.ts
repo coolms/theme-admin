@@ -1,3 +1,5 @@
+import { vi } from 'vitest';
+import type { Mock } from 'vitest';
 import { type Type } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
@@ -48,13 +50,13 @@ describe('DesignerService -- every draft save names the version it was read at',
         designer.saveWorkflowDraft('claim', '{}', 'w1').subscribe();
         const named = http.expectOne('/api/v1/workflows/claim/draft');
         expect(named.request.headers.get('If-Match')).toBe('"w1"');
-        expect(named.request.headers.has('If-None-Match')).toBeFalse();
+        expect(named.request.headers.has('If-None-Match')).toBe(false);
         named.flush({ definitionKey: 'claim', body: '{}', lastModifiedAt: '', contentHash: 'w2' });
 
         designer.saveWorkflowDraft('claim', '{}', null).subscribe();
         const fresh = http.expectOne('/api/v1/workflows/claim/draft');
         expect(fresh.request.headers.get('If-None-Match')).toBe('*');
-        expect(fresh.request.headers.has('If-Match')).toBeFalse();
+        expect(fresh.request.headers.has('If-Match')).toBe(false);
         fresh.flush({});
     });
 
@@ -115,7 +117,7 @@ describe('Designer pages -- two sessions on one draft', () => {
         return of(hash);
     }
 
-    let designer: { [k: string]: jasmine.Spy };
+    let designer: { [k: string]: Mock };
 
     beforeEach(() => {
         drafts = {
@@ -125,31 +127,31 @@ describe('Designer pages -- two sessions on one draft', () => {
         };
         saves = {};
         designer = {
-            getWorkflowDraft: jasmine.createSpy('getWorkflowDraft').and.callFake(() => of({
+            getWorkflowDraft: vi.fn().mockImplementation(() => of({
                 definitionKey: 'claim', body: drafts.workflow?.body ?? '', lastModifiedAt: '', contentHash: drafts.workflow?.hash ?? null,
             })),
-            saveWorkflowDraft: jasmine.createSpy('saveWorkflowDraft').and.callFake((_k: string, body: string, v: DraftVersion) =>
+            saveWorkflowDraft: vi.fn().mockImplementation((_k: string, body: string, v: DraftVersion) =>
                 new Observable(sub => write('workflow', body, v).subscribe({
                     next: hash => { sub.next({ definitionKey: 'claim', body, lastModifiedAt: '', contentHash: hash }); sub.complete(); },
                     error: e => sub.error(e),
                 }))),
-            deployWorkflow: jasmine.createSpy('deployWorkflow').and.returnValue(of({ version: 2 })),
-            listWorkflowHandlers: jasmine.createSpy('listWorkflowHandlers').and.returnValue(of([])),
-            listForms: jasmine.createSpy('listForms').and.returnValue(of([])),
-            getStateMachineDraft: jasmine.createSpy('getStateMachineDraft').and.callFake(() => of({
+            deployWorkflow: vi.fn().mockReturnValue(of({ version: 2 })),
+            listWorkflowHandlers: vi.fn().mockReturnValue(of([])),
+            listForms: vi.fn().mockReturnValue(of([])),
+            getStateMachineDraft: vi.fn().mockImplementation(() => of({
                 key: 'order', body: drafts.machine?.body ?? '{}', latestVersion: 1, contentHash: drafts.machine?.hash ?? null,
             })),
-            saveStateMachineDraft: jasmine.createSpy('saveStateMachineDraft').and.callFake((_k: string, body: string, v: DraftVersion) =>
+            saveStateMachineDraft: vi.fn().mockImplementation((_k: string, body: string, v: DraftVersion) =>
                 new Observable(sub => write('machine', body, v).subscribe({
                     next: hash => { sub.next({ key: 'order', body, latestVersion: 1, contentHash: hash }); sub.complete(); },
                     error: e => sub.error(e),
                 }))),
-            deployStateMachine: jasmine.createSpy('deployStateMachine').and.returnValue(of({ version: 2 })),
-            getDraft: jasmine.createSpy('getDraft').and.callFake(() => drafts.decision === null
+            deployStateMachine: vi.fn().mockReturnValue(of({ version: 2 })),
+            getDraft: vi.fn().mockImplementation(() => drafts.decision === null
                 ? refused(404)
                 : of({ xml: drafts.decision.body, version: drafts.decision.hash })),
-            saveDraft: jasmine.createSpy('saveDraft').and.callFake((_k: string, xml: string, v: DraftVersion) => write('decision', xml, v)),
-            deploy: jasmine.createSpy('deploy').and.returnValue(of({ version: 2 })),
+            saveDraft: vi.fn().mockImplementation((_k: string, xml: string, v: DraftVersion) => write('decision', xml, v)),
+            deploy: vi.fn().mockReturnValue(of({ version: 2 })),
         };
         TestBed.configureTestingModule({
             providers: [
@@ -195,19 +197,19 @@ describe('Designer pages -- two sessions on one draft', () => {
 
         await of$(alice).onSave().catch(() => undefined);
         expect(of$(alice).conflict()).toBe('changed');
-        expect(banner(alice)).withContext('the page says so').toBeTrue();
-        expect(drafts.workflow?.hash).withContext('Bob\'s save stands').toBe('w2');
+        expect(banner(alice), 'the page says so').toBe(true);
+        expect(drafts.workflow?.hash, 'Bob\'s save stands').toBe('w2');
 
         await of$(alice).onSave();
         await of$(alice).onDeploy();
-        expect(saves['workflow']).withContext('one save each: the refused one is not retried, nor sent again').toBe(2);
+        expect(saves['workflow'], 'one save each: the refused one is not retried, nor sent again').toBe(2);
         expect(designer['deployWorkflow']).not.toHaveBeenCalled();
 
         of$(alice).reloadAfterConflict();
         await settle();
         expect(of$(alice).conflict()).toBeNull();
         await of$(alice).onSave();
-        expect(drafts.workflow?.hash).withContext('saved over the version reloaded').toBe('w3');
+        expect(drafts.workflow?.hash, 'saved over the version reloaded').toBe('w3');
     });
 
     it('unsaved means away from the saved state: undoing every change leaves nothing to ask about', async () => {
@@ -216,20 +218,20 @@ describe('Designer pages -- two sessions on one draft', () => {
         const commands = p.shellEditor.commands;
         const step = { label: 'edit', apply: () => undefined, revert: () => undefined };
 
-        expect(p.dirty()).withContext('as loaded').toBeFalse();
+        expect(p.dirty(), 'as loaded').toBe(false);
         commands.execute(step);
-        expect(p.dirty()).withContext('a change').toBeTrue();
+        expect(p.dirty(), 'a change').toBe(true);
         commands.undo();
-        expect(p.dirty()).withContext('undone back to the draft as read').toBeFalse();
+        expect(p.dirty(), 'undone back to the draft as read').toBe(false);
         commands.redo();
-        expect(p.dirty()).toBeTrue();
+        expect(p.dirty()).toBe(true);
 
         await p.onSave();
-        expect(p.dirty()).withContext('saved').toBeFalse();
+        expect(p.dirty(), 'saved').toBe(false);
         commands.undo();
-        expect(p.dirty()).withContext('undone past the save: the saved draft differs again').toBeTrue();
+        expect(p.dirty(), 'undone past the save: the saved draft differs again').toBe(true);
         commands.redo();
-        expect(p.dirty()).withContext('redone back to what was saved').toBeFalse();
+        expect(p.dirty(), 'redone back to what was saved').toBe(false);
     });
 
     it('an edit typed in a field and not yet left counts as unsaved (Esc, a route change, closing the tab)', async () => {
@@ -246,20 +248,20 @@ describe('Designer pages -- two sessions on one draft', () => {
         (f.nativeElement as HTMLElement).appendChild(field);
 
         field.focus();
-        expect(p.dirty()).withContext('visited, not changed').toBeFalse();
+        expect(p.dirty(), 'visited, not changed').toBe(false);
         expect(commits).toBe(0);
         field.value = 'Review the claim';
-        expect(p.dirty()).withContext('typed, still in the field').toBeTrue();
+        expect(p.dirty(), 'typed, still in the field').toBe(true);
         expect(commits).toBe(1);
-        expect(p.dirty()).toBeTrue();
-        expect(commits).withContext('committed once, not again').toBe(1);
+        expect(p.dirty()).toBe(true);
+        expect(commits, 'committed once, not again').toBe(1);
 
         // Committed by the field itself (Enter, a choice): the next question sends nothing again.
         field.value = 'Review the claim today';
         field.dispatchEvent(new Event('change', { bubbles: true }));
         expect(commits).toBe(2);
         p.dirty();
-        expect(commits).withContext('a field that committed itself is not committed again').toBe(2);
+        expect(commits, 'a field that committed itself is not committed again').toBe(2);
         field.remove();
     });
 
@@ -285,9 +287,9 @@ describe('Designer pages -- two sessions on one draft', () => {
         expect(of$(alice).conflict()).toBe('changed');
         expect(designer['deployStateMachine']).not.toHaveBeenCalled();
 
-        designer['deployStateMachine'].and.returnValue(refused(404));
+        designer['deployStateMachine'].mockReturnValue(refused(404));
         await of$(bob).onDeploy();
-        expect(of$(bob).conflict()).withContext('the save went through; the deploy failing is not a conflict').toBeNull();
+        expect(of$(bob).conflict(), 'the save went through; the deploy failing is not a conflict').toBeNull();
     });
 
     it('a new decision (no draft yet): its save only creates, and one made meanwhile is never written over', async () => {
@@ -296,10 +298,10 @@ describe('Designer pages -- two sessions on one draft', () => {
         const second = await page(DecisionDrdEditorPage, 'discount');
 
         await of$(first).onSave();
-        expect((drafts.decision as Stored)?.hash).withContext('created').toBe('d1');
+        expect((drafts.decision as Stored)?.hash, 'created').toBe('d1');
 
         await of$(second).onSave();
-        expect(of$(second).conflict()).withContext('a draft appeared since its read').toBe('changed');
+        expect(of$(second).conflict(), 'a draft appeared since its read').toBe('changed');
         expect((drafts.decision as Stored)?.hash).toBe('d1');
     });
 });

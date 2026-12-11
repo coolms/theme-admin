@@ -1,4 +1,6 @@
-import { TestBed, fakeAsync, tick } from '@angular/core/testing';
+import { vi } from 'vitest';
+import type { Mock } from 'vitest';
+import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
@@ -14,11 +16,11 @@ import { GroupMembersDialogComponent } from './group-members-dialog.component';
 describe('GroupMembersDialogComponent -- who belongs to a group', () => {
     const MEMBERS = '/api/v1/auth/groups/g1/members';
     let http: HttpTestingController;
-    let toastError: jasmine.Spy;
+    let toastError: Mock;
     let closedWith: unknown;
 
     function opened() {
-        toastError = jasmine.createSpy('error');
+        toastError = vi.fn();
         TestBed.configureTestingModule({
             imports: [GroupMembersDialogComponent],
             providers: [
@@ -69,7 +71,7 @@ describe('GroupMembersDialogComponent -- who belongs to a group', () => {
         f.detectChanges();
         expect(el(f).querySelector('[data-member]')).toBeNull();
         f.componentInstance.close();
-        expect(closedWith).toBeTrue();
+        expect(closedWith).toBe(true);
     });
 
     it('a refusal is the server\'s sentence, and the member stays', () => {
@@ -86,12 +88,13 @@ describe('GroupMembersDialogComponent -- who belongs to a group', () => {
         expect(el(f).querySelector('[data-member="u1"]')).not.toBeNull();
     });
 
-    it('Add searches the people the caller may add, adds the one picked, and reads the list again', fakeAsync(() => {
+    it('Add searches the people the caller may add, adds the one picked, and reads the list again', async () => {
+        vi.useFakeTimers();
         const f = opened();
         http.expectOne(MEMBERS).flush([{ id: 'u1', name: 'Ann', primary: false, state: 'active' }]);
         f.detectChanges();
         f.componentInstance.search('bo');
-        tick(300);
+        await vi.advanceTimersByTimeAsync(300);
         const found = http.expectOne(r => r.url === `${MEMBERS}/candidates`);
         expect(found.request.params.get('q')).toBe('bo');
         found.flush([{ userId: 'u3', name: 'Bob', identifier: 'bob@example.com' }]);
@@ -106,5 +109,5 @@ describe('GroupMembersDialogComponent -- who belongs to a group', () => {
         ]);
         f.detectChanges();
         expect(el(f).querySelectorAll('[data-member]').length).toBe(2);
-    }));
+    });
 });

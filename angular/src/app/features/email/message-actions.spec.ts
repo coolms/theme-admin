@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { provideHttpClient } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
@@ -52,43 +53,43 @@ describe('message actions', () => {
         });
 
         it('offers Reply all for one message the server says it is of use for: null, missing or several is no', () => {
-            expect(messageFacts([{ replyAllUseful: true }])['_replyAll']).toBeTrue();
-            expect(messageFacts([{ replyAllUseful: null }])['_replyAll']).toBeFalse();
-            expect(messageFacts([{}])['_replyAll']).toBeFalse();
-            expect(messageFacts([{ replyAllUseful: true }, { replyAllUseful: true }])['_replyAll']).toBeFalse();
+            expect(messageFacts([{ replyAllUseful: true }])['_replyAll']).toBe(true);
+            expect(messageFacts([{ replyAllUseful: null }])['_replyAll']).toBe(false);
+            expect(messageFacts([{}])['_replyAll']).toBe(false);
+            expect(messageFacts([{ replyAllUseful: true }, { replyAllUseful: true }])['_replyAll']).toBe(false);
         });
 
         it('reads a missing seen or flagged as false', () => {
             const facts = messageFacts([{}]);
-            expect(facts['_anyUnread']).toBeTrue();
-            expect(facts['_anyFlagged']).toBeFalse();
+            expect(facts['_anyUnread']).toBe(true);
+            expect(facts['_anyFlagged']).toBe(false);
         });
 
         it('can archive only when the server says so of one target: a missing, null or false canArchive is no', () => {
-            expect(messageFacts([{}])['_anyCanArchive']).toBeFalse();
-            expect(messageFacts([{ canArchive: null }])['_anyCanArchive']).toBeFalse();
-            expect(messageFacts([{ canArchive: false }, { canArchive: null }])['_anyCanArchive']).toBeFalse();
-            expect(messageFacts([{ canArchive: false }, { canArchive: true }])['_anyCanArchive']).toBeTrue();
-            expect(messageFacts([])['_anyCanArchive']).toBeFalse();
+            expect(messageFacts([{}])['_anyCanArchive']).toBe(false);
+            expect(messageFacts([{ canArchive: null }])['_anyCanArchive']).toBe(false);
+            expect(messageFacts([{ canArchive: false }, { canArchive: null }])['_anyCanArchive']).toBe(false);
+            expect(messageFacts([{ canArchive: false }, { canArchive: true }])['_anyCanArchive']).toBe(true);
+            expect(messageFacts([])['_anyCanArchive']).toBe(false);
         });
 
         it('offers Reply all only for one message the server says it reaches someone more for: null, missing or false is no', () => {
-            expect(messageFacts([{ replyAllUseful: true }])['_replyAll']).toBeTrue();
-            expect(messageFacts([{ replyAllUseful: null }])['_replyAll']).withContext('not known yet').toBeFalse();
-            expect(messageFacts([{}])['_replyAll']).withContext('a row read before it was served').toBeFalse();
-            expect(messageFacts([{ replyAllUseful: false }])['_replyAll']).toBeFalse();
-            expect(messageFacts([{ replyAllUseful: true }, { replyAllUseful: true }])['_replyAll'])
-                .withContext('several targets').toBeFalse();
-            expect(messageFacts([])['_replyAll']).toBeFalse();
+            expect(messageFacts([{ replyAllUseful: true }])['_replyAll']).toBe(true);
+            expect(messageFacts([{ replyAllUseful: null }])['_replyAll'], 'not known yet').toBe(false);
+            expect(messageFacts([{}])['_replyAll'], 'a row read before it was served').toBe(false);
+            expect(messageFacts([{ replyAllUseful: false }])['_replyAll']).toBe(false);
+            expect(messageFacts([{ replyAllUseful: true }, { replyAllUseful: true }])['_replyAll'], 'several targets')
+                .toBe(false);
+            expect(messageFacts([])['_replyAll']).toBe(false);
         });
 
         it('always states _view: original only for the one message whose original the pane shows, else message', () => {
-            expect(messageFacts([{ id: 'm1' }])['_view']).withContext('nothing shown as its original').toBe('message');
+            expect(messageFacts([{ id: 'm1' }])['_view'], 'nothing shown as its original').toBe('message');
             expect(messageFacts([{ id: 'm1' }], NO_ARCHIVE_CONTEXT, 'm1')['_view']).toBe('original');
-            expect(messageFacts([{ id: 'm2' }], NO_ARCHIVE_CONTEXT, 'm1')['_view']).withContext('a row not open').toBe('message');
-            expect(messageFacts([{ id: 'm1' }, { id: 'm2' }], NO_ARCHIVE_CONTEXT, 'm1')['_view']).withContext('several').toBe('message');
-            expect(messageFacts([])['_view']).withContext('none').toBe('message');
-            expect(messageFacts([{}], NO_ARCHIVE_CONTEXT, 'm1')['_view']).withContext('a row with no id').toBe('message');
+            expect(messageFacts([{ id: 'm2' }], NO_ARCHIVE_CONTEXT, 'm1')['_view'], 'a row not open').toBe('message');
+            expect(messageFacts([{ id: 'm1' }, { id: 'm2' }], NO_ARCHIVE_CONTEXT, 'm1')['_view'], 'several').toBe('message');
+            expect(messageFacts([])['_view'], 'none').toBe('message');
+            expect(messageFacts([{}], NO_ARCHIVE_CONTEXT, 'm1')['_view'], 'a row with no id').toBe('message');
         });
     });
 
@@ -140,7 +141,7 @@ describe('message actions', () => {
 
         it('has a handler on this page for each of the four', () => {
             for (const id of ['show-original', 'show-message', 'copy-source', 'download-eml']) {
-                expect(MESSAGE_ACTIONS_HANDLED.has(id)).withContext(id).toBeTrue();
+                expect(MESSAGE_ACTIONS_HANDLED.has(id), id).toBe(true);
             }
         });
     });
@@ -163,8 +164,8 @@ describe('message actions', () => {
 
         it('is blocked for a message that cannot be archived, in the inbox-role folder of a mailbox that says why', () => {
             expect(archive([{ canArchive: false, folder: 'INBOX' }])).toBe('blocked');
-            expect(archive([{ canArchive: null, folder: 'INBOX' }])).withContext('null canArchive').toBe('blocked');
-            expect(archive([{ folder: 'INBOX' }])).withContext('missing canArchive').toBe('blocked');
+            expect(archive([{ canArchive: null, folder: 'INBOX' }]), 'null canArchive').toBe('blocked');
+            expect(archive([{ folder: 'INBOX' }]), 'missing canArchive').toBe('blocked');
         });
 
         it('is no for the same message in Sent', () => {
@@ -172,12 +173,12 @@ describe('message actions', () => {
         });
 
         it('is no when the mailbox does not say why: archiveBlockedBy absent or null', () => {
-            expect(archive([{ canArchive: false, folder: 'INBOX' }], archiveContextOf({}, TREE))).withContext('absent').toBe('no');
-            expect(archive([{ canArchive: false, folder: 'INBOX' }], archiveContextOf({ archiveBlockedBy: null }, TREE)))
-                .withContext('null').toBe('no');
-            expect(archive([{ canArchive: false, folder: 'INBOX' }], archiveContextOf(null, TREE))).withContext('no mailbox').toBe('no');
-            expect(archive([{ canArchive: false, folder: 'INBOX' }], archiveContextOf({ archiveBlockedBy: 'all-mail-hidden' }, null)))
-                .withContext('no folder tree yet').toBe('no');
+            expect(archive([{ canArchive: false, folder: 'INBOX' }], archiveContextOf({}, TREE)), 'absent').toBe('no');
+            expect(archive([{ canArchive: false, folder: 'INBOX' }], archiveContextOf({ archiveBlockedBy: null }, TREE)), 'null')
+                .toBe('no');
+            expect(archive([{ canArchive: false, folder: 'INBOX' }], archiveContextOf(null, TREE)), 'no mailbox').toBe('no');
+            expect(archive([{ canArchive: false, folder: 'INBOX' }], archiveContextOf({ archiveBlockedBy: 'all-mail-hidden' }, null)), 'no folder tree yet')
+                .toBe('no');
         });
 
         it('is the inbox ROLE that counts, not the INBOX name: a nested inbox-role folder is the Inbox', () => {
@@ -207,7 +208,7 @@ describe('message actions', () => {
         it('leaves _anyCanArchive as it was: a blocked message is not one that can be archived', () => {
             const facts = messageFacts([{ canArchive: false, folder: 'INBOX' }], BLOCKED);
             expect(facts['_archive']).toBe('blocked');
-            expect(facts['_anyCanArchive']).toBeFalse();
+            expect(facts['_anyCanArchive']).toBe(false);
         });
     });
 
@@ -262,7 +263,7 @@ describe('message actions', () => {
             const actions = paneActionsOf(served, { _single: true }, MESSAGE_ACTIONS_HANDLED, conditions);
             expect(actions.map(a => a.id)).toEqual(['reply', 'forward', 'star', 'move', 'delete']);
             expect(new Set(actions.map(a => a.group))).toEqual(new Set(['']));
-            expect(actions.some(a => 'overflow' in a)).toBeFalse();
+            expect(actions.some(a => 'overflow' in a)).toBe(false);
             expect(actions.find(a => a.id === 'move')).toEqual({ id: 'move', label: 'Move', icon: 'folder-symlink', group: '' });
         });
 
@@ -299,9 +300,9 @@ describe('message actions', () => {
                 paneActionsOf(sent, messageFacts(targets), MESSAGE_ACTIONS_HANDLED, conditions).find(a => a.id === 'archive');
 
             expect(drawn([{ canArchive: true }])).toEqual({ id: 'archive', label: 'Archive', icon: 'archive', group: 'file' });
-            expect(drawn([{ canArchive: false }])).withContext('the server says it cannot').toBeUndefined();
-            expect(drawn([{}])).withContext('a message read before canArchive was served').toBeUndefined();
-            expect(drawn([{ canArchive: false }, { canArchive: true }])).withContext('one of several can').toBeDefined();
+            expect(drawn([{ canArchive: false }]), 'the server says it cannot').toBeUndefined();
+            expect(drawn([{}]), 'a message read before canArchive was served').toBeUndefined();
+            expect(drawn([{ canArchive: false }, { canArchive: true }]), 'one of several can').toBeDefined();
         });
 
         it("follows showWhen for the target, and leaves out the context menu's and the header's nodes and separators", () => {

@@ -1,3 +1,5 @@
+import { vi } from 'vitest';
+import type { Mock } from 'vitest';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { firstValueFrom, lastValueFrom, of, throwError } from 'rxjs';
@@ -15,7 +17,7 @@ import { TerminalRefusedError } from './terminal.types';
  */
 describe('TerminalService -- a refusal keeps its reason', () => {
     let service: TerminalService;
-    let fetchSpy: jasmine.Spy;
+    let fetchSpy: Mock;
 
     beforeEach(() => {
         TestBed.configureTestingModule({
@@ -26,7 +28,7 @@ describe('TerminalService -- a refusal keeps its reason', () => {
             ],
         });
         service = TestBed.inject(TerminalService);
-        fetchSpy = spyOn(globalThis, 'fetch');
+        fetchSpy = vi.spyOn(globalThis, 'fetch').mockReturnValue(undefined as never);
     });
 
     function answer(status: number, body: string, type = 'application/problem+json'): Response {
@@ -34,12 +36,12 @@ describe('TerminalService -- a refusal keeps its reason', () => {
     }
 
     it('turns a declared refusal into a refusal carrying its detail', async () => {
-        fetchSpy.and.resolveTo(answer(403, JSON.stringify({
+        fetchSpy.mockResolvedValue(answer(403, JSON.stringify({
             type: '/errors/terminal/elevation-required', detail: '"sudo" needs an elevated session: elevate, then run it again.', status: 403,
         })));
 
         const failure = await new Promise<unknown>(resolve => {
-            service.execute('sudo pwd', '/').subscribe({ next: () => fail('no event was expected'), error: resolve });
+            service.execute('sudo pwd', '/').subscribe({ next: () => expect.fail('no event was expected'), error: resolve });
         });
 
         expect(failure).toBeInstanceOf(TerminalRefusedError);
@@ -55,10 +57,10 @@ describe('TerminalService -- a refusal keeps its reason', () => {
             [403, JSON.stringify({ detail: 'Access Denied.' }), 'application/problem+json'],
             [500, JSON.stringify({ type: '/errors/500', detail: 'PDOException at line 12' }), 'application/problem+json'],
         ] as const) {
-            fetchSpy.and.resolveTo(answer(status, body, type));
+            fetchSpy.mockResolvedValue(answer(status, body, type));
 
             const failure = await new Promise<unknown>(resolve => {
-                service.execute('pwd', '/').subscribe({ next: () => fail('no event was expected'), error: resolve });
+                service.execute('pwd', '/').subscribe({ next: () => expect.fail('no event was expected'), error: resolve });
             });
 
             expect(failure).toBeInstanceOf(TerminalRefusedError);
@@ -67,14 +69,14 @@ describe('TerminalService -- a refusal keeps its reason', () => {
     });
 
     it('sends the line once per execute, with the stream accepted and the shell location aboard', async () => {
-        fetchSpy.and.resolveTo(answer(403, JSON.stringify({ detail: 'no' })));
+        fetchSpy.mockResolvedValue(answer(403, JSON.stringify({ detail: 'no' })));
 
         await new Promise<unknown>(resolve => {
             service.execute('sudo pwd', '/docs').subscribe({ error: resolve });
         });
 
         expect(fetchSpy).toHaveBeenCalledTimes(1);
-        const [url, init] = fetchSpy.calls.mostRecent().args as [string, RequestInit];
+        const [url, init] = fetchSpy.mock.lastCall! as [string, RequestInit];
         expect(url).toBe('/api/v1/terminal/execute');
         expect((init.headers as Record<string, string>)['Accept']).toBe('text/event-stream');
         expect(JSON.parse(init.body as string)).toEqual({ input: 'sudo pwd', cwd: '/docs' });
@@ -198,28 +200,28 @@ describe('TerminalService -- a refused refresh signs out only when the session i
                 { provide: ShellApiService, useValue: { refresh: () => throwError(() => refusal) } },
             ],
         });
-        spyOn(globalThis, 'fetch').and.resolveTo(new Response('', { status: 401 }));
+        vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('', { status: 401 }));
         await lastValueFrom(TestBed.inject(TerminalService).execute('ls')).catch(() => undefined);
         return dispatched;
     }
 
     it('keeps the session when the refresh answers 403 wrong-interface', async () => {
         const dispatched = await runWith(problem(403, '/errors/identity/wrong-interface'));
-        expect(dispatched.some(a => a instanceof Logout)).toBeFalse();
+        expect(dispatched.some(a => a instanceof Logout)).toBe(false);
     });
 
     it('keeps the session on any other 403', async () => {
         const dispatched = await runWith(problem(403, '/errors/identity/something-else'));
-        expect(dispatched.some(a => a instanceof Logout)).toBeFalse();
+        expect(dispatched.some(a => a instanceof Logout)).toBe(false);
     });
 
     it('signs out when the refresh answers 403 audience-not-granted', async () => {
         const dispatched = await runWith(problem(403, '/errors/identity/audience-not-granted'));
-        expect(dispatched.some(a => a instanceof Logout)).toBeTrue();
+        expect(dispatched.some(a => a instanceof Logout)).toBe(true);
     });
 
     it('signs out when the refresh answers 401', async () => {
         const dispatched = await runWith(problem(401, '/errors/identity/invalid-refresh-token'));
-        expect(dispatched.some(a => a instanceof Logout)).toBeTrue();
+        expect(dispatched.some(a => a instanceof Logout)).toBe(true);
     });
 });

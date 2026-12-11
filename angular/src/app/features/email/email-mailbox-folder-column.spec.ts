@@ -148,7 +148,7 @@ describe('Mail folder column minimum', () => {
 
         it('is 200px where the rows need less: Home stops the splitter there', async () => {
             await render(SMALL);
-            expect(columnNeed()).withContext('the rows need less than 200px').toBeLessThan(200);
+            expect(columnNeed(), 'the rows need less than 200px').toBeLessThan(200);
             expect(panes().foldersMin()).toBe(200);
 
             key(folderSplitter(), 'Home');
@@ -159,7 +159,7 @@ describe('Mail folder column minimum', () => {
         it('is the widest row\'s need where that is more: Home stops there, and every row fits', async () => {
             await render(WIDE);
             const need = columnNeed();
-            expect(need).withContext('the deep sub-folder needs more than 200px').toBeGreaterThan(200);
+            expect(need, 'the deep sub-folder needs more than 200px').toBeGreaterThan(200);
             expect(panes().foldersMin()).toBe(Math.ceil(need));
 
             key(folderSplitter(), 'Home');
@@ -193,9 +193,9 @@ describe('Mail folder column minimum', () => {
             const min = panes().foldersMin();
             expect(min).toBeGreaterThan(205);
 
-            expect(rail().offsetWidth).withContext('shown at the minimum').toBe(min);
-            expect(localStorage.getItem(MAIL_PANE_CACHE_KEYS.folders)).withContext('the saved width as it was').toBe('205');
-            expect(http.match(r => r.method === 'PATCH')).withContext('nothing written on load').toEqual([]);
+            expect(rail().offsetWidth, 'shown at the minimum').toBe(min);
+            expect(localStorage.getItem(MAIL_PANE_CACHE_KEYS.folders), 'the saved width as it was').toBe('205');
+            expect(http.match(r => r.method === 'PATCH'), 'nothing written on load').toEqual([]);
 
             key(folderSplitter(), 'ArrowRight');
             const req = http.expectOne(PREFS_URL);

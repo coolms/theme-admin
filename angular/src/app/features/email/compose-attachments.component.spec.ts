@@ -195,7 +195,7 @@ describe('ComposeAttachmentsComponent', () => {
 
         listAnswer = () => throwError(() => new HttpErrorResponse({ status: 403 }));
         const answer = pickerOptions!.list('home', 'Docs');
-        await expectAsync(firstValueFrom(answer as Observable<unknown>)).toBeRejectedWith(jasmine.any(FilesPickerDenied));
+        await expect(firstValueFrom(answer as Observable<unknown>)).rejects.toEqual(expect.any(FilesPickerDenied));
         expect(listed).toEqual(['/home/u1/Docs']);
     });
 
@@ -203,11 +203,11 @@ describe('ComposeAttachmentsComponent', () => {
         const f = create();
         await f.componentInstance.chooseFromFiles();
         listAnswer = () => throwError(() => new HttpErrorResponse({ status: 409, error: { type: '/errors/page-link-invalid', status: 409 } }));
-        await expectAsync(firstValueFrom(pickerOptions!.list('home', 'Docs', 'stale') as Observable<unknown>))
-            .toBeRejectedWith(jasmine.any(FilesPickerRestart));
+        await expect(firstValueFrom(pickerOptions!.list('home', 'Docs', 'stale') as Observable<unknown>))
+            .rejects.toEqual(expect.any(FilesPickerRestart));
         listAnswer = () => throwError(() => new HttpErrorResponse({ status: 409, error: { type: '/errors/vfs/something-else', status: 409 } }));
-        await expectAsync(firstValueFrom(pickerOptions!.list('home', 'Docs', 'c2') as Observable<unknown>))
-            .toBeRejectedWith(jasmine.any(FilesPickerFailure));
+        await expect(firstValueFrom(pickerOptions!.list('home', 'Docs', 'c2') as Observable<unknown>))
+            .rejects.toEqual(expect.any(FilesPickerFailure));
     });
 
     it('keeps a Drive batch going when one of its chips is removed before the answer, and removes that one on the server', () => {

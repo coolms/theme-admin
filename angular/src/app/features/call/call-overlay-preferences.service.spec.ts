@@ -1,3 +1,5 @@
+import { vi } from 'vitest';
+import type { Mock } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 
@@ -37,7 +39,7 @@ describe('CallOverlayPreferencesService.update()', () => {
 
  // `false` and `0` are both real user choices here -- popup off, and
  // "keep the card until I close it" -- so neither may fall back.
-        expect(svc.overlayEnabled()).toBeFalse();
+        expect(svc.overlayEnabled()).toBe(false);
         expect(svc.autoDismissSeconds()).toBe(0);
         expect(svc.sipEndpoint()).toBe('PJSIP/2002');
     });
@@ -52,7 +54,7 @@ describe('CallOverlayPreferencesService.update()', () => {
         expect(Object.keys(svc.prefs()).sort()).toEqual(
             ['autoDismissSeconds', 'overlayEnabled', 'sipEndpoint'],
         );
-        expect(svc.overlayEnabled()).toBeFalse();
+        expect(svc.overlayEnabled()).toBe(false);
         expect(svc.autoDismissSeconds()).toBe(0);
         expect(svc.sipEndpoint()).toBe('PJSIP/2002');
     });
@@ -66,8 +68,8 @@ describe('CallOverlayPreferencesService.update()', () => {
 describe('CallOverlayPreferencesService.save()', () => {
     const STORED = { overlayEnabled: false, autoDismissSeconds: 0, sipEndpoint: 'PJSIP/2002' };
 
-    function setup(echo: unknown): { svc: CallOverlayPreferencesService; updateSettings: jasmine.Spy } {
-        const updateSettings = jasmine.createSpy('updateSettings').and.returnValue(of(echo));
+    function setup(echo: unknown): { svc: CallOverlayPreferencesService; updateSettings: Mock } {
+        const updateSettings = vi.fn().mockReturnValue(of(echo));
         TestBed.resetTestingModule();
         TestBed.configureTestingModule({
             providers: [
@@ -86,7 +88,7 @@ describe('CallOverlayPreferencesService.save()', () => {
         svc.save('call', STORED).subscribe(v => (emitted = v));
 
         expect(updateSettings).toHaveBeenCalledWith('call', STORED);
-        expect(svc.overlayEnabled()).toBeFalse();
+        expect(svc.overlayEnabled()).toBe(false);
         expect(svc.autoDismissSeconds()).toBe(0);
         expect(svc.sipEndpoint()).toBe('PJSIP/2002');
  // What the caller gets back is what the overlay now runs on.

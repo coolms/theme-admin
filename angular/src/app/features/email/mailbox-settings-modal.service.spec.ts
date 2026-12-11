@@ -1,3 +1,5 @@
+import { vi } from 'vitest';
+import type { Mock } from 'vitest';
 import { Component, OnInit, inject } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Dialog } from '@angular/cdk/dialog';
@@ -31,13 +33,13 @@ describe('MailboxSettingsModal -- a mailbox\'s settings, a modal named in the UR
     let router: RouterTestingHarness;
     let appRouter: Router;
     let location: Location;
-    let opened: { data: MailboxSettingsDialogData; close: jasmine.Spy; backdrop: Subject<MouseEvent> }[];
+    let opened: { data: MailboxSettingsDialogData; close: Mock; backdrop: Subject<MouseEvent> }[];
     let dirty: boolean;
     let discard: boolean;
     let asked: number;
 
     const url = () => location.path();
-    const open = () => opened.filter(d => d.close.calls.count() === 0);
+    const open = () => opened.filter(d => d.close.mock.calls.length === 0);
     /** The router answers a popstate (Back) on a later turn: let it, then let the app settle. */
     async function settle(): Promise<void> {
         for (let i = 0; i < 3; i++) {
@@ -64,7 +66,7 @@ describe('MailboxSettingsModal -- a mailbox\'s settings, a modal named in the UR
                     provide: Dialog, useValue: {
                         open: (_c: unknown, config: { data: MailboxSettingsDialogData }) => {
                             const ref = {
-                                data: config.data, close: jasmine.createSpy('close'), backdrop: new Subject<MouseEvent>(),
+                                data: config.data, close: vi.fn(), backdrop: new Subject<MouseEvent>(),
                             };
                             opened.push(ref);
                             return {

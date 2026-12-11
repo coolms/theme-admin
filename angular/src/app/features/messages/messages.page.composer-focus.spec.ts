@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
@@ -89,7 +90,7 @@ describe('MessagesPageComponent -- the composer\'s focus', () => {
                         matchesShowWhen: (when: unknown, ctx: Record<string, unknown>) => holds(when, ctx),
                     },
                 },
-                { provide: ContextMenuService, useValue: { openFrom: jasmine.createSpy('openFrom'), menu: () => null, close: (): void => {} } },
+                { provide: ContextMenuService, useValue: { openFrom: vi.fn(), menu: () => null, close: (): void => {} } },
                 { provide: ToastService, useValue: { error: (): void => {} } },
                 ...new ChatAddressFake().providers,
                 { provide: DateTimeFormatService, useValue: new Proxy({}, { get: () => () => '' }) },
@@ -120,7 +121,7 @@ describe('MessagesPageComponent -- the composer\'s focus', () => {
 
     /** The field: no ring, its own edge at rest and the stronger one with the focus, at one width and size. */
     async function plainField(field: HTMLTextAreaElement): Promise<void> {
-        expect(edge(field)).withContext('at rest').toBe(resolved('--cms-border-input'));
+        expect(edge(field), 'at rest').toBe(resolved('--cms-border-input'));
         const size = [field.offsetWidth, field.offsetHeight];
         field.focus();
         expect(document.activeElement).toBe(field);
@@ -153,9 +154,9 @@ describe('MessagesPageComponent -- the composer\'s focus', () => {
             text.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', shiftKey, bubbles: true, cancelable: true }));
         };
         press(true);
-        expect(posted.length).withContext('Shift+Enter').toBe(0);
+        expect(posted.length, 'Shift+Enter').toBe(0);
         press(false);
-        expect(posted.length).withContext('Enter').toBe(1);
+        expect(posted.length, 'Enter').toBe(1);
         expect(posted[0].slice(0, 2)).toEqual(['d1', '<p>Hello</p>']);
     });
 
@@ -167,14 +168,14 @@ describe('MessagesPageComponent -- the composer\'s focus', () => {
         expect(atRest).toBe(resolved('--cms-border-input'));
 
         text.focus();
-        expect(shell.contains(document.activeElement)).withContext('the text has the focus').toBeTrue();
+        expect(shell.contains(document.activeElement), 'the text has the focus').toBe(true);
         for (let e: HTMLElement | null = text; e !== null && shell.contains(e); e = e.parentElement) {
-            expect(outline(e)).withContext(e.className).toBe('none');
+            expect(outline(e), e.className).toBe('none');
         }
         expect(getComputedStyle(shell).boxShadow).toBe('none');
         const width = getComputedStyle(shell).borderTopWidth;
         await settled();
-        expect(edge(shell)).withContext('the stronger edge').toBe(resolved('--cms-border-input-focus'));
+        expect(edge(shell), 'the stronger edge').toBe(resolved('--cms-border-input-focus'));
         expect(edge(shell)).not.toBe(atRest);
         expect(width).toBe('1px');
 
@@ -182,12 +183,12 @@ describe('MessagesPageComponent -- the composer\'s focus', () => {
         button.focus();
         expect(document.activeElement).toBe(button);
         await settled();
-        expect(edge(shell)).withContext('a button\'s focus leaves the edge at rest').toBe(atRest);
+        expect(edge(shell), 'a button\'s focus leaves the edge at rest').toBe(atRest);
 
         const box = el().querySelector<HTMLElement>('.msg__search')!;
         box.querySelector('input')!.focus();
-        expect(box.contains(document.activeElement)).toBeTrue();
-        expect(outline(box)).withContext('the search field').toBe('solid');
+        expect(box.contains(document.activeElement)).toBe(true);
+        expect(outline(box), 'the search field').toBe('solid');
     });
 
     it('a thread\'s reply: the same', async () => {

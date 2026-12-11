@@ -4,7 +4,7 @@ describe('message-layout.util', () => {
     it('a visitor conversation reads as bubbles, every other kind as rows', () => {
         expect(messageLayoutOf('dynamic_chat')).toBe('bubbles');
         for (const kind of ['direct', 'group', 'internal', 'self_notes', '', null, undefined]) {
-            expect(messageLayoutOf(kind)).withContext(String(kind)).toBe('rows');
+            expect(messageLayoutOf(kind), String(kind)).toBe('rows');
         }
     });
 
@@ -12,21 +12,21 @@ describe('message-layout.util', () => {
         const at = (sender: string, iso: string | null) => ({ senderParticipantId: sender, createdAt: iso });
 
         it('the first message of a day group starts a run', () => {
-            expect(startsRun(at('a', '2026-12-01T09:51:00Z'), null)).toBeTrue();
+            expect(startsRun(at('a', '2026-12-01T09:51:00Z'), null)).toBe(true);
         });
         it('another sender starts a run', () => {
-            expect(startsRun(at('b', '2026-12-01T09:52:00Z'), at('a', '2026-12-01T09:51:00Z'))).toBeTrue();
+            expect(startsRun(at('b', '2026-12-01T09:52:00Z'), at('a', '2026-12-01T09:51:00Z'))).toBe(true);
         });
         it('the same sender within five minutes joins the run; exactly five minutes still joins', () => {
-            expect(startsRun(at('a', '2026-12-01T09:56:00Z'), at('a', '2026-12-01T09:51:00Z'))).toBeFalse();
+            expect(startsRun(at('a', '2026-12-01T09:56:00Z'), at('a', '2026-12-01T09:51:00Z'))).toBe(false);
             expect(RUN_GAP_MS).toBe(300000);
         });
         it('the same sender more than five minutes later starts a run', () => {
-            expect(startsRun(at('a', '2026-12-01T09:56:01Z'), at('a', '2026-12-01T09:51:00Z'))).toBeTrue();
+            expect(startsRun(at('a', '2026-12-01T09:56:01Z'), at('a', '2026-12-01T09:51:00Z'))).toBe(true);
         });
         it('an unreadable time never joins the run above', () => {
-            expect(startsRun(at('a', null), at('a', '2026-12-01T09:51:00Z'))).toBeTrue();
-            expect(startsRun(at('a', '2026-12-01T09:52:00Z'), at('a', 'not a time'))).toBeTrue();
+            expect(startsRun(at('a', null), at('a', '2026-12-01T09:51:00Z'))).toBe(true);
+            expect(startsRun(at('a', '2026-12-01T09:52:00Z'), at('a', 'not a time'))).toBe(true);
         });
     });
 

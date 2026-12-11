@@ -53,8 +53,8 @@ describe('UserEditDialogComponent -- reading the account', () => {
 
         const dialog = build();
 
-        expect(dialog.elevationRequired()).toBeTrue();
-        expect(dialog.loadingUser()).toBeFalse();
+        expect(dialog.elevationRequired()).toBe(true);
+        expect(dialog.loadingUser()).toBe(false);
         expect(toasts).toEqual([]);
     });
 
@@ -65,7 +65,7 @@ describe('UserEditDialogComponent -- reading the account', () => {
         dialog.loadUser();
 
         expect(asked).toBe(2);
-        expect(dialog.elevationRequired()).toBeFalse();
+        expect(dialog.elevationRequired()).toBe(false);
         expect(dialog.user()?.id).toBe('u1');
     });
 
@@ -74,8 +74,8 @@ describe('UserEditDialogComponent -- reading the account', () => {
 
         const dialog = build();
 
-        expect(dialog.elevationRequired()).toBeFalse();
-        expect(dialog.loadingUser()).toBeFalse();
+        expect(dialog.elevationRequired()).toBe(false);
+        expect(dialog.loadingUser()).toBe(false);
         expect(dialog.loadFailureText()).toBe('refused');
         expect(dialog.user()).toBeNull();
         expect(toasts).toEqual([]);

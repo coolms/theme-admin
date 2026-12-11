@@ -31,7 +31,7 @@ describe('Call: console entry', () => {
         expect(routes[0].data).toEqual({ activeNav: '/call/records' });
         expect(routes[1].loadComponent).toBeDefined();
         expect(routes[1].data).toEqual({ activeNav: '/call/wallboard' });
-        expect(routes.every(r => r.canMatch?.length === 1)).toBeTrue();
+        expect(routes.every(r => r.canMatch?.length === 1)).toBe(true);
     });
 
     const configure = (installed: string[]) => {
@@ -56,7 +56,7 @@ describe('Call: console entry', () => {
         const off = configure(['email']);
         expect(off.topbar()).toEqual([]);
         expect(off.overlays()).toEqual([]);
-        expect(off.isInstalled('call')).toBeFalse();
+        expect(off.isInstalled('call')).toBe(false);
  // The manifest names a module this build has no entry for: said by name, not silent.
         expect(off.missing()).toEqual(['email']);
     });

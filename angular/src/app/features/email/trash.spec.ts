@@ -20,11 +20,11 @@ describe('Trash: the move, its undo and the permanent delete', () => {
         expect(problemOf('already-in-trash')).toBe('already-in-trash');
         expect(problemOf('no-move')).toBe('no-move');
         expect(problemOf('Not a kind')).toBeNull();
-        expect(isTrashFolder('Trash')).toBeTrue();
-        expect(isTrashFolder('[Gmail]/Trash')).toBeTrue();
-        expect(isTrashFolder('INBOX.Trash')).toBeTrue();
-        expect(isTrashFolder('INBOX')).toBeFalse();
-        expect(isTrashFolder('Trash/Old')).toBeFalse();
+        expect(isTrashFolder('Trash')).toBe(true);
+        expect(isTrashFolder('[Gmail]/Trash')).toBe(true);
+        expect(isTrashFolder('INBOX.Trash')).toBe(true);
+        expect(isTrashFolder('INBOX')).toBe(false);
+        expect(isTrashFolder('Trash/Old')).toBe(false);
     });
 
     it('sends more than 200 ids in chunks of 200, one after the other, and joins their results in order', () => {

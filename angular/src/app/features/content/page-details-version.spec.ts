@@ -17,7 +17,7 @@ describe('PageDetailsVersion -- one version of a page\'s details for every part 
 
     it('the first read sets the version; each save names the one the save before it wrote', () => {
         const d = new PageDetailsVersion();
-        expect(d.forSave()).withContext('nothing read: nothing saved').toBeNull();
+        expect(d.forSave(), 'nothing read: nothing saved').toBeNull();
         d.read('m1');
         d.read('m1');
         expect(d.forSave()).toBe('m1');
@@ -36,9 +36,9 @@ describe('PageDetailsVersion -- one version of a page\'s details for every part 
     it('a 412 or a 404 stops every save until a reload; another error does not', () => {
         const d = new PageDetailsVersion();
         d.read('m1');
-        expect(d.refused(refusal(500))).toBeFalse();
+        expect(d.refused(refusal(500))).toBe(false);
         expect(d.forSave()).toBe('m1');
-        expect(d.refused(refusal(412))).toBeTrue();
+        expect(d.refused(refusal(412))).toBe(true);
         expect(d.conflict()).toBe('changed');
         expect(d.forSave()).toBeNull();
 
@@ -119,7 +119,7 @@ describe('The Fields panel and the page size save over the version of the page\'
         const size = TestBed.inject(PageSizeService);
         size.save(PATH, 'a4', null, details.forSave()!).subscribe(v => details.wrote(v));
         const sized = http.expectOne(WRITE);
-        expect(sized.request.headers.get('If-Match')).withContext('one version for the node, moved by the fields save').toBe('"m2"');
+        expect(sized.request.headers.get('If-Match'), 'one version for the node, moved by the fields save').toBe('"m2"');
         sized.flush({}, { headers: { ETag: '"m3"' } });
         expect(details.forSave()).toBe('m3');
     });
@@ -135,7 +135,7 @@ describe('The Fields panel and the page size save over the version of the page\'
         let refused = false;
         f.componentInstance.save$().subscribe({ error: () => (refused = true) });
         http.expectNone(WRITE);
-        expect(refused).toBeTrue();
+        expect(refused).toBe(true);
     });
 
     it('a reload reads the fields again, in place of the edits, under the version read now', () => {

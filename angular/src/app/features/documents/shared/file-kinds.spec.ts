@@ -25,7 +25,7 @@ describe('fileKindsOf -- the theme config\'s file-kind table', () => {
         const kinds = fileKindsOf(manifest);
         expect(badgeOf(kinds, 'document-template')).toEqual({ id: 'template', label: 'Template' });
         expect(badgeOf(kinds, 'word')).toBeNull();
-        expect(badgeOf(kinds, 'half')).withContext('a badge is never drawn without its words').toBeNull();
+        expect(badgeOf(kinds, 'half'), 'a badge is never drawn without its words').toBeNull();
         expect(badgeOf(kinds, 'unknown')).toBeNull();
         expect(badgeOf(kinds, null)).toBeNull();
     });

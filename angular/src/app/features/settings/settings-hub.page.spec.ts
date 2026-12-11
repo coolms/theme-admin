@@ -1,3 +1,4 @@
+import { createSpyObj, type SpyObj } from '../../../testing/spy-obj';
 import { Component, input } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
@@ -63,7 +64,7 @@ describe('SettingsHubPageComponent -- the route chooses the scope', () => {
                 { provide: Store, useValue: { select: () => of([]), selectSnapshot: () => undefined } },
                 { provide: UserPreferencesService, useValue: { getPageState: () => null, setPageState: () => undefined } },
                 { provide: ConfirmDialogService, useValue: { confirmDiscard: () => of(true), confirm: () => of(true) } },
-                { provide: ToastService, useValue: jasmine.createSpyObj('ToastService', ['success', 'error']) },
+                { provide: ToastService, useValue: createSpyObj('ToastService', ['success', 'error']) },
                 { provide: ErrorHandlerService, useValue: { humanize: () => 'failed' } },
                 // What a module mount's canMatch asks: is Settings installed here.
                 { provide: AppInitService, useValue: { ready$: of(true) } },
@@ -85,7 +86,7 @@ describe('SettingsHubPageComponent -- the route chooses the scope', () => {
     function entry(label: string): HTMLButtonElement {
         const found = Array.from(routing.routeNativeElement?.querySelectorAll('button') ?? [])
             .find(b => (b.textContent ?? '').trim() === label);
-        expect(found).withContext(`an entry "${label}" in the list`).toBeDefined();
+        expect(found, `an entry "${label}" in the list`).toBeDefined();
 
         return found as HTMLButtonElement;
     }
@@ -98,8 +99,8 @@ describe('SettingsHubPageComponent -- the route chooses the scope', () => {
         TestBed.inject(ComponentRegistry).register('settings.pane:test.pane-extra', PaneExtraStubComponent);
 
         expect(hub.paneExtraKey('test.pane-extra')).toBe(`${SETTINGS_PANE_SLOT}:test.pane-extra`);
-        expect(hub.hasPaneExtra('test.pane-extra')).toBeTrue();
-        expect(hub.hasPaneExtra('call.originate')).withContext('another setting has none').toBeFalse();
+        expect(hub.hasPaneExtra('test.pane-extra')).toBe(true);
+        expect(hub.hasPaneExtra('call.originate'), 'another setting has none').toBe(false);
     });
 
     it('a save raises the revision a setting\'s guest reads, so it can read its own state again', async () => {
@@ -115,14 +116,14 @@ describe('SettingsHubPageComponent -- the route chooses the scope', () => {
     it('from the global route, picking another module\'s setting keeps the global list and the global URL', async () => {
         await routing.navigateByUrl('/settings/call/call.originate');
         routing.detectChanges();
-        expect(listed()).withContext('the global list, before').toEqual(['Originate', 'Sync']);
+        expect(listed(), 'the global list, before').toEqual(['Originate', 'Sync']);
 
         entry('Sync').click();
         await routing.fixture.whenStable();
         routing.detectChanges();
 
         expect(router.url).toBe('/settings/email/email.sync');
-        expect(listed()).withContext('the global list, after picking another module\'s setting').toEqual(['Originate', 'Sync']);
+        expect(listed(), 'the global list, after picking another module\'s setting').toEqual(['Originate', 'Sync']);
     });
 
     it('a module\'s own route lists that module only, and keeps its URL shape when a setting is picked', async () => {
@@ -137,7 +138,7 @@ describe('SettingsHubPageComponent -- the route chooses the scope', () => {
     it('a module\'s own settings route exists only where Settings is installed, like every module mount', async () => {
         installed = new Set();
 
-        await expectAsync(routing.navigateByUrl('/email/settings/email.sync')).toBeRejected();
+        await expect(routing.navigateByUrl('/email/settings/email.sync')).rejects.toBeDefined();
     });
 
     it('the global route with nothing selected opens the first setting', async () => {

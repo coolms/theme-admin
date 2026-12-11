@@ -62,7 +62,7 @@ describe('ui kit tokens', () => {
  describe('colour detection', () => {
  it('recognises the forms the kit actually uses', () => {
             for (const value of ['#F5A623', '#fff', 'rgb(0,0,0)', 'rgba(0,0,0,.55)', 'hsl(0 0% 0%)', 'transparent']) {
-                expect(looksLikeColour(value)).withContext(value).toBeTrue();
+                expect(looksLikeColour(value), value).toBe(true);
             }
         });
 
@@ -72,7 +72,7 @@ describe('ui kit tokens', () => {
          */
  it('rejects sizes, shadows and unresolved references', () => {
             for (const value of ['8px', '.8125rem', '0 1px 2px rgba(0,0,0,.1)', 'var(--missing)']) {
-                expect(looksLikeColour(value)).withContext(value).toBeFalse();
+                expect(looksLikeColour(value), value).toBe(false);
             }
         });
     });

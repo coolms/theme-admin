@@ -97,7 +97,7 @@ describe('FolderContentComponent -- documents and templates in one list', () => 
         expect(calls).toEqual([{ path: '/docs/hr', kind: undefined }]);
         expect(text(f)).toContain('Offer.docx');
         expect(text(f)).toContain('Letter');
-        expect(text(f)).withContext('a template that lies in another folder is not here').not.toContain('Elsewhere');
+        expect(text(f), 'a template that lies in another folder is not here').not.toContain('Elsewhere');
     });
 
     it('a template says so beside its name in the catalogue\'s words; a document does not', () => {
@@ -131,7 +131,7 @@ describe('FolderContentComponent -- documents and templates in one list', () => 
         state.nameSearch.set('nothing like it');
         f.detectChanges();
         expect(text(f)).toContain('Nothing in this folder matches the search.');
-        expect(text(f)).withContext('no invitation to upload under a search').not.toContain('Upload a document');
+        expect(text(f), 'no invitation to upload under a search').not.toContain('Upload a document');
     });
 
     it('an empty list says what was asked for, and how to fill it; it names no Templates folder', () => {
@@ -159,6 +159,6 @@ describe('placeOf -- no one stands in the leftover templates folder', () => {
         expect(placeOf('/docs/.templates/Letter.docx')).toBe('/docs');
         expect(placeOf('/home/anna/docs/.templates')).toBe('/home/anna/docs');
         expect(placeOf('/docs/hr')).toBe('/docs/hr');
-        expect(placeOf('/docs/.templatesque')).withContext('only the folder itself, as a whole segment').toBe('/docs/.templatesque');
+        expect(placeOf('/docs/.templatesque'), 'only the folder itself, as a whole segment').toBe('/docs/.templatesque');
     });
 });

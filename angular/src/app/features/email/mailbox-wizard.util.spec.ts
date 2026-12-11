@@ -33,13 +33,13 @@ describe('mailbox wizard rules', () => {
 
     describe('username fields', () => {
         it('are never shown on an OAuth create -- the address is the login', () => {
-            expect(usernameFieldsEditable('oauth', true)).toBeFalse();
-            expect(usernameFieldsEditable('oauth', false)).toBeFalse();
+            expect(usernameFieldsEditable('oauth', true)).toBe(false);
+            expect(usernameFieldsEditable('oauth', false)).toBe(false);
         });
 
         it('are shown on a password create only to an administrator', () => {
-            expect(usernameFieldsEditable('password', true)).toBeTrue();
-            expect(usernameFieldsEditable('password', false)).toBeFalse();
+            expect(usernameFieldsEditable('password', true)).toBe(true);
+            expect(usernameFieldsEditable('password', false)).toBe(false);
         });
     });
 
@@ -71,9 +71,9 @@ describe('mailbox wizard rules', () => {
                 smtpSecurity: 'ssl',
             };
             expect(req).toEqual(expected);
-            expect('imapUsername' in req).toBeFalse();
-            expect('smtpUsername' in req).toBeFalse();
-            expect('password' in req).toBeFalse();
+            expect('imapUsername' in req).toBe(false);
+            expect('smtpUsername' in req).toBe(false);
+            expect('password' in req).toBe(false);
         });
 
         it('says whose the mailbox is: the organisation\'s when chosen, which is the one that may send system mail', () => {

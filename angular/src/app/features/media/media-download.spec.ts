@@ -1,3 +1,6 @@
+import { createSpyObj, type SpyObj } from '../../../testing/spy-obj';
+import { vi } from 'vitest';
+import type { Mock } from 'vitest';
 import { of, throwError } from 'rxjs';
 import { ToastService } from '@coolms/ui-angular';
 
@@ -11,9 +14,9 @@ import { VfsDownloadService } from '../vfs/vfs-download.service';
  * from a server that sends none) opens its original as before.
  */
 describe('downloadMediaAsset', () => {
-    let downloads: jasmine.SpyObj<VfsDownloadService>;
-    let toast: jasmine.SpyObj<ToastService>;
-    let windowOpen: jasmine.Spy;
+    let downloads: SpyObj<VfsDownloadService>;
+    let toast: SpyObj<ToastService>;
+    let windowOpen: Mock;
 
     function asset(path: string | null): MediaAssetDto {
         return {
@@ -25,27 +28,27 @@ describe('downloadMediaAsset', () => {
     }
 
     beforeEach(() => {
-        downloads = jasmine.createSpyObj<VfsDownloadService>('VfsDownloadService', ['download']);
-        toast = jasmine.createSpyObj<ToastService>('ToastService', ['error']);
-        windowOpen = spyOn(window, 'open');
+        downloads = createSpyObj<VfsDownloadService>('VfsDownloadService', ['download']);
+        toast = createSpyObj<ToastService>('ToastService', ['error']);
+        windowOpen = vi.spyOn(window, 'open').mockReturnValue(undefined as never);
     });
 
     it('downloads through the download link of the asset path', () => {
-        downloads.download.and.returnValue(of(undefined));
+        downloads.download.mockReturnValue(of(undefined));
 
         downloadMediaAsset(asset('/media/private/photo.jpg'), downloads, toast);
 
-        expect(downloads.download).toHaveBeenCalledOnceWith('/media/private/photo.jpg');
+        expect(downloads.download).toHaveBeenCalledExactlyOnceWith('/media/private/photo.jpg');
         expect(windowOpen).not.toHaveBeenCalled();
         expect(toast.error).not.toHaveBeenCalled();
     });
 
     it('says the file cannot be downloaded when the link is refused', () => {
-        downloads.download.and.returnValue(throwError(() => new Error('404')));
+        downloads.download.mockReturnValue(throwError(() => new Error('404')));
 
         downloadMediaAsset(asset('/media/private/photo.jpg'), downloads, toast);
 
-        expect(toast.error).toHaveBeenCalledOnceWith("You don't have access to this file.", 'photo.jpg');
+        expect(toast.error).toHaveBeenCalledExactlyOnceWith("You don't have access to this file.", 'photo.jpg');
         expect(windowOpen).not.toHaveBeenCalled();
     });
 
@@ -53,6 +56,6 @@ describe('downloadMediaAsset', () => {
         downloadMediaAsset(asset(null), downloads, toast);
 
         expect(downloads.download).not.toHaveBeenCalled();
-        expect(windowOpen).toHaveBeenCalledOnceWith(asset(null).originalUrl, '_blank');
+        expect(windowOpen).toHaveBeenCalledExactlyOnceWith(asset(null).originalUrl, '_blank');
     });
 });

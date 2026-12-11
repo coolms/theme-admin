@@ -30,7 +30,7 @@ describe('FormPickerComponent', () => {
         [...(fixture.nativeElement as HTMLElement).querySelectorAll('.fp__id')].map(e => e.textContent?.trim() ?? '');
 
     it('narrows the list to the forms that match what is typed', async () => {
-        expect(items()).withContext('both forms before any filter').toEqual(['contact-us', 'newsletter']);
+        expect(items(), 'both forms before any filter').toEqual(['contact-us', 'newsletter']);
         const input = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('.fp__search')!;
         input.value = 'news';
         input.dispatchEvent(new Event('input'));

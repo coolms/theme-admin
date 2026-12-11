@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { Location } from '@angular/common';
 import { ActivatedRoute, Router, convertToParamMap, type ParamMap } from '@angular/router';
@@ -41,7 +42,7 @@ describe('EmailMailboxPageComponent -- one pane at a time on a phone', () => {
         query = new BehaviorSubject<ParamMap>(convertToParamMap(loadedAt === null ? {} : { pane: loadedAt }));
         navigations = [];
         backs = 0;
-        spyOn(window, 'matchMedia').and.returnValue({ matches: phone } as MediaQueryList);
+        vi.spyOn(window, 'matchMedia').mockReturnValue({ matches: phone } as MediaQueryList);
         TestBed.resetTestingModule();
         TestBed.configureTestingModule({
             providers: [

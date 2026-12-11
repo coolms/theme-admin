@@ -94,7 +94,7 @@ describe('SessionsListComponent', () => {
         const page = build();
         page.onLoadMore(FIRST);
 
-        expect(page.elevationRequired()).toBeTrue();
+        expect(page.elevationRequired()).toBe(true);
         expect(toasts).toEqual([]);
     });
 
@@ -106,7 +106,7 @@ describe('SessionsListComponent', () => {
         page.loadAgain();
 
         expect(asked.length).toBe(2);
-        expect(page.elevationRequired()).toBeFalse();
+        expect(page.elevationRequired()).toBe(false);
         expect(page.rows()).toEqual([ROW]);
     });
 
@@ -126,7 +126,7 @@ describe('SessionsListComponent', () => {
         const page = build();
         page.onLoadMore(FIRST);
 
-        expect(page.elevationRequired()).toBeFalse();
+        expect(page.elevationRequired()).toBe(false);
         expect(toasts).toEqual(['error: failed']);
     });
 
@@ -148,7 +148,7 @@ describe('SessionsListComponent', () => {
 
         expect(asked).toEqual([{ page: 1, itemsPerPage: 30 }, { page: 2, itemsPerPage: 30 }]);
         expect(page.footerLabel()).toBe('2 of 45 sessions');
-        expect(page.hasMore()).toBeTrue();
+        expect(page.hasMore()).toBe(true);
     });
 
     it('ends the selected sign-in by its session id, after the confirmation', () => {
@@ -193,7 +193,7 @@ describe('SessionsListComponent', () => {
         page.onToolbarAction('ungroup');
         page.onLoadMore(FIRST);
         expect(Object.keys(asked[4])).not.toContain('sort');
-        expect(page.grouped()).toBeFalse();
+        expect(page.grouped()).toBe(false);
     });
 
     it('names no sort until the grid has one', () => {
@@ -271,7 +271,7 @@ describe('SessionsListComponent', () => {
 
         late.error(stamped());
 
-        expect(page.elevationRequired()).toBeFalse();
+        expect(page.elevationRequired()).toBe(false);
         expect(page.rows()).toEqual([ROW]);
         expect(toasts).toEqual([]);
     });
@@ -337,7 +337,7 @@ describe('IdentityApiService signed-in sessions', () => {
     afterEach(() => http.verify());
 
     it('says the page exists only when all three addresses are sent', () => {
-        expect(api.hasSessionsPage).toBeTrue();
+        expect(api.hasSessionsPage).toBe(true);
     });
 
     it('lists with the page and its size, and reads the members and the total', () => {
@@ -347,7 +347,7 @@ describe('IdentityApiService signed-in sessions', () => {
         const req = http.expectOne(r => r.url === '/api/v1/auth/sessions');
         expect(req.request.params.get('page')).toBe('2');
         expect(req.request.params.get('itemsPerPage')).toBe('30');
-        expect(req.request.params.has('personId')).toBeFalse();
+        expect(req.request.params.has('personId')).toBe(false);
         req.flush({ member: [{ sessionId: 's-1' }], totalItems: 1 });
         expect(got).toEqual({ members: [{ sessionId: 's-1' } as ActiveSessionDto], total: 1 });
     });

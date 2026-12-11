@@ -136,7 +136,7 @@ describe('taking a conversation', () => {
     it("opening one the server says is the person's: marked and shown in Mine", () => {
         const list: Array<{ id: string; assignedToMe?: boolean }> = [{ id: 'a' }, { id: 'b' }];
         const next = afterOpening(list, 'unassigned', 'b', { assignedToMe: true });
-        expect(next.taken).toBeTrue();
+        expect(next.taken).toBe(true);
         expect(next.tab).toBe('mine');
         expect(next.entries.map((e) => e.assignedToMe)).toEqual([undefined, true]);
     });
@@ -148,14 +148,14 @@ describe('taking a conversation', () => {
         expect(next.entries[1].agents).toEqual([me]);
         expect(next.entries[0]).toBe(list[0]);
         const kept = afterOpening(list, 'unassigned', 'b', { assignedToMe: true });
-        expect(kept.entries[1].agents).withContext('an answer naming no agents keeps the row\'s').toEqual([]);
+        expect(kept.entries[1].agents, 'an answer naming no agents keeps the row\'s').toEqual([]);
     });
 
     it('opening one the server does not say is theirs leaves the tab and the list as they were', () => {
         const list: Array<{ id: string; assignedToMe?: boolean }> = [{ id: 'a' }, { id: 'b', assignedToMe: false }];
         for (const answer of [{ assignedToMe: false }, {}]) {
             const next = afterOpening(list, 'all', 'b', answer);
-            expect(next.taken).toBeFalse();
+            expect(next.taken).toBe(false);
             expect(next.tab).toBe('all');
             expect(next.entries).toBe(list);
         }

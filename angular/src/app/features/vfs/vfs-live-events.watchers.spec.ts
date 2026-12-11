@@ -1,3 +1,5 @@
+import { vi } from 'vitest';
+import type { Mock } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { CentrifugoClientService } from '@coolms/ui-angular';
 import { VfsLiveEventsService } from './vfs-live-events.service';
@@ -8,13 +10,13 @@ import { VfsLiveEventsService } from './vfs-live-events.service';
  * listing too, which then stopped hearing of changes).
  */
 describe('VfsLiveEventsService -- a shared folder channel', () => {
-    let subscribe: jasmine.Spy;
-    let unsubscribe: jasmine.Spy;
+    let subscribe: Mock;
+    let unsubscribe: Mock;
     let live: VfsLiveEventsService;
 
     beforeEach(() => {
-        subscribe = jasmine.createSpy('subscribe');
-        unsubscribe = jasmine.createSpy('unsubscribe');
+        subscribe = vi.fn();
+        unsubscribe = vi.fn();
         const sub = { state: 'unsubscribed', on: (): void => undefined, off: (): void => undefined, subscribe, unsubscribe };
         TestBed.configureTestingModule({
             providers: [{
@@ -36,10 +38,10 @@ describe('VfsLiveEventsService -- a shared folder channel', () => {
         await settled();
 
         editor.unsubscribe();
-        expect(unsubscribe).withContext('the listing still watches the folder').not.toHaveBeenCalled();
+        expect(unsubscribe, 'the listing still watches the folder').not.toHaveBeenCalled();
 
         listing.unsubscribe();
-        expect(unsubscribe).withContext('the last watcher left').toHaveBeenCalledTimes(1);
+        expect(unsubscribe, 'the last watcher left').toHaveBeenCalledTimes(1);
     });
 
     it('leaves a channel with a single watcher when it goes, as before', async () => {

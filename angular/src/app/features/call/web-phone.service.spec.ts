@@ -1,3 +1,5 @@
+import { vi } from 'vitest';
+import type { Mock } from 'vitest';
 import { PLATFORM_ID } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
@@ -18,12 +20,12 @@ describe('WebPhoneService (each SIP call its own relay)', () => {
 
     interface Fake {
         invitation: Invitation;
-        accepted: jasmine.Spy;
+        accepted: Mock;
     }
 
     /** An Invitation as the service sees it: SIP.js's own prototype, so `instanceof Invitation` holds. */
     function invite(sessionId: string, header: string | undefined): Fake {
-        const accepted = jasmine.createSpy('accept').and.resolveTo();
+        const accepted = vi.fn().mockResolvedValue(undefined);
         const invitation = Object.create(Invitation.prototype) as Invitation;
         Object.defineProperty(invitation, 'id', { value: sessionId });
         Object.defineProperty(invitation, 'request', {
@@ -57,7 +59,7 @@ describe('WebPhoneService (each SIP call its own relay)', () => {
     };
 
     it('asks for the ringing call\'s relay by its id and answers with exactly that relay', async () => {
-        const asked = jasmine.createSpy('getSipCallIceServers').and.returnValue(
+        const asked = vi.fn().mockReturnValue(
             of({ callId: ID, iceServers: TURN, ttlSeconds: 300 }),
         );
         const phone = setup({ getSipCallIceServers: asked });
@@ -66,14 +68,14 @@ describe('WebPhoneService (each SIP call its own relay)', () => {
         (phone as unknown as Internals).onInvite(invitation);
         await phone.answer();
 
-        expect(asked).toHaveBeenCalledOnceWith(ID);
+        expect(asked).toHaveBeenCalledExactlyOnceWith(ID);
         expect(accepted).toHaveBeenCalled();
         expect((phone as unknown as Internals).iceServersBySession.get('s1')).toEqual(TURN);
         expect(phone.noRelay()).toBeNull();
     });
 
     it('answers a call without an id without a relay, asks for none, and says so', async () => {
-        const asked = jasmine.createSpy('getSipCallIceServers');
+        const asked = vi.fn();
         const phone = setup({ getSipCallIceServers: asked });
         const { invitation, accepted } = invite('s2', undefined);
 
@@ -87,7 +89,7 @@ describe('WebPhoneService (each SIP call its own relay)', () => {
     });
 
     it('answers a call the backend refuses without a relay, the refusal named', async () => {
-        const asked = jasmine.createSpy('getSipCallIceServers').and.returnValue(
+        const asked = vi.fn().mockReturnValue(
             throwError(() => new HttpErrorResponse({ status: 409 })),
         );
         const phone = setup({ getSipCallIceServers: asked });

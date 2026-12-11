@@ -31,7 +31,7 @@ describe('a call line from its notice', () => {
 
     it('draws nothing from no notice, another type, or a state it does not know: the server\'s text stays', () => {
         for (const raw of [null, undefined, 'call', {}, ['call'], { type: 'recording', state: 'on' }, { type: 'call', state: 'ringing' }, { type: 'call' }]) {
-            expect(callNoticeOf(raw)).withContext(JSON.stringify(raw) ?? 'undefined').toBeNull();
+            expect(callNoticeOf(raw), JSON.stringify(raw) ?? 'undefined').toBeNull();
         }
     });
 });

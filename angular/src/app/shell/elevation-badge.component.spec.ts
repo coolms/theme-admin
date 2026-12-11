@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -119,8 +120,8 @@ describe('ElevationBadgeComponent', () => {
         // Without this the case can pass while proving nothing -- a browser
         // already in Tokyo would render 10:30 by accident, and the assertion
         // below would be satisfied by the very behaviour it exists to reject.
-        expect(browserWould)
-            .withContext('this spec is vacuous unless the browser renders it differently')
+        expect(browserWould, 'this spec is vacuous unless the browser renders it differently')
+            
             .not.toBe('10:30');
 
         expect(text()).toContain('Elevated until 10:30');
@@ -146,7 +147,7 @@ describe('ElevationBadgeComponent', () => {
 
         // The machine was asleep at the moment the grant ended: the clock is
         // three hours past it and nothing has been delivered to this tab.
-        spyOn(Date, 'now').and.returnValue(endsAt + 3 * 60 * 60 * 1_000);
+        vi.spyOn(Date, 'now').mockReturnValue(endsAt + 3 * 60 * 60 * 1_000);
 
         // One read of the state. That is the entire mechanism under test.
         expect(elevation.elevated()).toBe(false);
@@ -160,7 +161,7 @@ describe('ElevationBadgeComponent', () => {
         const endsAt = renderGranted(900);
 
         // One second short: the read must not round its way past the moment.
-        spyOn(Date, 'now').and.returnValue(endsAt - 1_000);
+        vi.spyOn(Date, 'now').mockReturnValue(endsAt - 1_000);
 
         expect(elevation.elevated()).toBe(true);
         fixture.detectChanges();

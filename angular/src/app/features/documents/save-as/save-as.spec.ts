@@ -19,7 +19,7 @@ describe('Save as template or as document', () => {
         expect(savedName('/docs/hr/Offer.docx', 'template')).toBe('Offer.dotx');
         expect(savedName('/docs/hr/Offer.dotx', 'document')).toBe('Offer.docx');
         expect(savedName('/docs/Deck.pptx', 'template')).toBe('Deck.potx');
-        expect(savedName('/docs/Offer.docx', 'document')).withContext('a document has no document form').toBeNull();
+        expect(savedName('/docs/Offer.docx', 'document'), 'a document has no document form').toBeNull();
         expect(keepBothName('Offer.dotx', 2)).toBe('Offer (2).dotx');
         expect(keepBothName('Offer.v2.dotx', 3)).toBe('Offer.v2 (3).dotx');
     });
@@ -28,8 +28,8 @@ describe('Save as template or as document', () => {
         const refused = new HttpErrorResponse({ status: 403, error: { status: 403, detail: 'You may not add files to this folder.' } });
         expect(refusalOf(refused)).toBe('You may not add files to this folder.');
         expect(refusalOf(new HttpErrorResponse({ status: 500 }))).toBe('Something went wrong. Try again.');
-        expect(isNameTaken(new HttpErrorResponse({ status: 409 }))).toBeTrue();
-        expect(isNameTaken(refused)).toBeFalse();
+        expect(isNameTaken(new HttpErrorResponse({ status: 409 }))).toBe(true);
+        expect(isNameTaken(refused)).toBe(false);
     });
 
     it('sends the path and the form, and a name only to keep both', () => {

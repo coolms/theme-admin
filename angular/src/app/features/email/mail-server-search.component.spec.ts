@@ -1,4 +1,5 @@
-import { TestBed, type ComponentFixture, fakeAsync, tick } from '@angular/core/testing';
+import { vi } from 'vitest';
+import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { HttpErrorResponse, HttpHeaders, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Store } from '@ngxs/store';
@@ -102,7 +103,7 @@ describe('MailServerSearchComponent', () => {
         expect(rows[0]).toContain('2019-03-04T10:00:00+03:00');
         expect(rows[0]).toContain('INBOX');
         expect(rows[0]).toContain('2 KB');
-        expect(rows[1]).withContext('Gmail labels in place of All Mail').toContain('Inbox');
+        expect(rows[1], 'Gmail labels in place of All Mail').toContain('Inbox');
         expect(rows[1]).toContain('Receipts');
         expect(rows[1]).not.toContain('All Mail');
         expect(rows[1]).toContain('3.0 MB');
@@ -116,10 +117,10 @@ describe('MailServerSearchComponent', () => {
         fixture.detectChanges();
 
         const rows = Array.from(el.querySelectorAll<HTMLButtonElement>('[data-test="server-hit"]'));
-        expect(rows.map(r => r.textContent ?? '').map(t => /Sender (\d)/.exec(t)?.[1])).withContext('m1 is in the results above').toEqual(['2', '3']);
+        expect(rows.map(r => r.textContent ?? '').map(t => /Sender (\d)/.exec(t)?.[1]), 'm1 is in the results above').toEqual(['2', '3']);
 
         rows[0].click();
-        expect(opened).toEqual([jasmine.objectContaining({ id: 'm9', folder: 'INBOX', seen: false })]);
+        expect(opened).toEqual([expect.objectContaining({ id: 'm9', folder: 'INBOX', seen: false })]);
     });
 
     it('every hit already in the results above: says so instead of an empty list', () => {
@@ -168,14 +169,14 @@ describe('MailServerSearchComponent', () => {
         };
 
         it('the flag is on', () => {
-            expect(SERVER_MESSAGE_OPEN_SERVED).toBeTrue();
+            expect(SERVER_MESSAGE_OPEN_SERVED).toBe(true);
         });
 
         it('200: the stored id opens, and the hit is now held', () => {
             openWith({ id: 'm42', folder: 'Archive' });
 
-            expect(opened).toEqual([jasmine.objectContaining({ id: 'm42', folder: 'Archive', seen: true })]);
-            expect(search.hits()[0]).toEqual(jasmine.objectContaining({ ref: 'ref-3', local: true, localId: 'm42' }));
+            expect(opened).toEqual([expect.objectContaining({ id: 'm42', folder: 'Archive', seen: true })]);
+            expect(search.hits()[0]).toEqual(expect.objectContaining({ ref: 'ref-3', local: true, localId: 'm42' }));
         });
 
         it('says it is opening before the store answers, with the hit\'s header; a cancel aborts the store and drops its answer', () => {
@@ -194,9 +195,9 @@ describe('MailServerSearchComponent', () => {
             const req = http.expectOne(OPEN);
 
             expect(openings.length).toBe(1);
-            expect(openings[0].header).toEqual(jasmine.objectContaining({ subject: hit(3).subject ?? null }));
+            expect(openings[0].header).toEqual(expect.objectContaining({ subject: hit(3).subject ?? null }));
             openings[0].cancel();
-            expect(req.cancelled).withContext('the store is aborted').toBeTrue();
+            expect(req.cancelled, 'the store is aborted').toBe(true);
             expect(opened).toEqual([]);
             expect(failures).toEqual([]);
             http.verify();
@@ -218,9 +219,9 @@ describe('MailServerSearchComponent', () => {
                 { status: 503, statusText: '503' },
             );
 
-            expect(failures.map(f => f.text)).withContext('a declared fault: its detail').toEqual(['Said by the server.']);
+            expect(failures.map(f => f.text), 'a declared fault: its detail').toEqual(['Said by the server.']);
             failures[0].retry?.();
-            expect(http.match(OPEN).length).withContext('Try again stores it again').toBe(1);
+            expect(http.match(OPEN).length, 'Try again stores it again').toBe(1);
         });
 
         it('404 gone: the row leaves, and the section and the host say it was deleted in the person\'s mailbox', () => {
@@ -303,10 +304,10 @@ describe('MailServerSearchComponent', () => {
             search.run('q');
             replies.error(error);
             fixture.detectChanges();
-            expect(text(el, test)).withContext(test).toContain(words);
-            expect(text(el, test)).withContext(test).not.toMatch(/server|imap\./);
-            expect(Array.from(el.querySelectorAll('[data-test="server-search-retry"]')).map(b => b.textContent?.trim()))
-                .withContext(`${test}: Try again after a failure only`)
+            expect(text(el, test), test).toContain(words);
+            expect(text(el, test), test).not.toMatch(/server|imap\./);
+            expect(Array.from(el.querySelectorAll('[data-test="server-search-retry"]')).map(b => b.textContent?.trim()), `${test}: Try again after a failure only`)
+                
                 .toEqual(['server-search-failed', 'server-search-error'].includes(test) ? ['Try again'] : []);
         }
     });
@@ -322,7 +323,7 @@ describe('MailServerSearchComponent', () => {
         fixture.detectChanges();
 
         expect(text(el, 'server-search-countdown')).toBe('Too many searches. Try again in 42 s.');
-        expect(el.querySelector('[data-test="server-search-retry"]')).withContext('none while it counts').toBeNull();
+        expect(el.querySelector('[data-test="server-search-retry"]'), 'none while it counts').toBeNull();
         search.stop();
     });
 
@@ -342,11 +343,11 @@ describe('MailServerSearchComponent', () => {
             fixture.detectChanges();
 
             const rows = Array.from(el.querySelectorAll<HTMLButtonElement>('[data-test="server-hit"]'));
-            expect(rows.map(r => /Sender (\d)/.exec(r.textContent ?? '')?.[1])).withContext('m2 is in the list above').toEqual(['2', '3']);
+            expect(rows.map(r => /Sender (\d)/.exec(r.textContent ?? '')?.[1]), 'm2 is in the list above').toEqual(['2', '3']);
             expect(rows[0].textContent).toContain('Kept here');
 
             rows[0].click();
-            expect(opened).toEqual([jasmine.objectContaining({ id: 'm7', folder: 'INBOX', seen: false })]);
+            expect(opened).toEqual([expect.objectContaining({ id: 'm7', folder: 'INBOX', seen: false })]);
         });
 
         it('says it in its own words: nothing older, the rate limit', () => {
@@ -429,23 +430,23 @@ describe('MailServerSearchComponent', () => {
             search.run('q');
             reply([hit(1)], { next: 'c1' });
             expect(end(el)).not.toBeNull();
-            expect(open().map(o => o.watched)).withContext('the end is watched').toEqual([[end(el)!]]);
-            expect(el.querySelector('button[data-test="server-search-more"]')).withContext('no button').toBeNull();
+            expect(open().map(o => o.watched), 'the end is watched').toEqual([[end(el)!]]);
+            expect(el.querySelector('button[data-test="server-search-more"]'), 'no button').toBeNull();
 
             open().forEach(o => o.tell(false));
-            expect(asked).withContext('out of view').toBe(1);
+            expect(asked, 'out of view').toBe(1);
 
             reach();
-            expect(asked).withContext('the next page').toBe(2);
+            expect(asked, 'the next page').toBe(2);
             const row = el.querySelector('[data-test="server-search-loading"]');
             expect(row?.textContent?.trim()).toBe('Loading more results…');
             expect(row?.getAttribute('role')).toBe('status');
 
             reply([hit(2)]);
             expect(el.querySelectorAll('[data-test="server-hit"]').length).toBe(2);
-            expect(el.querySelector('[data-test="server-search-loading"]')).withContext('the row goes').toBeNull();
-            expect(end(el)).withContext('nothing more: the list just ends').toBeNull();
-            expect(open()).withContext('nothing watched at the end').toEqual([]);
+            expect(el.querySelector('[data-test="server-search-loading"]'), 'the row goes').toBeNull();
+            expect(end(el), 'nothing more: the list just ends').toBeNull();
+            expect(open(), 'nothing watched at the end').toEqual([]);
         });
 
         it('one call for a page, however often its end is seen; the next page\'s end asks for the next', () => {
@@ -456,12 +457,12 @@ describe('MailServerSearchComponent', () => {
             first.forEach(o => { o.tell(true); o.tell(true); });
             fixture.detectChanges();
             first.forEach(o => o.tell(true));
-            expect(asked).withContext('one call for page 2').toBe(2);
+            expect(asked, 'one call for page 2').toBe(2);
 
             reply([hit(2)], { next: 'c2' });
-            expect(asked).withContext('not before its own end is seen').toBe(2);
+            expect(asked, 'not before its own end is seen').toBe(2);
             reach();
-            expect(asked).withContext('page 3').toBe(3);
+            expect(asked, 'page 3').toBe(3);
         });
 
         it('an answer dropped, or one that names the page just read, is not asked for again by itself', () => {
@@ -472,14 +473,14 @@ describe('MailServerSearchComponent', () => {
             replies.next(answer('another', []));
             fixture.detectChanges();
             reach();
-            expect(asked).withContext('the same cursor is asked for once').toBe(2);
+            expect(asked, 'the same cursor is asked for once').toBe(2);
 
             search.run('q');
             reply([hit(1)], { next: 'c1' });
             reach();
             reply([hit(2)], { next: 'c1' });
             reach();
-            expect(asked).withContext('a cursor repeated ends the reading on').toBe(4);
+            expect(asked, 'a cursor repeated ends the reading on').toBe(4);
         });
 
         it('a page not read says so with Try again, and is not asked for again by itself; Try again asks for it', () => {
@@ -491,23 +492,24 @@ describe('MailServerSearchComponent', () => {
             fixture.detectChanges();
 
             expect(text(el, 'server-search-error')).toContain('More results couldn\'t be loaded. Try again later.');
-            expect(el.querySelectorAll('[data-test="server-hit"]').length).withContext('the results stay').toBe(1);
-            expect(end(el)).withContext('no end to reach').toBeNull();
+            expect(el.querySelectorAll('[data-test="server-hit"]').length, 'the results stay').toBe(1);
+            expect(end(el), 'no end to reach').toBeNull();
             reach();
             FakeObserver.all.forEach(o => o.tell(true));
-            expect(asked).withContext('no loop').toBe(2);
+            expect(asked, 'no loop').toBe(2);
 
             el.querySelector<HTMLButtonElement>('[data-test="server-search-retry"]')!.click();
             fixture.detectChanges();
             expect(asked).toBe(3);
-            expect(text(el, 'server-search-error')).withContext('the sentence makes way for the row').toBe('');
+            expect(text(el, 'server-search-error'), 'the sentence makes way for the row').toBe('');
             expect(text(el, 'server-search-loading')).toBe('Loading more results…');
             reply([hit(2)], { next: 'c2' });
             reach();
-            expect(asked).withContext('and it reads on').toBe(4);
+            expect(asked, 'and it reads on').toBe(4);
         });
 
-        it('a rate limit on a page counts down, then goes on by itself; refused, the query\'s own sentence', fakeAsync(() => {
+        it('a rate limit on a page counts down, then goes on by itself; refused, the query\'s own sentence', async () => {
+            vi.useFakeTimers();
             const el = render();
             search.run('q');
             reply([hit(1)], { next: 'c1' });
@@ -518,14 +520,14 @@ describe('MailServerSearchComponent', () => {
             fixture.detectChanges();
             expect(text(el, 'server-search-countdown')).toBe('Too many searches. Try again in 2 s.');
             expect(end(el)).toBeNull();
-            tick(1000);
+            await vi.advanceTimersByTimeAsync(1000);
             fixture.detectChanges();
             expect(text(el, 'server-search-countdown')).toBe('Too many searches. Try again in 1 s.');
             expect(asked).toBe(2);
 
-            tick(1000);
+            await vi.advanceTimersByTimeAsync(1000);
             fixture.detectChanges();
-            expect(asked).withContext('asked again once the pause ends').toBe(3);
+            expect(asked, 'asked again once the pause ends').toBe(3);
             expect(text(el, 'server-search-loading')).toBe('Loading more results…');
             expect(text(el, 'server-search-countdown')).toBe('');
 
@@ -533,7 +535,7 @@ describe('MailServerSearchComponent', () => {
             fixture.detectChanges();
             expect(text(el, 'server-search-query-invalid')).toBe('This search is empty or too long.');
             expect(end(el)).toBeNull();
-        }));
+        });
 
         it('what is said of a whole answer waits for its last page', () => {
             const el = render(['m1']);
@@ -566,9 +568,9 @@ describe('MailServerSearchComponent', () => {
             });
 
             b.watcher.tell(true);
-            expect(askedOf).withContext('b\'s end').toEqual(['a first', 'b first', 'b c-1']);
+            expect(askedOf, 'b\'s end').toEqual(['a first', 'b first', 'b c-1']);
             a.watcher.tell(true);
-            expect(askedOf).withContext('a\'s end').toEqual(['a first', 'b first', 'b c-1', 'a c-0']);
+            expect(askedOf, 'a\'s end').toEqual(['a first', 'b first', 'b c-1', 'a c-0']);
         });
     });
 
@@ -587,14 +589,14 @@ describe('MailServerSearchComponent', () => {
                     await new Promise<void>(resolve => requestAnimationFrame(() => setTimeout(resolve)));
                 }
             };
-            expect(scroller.scrollHeight).withContext('the end is below the view').toBeGreaterThan(400);
+            expect(scroller.scrollHeight, 'the end is below the view').toBeGreaterThan(400);
             let frame = 0;
             await frames(() => ++frame > 10);
-            expect(asked).withContext('not yet in view').toBe(1);
+            expect(asked, 'not yet in view').toBe(1);
 
             scroller.scrollTop = scroller.scrollHeight;
             await frames(() => asked > 1);
-            expect(asked).withContext('scrolled to the end').toBe(2);
+            expect(asked, 'scrolled to the end').toBe(2);
         } finally {
             scroller.remove();
         }

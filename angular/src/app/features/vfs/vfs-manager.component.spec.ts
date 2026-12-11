@@ -1,3 +1,5 @@
+import { vi } from 'vitest';
+import type { Mock } from 'vitest';
 import { ElementRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute } from '@angular/router';
@@ -34,8 +36,8 @@ describe('VfsManagerComponent -- the bar reads the selection\'s capability answe
 
     afterEach(() => host.remove());
 
-    function build(selected: VfsNodeDto[], writable: boolean | null = null, folder: VfsNodeDto | null = null): { component: VfsManagerComponent; whenAllowed: jasmine.Spy } {
-        const whenAllowed = jasmine.createSpy('whenAllowed');
+    function build(selected: VfsNodeDto[], writable: boolean | null = null, folder: VfsNodeDto | null = null): { component: VfsManagerComponent; whenAllowed: Mock } {
+        const whenAllowed = vi.fn();
         TestBed.resetTestingModule();
         TestBed.configureTestingModule({
             providers: [
@@ -105,7 +107,7 @@ describe('VfsManagerComponent -- the bar reads the selection\'s capability answe
         component.onVfsToolbarAction('VfsChmod');
 
         expect(whenAllowed).toHaveBeenCalledTimes(1);
-        const [node, subjects] = whenAllowed.calls.mostRecent().args as [unknown, VfsNodeDto[]];
+        const [node, subjects] = whenAllowed.mock.lastCall! as [unknown, VfsNodeDto[]];
         expect(node).toBe(chmodNode);
         expect(subjects).toEqual(selected);
     });
@@ -118,13 +120,13 @@ describe('VfsManagerComponent -- the bar reads the selection\'s capability answe
         host.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true, cancelable: true }));
 
         expect(whenAllowed).toHaveBeenCalledTimes(1);
-        const [node, subjects] = whenAllowed.calls.mostRecent().args as [unknown, VfsNodeDto[]];
+        const [node, subjects] = whenAllowed.mock.lastCall! as [unknown, VfsNodeDto[]];
         expect(node).toBe(deleteNode);
         expect(subjects).toEqual(selected);
     });
 
     it('publishes the open folder write permission, read by the server, and that a folder is open', () => {
-        expect(build([], false).component.toolbarContext()).toEqual(jasmine.objectContaining({ _hasFolder: true, _canWrite: false, _creatable: ['docx'] }));
+        expect(build([], false).component.toolbarContext()).toEqual(expect.objectContaining({ _hasFolder: true, _canWrite: false, _creatable: ['docx'] }));
         // Not yet read: no refusal is claimed; the server still refuses a write it does not allow.
         expect(build([], null).component.toolbarContext()['_canWrite']).toBe(true);
         expect(build([file('/docs/a', {})], true).component.toolbarContext()['_canWrite']).toBe(true);

@@ -1,3 +1,5 @@
+import { vi } from 'vitest';
+import type { Mock } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { Subject, of, throwError } from 'rxjs';
@@ -13,16 +15,16 @@ import { DesignerService } from './designer.service';
  * what is asked is which version the dialog opens and what it sends.
  */
 describe('DesignerEditorDialogComponent -- an older draft opens on the deployed version', () => {
-    let designer: { discardDraft: jasmine.Spy; forkWorkflowToVfs: jasmine.Spy };
-    let confirm: { open: jasmine.Spy };
-    let toast: { error: jasmine.Spy; success: jasmine.Spy };
+    let designer: { discardDraft: Mock; forkWorkflowToVfs: Mock };
+    let confirm: { open: Mock };
+    let toast: { error: Mock; success: Mock };
 
     async function dialog(row: DefinitionCatalogDto | null | Error, data: DesignerEditorDialogData = { surface: 'dmn-table', key: 'demo.discount_tier' }, yes = true):
         Promise<DesignerEditorDialogComponent> {
-        designer = { discardDraft: jasmine.createSpy('discardDraft').and.returnValue(of(undefined)), forkWorkflowToVfs: jasmine.createSpy('forkWorkflowToVfs').and.returnValue(of({})) };
-        confirm = { open: jasmine.createSpy('open').and.returnValue(of(yes)) };
-        toast = { error: jasmine.createSpy('error'), success: jasmine.createSpy('success') };
-        const catalogRow = jasmine.createSpy('catalogRow').and.returnValue(row instanceof Error ? throwError(() => row) : of(row));
+        designer = { discardDraft: vi.fn().mockReturnValue(of(undefined)), forkWorkflowToVfs: vi.fn().mockReturnValue(of({})) };
+        confirm = { open: vi.fn().mockReturnValue(of(yes)) };
+        toast = { error: vi.fn(), success: vi.fn() };
+        const catalogRow = vi.fn().mockReturnValue(row instanceof Error ? throwError(() => row) : of(row));
         TestBed.configureTestingModule({
             providers: [
                 { provide: DIALOG_DATA, useValue: data },
@@ -45,7 +47,7 @@ describe('DesignerEditorDialogComponent -- an older draft opens on the deployed 
 
     it('an older draft: opens version 3 as deployed, naming the version the draft came from', async () => {
         const d = await dialog(older);
-        expect(d.checking()).toBeFalse();
+        expect(d.checking()).toBe(false);
         expect(d.deployed()).toEqual({ version: 3, base: 2 });
     });
 
@@ -64,7 +66,7 @@ describe('DesignerEditorDialogComponent -- an older draft opens on the deployed 
     it('New draft from version 3: asked once as a danger action naming the draft it replaces, then the draft opens as version 3', async () => {
         const d = await dialog(older);
         await d.discardDraft();
-        expect(confirm.open).toHaveBeenCalledWith(jasmine.objectContaining({ danger: true, confirmLabel: 'Replace draft', title: 'Start a new draft from version 3?', message: 'This replaces your older draft, made from version 2, and its changes are lost.' }));
+        expect(confirm.open).toHaveBeenCalledWith(expect.objectContaining({ danger: true, confirmLabel: 'Replace draft', title: 'Start a new draft from version 3?', message: 'This replaces your older draft, made from version 2, and its changes are lost.' }));
         expect(designer.discardDraft).toHaveBeenCalledWith('decisions', 'demo.discount_tier');
         expect(d.deployed()).toBeNull();
     });
@@ -78,10 +80,10 @@ describe('DesignerEditorDialogComponent -- an older draft opens on the deployed 
 
     it('a workflow discards through the workflow route; a refused new draft says so and stays on the deployed version', async () => {
         const d = await dialog({ ...older, definitionKey: 'claim' }, { surface: 'bpmn-lite', key: 'claim' });
-        designer.discardDraft.and.returnValue(throwError(() => new Error('refused')));
+        designer.discardDraft.mockReturnValue(throwError(() => new Error('refused')));
         await d.discardDraft();
         expect(designer.discardDraft).toHaveBeenCalledWith('workflows', 'claim');
-        expect(toast.error).toHaveBeenCalledWith(jasmine.stringContaining('The new draft was not started'));
+        expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('The new draft was not started'));
         expect(d.deployed()).not.toBeNull();
     });
 
@@ -117,10 +119,10 @@ describe('DesignerEditorDialogComponent -- an older draft opens on the deployed 
         it('with no draft: the card offers the copy; made, the draft opens to edit', async () => {
             const d = await dialog({ definitionKey: 'content.review', latestVersion: 4, latestVersionSource: 'contributor', hasDraft: false, draftState: 'none' },
                 { surface: 'bpmn-lite', key: 'content.review' });
-            expect(d.shipped()?.hasDraft).toBeFalse();
+            expect(d.shipped()?.hasDraft).toBe(false);
             const before = d.generation();
             await d.copyShipped();
-            expect(designer.forkWorkflowToVfs).toHaveBeenCalledOnceWith('content.review');
+            expect(designer.forkWorkflowToVfs).toHaveBeenCalledExactlyOnceWith('content.review');
             expect(d.shipped()).toBeNull();
             expect(d.generation()).toBe(before + 1);
         });
@@ -134,9 +136,9 @@ describe('DesignerEditorDialogComponent -- an older draft opens on the deployed 
 
         it('a copy refused: said, and the card stays', async () => {
             const d = await dialog({ ...shipped, hasDraft: false, draftState: 'none' }, { surface: 'bpmn-lite', key: 'identity.verify_new_user_spine' });
-            designer.forkWorkflowToVfs.and.returnValue(throwError(() => new Error('refused')));
+            designer.forkWorkflowToVfs.mockReturnValue(throwError(() => new Error('refused')));
             await d.copyShipped();
-            expect(toast.error).toHaveBeenCalledWith(jasmine.stringContaining('The editable copy was not made'));
+            expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('The editable copy was not made'));
             expect(d.shipped()).not.toBeNull();
         });
 

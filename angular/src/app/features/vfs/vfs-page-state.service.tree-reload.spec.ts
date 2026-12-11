@@ -67,7 +67,7 @@ describe('VfsPageStateService -- the tree starts over only after a change', () =
 
         state.navigateTo('/other');
         firstPage();
-        expect(state.reloadTrigger()).withContext('the navigation after it does not').toBe(1);
+        expect(state.reloadTrigger(), 'the navigation after it does not').toBe(1);
     });
 
     it('an elevation change starts the tree over too: what may be seen changed', () => {

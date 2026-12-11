@@ -41,7 +41,7 @@ describe('listFiltersOf', () => {
         const unread = node('/filter-unread', { label: 'Unread', action: 'filter', value: 'unread' });
         const filters = listFiltersOf([unread, hiddenAll], RULES);
         expect(filters).toEqual({ options: [{ id: 'unread', label: 'Unread' }, { id: 'all', label: 'All' }], initial: 'all' });
-        expect(listFilterInForce(filters, null)).withContext('not filtered from the start').toBe('all');
+        expect(listFilterInForce(filters, null), 'not filtered from the start').toBe('all');
         expect(listFilterInForce(filters, 'unread')).toBe('unread');
     });
 
@@ -67,8 +67,8 @@ describe('listFiltersOf', () => {
 
     it('a filter node names a value; no other node is one', () => {
         expect(TREE.map(isListFilter)).toEqual([false, true, true, true, true]);
-        expect(isListFilter(node('/x', { action: 'filter' }))).toBeFalse();
-        expect(isListFilter(node('/x', { action: 'filter', value: '' }))).toBeFalse();
+        expect(isListFilter(node('/x', { action: 'filter' }))).toBe(false);
+        expect(isListFilter(node('/x', { action: 'filter', value: '' }))).toBe(false);
     });
 });
 

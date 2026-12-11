@@ -26,12 +26,12 @@ describe('The mail page opening, from the mail settings', () => {
                 ...MAIL_PREFERENCE_DEFAULTS, remoteImages: choice, remoteImagesEffective: effective,
             });
 
-        expect(as('allow', 'allow')).toBeTrue();
-        expect(as('inherit', 'allow')).withContext('following an installation that allows them').toBeTrue();
-        expect(as('inherit', 'block')).withContext('following an installation that blocks them').toBeFalse();
-        expect(as('block', 'block')).toBeFalse();
-        expect(as('allow', 'block')).withContext('the server\'s resolution decides, not the choice').toBeFalse();
-        expect(loadsRemoteImagesAtOnce(MAIL_PREFERENCE_DEFAULTS))
-            .withContext('nothing answered yet: blocked').toBeFalse();
+        expect(as('allow', 'allow')).toBe(true);
+        expect(as('inherit', 'allow'), 'following an installation that allows them').toBe(true);
+        expect(as('inherit', 'block'), 'following an installation that blocks them').toBe(false);
+        expect(as('block', 'block')).toBe(false);
+        expect(as('allow', 'block'), 'the server\'s resolution decides, not the choice').toBe(false);
+        expect(loadsRemoteImagesAtOnce(MAIL_PREFERENCE_DEFAULTS), 'nothing answered yet: blocked')
+            .toBe(false);
     });
 });

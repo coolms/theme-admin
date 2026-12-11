@@ -1,3 +1,5 @@
+import { vi } from 'vitest';
+import type { Mock } from 'vitest';
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
@@ -24,7 +26,7 @@ describe('placeOf -- a finding at its place in the rule', () => {
     it('counts the server\'s bytes: letters outside ASCII and an emoji before the place do not move it', () => {
         for (const before of ['\u043c\u0456\u0441\u0442\u043e', 'caf\u00e9', '\u{1F600}']) {
             const rule = `attr('${before}') == 'x' and nope`;
-            expect(at(rule, 'nope', bytesBefore(rule, 'nope'))).withContext(before).toBe('nope');
+            expect(at(rule, 'nope', bytesBefore(rule, 'nope')), before).toBe('nope');
         }
     });
 
@@ -58,12 +60,12 @@ describe('findingsOf -- an answer of any shape', () => {
 describe('SegmentEditorDialogComponent -- what is wrong in the rule, and where', () => {
     const RULE = "  eventCuont('a') > 1";
     const FOUND = [{ code: 'unknown-function', name: 'eventCuont', position: 2, message: 'There is no function "eventCuont".' }];
-    let api: { validateRule: jasmine.Spy; updateSegment: jasmine.Spy };
-    let closed: jasmine.Spy;
+    let api: { validateRule: Mock; updateSegment: Mock };
+    let closed: Mock;
 
     function opened() {
-        api = { validateRule: jasmine.createSpy('validateRule'), updateSegment: jasmine.createSpy('updateSegment') };
-        closed = jasmine.createSpy('close');
+        api = { validateRule: vi.fn(), updateSegment: vi.fn() };
+        closed = vi.fn();
         TestBed.configureTestingModule({
             imports: [SegmentEditorDialogComponent],
             providers: [
@@ -83,18 +85,18 @@ describe('SegmentEditorDialogComponent -- what is wrong in the rule, and where',
 
     it('checks the rule as it stands, spaces included, and shows each finding', () => {
         const f = opened();
-        api.validateRule.and.returnValue(of({ rule: RULE, valid: false, message: FOUND[0].message, findings: FOUND }));
+        api.validateRule.mockReturnValue(of({ rule: RULE, valid: false, message: FOUND[0].message, findings: FOUND }));
         f.componentInstance.validate();
         f.detectChanges();
-        expect(api.validateRule).toHaveBeenCalledOnceWith(RULE);
+        expect(api.validateRule).toHaveBeenCalledExactlyOnceWith(RULE);
         expect(list(f)?.textContent).toContain(FOUND[0].message);
-        expect((f.nativeElement as HTMLElement).textContent?.split(FOUND[0].message).length).withContext('said once').toBe(2);
+        expect((f.nativeElement as HTMLElement).textContent?.split(FOUND[0].message).length, 'said once').toBe(2);
     });
 
     it('selects the finding in the field, and an edit of the rule takes the findings away', async () => {
         const f = opened();
         await f.whenStable();
-        api.validateRule.and.returnValue(of({ rule: RULE, valid: false, message: 'm', findings: FOUND }));
+        api.validateRule.mockReturnValue(of({ rule: RULE, valid: false, message: 'm', findings: FOUND }));
         f.componentInstance.validate();
         f.detectChanges();
         list(f)?.querySelector('button')?.click();
@@ -109,23 +111,23 @@ describe('SegmentEditorDialogComponent -- what is wrong in the rule, and where',
     it('leaves out an answer about a rule edited meanwhile', () => {
         const f = opened();
         const answer = new Subject<unknown>();
-        api.validateRule.and.returnValue(answer);
+        api.validateRule.mockReturnValue(answer);
         f.componentInstance.validate();
         f.componentInstance.rule = 'true';
         answer.next({ rule: RULE, valid: false, message: 'm', findings: FOUND });
         f.detectChanges();
         expect(list(f)).toBeNull();
-        expect(f.componentInstance.validating()).toBeFalse();
+        expect(f.componentInstance.validating()).toBe(false);
     });
 
     it('shows a refused save the same way and stays open; any other failure keeps its sentence', () => {
         const f = opened();
-        api.updateSegment.and.returnValue(throwError(() => new HttpErrorResponse({ status: 422, error: { type: '/errors/analytics/segment-rule-refused', findings: FOUND } })));
+        api.updateSegment.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 422, error: { type: '/errors/analytics/segment-rule-refused', findings: FOUND } })));
         f.componentInstance.save();
         f.detectChanges();
         expect(list(f)?.textContent).toContain(FOUND[0].message);
         expect(f.componentInstance.error()).toBeNull();
-        api.updateSegment.and.returnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+        api.updateSegment.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
         f.componentInstance.save();
         f.detectChanges();
         expect(list(f)).toBeNull();

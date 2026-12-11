@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -17,9 +18,9 @@ describe('CentrifugoChannelDetailComponent -- the sections its namespace keeps',
 
     function open(channel: string, namespaces: unknown, presence = of({ count: 0, presence: {} }), history = of({ count: 0, publications: [] })) {
         const admin = {
-            getNamespaces: jasmine.createSpy('getNamespaces').and.returnValue(of(namespaces)),
-            getChannelPresence: jasmine.createSpy('getChannelPresence').and.returnValue(presence),
-            getChannelHistory: jasmine.createSpy('getChannelHistory').and.returnValue(history),
+            getNamespaces: vi.fn().mockReturnValue(of(namespaces)),
+            getChannelPresence: vi.fn().mockReturnValue(presence),
+            getChannelHistory: vi.fn().mockReturnValue(history),
             disconnect: () => of(null),
         };
         TestBed.configureTestingModule({

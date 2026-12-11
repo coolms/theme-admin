@@ -70,7 +70,7 @@ describe('provideVfsNodeWatch -- an open file\'s changes elsewhere', () => {
         versionRead().flush('no', { status: 403, statusText: 'Forbidden' });
         events.next(event('node.content_updated', 'file-1'));
         versionRead().error(new ProgressEvent('error'));
-        expect(seen).withContext('a 500, a 403 and a dropped connection say nothing about the file').toEqual([]);
+        expect(seen, 'a 500, a 403 and a dropped connection say nothing about the file').toEqual([]);
 
         events.next(event('node.content_updated', 'file-1'));
         versionRead().flush('gone', { status: 404, statusText: 'Not Found' });

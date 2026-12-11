@@ -16,10 +16,10 @@ describe('Switches are the kit\'s control', () => {
         const inputs = [...host.querySelectorAll<HTMLInputElement>('input[role="switch"]')];
         expect(inputs.length).toBe(count);
         for (const input of inputs) {
-            expect(input.closest('.cms-toggle')).withContext('inside the kit control').not.toBeNull();
-            expect(input.nextElementSibling?.classList.contains('cms-toggle__slider')).withContext('with its slider').toBeTrue();
+            expect(input.closest('.cms-toggle'), 'inside the kit control').not.toBeNull();
+            expect(input.nextElementSibling?.classList.contains('cms-toggle__slider'), 'with its slider').toBe(true);
         }
-        expect(host.querySelector('.form-switch')).withContext('no Bootstrap switch').toBeNull();
+        expect(host.querySelector('.form-switch'), 'no Bootstrap switch').toBeNull();
 
         return inputs;
     }
@@ -46,10 +46,10 @@ describe('Switches are the kit\'s control', () => {
         expect(inputs.map(i => i.id)).toEqual(['so-filterable', 'so-sortable', 'so-searchable', 'so-ignore']);
 
         const filterable = inputs[0];
-        expect(filterable.checked).toBeFalse();
+        expect(filterable.checked).toBe(false);
         (filterable.closest('label') as HTMLLabelElement).querySelector<HTMLElement>('.fdf-toggle-label')?.click();
         fixture.detectChanges();
-        expect(filterable.checked).withContext('pressing its name turns it on').toBeTrue();
+        expect(filterable.checked, 'pressing its name turns it on').toBe(true);
 
         form.activeTab.set(0);
         fixture.detectChanges();

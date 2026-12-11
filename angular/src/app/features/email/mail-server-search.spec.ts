@@ -1,4 +1,5 @@
-import { TestBed, fakeAsync, tick } from '@angular/core/testing';
+import { vi } from 'vitest';
+import { TestBed } from '@angular/core/testing';
 import { HttpErrorResponse, HttpHeaders, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
 import { type WritableSignal, signal } from '@angular/core';
@@ -41,42 +42,45 @@ describe('Mail server search', () => {
             searchCommits(keys).subscribe(c => commits.push(c));
         });
 
-        it('not while typing; once, 600 ms after typing pauses', fakeAsync(() => {
+        it('not while typing; once, 600 ms after typing pauses', async () => {
+            vi.useFakeTimers();
             for (const text of ['i', 'in', 'inv', 'invo', 'invoice ']) {
                 keys.next({ kind: 'typed', q: text });
-                tick(300);
+                await vi.advanceTimersByTimeAsync(300);
             }
-            expect(commits).withContext('nothing while the keys come faster than the pause').toEqual([]);
+            expect(commits, 'nothing while the keys come faster than the pause').toEqual([]);
 
-            tick(299);
-            expect(commits).withContext('599 ms after the last key').toEqual([]);
+            await vi.advanceTimersByTimeAsync(299);
+            expect(commits, '599 ms after the last key').toEqual([]);
 
-            tick(1);
-            expect(commits).withContext('600 ms after the last key, trimmed').toEqual([{ q: 'invoice', entered: false }]);
+            await vi.advanceTimersByTimeAsync(1);
+            expect(commits, '600 ms after the last key, trimmed').toEqual([{ q: 'invoice', entered: false }]);
 
-            tick(5000);
-            expect(commits.length).withContext('one search for one pause').toBe(1);
-        }));
+            await vi.advanceTimersByTimeAsync(5000);
+            expect(commits.length, 'one search for one pause').toBe(1);
+        });
 
-        it('at once on Enter, and the pause it ended asks nothing more', fakeAsync(() => {
+        it('at once on Enter, and the pause it ended asks nothing more', async () => {
+            vi.useFakeTimers();
             keys.next({ kind: 'typed', q: 'report' });
-            tick(100);
+            await vi.advanceTimersByTimeAsync(100);
             keys.next({ kind: 'entered', q: 'report' });
 
-            expect(commits).withContext('Enter does not wait').toEqual([{ q: 'report', entered: true }]);
+            expect(commits, 'Enter does not wait').toEqual([{ q: 'report', entered: true }]);
 
-            tick(2000);
-            expect(commits.length).withContext('the pending pause was ended by Enter').toBe(1);
-        }));
+            await vi.advanceTimersByTimeAsync(2000);
+            expect(commits.length, 'the pending pause was ended by Enter').toBe(1);
+        });
 
-        it('a cleared search drops the pause in progress', fakeAsync(() => {
+        it('a cleared search drops the pause in progress', async () => {
+            vi.useFakeTimers();
             keys.next({ kind: 'typed', q: 'report' });
-            tick(300);
+            await vi.advanceTimersByTimeAsync(300);
             keys.next({ kind: 'cleared' });
-            tick(2000);
+            await vi.advanceTimersByTimeAsync(2000);
 
             expect(commits).toEqual([]);
-        }));
+        });
     });
 
     describe('against the server', () => {
@@ -113,7 +117,7 @@ describe('Mail server search', () => {
 
             search.run('invoices');
 
-            expect(first.cancelled).withContext('the first request was aborted').toBeTrue();
+            expect(first.cancelled, 'the first request was aborted').toBe(true);
             const second = firstPage();
             second.flush(serverAnswer('invoices', [serverHit(1)]));
             expect(search.hits().map(h => h.ref)).toEqual(['ref-1']);
@@ -136,7 +140,7 @@ describe('Mail server search', () => {
             search.run('invoice');
             firstPage().flush(serverAnswer('invoices', [serverHit(1)]));
 
-            expect(search.hits()).withContext('a stale answer shows nothing').toEqual([]);
+            expect(search.hits(), 'a stale answer shows nothing').toEqual([]);
         });
 
         it('a dropped answer ends its request: the first page settles with nothing, and a next page is not blocked', () => {
@@ -145,20 +149,20 @@ describe('Mail server search', () => {
             search.whenSettled().subscribe(() => { settled += 1; });
             firstPage().flush(serverAnswer('invoices', [serverHit(1)]));
 
-            expect(search.view().kind).withContext('answered, with nothing').toBe('answered');
+            expect(search.view().kind, 'answered, with nothing').toBe('answered');
             expect(search.hits()).toEqual([]);
-            expect(settled).withContext('the first page settled').toBe(1);
+            expect(settled, 'the first page settled').toBe(1);
 
             search.run('invoice');
             firstPage().flush(serverAnswer('invoice', [serverHit(1)], { next: 'c1' }));
             search.more();
             cursorPage('c1').flush(serverAnswer('other', [serverHit(2)], { next: 'c2' }));
 
-            expect(search.loadingMore()).withContext('the dropped page is not loading').toBeFalse();
-            expect(search.hits().map(h => h.ref)).withContext('the rows shown stay').toEqual(['ref-1']);
+            expect(search.loadingMore(), 'the dropped page is not loading').toBe(false);
+            expect(search.hits().map(h => h.ref), 'the rows shown stay').toEqual(['ref-1']);
             search.more();
             cursorPage('c1').flush(serverAnswer('invoice', [serverHit(2)]));
-            expect(search.hits().length).withContext('the next page was asked again').toBe(2);
+            expect(search.hits().length, 'the next page was asked again').toBe(2);
         });
 
         it('unsupported: said with the server\'s reason, and kept on the mailbox', () => {
@@ -195,32 +199,33 @@ describe('Mail server search', () => {
             expect(search.view().kind).toBe('answered');
         });
 
-        it('rate-limited: counts Retry-After down, asks once at zero, and waits for a press after that', fakeAsync(() => {
+        it('rate-limited: counts Retry-After down, asks once at zero, and waits for a press after that', async () => {
+            vi.useFakeTimers();
             search.run('x');
             firstPage().flush(problem('rate-limited'), { status: 429, statusText: 'Too Many', headers: { 'Retry-After': '3' } });
             expect(search.view()).toEqual({ kind: 'rate-limited', seconds: 3, willRetry: true });
 
-            tick(1000);
+            await vi.advanceTimersByTimeAsync(1000);
             expect(search.view()).toEqual({ kind: 'rate-limited', seconds: 2, willRetry: true });
             http.expectNone(r => r.url === URL);
 
-            tick(2000);
+            await vi.advanceTimersByTimeAsync(2000);
             const again = firstPage();
             again.flush(problem('rate-limited'), { status: 429, statusText: 'Too Many', headers: { 'Retry-After': '2' } });
             expect(search.view()).toEqual({ kind: 'rate-limited', seconds: 2, willRetry: false });
 
-            tick(10000);
+            await vi.advanceTimersByTimeAsync(10000);
             http.expectNone(r => r.url === URL);
-            expect(search.view()).withContext('no second asking on its own').toEqual({ kind: 'rate-limited', seconds: 0, willRetry: false });
+            expect(search.view(), 'no second asking on its own').toEqual({ kind: 'rate-limited', seconds: 0, willRetry: false });
 
             search.retry();
             firstPage().flush(serverAnswer('x', []));
             expect(search.view().kind).toBe('answered');
-        }));
+        });
 
         it('unsupported or unavailable on the mailbox is shown before any search, and nothing is asked', () => {
             capability.set({ state: 'unsupported', reason: 'BAD [BADCHARSET]' });
-            expect(search.shown()).withContext('before searching').toEqual({ kind: 'unsupported', reason: 'BAD [BADCHARSET]' });
+            expect(search.shown(), 'before searching').toEqual({ kind: 'unsupported', reason: 'BAD [BADCHARSET]' });
 
             search.run('x');
             http.expectNone(r => r.url === URL);
@@ -249,7 +254,7 @@ describe('Mail server search', () => {
 
             search.more();
             cursorPage('c1').flush(serverAnswer('a', page(50), { next: 'c2' }));
-            expect(search.hits().length).withContext('the second page follows the first').toBe(100);
+            expect(search.hits().length, 'the second page follows the first').toBe(100);
 
             search.more();
             cursorPage('c2').flush(problem('stale-cursor'), { status: 409, statusText: 'Conflict' });
@@ -257,7 +262,7 @@ describe('Mail server search', () => {
             const restart = firstPage();
             expect(restart.request.params.get('q')).toBe('a');
             restart.flush(serverAnswer('a', page(1000), { next: 'c9' }));
-            expect(search.hits().length).withContext('page 1 again, alone').toBe(50);
+            expect(search.hits().length, 'page 1 again, alone').toBe(50);
             expect(search.hits()[0].ref).toBe('ref-1000');
             expect(search.view().kind).toBe('answered');
         });
@@ -308,25 +313,26 @@ describe('Mail server search', () => {
             req.flush({ id: 'm42', folder: 'Archive' });
             expect(stored).toEqual({ id: 'm42', folder: 'Archive' });
 
-            expect(SERVER_MESSAGE_OPEN_SERVED).toBeTrue();
+            expect(SERVER_MESSAGE_OPEN_SERVED).toBe(true);
             email.openServerMessage('mb1', serverHit(7))?.subscribe(a => { stored = a; });
             const open = http.expectOne('/api/v1/email/mailboxes/mb1/server-messages/ref-7/open');
             expect(open.request.method).toBe('POST');
             open.flush({ id: 'm7', folder: 'INBOX' });
-            expect(stored).withContext('openServerMessage posts').toEqual({ id: 'm7', folder: 'INBOX' });
+            expect(stored, 'openServerMessage posts').toEqual({ id: 'm7', folder: 'INBOX' });
         });
 
         it('capped: the answer says so', () => {
             search.run('a');
             firstPage().flush(serverAnswer('a', [serverHit(1)], { next: null, capped: true }));
 
-            expect(search.capped()).toBeTrue();
+            expect(search.capped()).toBe(true);
             expect(search.next()).toBeNull();
         });
     });
 
     describe('on the other mailboxes', () => {
-        it('a mailbox rate-limited twice ends its wait, and the next mailbox is still searched', fakeAsync(() => {
+        it('a mailbox rate-limited twice ends its wait, and the next mailbox is still searched', async () => {
+            vi.useFakeTimers();
             const asked: string[] = [];
             const limited = (): HttpErrorResponse => new HttpErrorResponse({
                 status: 429,
@@ -348,15 +354,15 @@ describe('Mail server search', () => {
             others.start('x', [first, section('mb3', () => new Subject<ServerSearchAnswerDto>())]);
             expect(asked).toEqual(['mb2']);
 
-            tick(2000);
-            expect(asked).withContext('one search again at zero, rate-limited again').toEqual(['mb2', 'mb2']);
+            await vi.advanceTimersByTimeAsync(2000);
+            expect(asked, 'one search again at zero, rate-limited again').toEqual(['mb2', 'mb2']);
             expect(first.search.view()).toEqual({ kind: 'rate-limited', seconds: 2, willRetry: false });
 
-            tick(2000);
-            expect(first.search.view()).withContext('its Retry stays').toEqual({ kind: 'rate-limited', seconds: 0, willRetry: false });
-            expect(asked).withContext('the chain reached the next mailbox').toEqual(['mb2', 'mb2', 'mb3']);
+            await vi.advanceTimersByTimeAsync(2000);
+            expect(first.search.view(), 'its Retry stays').toEqual({ kind: 'rate-limited', seconds: 0, willRetry: false });
+            expect(asked, 'the chain reached the next mailbox').toEqual(['mb2', 'mb2', 'mb3']);
             others.stop();
-        }));
+        });
 
         it('one after another, each once the one before has answered', () => {
             const asked: string[] = [];
@@ -376,10 +382,10 @@ describe('Mail server search', () => {
             const others = new OtherMailboxesSearch();
 
             others.start('x', [section('mb2'), section('mb3')]);
-            expect(asked).withContext('the first only').toEqual(['mb2']);
+            expect(asked, 'the first only').toEqual(['mb2']);
 
             answers.get('mb2')?.next(serverAnswer('x', []));
-            expect(asked).withContext('the next once the first answered').toEqual(['mb2', 'mb3']);
+            expect(asked, 'the next once the first answered').toEqual(['mb2', 'mb3']);
 
             others.stop();
             expect(others.sections()).toEqual([]);

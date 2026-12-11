@@ -1,3 +1,5 @@
+import { vi } from 'vitest';
+import type { Mock } from 'vitest';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
@@ -31,22 +33,22 @@ describe('PageEditorComponent: files visitors will not see', () => {
         extras: { ogImage: STORED }, displayUrls: { [STORED]: SIGNED },
     } as PageVariantDto;
 
-    let pages: Record<string, jasmine.Spy>;
-    let toast: { error: jasmine.Spy; success: jasmine.Spy; warning: jasmine.Spy; info: jasmine.Spy };
+    let pages: Record<string, Mock>;
+    let toast: { error: Mock; success: Mock; warning: Mock; info: Mock };
 
     function anEditorWhoseSaveAnswers(answer: object, variant: PageVariantDto = VARIANT): PageEditorComponent {
         pages = {
-            listPageTypes: jasmine.createSpy('listPageTypes').and.returnValue(of([])),
-            listVariants: jasmine.createSpy('listVariants').and.returnValue(of([variant])),
-            getContent: jasmine.createSpy('getContent').and.returnValue(of({ content: '<p>body</p>' })),
-            saveContent: jasmine.createSpy('saveContent').and.returnValue(of(answer)),
-            updateVariant: jasmine.createSpy('updateVariant').and.returnValue(of(variant)),
-            publishVariant: jasmine.createSpy('publishVariant').and.returnValue(of({ status: 'published' })),
-            submitForReview: jasmine.createSpy('submitForReview').and.returnValue(of(variant)),
+            listPageTypes: vi.fn().mockReturnValue(of([])),
+            listVariants: vi.fn().mockReturnValue(of([variant])),
+            getContent: vi.fn().mockReturnValue(of({ content: '<p>body</p>' })),
+            saveContent: vi.fn().mockReturnValue(of(answer)),
+            updateVariant: vi.fn().mockReturnValue(of(variant)),
+            publishVariant: vi.fn().mockReturnValue(of({ status: 'published' })),
+            submitForReview: vi.fn().mockReturnValue(of(variant)),
         };
         toast = {
-            error: jasmine.createSpy('error'), success: jasmine.createSpy('success'),
-            warning: jasmine.createSpy('warning'), info: jasmine.createSpy('info'),
+            error: vi.fn(), success: vi.fn(),
+            warning: vi.fn(), info: vi.fn(),
         };
         const collab = {
             peers: signal([]),
@@ -115,7 +117,7 @@ describe('PageEditorComponent: files visitors will not see', () => {
         editor.onTitleChange('About us');
         editor.saveAll();
 
-        expect(toast.warning).toHaveBeenCalledOnceWith(
+        expect(toast.warning).toHaveBeenCalledExactlyOnceWith(
             "Saved. 2 files on this page are private, so visitors won't see them: photo.jpg, plan.png.", 'EN');
         expect(toast.success).not.toHaveBeenCalled();
     });
@@ -126,7 +128,7 @@ describe('PageEditorComponent: files visitors will not see', () => {
         editor.onTitleChange('About us');
         editor.saveAll();
 
-        expect(toast.success).toHaveBeenCalledOnceWith('Saved', 'EN');
+        expect(toast.success).toHaveBeenCalledExactlyOnceWith('Saved', 'EN');
         expect(toast.warning).not.toHaveBeenCalled();
     });
 
@@ -136,7 +138,7 @@ describe('PageEditorComponent: files visitors will not see', () => {
         editor.onTitleChange('About us');
         editor.saveAll();
 
-        expect(toast.success).toHaveBeenCalledOnceWith('Saved', 'EN');
+        expect(toast.success).toHaveBeenCalledExactlyOnceWith('Saved', 'EN');
         expect(toast.warning).not.toHaveBeenCalled();
     });
 
@@ -147,7 +149,7 @@ describe('PageEditorComponent: files visitors will not see', () => {
 
         editor.publish();
 
-        expect(toast.warning).toHaveBeenCalledOnceWith(
+        expect(toast.warning).toHaveBeenCalledExactlyOnceWith(
             "Published. 1 file on this page is private, so visitors won't see it: photo.jpg.", 'EN');
     });
 

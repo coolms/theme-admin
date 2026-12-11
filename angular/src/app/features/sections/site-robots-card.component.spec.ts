@@ -111,13 +111,13 @@ describe('SiteRobotsCardComponent', () => {
         fixture.componentInstance.draft = typed;
         fixture.componentInstance.save();
         http.expectOne(WRITE).flush({}, { status: 412, statusText: 'Precondition Failed' });
-        expect(fixture.componentInstance.stale()).toBeTrue();
+        expect(fixture.componentInstance.stale()).toBe(true);
 
         fixture.componentInstance.readAgain();
         http.expectOne(READ).flush(answer({ version: 'v2', text: 'User-agent: *\nDisallow: /theirs\n' }));
 
         expect(fixture.componentInstance.draft).toBe(typed);
-        expect(fixture.componentInstance.stale()).toBeFalse();
+        expect(fixture.componentInstance.stale()).toBe(false);
         fixture.componentInstance.save();
         expect(http.expectOne(WRITE).request.body.version).toBe('v2');
     });
@@ -209,10 +209,10 @@ describe('SiteRobotsCardComponent', () => {
             .find((b) => b.textContent?.includes('Save robots.txt')) as HTMLButtonElement;
 
         expect(text()).toContain('GPTBot may read every page');
-        expect(save().disabled).toBeTrue();
+        expect(save().disabled).toBe(true);
         card.openGroup = true;
         refresh(fixture);
-        expect(save().disabled).toBeFalse();
+        expect(save().disabled).toBe(false);
     });
 
     it('will not switch views while the visible one has changes not saved', () => {
@@ -223,10 +223,10 @@ describe('SiteRobotsCardComponent', () => {
         const textButton = (): HTMLButtonElement => Array.from((fixture.nativeElement as HTMLElement)
             .querySelectorAll('.robots__modes button')).find((b) => b.textContent?.trim() === 'Text') as HTMLButtonElement;
 
-        expect(textButton().disabled).toBeFalse();
+        expect(textButton().disabled).toBe(false);
         card.form[0].rules[0].value = '/new';
         refresh(fixture);
-        expect(textButton().disabled).toBeTrue();
+        expect(textButton().disabled).toBe(true);
     });
 
     it('adds a group from a listed crawler and a typed one, with its rules', () => {
@@ -262,9 +262,9 @@ describe('SiteRobotsCardComponent', () => {
         http.expectOne(READ).flush(answer(two()));
         fixture.detectChanges();
 
-        expect(fixture.componentInstance.changed(fixture.componentInstance.robots()!)).toBeFalse();
+        expect(fixture.componentInstance.changed(fixture.componentInstance.robots()!)).toBe(false);
         fixture.componentInstance.form[0].rules[0].value = '/old ';
-        expect(fixture.componentInstance.changed(fixture.componentInstance.robots()!)).toBeFalse();
+        expect(fixture.componentInstance.changed(fixture.componentInstance.robots()!)).toBe(false);
     });
 
     it('after a refused form save, reads the current file again into the form', () => {
