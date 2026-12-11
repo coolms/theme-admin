@@ -10,6 +10,7 @@
 import '../../../editor-angular/src/lib/document-schema-round-trip.spec';
 import '../../../editor-angular/src/lib/extensions/embed/embed-widget-transform.spec';
 import '../../../editor-angular/src/lib/extensions/footnote/footnote-ids.spec';
+import '../../../editor-angular/src/lib/extensions/kept-fragment/kept-fragment-nodes.spec';
 import '../../../editor-angular/src/lib/extensions/paste-cleanup/paste-cleanup.spec';
 import '../../../editor-angular/src/lib/extensions/slash-menu/slash-command-filter.spec';
 import '../../../editor-angular/src/lib/fit-zoom.spec';
