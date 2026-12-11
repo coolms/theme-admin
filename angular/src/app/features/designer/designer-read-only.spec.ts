@@ -168,6 +168,27 @@ describe('Workflow designer -- what cannot be changed says why', () => {
         expect(opened).toHaveBeenCalledTimes(1);
     });
 
+    it('a version a module shipped: view-only, and an editable copy in place of a new draft', async () => {
+        configure({ row: { latestVersion: 4, latestVersionSource: 'contributor', hasDraft: false, draftState: 'none' } });
+        designer['forkWorkflowToVfs'] = jasmine.createSpy('forkWorkflowToVfs').and.returnValue(of({}));
+        const f = await page(4);
+        expect(line(f)).toBe('This is version 4, as shipped by a module. It cannot be changed here; make an editable copy to change it.Make an editable copy');
+        const opened = jasmine.createSpy('editDraft');
+        f.componentInstance.editDraft.subscribe(opened);
+        action(f)!.click();
+        await settle(f);
+        expect(designer['forkWorkflowToVfs']).toHaveBeenCalledOnceWith('claim');
+        expect(designer['discardDraft']).not.toHaveBeenCalled();
+        expect(opened).toHaveBeenCalledTimes(1);
+    });
+
+    it('a version a module shipped, with a copy made before: view-only, no action', async () => {
+        configure({ row: { latestVersion: 3, latestVersionSource: 'contributor', hasDraft: true, draftState: 'older_draft' } });
+        const f = await page(3);
+        expect(line(f)).toBe('This is version 3, as shipped by a module. It cannot be changed here; your editable copy is kept as a draft.');
+        expect(action(f)).toBeNull();
+    });
+
     it('an older version than the one deployed: view-only, and no new draft from it', async () => {
         configure({ row: { latestVersion: 3, draftState: 'none' } });
         const f = await page(2);
