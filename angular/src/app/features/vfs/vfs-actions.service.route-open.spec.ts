@@ -13,7 +13,7 @@ import { VfsPageStateService } from './vfs-page-state.service';
 import type { ChmodPayload } from './dialogs/vfs-chmod-dialog.component';
 
 /**
- * A route node's mode opened to everyone asks once (Dmitry, 2026-12-11): the server refuses the change once (409, how
+ * A route node's mode opened to everyone asks once: the server refuses the change once (409, how
  * many routes it opens and up to five of them by name), the person is asked, and a yes sends it again, confirmed.
  */
 describe('VfsActionsService: a route opened to everyone asks once', () => {
@@ -79,7 +79,7 @@ describe('VfsActionsService: a route opened to everyone asks once', () => {
         expect(patch).toHaveBeenCalledOnce();
     });
 
-    it('never asks twice: a confirmed change refused again says the refusal', async () => {
+    it('a confirmed change refused again for the same count says the refusal; it never asks the same question twice', async () => {
         const { svc, patch, confirm } = service([
             () => throwError(() => opening(1, ['/api/v1/a'])),
             () => throwError(() => opening(1, ['/api/v1/a'])),
@@ -89,6 +89,20 @@ describe('VfsActionsService: a route opened to everyone asks once', () => {
         expect(patch).toHaveBeenCalledTimes(2);
         expect(confirm).toHaveBeenCalledTimes(2);
         expect(confirm.mock.calls[1][0]).toMatchObject({ title: 'Error', message: 'The server said why.' });
+    });
+
+    it('a count that moved while asked is a new question, with the new number', async () => {
+        const { svc, patch, confirm } = service([
+            () => throwError(() => opening(2, ['/api/v1/a', '/api/v1/b'])),
+            () => throwError(() => opening(3, ['/api/v1/a', '/api/v1/b', '/api/v1/c'])),
+            () => of({}),
+        ]);
+        await svc.chmod(node);
+
+        expect(confirm).toHaveBeenCalledTimes(2);
+        expect(confirm.mock.calls[1][0].message).toContain('It reaches 3 routes');
+        expect(patch).toHaveBeenCalledTimes(3);
+        expect(patch.mock.calls[2][1]).toMatchObject({ confirmed: true, confirmedRoutes: 3 });
     });
 
     it('the control: a change that opens none is sent once and asks nothing', async () => {

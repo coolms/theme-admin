@@ -446,8 +446,10 @@ export class VfsActionsService {
             }));
             this.reload();
         } catch (err) {
-            const opening = confirmed === null ? openingOf(err) : null;
-            if (opening !== null) {
+            // Asked once per count: a confirmed retry refused again for a count that moved (routes added or gone below
+            // meanwhile) is a new question, with the new number; refused again for the same count, it says why.
+            const opening = openingOf(err);
+            if (opening !== null && (confirmed === null || opening.routes !== confirmed.routes)) {
                 if (await this.nativeDialog.confirm(openingQuestion(opening))) await this.sendMode(body, opening);
                 return;
             }
@@ -570,7 +572,7 @@ export function openingOf(err: unknown): RouteOpening | null {
 }
 
 /**
- * The one question (Dmitry, 2026-12-11): the node opened to everyone (every signed-in person who is neither its owner
+ * The one question: the node opened to everyone (every signed-in person who is neither its owner
  * nor in its group; never someone not signed in), the count of routes it reaches, and up to five of them by name.
  */
 export function openingQuestion(opening: RouteOpening): {
