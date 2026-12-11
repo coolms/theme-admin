@@ -2,7 +2,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 
 import { ExplorerToolbarRowComponent } from '@coolms/ui-angular';
-import { TEMPLATES_DIR } from '../shared/document-explorer.types';
+import { placeOf } from '../shared/document-explorer.types';
 import { DocumentPageStateService } from './document-page-state.service';
 import { FolderContentComponent } from './folder-content.component';
 import { InstancesBrowserComponent } from './instances-browser.component';
@@ -44,18 +44,6 @@ import { InstancesBrowserComponent } from './instances-browser.component';
             [navigableFrom]="spaceRoot()"
             (navigate)="onNavigate($event)" />
 
-        @if (!showInstances()) {
-            <div class="document-grid-filter" role="group" aria-label="Show" data-test="kind-filter">
-                @for (f of FILTERS; track f.value) {
-                    <button type="button" class="cms-btn cms-btn-sm"
-                            [class.cms-btn-primary]="state.kindFilter() === f.value"
-                            [attr.aria-pressed]="state.kindFilter() === f.value"
-                            [attr.data-kind]="f.value"
-                            (click)="state.kindFilter.set(f.value)">{{ f.label }}</button>
-                }
-            </div>
-        }
-
         <div class="document-grid-body">
             @if (showInstances()) {
                 <cms-instances-browser
@@ -87,10 +75,6 @@ import { InstancesBrowserComponent } from './instances-browser.component';
          * Children now PARTICIPATE in the flex column instead of being
          * flattened, so each one decides its own inner layout.
          */
-        .document-grid-filter {
-            display: flex; gap: 4px; padding: 4px 12px;
-            border-bottom: 1px solid var(--cms-border);
-        }
         .document-grid-body {
             flex: 1;
             min-height: 0;
@@ -107,63 +91,19 @@ import { InstancesBrowserComponent } from './instances-browser.component';
 export class DocumentGridComponent {
     protected readonly state = inject(DocumentPageStateService);
 
-    /** The folder's list shows all of its files, its documents, or its templates; the server does the filtering. */
-    protected readonly FILTERS = [
-        { value: 'all', label: 'All' },
-        { value: 'documents', label: 'Documents' },
-        { value: 'templates', label: 'Templates' },
-    ] as const;
-
-    /**
-     * -- `.templates` is shown under its friendly name so the
-     * breadcrumb reads `Root / Documents / Templates`. The directory
-     * itself keeps its real name: it is the security gate
-     * `TemplateRootResolver` matches on, not a naming convention.
-     */
-    protected readonly BREADCRUMB_LABELS: Readonly<Record<string, string>> = {
-        [TEMPLATES_DIR]: 'Templates',
-    };
+    /** No label for the leftover templates folder: no path shown here ever passes through it. */
+    protected readonly BREADCRUMB_LABELS: Readonly<Record<string, string>> = {};
 
     protected readonly selectedTemplate = this.state.selectedTemplate;
 
     protected readonly showInstances = computed(() => this.state.browseView() !== 'templates');
 
     /**
-     * -- the breadcrumb used to render `state.currentPath()` in
-     * every mode, which made it claim `/docs` while the pane below
-     * listed what actually lives in `/docs/.templates`. Now it states
-     * the real location:
-     *
-     *   templates listing -> `<space>/.templates`        -> `... / Documents / Templates`
-     *   space documents   -> `<space>`                   -> `... / Documents`
-     *   one template's instances -> the TEMPLATE's path  -> `... / Documents / Templates / <template>`
-     *
-     * The instances chain is a REAL path, not a decoration: a template
-     * IS a Node under `<space>/.templates/`, so the server resolves
-     * every segment -- including the template's own title -- and each
-     * ancestor is a working way out. Before this, that view showed
-     * `... / Documents` with `Documents` as the LAST segment, so nothing
-     * was clickable and the toolbar toggle was the only escape.
+     * The folder the person is in, in every view: a template is a kind of file, not a place (Dmitry, 2026-12-11), so
+     * the breadcrumb never names a Templates folder, and a template's generated documents are shown from the folder the
+     * person opened them in.
      */
-    protected readonly breadcrumbPath = computed(() => {
-        const path = this.state.currentPath().replace(/\/+$/, '');
-        // Anchored to the SPACE root, not `currentPath` -- templates live
-        // at one root per space, so a subfolder has none.
-        const templatesDir = `${this.spaceRoot().replace(/\/+$/, '')}/${TEMPLATES_DIR}`;
-
-        switch (this.state.browseView()) {
-            case 'documents':
-                return path;
-            case 'instances': {
-                const tpl = this.state.selectedTemplate();
-                // `path` is nullable on the wire; the slug reconstructs
-                // the same location well enough to label the segment.
-                return tpl?.path ?? `${templatesDir}/${tpl?.slug ?? ''}`;
-            }
-            default:
-                return templatesDir;
-        }
-    });
+    protected readonly breadcrumbPath = computed(() => placeOf(this.state.currentPath().replace(/\/+$/, '')));
 
     /**
      * The space `currentPath` lives in, or `currentPath` itself before
@@ -174,22 +114,10 @@ export class DocumentGridComponent {
         this.state.spaceRoot() ?? this.state.currentPath(),
     );
 
-    /**
-     * Breadcrumb clicks. Two segments are mode switches rather than
-     * folder navigation, because both scopes live at the same VFS path
-     * and only differ in what the pane is asking for.
-     */
+    /** Breadcrumb clicks: each segment is a folder, and every folder is the one list, from generated documents too. */
     protected onNavigate(target: string): void {
-        const current = this.state.currentPath().replace(/\/+$/, '');
-        if (target === `${this.spaceRoot().replace(/\/+$/, '')}/${TEMPLATES_DIR}`) {
+        if ('instances' === this.state.browseView()) {
             this.state.showTemplates();
-
-            return;
-        }
-        if (target === current) {
-            this.state.enterSpaceDocuments(current);
-
-            return;
         }
         // Second line of defence behind `navigableFrom`: never accept a
         // target outside the active space. `selectFolder` would set it

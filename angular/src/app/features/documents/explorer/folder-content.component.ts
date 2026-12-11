@@ -1,6 +1,13 @@
 
 import { CmsDropzoneDirective, CmsItemInteractionsDirective, ContextMenuService, DataGridComponent, DataGridData, FileEditorRegistry, PageFooterService, type CmsDropzoneConfig, type CmsSelectionChange } from '@coolms/ui-angular';
 import { type DocumentTemplate } from '../shared/document-explorer.types';
+
+/** Whether a name holds the search's words, whatever their case; an empty search holds every name. */
+function matchesSearch(name: string, search: string): boolean {
+    const words = search.trim().toLowerCase();
+    return words === '' || name.toLowerCase().includes(words);
+}
+
 import {
     ChangeDetectionStrategy,
     Component,
@@ -14,8 +21,8 @@ import {
     signal,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { forkJoin, of } from 'rxjs';
-import { catchError, map } from 'rxjs/operators';
+import { of } from 'rxjs';
+import { catchError } from 'rxjs/operators';
 
 import { Store } from '@ngxs/store';
 import { AppConfigState, CmsLoaderComponent } from '@coolms/core-angular';
@@ -72,9 +79,9 @@ const DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingm
                 <div class="cms-folder-content__empty" data-test="folder-empty">
                     <i class="bi bi-file-earmark-text"></i>
                     <p>{{ emptyText() }}</p>
-                    <p class="cms-folder-content__empty-hint">
-                        Click <strong>Upload</strong> or <strong>New Template</strong> to add one here.
-                    </p>
+                    @if (state.nameSearch().trim() === '') {
+                        <p class="cms-folder-content__empty-hint">Upload a document, or create one from a template.</p>
+                    }
                 </div>
             } @else if (viewMode() === 'details') {
                 <!-- — the platform DataGrid, config at
@@ -372,7 +379,8 @@ export class FolderContentComponent implements OnDestroy {
     protected readonly folderNodes = signal<NodeDto[]>([]);
 
     protected readonly visibleTemplates = computed<DocumentTemplate[]>(() =>
-        filterTemplatesForFolder(this.folderNodes(), this.templates()),
+        filterTemplatesForFolder(this.folderNodes(), this.templates())
+            .filter(t => matchesSearch(t.name || t.slug, this.state.nameSearch())),
     );
 
     /** The theme config's file-kind table: each file's icon and badge, by the kind the server named. */
@@ -382,18 +390,21 @@ export class FolderContentComponent implements OnDestroy {
     protected readonly templateBadge = signal(templateBadgeOf(this.kinds));
 
     /**
-     * The folder's own files that are not a template already listed above: its documents, and (under the Templates
-     * filter) the files of a template kind. Until the templates are moved out of `.templates/`, those come from the
-     * templates service as before.
+     * The folder's own files that are not a template already listed above: its documents and, under the Templates
+     * filter, the files of a template kind. Templates lie in any folder, side by side with documents (Dmitry,
+     * 2026-12-11): the kind says what a file is, never where it lies.
      */
     protected readonly documentNodes = computed<NodeDto[]>(() => {
         const templateIds = new Set(this.visibleTemplates().map(t => t.id));
         return this.folderNodes().filter(n =>
-            n.type === 'file' && !templateIds.has(n.id) && !n.path.includes('/.templates/'));
+            n.type === 'file' && !templateIds.has(n.id) && matchesSearch(n.name, this.state.nameSearch()));
     });
 
-    /** What an empty list says, for the filter it was asked for. */
+    /** What an empty list says, for the search and the filter it was asked for. */
     protected readonly emptyText = computed(() => {
+        if (this.state.nameSearch().trim() !== '') {
+            return 'Nothing in this folder matches the search.';
+        }
         switch (this.state.kindFilter()) {
             case 'documents': return 'No documents in this folder.';
             case 'templates': return 'No templates in this folder.';
@@ -551,10 +562,8 @@ export class FolderContentComponent implements OnDestroy {
 
     constructor() {
         effect(() => {
-            // The open folder's own files, and the space's templates: those live at one root per space
-            // (`TemplateRootResolver` recognises only `<spaceRoot>/.templates`), so a subfolder never lists a
-            // `.templates` of its own.
-            this.loadFolder(this.currentPath(), this.state.spaceRoot() ?? this.currentPath(), this.state.kindFilter());
+            // The open folder's own files, documents and templates alike, filtered by kind on the server.
+            this.loadFolder(this.currentPath(), this.state.kindFilter());
         });
 
         //: push the template count into the page footer so the
@@ -699,12 +708,6 @@ export class FolderContentComponent implements OnDestroy {
     }
 
     /**
-     * List both the folder and its `.templates/` subdirectory in
-     * parallel and merge file entries from both. The `.templates`
-     * dir may not exist (e.g., an empty user-created folder), so
-     * its 404 is swallowed into an empty list.
-     */
-    /**
      * Monotonic request token. `loadFolder` has never cancelled a
      * previous call, so two overlapping loads raced and whichever RESPONSE
      * landed last won -- including a stale one. It only became visible once
@@ -714,25 +717,15 @@ export class FolderContentComponent implements OnDestroy {
      */
     private loadToken = 0;
 
-    private loadFolder(path: string, spaceRoot: string, filter: 'all' | 'documents' | 'templates'): void {
+    private loadFolder(path: string, filter: 'all' | 'documents' | 'templates'): void {
         const token = ++this.loadToken;
         this.loadingFolder.set(true);
         this.folderError.set(null);
 
-        // The server filters the folder's files; the space's templates (still under `.templates/`) are read unless
-        // only documents were asked for.
-        const folder$ = this.vfsApi.listDirectory(path, filter === 'all' ? undefined : filter).pipe(
-            catchError(() => of<NodeDto[]>([])),
-        );
-        const templatesDir$ = filter === 'documents'
-            ? of<NodeDto[]>([])
-            : this.vfsApi.listDirectory(`${spaceRoot}/.templates`).pipe(
-                catchError(() => of<NodeDto[]>([])),
-            );
-
-        forkJoin({ folder: folder$, templates: templatesDir$ })
+        // The server filters the folder's files by kind. Nothing else is read: no folder holds the templates.
+        this.vfsApi.listDirectory(path, filter === 'all' ? undefined : filter)
             .pipe(
-                map(({ folder, templates }) => [...folder, ...templates]),
+                catchError(() => of<NodeDto[]>([])),
                 takeUntilDestroyed(this.destroyRef),
             )
             .subscribe({

@@ -25,6 +25,17 @@
  */
 export const TEMPLATES_DIR = '.templates';
 
+/**
+ * A folder a person may stand in: a path inside the leftover `.templates` folder becomes the folder that holds it. A
+ * template is a kind of file, not a place (Dmitry, 2026-12-11), so no screen names, shows or opens that folder.
+ */
+export function placeOf(path: string): string {
+    // The folder as a whole segment: `/docs/.templatesque` is somebody's folder and stays as it is.
+    const at = path.search(/\/\.templates(\/|$)/);
+    const cut = at < 0 ? path : path.slice(0, at);
+    return cut === '' ? '/' : cut;
+}
+
 export interface ContextSchemaVariable {
     readonly path: string;
     readonly filters: string[];

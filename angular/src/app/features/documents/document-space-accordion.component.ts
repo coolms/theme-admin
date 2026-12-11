@@ -80,7 +80,7 @@ interface AvailableSitesResponse {
         @if (canAddSpace()) {
             <div class="cms-add-space">
                 @if (!picking()) {
-                    <button type="button" class="btn btn-sm btn-link cms-add-space__toggle"
+                    <button type="button" class="btn btn-sm cms-add-space__toggle"
                             (click)="openPicker()" [disabled]="busy()">
                         <i class="bi bi-plus-lg" aria-hidden="true"></i> Add space
                     </button>
@@ -88,7 +88,7 @@ interface AvailableSitesResponse {
                     <div class="cms-add-space__panel">
                         <div class="cms-add-space__head">
                             <span class="text-secondary small">Turn documents on for</span>
-                            <button type="button" class="btn btn-sm btn-link p-0" (click)="closePicker()">
+                            <button type="button" class="btn btn-sm p-0 cms-add-space__close" aria-label="Close" (click)="closePicker()">
                                 <i class="bi bi-x-lg" aria-hidden="true"></i>
                             </button>
                         </div>
@@ -117,7 +117,9 @@ interface AvailableSitesResponse {
         :host { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: hidden; }
         app-explorer-accordion { flex: 1; min-height: 0; overflow-y: auto; }
         .cms-add-space { border-top: 1px solid var(--cms-border, #e5e7eb); padding: 0.5rem; flex: 0 0 auto; }
-        .cms-add-space__toggle { text-decoration: none; }
+        /* The theme's link colour, not Bootstrap's blue: nothing in the admin has a blue of its own. */
+        .cms-add-space__toggle, .cms-add-space__close { color: var(--cms-accent-text); text-decoration: none; }
+        .cms-add-space__toggle:hover, .cms-add-space__close:hover { color: var(--cms-accent-text); text-decoration: underline; }
         .cms-add-space__head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.5rem; }
         .cms-add-space__error { color: var(--cms-danger-text, #991b1b); }
     `],
@@ -181,14 +183,7 @@ export class DocumentSpaceAccordionComponent implements OnInit {
 
                     return;
                 }
-                // -- a RESTORED path below the space root belongs to
-                // the Documents view, same rule as clicking the folder.
-                // Without this a reload highlighted the subfolder in the
-                // tree while the pane showed the space's templates: two
-                // surfaces disagreeing about where the user is.
-                if (current.startsWith(root + '/')) {
-                    this.state.enterSpaceDocuments(current);
-                }
+                // A restored folder below the space root is the same one list as any other: nothing to switch.
             });
         });
     }
