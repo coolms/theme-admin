@@ -50,7 +50,7 @@ import { Dialog } from '@angular/cdk/dialog';
 import { DefinitionsApiService } from '../definitions/definitions-api.service';
 import { settleOlderDraft } from './shared/older-draft';
 import { CatalogRowReader } from '../definitions/catalog-row-reader';
-import { errorMessage } from './shared/error-message';
+import { errorMessage, openFailure } from './shared/error-message';
 import { DesignerService, type DraftVersion, isOlderDraftRefusal } from './designer.service';
 import { DraftConflictBannerComponent } from './shared/draft-conflict-banner.component';
 import { draftConflictOf, type DraftConflict } from './shared/draft-conflict';
@@ -325,7 +325,7 @@ export class DmnEditorPage implements AfterViewInit, OnDestroy {
             const xml = await firstValueFrom(this.designer.getDecisionVersion(this.decisionKey, version));
             if (xml.trim() !== '') this.tableEditor.fromXml(xml);
         } catch (err) {
-            this.loadError.set(`Version ${version} could not be read: ${errorMessage(err)}`);
+            this.loadError.set(`Version ${version} of this decision could not be opened. ${openFailure(err)}`);
             this.loadErrorFailure.set(err);
             this.draftUnread.set(true);
         } finally {
@@ -383,7 +383,7 @@ export class DmnEditorPage implements AfterViewInit, OnDestroy {
                 // that scrolls away"; firing both showed the author the
                 // same sentence twice, once in a place they cannot
                 // dismiss and once in a place that vanishes.
-                this.loadError.set(`Failed to load draft: ${errorMessage(err)}`);
+                this.loadError.set(`This decision could not be opened. ${openFailure(err)}`);
                 this.loadErrorFailure.set(err);
                 this.draftUnread.set(true);
             }

@@ -16,6 +16,19 @@ const ENGINE_ERRORS = [TypeError, RangeError, ReferenceError, SyntaxError, EvalE
  * An error the client threw itself keeps its message: that text is the client's own. The engine's own errors (a
  * TypeError from a malformed body, a RangeError...) say the general phrase: their text is the program's, not a person's.
  */
+/** A reason as a sentence: capitalised and ending in a full stop; empty stays empty. */
+export function sentence(reason: string): string {
+    const t = reason.trim();
+    if (t === '') return '';
+    const s = t.charAt(0).toUpperCase() + t.slice(1);
+    return /[.!?]$/.test(s) ? s : `${s}.`;
+}
+
+/** Why something could not be opened, as the sentence after "... could not be opened.". */
+export function openFailure(err: unknown): string {
+    return sentence(errorMessage(err));
+}
+
 export function errorMessage(err: unknown): string {
     if (err instanceof HttpErrorResponse) {
         const words = refusalWords(err);

@@ -50,7 +50,7 @@ import { Dialog } from '@angular/cdk/dialog';
 import { DefinitionsApiService } from '../definitions/definitions-api.service';
 import { settleOlderDraft } from './shared/older-draft';
 import { CatalogRowReader } from '../definitions/catalog-row-reader';
-import { errorMessage } from './shared/error-message';
+import { errorMessage, sentence } from './shared/error-message';
 import { DesignerService, type DraftVersion, formChoices, isOlderDraftRefusal } from './designer.service';
 import { DraftConflictBannerComponent } from './shared/draft-conflict-banner.component';
 import { draftConflictOf, type DraftConflict } from './shared/draft-conflict';
@@ -1421,10 +1421,3 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
     }
 }
 
-/** A reason as a sentence: capitalised and ending in a full stop. */
-function sentence(reason: string): string {
-    const t = reason.trim();
-    if (t === '') return '';
-    const s = t.charAt(0).toUpperCase() + t.slice(1);
-    return /[.!?]$/.test(s) ? s : `${s}.`;
-}
