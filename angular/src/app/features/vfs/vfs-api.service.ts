@@ -91,12 +91,14 @@ export class VfsApiService {
      * try to write over the directory itself (a 409 that reads like a
      * duplicate-name error and is not one).
      */
-    uploadBinary(file: File, folderPath: string, overwrite = false): Observable<NodeDto> {
+    uploadBinary(file: File, folderPath: string, onTaken: 'refuse' | 'replace' | 'keepBoth' = 'refuse'): Observable<NodeDto> {
         const url = this.manifest.apiBase + '/vfs/files/binary';
         const form = new FormData();
         form.append('file', file, file.name);
         form.append('path', `${folderPath.replace(/\/+$/, '')}/${file.name}`);
-        form.append('overwrite', overwrite ? '1' : '0');
+        // A name already taken: refused (409), replaced, or kept beside it under the next free numbered name.
+        form.append('overwrite', onTaken === 'replace' ? '1' : '0');
+        if (onTaken === 'keepBoth') form.append('keepBoth', '1');
 
         return this.http.post<NodeDto>(url, form);
     }
