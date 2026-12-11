@@ -14,12 +14,8 @@
     "include": [
         "src/**/*.spec.ts",
         "src/**/*.d.ts",
- // core-angular's specs run under Vitest (tsconfig.vitest.json, the `test-vitest` target).
- // and the UI kit moved to packages/ui-angular, taking 23 spec files
- // with it. Same trap, same fix: the suite total is the only thing that
- // notices, so it is 656 before and after the move by construction.
-        "../../ui-angular/src/**/*.spec.ts",
- // Same again for the editor and the spreadsheet editor. Each line here
+ // core-angular's and ui-angular's specs run under Vitest (tsconfig.vitest.json, the `test-vitest` target).
+ // The editor and the spreadsheet editor. Each line here
  // only makes TypeScript type-check them; what actually puts them in the
  // RUN is the matching `src/<pkg>-specs.spec.ts` bridge, because karma
  // discovers under the project root only.

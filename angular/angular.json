@@ -158,7 +158,7 @@
         "test-vitest": {
           "//": [
             "The karma replacement's pilot (Dmitry 2026-12-05): Angular's unit-test builder, Vitest in headless",
-            "Chromium through playwright. It runs core-angular's specs through src/core-angular-specs.vitest.ts; the",
+            "Chromium through playwright. It runs core-angular's and ui-angular's specs through their src/<pkg>-specs.vitest.ts; the",
             "rest stay on `test` until each package moves."
           ],
           "builder": "@angular/build:unit-test",
@@ -167,7 +167,7 @@
             "tsConfig": "tsconfig.vitest.json",
             "runner": "vitest",
             "browsers": ["chromiumHeadless"],
-            "include": ["src/core-angular-specs.vitest.ts"],
+            "include": ["src/core-angular-specs.vitest.ts", "src/ui-angular-specs.vitest.ts"],
             "setupFiles": ["src/vitest-setup.ts"],
             "watch": false
           }
