@@ -1,3 +1,4 @@
+import { failureWords } from '../../../shared/failure-words';
 import { CommonModule } from '@angular/common';
 import { CmsDropzoneDirective, CmsItemInteractionsDirective, ContextMenuService, DataGridComponent, DataGridData, PageFooterService, type CmsDropzoneConfig, type CmsSelectionChange } from '@coolms/ui-angular';
 import { type DocumentTemplate } from '../shared/document-explorer.types';
@@ -982,7 +983,7 @@ export class InstancesBrowserComponent implements AfterViewInit, OnDestroy {
                     this.loadingMore.set(false);
                 },
                 error: (err: Error) => {
-                    this.errorMessage.set(err.message ?? 'Failed to load instances.');
+                    this.errorMessage.set(failureWords(err));
                     this.loading.set(false);
                     this.loadingMore.set(false);
                 },

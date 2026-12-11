@@ -1,4 +1,5 @@
 
+import { failureWords } from '../../../shared/failure-words';
 import {
     ChangeDetectionStrategy,
     Component,
@@ -316,7 +317,7 @@ export class DocumentGenerationDetailPageComponent implements OnInit {
             .pipe(
                 switchMap(() => this.documentsApi.getDocumentGeneration(idParam).pipe(
                     catchError((err: Error) => {
-                        this.loadError.set(err.message ?? 'Failed to load generation.');
+                        this.loadError.set(failureWords(err));
                         this.loading.set(false);
                         return EMPTY;
                     }),
@@ -374,7 +375,7 @@ export class DocumentGenerationDetailPageComponent implements OnInit {
                 },
                 error: (err: Error) => {
                     this.retryBusy.set(false);
-                    this.toast.error(err.message ?? 'Retry failed.');
+                    this.toast.error(failureWords(err));
                 },
             });
     }

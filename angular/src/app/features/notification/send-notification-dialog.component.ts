@@ -1,3 +1,4 @@
+import { failureWords } from '../../shared/failure-words';
 import {
     ChangeDetectionStrategy,
     Component,
@@ -250,7 +251,7 @@ export class SendNotificationDialogComponent {
                 },
                 error: (err: Error) => {
                     this.sending.set(false);
-                    this.toast.error(err.message || 'Failed to send notification.');
+                    this.toast.error(failureWords(err));
                 },
             });
     }

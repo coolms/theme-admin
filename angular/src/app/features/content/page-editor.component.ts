@@ -1,3 +1,4 @@
+import { failureWords } from '../../shared/failure-words';
 import {
     ChangeDetectionStrategy,
     ChangeDetectorRef,
@@ -1386,7 +1387,7 @@ export class PageEditorComponent implements OnInit {
                     // changed the select, the server refused, and leaving the
                     // rejected value on screen would misreport the page.
                     this.seedLandingMode(page);
-                    this.toast.error(e.error?.detail ?? e.message ?? 'Could not change the page type.');
+                    this.toast.error(failureWords(e));
                 },
             });
     }
@@ -1585,7 +1586,7 @@ export class PageEditorComponent implements OnInit {
                     },
                     error: (e: { error?: { detail?: string }; message?: string }) => {
                         this.renaming.set(false);
-                        this.toast.error(e.error?.detail ?? e.message ?? 'Could not rename the slug.');
+                        this.toast.error(failureWords(e));
                     },
                 });
         };

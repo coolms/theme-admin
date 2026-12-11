@@ -1,3 +1,4 @@
+import { failureWords } from '../../shared/failure-words';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import {
     ChangeDetectionStrategy,
@@ -289,7 +290,7 @@ export class DocumentSpaceAccordionComponent implements OnInit {
     private messageFrom(err: HttpErrorResponse): string {
         const body = err.error as { detail?: string; 'hydra:description'?: string } | null;
 
-        return body?.detail ?? body?.['hydra:description'] ?? err.message;
+        return failureWords(err);
     }
 
     /**

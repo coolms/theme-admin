@@ -1,3 +1,4 @@
+import { failureWords } from '../../../shared/failure-words';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 
 import {
@@ -426,7 +427,7 @@ export class CmsDocumentGenerationWizardComponent implements OnInit {
             this.draft.clear(this.template.id);
             this.dialogRef.close({ generationId: generation.id });
         } catch (err) {
-            const message = err instanceof Error ? err.message : 'unknown error';
+            const message = failureWords(err);
             this.submitError.set('Generation failed: ' + message);
             this.toast.error('Generation failed: ' + message);
             this.submitting.set(false);

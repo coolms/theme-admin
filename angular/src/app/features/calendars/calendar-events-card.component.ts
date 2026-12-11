@@ -1,3 +1,4 @@
+import { failureWords } from '../../shared/failure-words';
 import { Dialog } from '@angular/cdk/dialog';
 import {
     AfterViewInit,
@@ -1545,7 +1546,7 @@ export class CalendarEventsCardComponent implements OnInit, AfterViewInit, OnDes
             },
             error: (err: unknown) => {
                 if (err instanceof SeriesNotMovedError) {
-                    this.toast.error(err.message, 'Nothing was changed');
+                    this.toast.error(failureWords(err), 'Nothing was changed');
                 } else {
                     this.writeFailed(err);
                 }

@@ -1,3 +1,4 @@
+import { failureWords } from '../../shared/failure-words';
 import {
     ChangeDetectionStrategy,
     Component,
@@ -117,9 +118,6 @@ export class MoveCategoryDialogComponent {
 
     private errorText(e: unknown, fallback: string): string {
         const err = e as { error?: { detail?: string; 'hydra:description'?: string }; message?: string };
-        return err?.error?.detail
-            ?? err?.error?.['hydra:description']
-            ?? err?.message
-            ?? fallback;
+        return failureWords(e);
     }
 }

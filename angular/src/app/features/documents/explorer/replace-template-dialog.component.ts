@@ -1,3 +1,4 @@
+import { failureWords } from '../../../shared/failure-words';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { HttpErrorResponse } from '@angular/common/http';
 
@@ -559,6 +560,6 @@ export class ReplaceTemplateDialogComponent {
 
     private extractDetail(err: HttpErrorResponse): string {
         const body = err.error as { detail?: string; message?: string; title?: string } | null;
-        return body?.detail ?? body?.message ?? body?.title ?? err.message ?? 'Unknown error';
+        return failureWords(err);
     }
 }

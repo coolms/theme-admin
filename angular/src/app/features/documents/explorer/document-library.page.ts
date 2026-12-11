@@ -1,3 +1,4 @@
+import { failureWords } from '../../../shared/failure-words';
 import { Dialog } from '@angular/cdk/dialog';
 
 import { FormsModule } from '@angular/forms';
@@ -967,7 +968,7 @@ export class DocumentLibraryPage implements OnInit {
     private extractUploadErrorMessage(err: unknown): string {
         if (typeof err === 'object' && err !== null) {
             const e = err as { error?: { detail?: string }; message?: string };
-            return e.error?.detail ?? e.message ?? 'Upload failed.';
+            return failureWords(e);
         }
         if (err instanceof Error) {
             return err.message;
@@ -1112,7 +1113,7 @@ export class DocumentLibraryPage implements OnInit {
                     }
                     this.openPreview(template, latest);
                 },
-                error: (err: Error) => this.toast.error(err.message),
+                error: (err: unknown) => this.toast.error(failureWords(err)),
             });
     }
 
@@ -1197,7 +1198,7 @@ export class DocumentLibraryPage implements OnInit {
                         this.toast.info(missMessage);
                     }
                 },
-                error: (err: Error) => this.toast.error(err.message),
+                error: (err: unknown) => this.toast.error(failureWords(err)),
             });
     }
 
@@ -1289,7 +1290,7 @@ export class DocumentLibraryPage implements OnInit {
                     // so the only useful next step is writing it.
                     this.openNativeTemplate(created);
                 },
-                error: (err: Error) => this.toast.error(err.message),
+                error: (err: unknown) => this.toast.error(failureWords(err)),
             });
     }
 
@@ -1328,7 +1329,7 @@ export class DocumentLibraryPage implements OnInit {
                     this.state.bumpFolderVersion();
                     this.toast.success('Folder created', node.title ?? node.name);
                 },
-                error: (err: Error) => this.toast.error(err.message),
+                error: (err: unknown) => this.toast.error(failureWords(err)),
             });
     }
 
@@ -1413,7 +1414,7 @@ export class DocumentLibraryPage implements OnInit {
                         'No editor is registered for this document format.',
                     );
                 },
-                error: (err: Error) => this.toast.error(err.message),
+                error: (err: unknown) => this.toast.error(failureWords(err)),
             });
     }
 
@@ -1580,7 +1581,7 @@ export class DocumentLibraryPage implements OnInit {
                     this.state.refreshInstancesRequested$.next();
                     this.state.selectInstance(newInstance);
                 },
-                error: (err: Error) => this.toast.error('Regenerate failed: ' + (err.message ?? 'unknown error')),
+                error: (err: unknown) => this.toast.error('Regenerate failed: ' + failureWords(err)),
             });
     }
 
@@ -1604,7 +1605,7 @@ export class DocumentLibraryPage implements OnInit {
                     }
                     this.state.refreshInstancesRequested$.next();
                 },
-                error: (err: Error) => this.toast.error('Delete failed: ' + (err.message ?? 'unknown error')),
+                error: (err: unknown) => this.toast.error('Delete failed: ' + failureWords(err)),
             });
     }
 
@@ -1655,7 +1656,7 @@ export class DocumentLibraryPage implements OnInit {
                     this.state.selectedId.set(null);
                     this.refresh();
                 },
-                error: (err: Error) => this.toast.error(err.message),
+                error: (err: unknown) => this.toast.error(failureWords(err)),
             });
     }
 }

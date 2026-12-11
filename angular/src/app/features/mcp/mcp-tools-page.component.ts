@@ -1,3 +1,4 @@
+import { failureWords } from '../../shared/failure-words';
 import {
     ChangeDetectionStrategy,
     Component,
@@ -132,7 +133,7 @@ export class McpToolsPageComponent implements OnInit {
                     this.loading.set(false);
                 },
                 error: (err: Error) => {
-                    this.error.set(err.message ?? 'Failed to load MCP tools.');
+                    this.error.set(failureWords(err));
                     this.loading.set(false);
                 },
             });
