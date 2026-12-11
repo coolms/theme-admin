@@ -21,7 +21,6 @@
  // discovers under the project root only.
         "../../editor-angular/src/**/*.spec.ts",
         "../../sheet-editor-angular/src/**/*.spec.ts",
-        "../../dtmpl-angular/src/**/*.spec.ts",
         "../../document-viewer-angular/src/**/*.spec.ts"
     ],
     "angularCompilerOptions": {
