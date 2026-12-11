@@ -14,6 +14,7 @@ import { DesignerService } from './designer.service';
 import { errorMessage } from './shared/error-message';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { BpmnEditorPage } from './bpmn-editor.page';
+import { ModuleShippedCardComponent } from './shared/module-shipped-card.component';
 import { DmnEditorPage } from './dmn-editor.page';
 import { DecisionDrdEditorPage } from './decision-drd-editor.page';
 import { VfsNodeDto } from '@coolms/ui-angular';
@@ -93,7 +94,7 @@ export type DesignerEditorDialogData =
     selector: 'app-designer-editor-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [BpmnEditorPage, DmnEditorPage, DecisionDrdEditorPage],
+    imports: [BpmnEditorPage, DmnEditorPage, DecisionDrdEditorPage, ModuleShippedCardComponent],
     template: `
         <div
             class="designer-editor-dialog"
@@ -144,6 +145,12 @@ export type DesignerEditorDialogData =
               @for (g of [generation()]; track g) {
                 @if (checking()) {
                     <div class="designer-editor-dialog__checking" role="status">Reading where the draft stands…</div>
+                } @else if (shipped(); as card) {
+                    <!-- A module's workflow opens on its card, however it stands: one case, one look. -->
+                    <app-module-shipped-card [name]="card.name" [version]="card.version" [hasDraft]="card.hasDraft"
+                                             [draftBase]="card.base" [busy]="copying()"
+                                             (view)="viewShipped($event)" (copy)="copyShipped()"
+                                             (openDraft)="openEditable()" (closed)="close()" />
                 } @else if (deployed(); as shown) {
                     <!-- The deployed version, read only: a branch of its own, so Open draft recreates the editor. -->
                     @switch (surface) {
@@ -315,6 +322,15 @@ export class DesignerEditorDialogComponent {
     /** True while the catalog row is read, before the dialog knows which to open. */
     readonly checking = signal<boolean>(false);
     readonly discarding = signal<boolean>(false);
+    /** Set while a workflow shipped by a module is shown on its card: its name, deployed version and draft. */
+    readonly shipped = signal<{
+        readonly name: string;
+        readonly version: number | null;
+        readonly hasDraft: boolean;
+        readonly base: number | null;
+    } | null>(null);
+    /** True while an editable copy of a module's workflow is being made. */
+    readonly copying = signal<boolean>(false);
     /** The version the editor is pinned to: as opened, until the person starts a draft from it. */
     readonly pinned = signal<number | null>(null);
     /** Bumped to recreate the hosted editor, which decides read-only or editable once, as it mounts. */
@@ -395,6 +411,15 @@ export class DesignerEditorDialogComponent {
         try {
             const row = await firstValueFrom(this.definitions.catalogRow(module, this.key));
             const version = row?.latestVersion ?? null;
+            if (module === 'workflow' && row?.latestVersionSource === 'contributor') {
+                this.shipped.set({
+                    name: row.displayName || this.key,
+                    version: version !== null && version > 0 ? version : null,
+                    hasDraft: row.hasDraft === true || (row.draftState ?? 'none') !== 'none',
+                    base: row.draftBaseVersion ?? null,
+                });
+                return;
+            }
             if (row?.draftState === 'older_draft' && version !== null && version > 0) {
                 this.deployed.set({ version, base: row.draftBaseVersion ?? null });
             }
@@ -412,10 +437,32 @@ export class DesignerEditorDialogComponent {
 
     /** The editable draft opened in place of what is shown: the hosted editor is made again, without a version. */
     openEditable(): void {
+        this.shipped.set(null);
         this.deployed.set(null);
         this.viewerVersion.set(null);
         this.pinned.set(null);
         this.generation.update(n => n + 1);
+    }
+
+    /** A module's deployed version, viewed read only from its card. */
+    viewShipped(version: number): void {
+        this.shipped.set(null);
+        this.viewerVersion.set(version);
+        this.generation.update(n => n + 1);
+    }
+
+    /** An editable copy of a module's workflow, made from its card; its draft then opens to edit. */
+    async copyShipped(): Promise<void> {
+        if (this.copying()) return;
+        this.copying.set(true);
+        try {
+            await firstValueFrom(this.designer.forkWorkflowToVfs(this.key));
+            this.openEditable();
+        } catch (err) {
+            this.toast.error(`The editable copy was not made: ${errorMessage(err)}`);
+        } finally {
+            this.copying.set(false);
+        }
     }
 
     /**

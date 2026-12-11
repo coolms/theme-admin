@@ -13,13 +13,13 @@ import { DesignerService } from './designer.service';
  * what is asked is which version the dialog opens and what it sends.
  */
 describe('DesignerEditorDialogComponent -- an older draft opens on the deployed version', () => {
-    let designer: { discardDraft: jasmine.Spy };
+    let designer: { discardDraft: jasmine.Spy; forkWorkflowToVfs: jasmine.Spy };
     let confirm: { open: jasmine.Spy };
     let toast: { error: jasmine.Spy; success: jasmine.Spy };
 
     async function dialog(row: DefinitionCatalogDto | null | Error, data: DesignerEditorDialogData = { surface: 'dmn-table', key: 'demo.discount_tier' }, yes = true):
         Promise<DesignerEditorDialogComponent> {
-        designer = { discardDraft: jasmine.createSpy('discardDraft').and.returnValue(of(undefined)) };
+        designer = { discardDraft: jasmine.createSpy('discardDraft').and.returnValue(of(undefined)), forkWorkflowToVfs: jasmine.createSpy('forkWorkflowToVfs').and.returnValue(of({})) };
         confirm = { open: jasmine.createSpy('open').and.returnValue(of(yes)) };
         toast = { error: jasmine.createSpy('error'), success: jasmine.createSpy('success') };
         const catalogRow = jasmine.createSpy('catalogRow').and.returnValue(row instanceof Error ? throwError(() => row) : of(row));
@@ -100,5 +100,50 @@ describe('DesignerEditorDialogComponent -- an older draft opens on the deployed 
         expect(d.viewerVersion()).toBeNull();
         expect(d.deployed()).toBeNull();
         expect(d.generation()).toBe(before + 1);
+    });
+
+    describe('a workflow shipped by a module opens on its card, however it stands', () => {
+        const shipped: DefinitionCatalogDto = {
+            definitionKey: 'identity.verify_new_user_spine', displayName: 'Identity: verify new user',
+            latestVersion: 3, latestVersionSource: 'contributor', hasDraft: true, draftState: 'older_draft', draftBaseVersion: 1,
+        };
+
+        it('with an older draft: the card, not the deployed version with its older-draft banner', async () => {
+            const d = await dialog(shipped, { surface: 'bpmn-lite', key: 'identity.verify_new_user_spine' });
+            expect(d.shipped()).toEqual({ name: 'Identity: verify new user', version: 3, hasDraft: true, base: 1 });
+            expect(d.deployed()).toBeNull();
+        });
+
+        it('with no draft: the card offers the copy; made, the draft opens to edit', async () => {
+            const d = await dialog({ definitionKey: 'content.review', latestVersion: 4, latestVersionSource: 'contributor', hasDraft: false, draftState: 'none' },
+                { surface: 'bpmn-lite', key: 'content.review' });
+            expect(d.shipped()?.hasDraft).toBeFalse();
+            const before = d.generation();
+            await d.copyShipped();
+            expect(designer.forkWorkflowToVfs).toHaveBeenCalledOnceWith('content.review');
+            expect(d.shipped()).toBeNull();
+            expect(d.generation()).toBe(before + 1);
+        });
+
+        it('View from the card opens the deployed version read only', async () => {
+            const d = await dialog(shipped, { surface: 'bpmn-lite', key: 'identity.verify_new_user_spine' });
+            d.viewShipped(3);
+            expect(d.shipped()).toBeNull();
+            expect(d.viewerVersion()).toBe(3);
+        });
+
+        it('a copy refused: said, and the card stays', async () => {
+            const d = await dialog({ ...shipped, hasDraft: false, draftState: 'none' }, { surface: 'bpmn-lite', key: 'identity.verify_new_user_spine' });
+            designer.forkWorkflowToVfs.and.returnValue(throwError(() => new Error('refused')));
+            await d.copyShipped();
+            expect(toast.error).toHaveBeenCalledWith(jasmine.stringContaining('The editable copy was not made'));
+            expect(d.shipped()).not.toBeNull();
+        });
+
+        it('the control: a local workflow (vfs) with an older draft keeps the older-draft view', async () => {
+            const d = await dialog({ ...shipped, latestVersionSource: 'vfs' }, { surface: 'bpmn-lite', key: 'identity.verify_new_user_spine' });
+            expect(d.shipped()).toBeNull();
+            expect(d.deployed()).toEqual({ version: 3, base: 1 });
+        });
     });
 });
