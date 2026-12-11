@@ -72,7 +72,7 @@ import { navOffers } from '../../shell/nav-offers';
     `],
     template: `
         <!-- Default calendar — Task : lazy-select with debounced search. Only where the account's navigation
-             offers Calendar: the list is the calendar group's (Dmitry, 2026-10-06), and outside it the request is
+             offers Calendar: the list is the calendar group's, and outside it the request is
              refused. -->
         @if (offered()) {
         <div class="group-row">

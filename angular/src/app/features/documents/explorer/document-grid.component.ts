@@ -99,7 +99,7 @@ export class DocumentGridComponent {
     protected readonly showInstances = computed(() => this.state.browseView() !== 'templates');
 
     /**
-     * The folder the person is in, in every view: a template is a kind of file, not a place (Dmitry, 2026-12-11), so
+     * The folder the person is in, in every view: a template is a kind of file, not a place, so
      * the breadcrumb never names a Templates folder, and a template's generated documents are shown from the folder the
      * person opened them in.
      */

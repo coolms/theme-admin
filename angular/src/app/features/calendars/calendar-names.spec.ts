@@ -1,10 +1,10 @@
 import { calendarOwnerName, calendarParentName } from './calendar-names';
 
-/** The admin calendar page names people and calendars, never ids (Dmitry, 2026-12-11). */
+/** The admin calendar page names people and calendars, never ids. */
 describe('The calendar page names, not ids', () => {
     it('the owner is the name the calendar or its list row carries', () => {
-        expect(calendarOwnerName({ id: 'c1', ownerLabel: 'Dmitry Popov' }, [])).toBe('Dmitry Popov');
-        expect(calendarOwnerName({ id: 'c1', ownerLabel: null }, [{ id: 'c1', ownerLabel: 'Dmitry Popov' }])).toBe('Dmitry Popov');
+        expect(calendarOwnerName({ id: 'c1', ownerLabel: 'Ada Novak' }, [])).toBe('Ada Novak');
+        expect(calendarOwnerName({ id: 'c1', ownerLabel: null }, [{ id: 'c1', ownerLabel: 'Ada Novak' }])).toBe('Ada Novak');
     });
 
     it('no name served: "No name", never a cut id', () => {

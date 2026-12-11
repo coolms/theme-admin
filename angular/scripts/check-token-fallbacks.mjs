@@ -57,7 +57,7 @@
 // at the first `)` compares `rgb(37,99,235`, cannot parse it, skips it, and the
 // exact defect this exists for passes unread.
 //
-// THE SECOND CHECK, the selected family (Dmitry, 2026-09-22). `--cms-selected`
+// THE SECOND CHECK, the selected family. `--cms-selected`
 // has a wash (`-light`), the text on that wash (`-text`) and the foreground
 // on the solid mark (`-fg`), so a theme that moves the mark moves its tints
 // with it. Two things break that and both are refused here, per RULE, read

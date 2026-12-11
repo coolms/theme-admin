@@ -1,4 +1,4 @@
-// The focus ring as the browser draws it (Dmitry, 2026-10-06, from the review of theme-admin#69): Bootstrap's
+// The focus ring as the browser draws it (from the review of theme-admin#69): Bootstrap's
 // controls and the admin's fields, focused under the admin's real stylesheets -- bootstrap.min.css, then styles.scss,
 // as angular.json's test target loads them -- on every ground the admin puts them on, in both schemes. Each must draw
 // the ring: opaque, in --cms-focus-ring as that ground resolves it, and 3:1 or more against the ground around it.

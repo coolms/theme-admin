@@ -10,7 +10,7 @@ import type { NodeDto } from '../../vfs/vfs.types';
 import { placeOf } from '../shared/document-explorer.types';
 
 /**
- * A folder's documents and templates in one list (Dmitry, 2026-12-11: a template is a kind of file, not a place). The
+ * A folder's documents and templates in one list (a template is a kind of file, not a place). The
  * open folder is the only folder read; the server filters it by kind; a template says so beside its name in the
  * catalogue's words; the search narrows the list by name. No Templates folder is read, shown or stood in.
  */

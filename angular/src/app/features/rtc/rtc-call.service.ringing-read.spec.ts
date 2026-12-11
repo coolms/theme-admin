@@ -15,7 +15,7 @@ import { RtcService } from './rtc.service';
 import { RtcCallChannelNudge, RtcCallDto, RtcCallState, RtcIncomingCallNudge } from './rtc.types';
 
 /**
- * The ringing read (Dmitry, 2026-09-29): "a ring published on rtc.user before the app's subscription
+ * The ringing read: "a ring published on rtc.user before the app's subscription
  * is confirmed is lost [...] The app and the admin read it after every rtc.user subscribe
  * confirmation, including after reconnects, and apply it under the version rule. Tests: a ring
  * published while the client delays its subscribe appears after subscribe and read".

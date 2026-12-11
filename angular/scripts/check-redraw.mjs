@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Views draw what they show (Dmitry, 2026-09-28: the "shows only after F5 or a keystroke" class).
+// Views draw what they show (the "shows only after F5 or a keystroke" class).
 //
 // Two ways a value the template shows can stay stale, found in the 2026-09-28 sweep:
 //

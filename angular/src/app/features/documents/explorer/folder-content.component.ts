@@ -392,8 +392,8 @@ export class FolderContentComponent implements OnDestroy {
 
     /**
      * The folder's own files that are not a template already listed above: its documents and, under the Templates
-     * filter, the files of a template kind. Templates lie in any folder, side by side with documents (Dmitry,
-     * 2026-12-11): the kind says what a file is, never where it lies.
+     * filter, the files of a template kind. Templates lie in any folder, side by side with documents: the
+     * kind says what a file is, never where it lies.
      */
     protected readonly documentNodes = computed<NodeDto[]>(() => {
         const templateIds = new Set(this.visibleTemplates().map(t => t.id));

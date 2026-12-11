@@ -29,7 +29,7 @@ import { RtcCallChannelNudge, RtcCallDto, RtcCallState, RtcIncomingCallNudge, Rt
  * half the runs, "Failed to set remote answer sdp: Called in wrong state" in every
  * run). The orchestrator now forwards only the PEER's `call.signal`.
  *
- * WHO is polite is the server's to say (Dmitry, 2026-09-26): `politeUserId` on the
+ * WHO is polite is the server's to say: `politeUserId` on the
  * call record and on every `call.state` -- the callee. The client READS it and never
  * derives it from its own role: two clients each applying a rule need disagree only
  * once to be both polite or both impolite. So the specs below also have the server
@@ -698,7 +698,7 @@ describe('RtcCallService -- the caller who subscribed after the call connected',
 });
 
 /**
- * The read made on subscribing and the channel race (Dmitry, 2026-09-28): between the
+ * The read made on subscribing and the channel race: between the
  * subscription becoming active and the read returning, a `call.state` can arrive, and the
  * read then carries a state OLDER than what the channel already said. Every record and every
  * `call.state` carries the state's `version` (assigned by the server's database); the client

@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
 /**
- * The one card a workflow shipped by a module opens on, however it is opened (Dmitry, 2026-12-11): what it is, and the
+ * The one card a workflow shipped by a module opens on, however it is opened: what it is, and the
  * ways on. With no draft of its own: view the deployed version, read only, or make an editable copy. With a draft (an
  * editable copy made before): view the deployed version, or open the draft. The tag is the neutral one the Definitions
  * list uses for DRAFT.

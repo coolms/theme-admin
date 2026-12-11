@@ -1,5 +1,5 @@
 /**
- * How the files of one upload are kept, as template or as document (Dmitry, 2026-12-11). The server inspects each file
+ * How the files of one upload are kept, as template or as document. The server inspects each file
  * first and stores nothing: whether it holds template tags, the errors in them with their places, and whether this
  * person may keep it as a template in this folder (the authoring right and write on the folder). One question covers
  * the whole batch; a person without the right is never asked, and their files are kept as documents.

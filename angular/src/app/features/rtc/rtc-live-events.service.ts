@@ -38,7 +38,7 @@ export class RtcLiveEventsService {
     /**
      * `onSubscribed` runs each time the ring's subscription is confirmed by the server, reconnects
      * included -- the moment to read the calls ringing now, as {@link watchCall}'s is to read the
-     * call: a ring published before it never arrives (Dmitry, 2026-09-29).
+     * call: a ring published before it never arrives.
      */
     watchUserRing(userId: string, onSubscribed?: () => void): Observable<RtcIncomingCallNudge> {
         const channel = `rtc.user.${userId}`;

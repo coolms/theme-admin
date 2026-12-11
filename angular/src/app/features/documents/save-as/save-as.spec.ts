@@ -4,7 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { Store } from '@ngxs/store';
 import { DocumentSaveAsService, extensionOf, isNameTaken, keepBothName, refusalOf, saveAsOf, savedName } from './save-as';
 
-/** Save as template / Save as document (Dmitry, 2026-12-11): the other Office form, beside the source. */
+/** Save as template / Save as document: the other Office form, beside the source. */
 describe('Save as template or as document', () => {
     it('offers the other form of an Office file only', () => {
         expect(saveAsOf('/docs/Offer.docx')).toBe('template');

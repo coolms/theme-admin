@@ -54,7 +54,7 @@ const DIALOGS: ReadonlyArray<{ name: string; config: SurfaceOptions }> = [
     { name: 'the confirm and error dialogs (NativeDialogService.confirm)', config: {} },
 ];
 
-/** Every file manager shortcut, and the keys Dmitry named that are none of its own. */
+/** Every file manager shortcut, and the keys the request named that are none of its own. */
 const KEYS: ReadonlyArray<KeyboardEventInit> = [
     { key: 'Delete' }, { key: 'Backspace' }, { key: 'F2' }, { key: 'Escape' },
     { key: 'a', ctrlKey: true }, { key: 'c', ctrlKey: true }, { key: 'x', ctrlKey: true }, { key: 'v', ctrlKey: true },

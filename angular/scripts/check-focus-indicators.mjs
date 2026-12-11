@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Every focus indicator under src/ draws the ring: --cms-focus-ring, opaque.
 //
-// WHY. Dmitry, 2026-10-06, from the review of theme-admin#69: the ring was set in
+// WHY. From the review of theme-admin#69: the ring was set in
 // a :where() rule at zero specificity, and two kinds of focus outlived it. Bootstrap
 // draws its own -- `outline: 0` and a translucent blue shadow from its variables --
 // at more specificity, so ten Bootstrap buttons kept it; and five component fields
