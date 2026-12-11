@@ -128,10 +128,7 @@ type SortDir = 'asc' | 'desc';
                 <div class="cms-instances-zone__empty" [attr.data-selectable]="''">
                     <i class="bi bi-file-earmark-text cms-instances-zone__empty-icon"></i>
                     <h3>No documents in this folder yet</h3>
-                    <!-- No Generate button here: generating needs a template,
-                         and in the space scope none is selected. Open
-                         Templates, pick one, generate from there. -->
-                    <p>Upload one, or open Templates and generate from one of them.</p>
+                    <p>Upload a document, or create one from a template.</p>
                 </div>
             } @else if (instances().length === 0) {
                 <div class="cms-instances-zone__empty" [attr.data-selectable]="''">

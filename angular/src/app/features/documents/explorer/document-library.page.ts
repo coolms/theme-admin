@@ -150,8 +150,32 @@ function isTemplateNameConflict(err: unknown): err is { status: 409; error: Temp
                             placeholder="Search filename…"
                             [ngModel]="state.instanceFilters().search"
                             (ngModelChange)="onInstanceSearch($event)"
-                            aria-label="Search instances by filename"
+                            aria-label="Search generated documents by filename"
                         />
+                    </div>
+                } @else if (state.browseView() === 'templates') {
+                    <!-- The one list's search and kind, as the Media Library has them beside the view switcher. The kind
+                         filters the list; it never changes folder. -->
+                    <div toolbar-filters class="toolbar-instance-filters" data-test="list-filters">
+                        <input
+                            type="search"
+                            class="cms-input"
+                            placeholder="Search…"
+                            [ngModel]="state.nameSearch()"
+                            (ngModelChange)="state.nameSearch.set($event)"
+                            aria-label="Search this folder by name"
+                        />
+                        <select
+                            class="cms-select"
+                            aria-label="Kind"
+                            data-test="kind-filter"
+                            [ngModel]="state.kindFilter()"
+                            (ngModelChange)="state.kindFilter.set($event)"
+                        >
+                            <option value="all">All types</option>
+                            <option value="documents">Documents</option>
+                            <option value="templates">Templates</option>
+                        </select>
                     </div>
                 }
 

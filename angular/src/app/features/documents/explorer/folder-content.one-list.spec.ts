@@ -7,11 +7,12 @@ import { FolderContentComponent } from './folder-content.component';
 import { DocumentPageStateService } from './document-page-state.service';
 import { VfsApiService } from '../../vfs/vfs-api.service';
 import type { NodeDto } from '../../vfs/vfs.types';
+import { placeOf } from '../shared/document-explorer.types';
 
 /**
- * A space's documents and templates in one list (2026-12-03): the server filters it (the listing's `kind`), a template
- * says so beside its name in the catalogue's words, and the templates still stored under `.templates/` are read
- * through the templates service until they are moved.
+ * A folder's documents and templates in one list (Dmitry, 2026-12-11: a template is a kind of file, not a place). The
+ * open folder is the only folder read; the server filters it by kind; a template says so beside its name in the
+ * catalogue's words; the search narrows the list by name. No Templates folder is read, shown or stood in.
  */
 describe('FolderContentComponent -- documents and templates in one list', () => {
     const KINDS = {
@@ -31,6 +32,7 @@ describe('FolderContentComponent -- documents and templates in one list', () => 
         currentPath: ReturnType<typeof signal<string>>;
         spaceRoot: ReturnType<typeof signal<string | null>>;
         kindFilter: ReturnType<typeof signal<'all' | 'documents' | 'templates'>>;
+        nameSearch: ReturnType<typeof signal<string>>;
         templates: ReturnType<typeof signal<unknown[]>>;
         fileOpenRequested$: Subject<NodeDto>;
         [k: string]: unknown;
@@ -63,14 +65,21 @@ describe('FolderContentComponent -- documents and templates in one list', () => 
     beforeEach(() => {
         calls = [];
         answers = {
-            '/docs/hr': [node('d1', '/docs/hr/Offer.docx', 'word'), node('f1', '/docs/hr/old', null, 'directory')],
-            '/docs/.templates': [node('t1', '/docs/.templates/Letter.docx', 'word')],
+            '/docs/hr': [
+                node('d1', '/docs/hr/Offer.docx', 'word'),
+                node('t1', '/docs/hr/Letter.dtmpl', 'document-template'),
+                node('f1', '/docs/hr/old', null, 'directory'),
+            ],
         };
         state = {
             currentPath: signal('/docs/hr'),
             spaceRoot: signal<string | null>('/docs'),
             kindFilter: signal<'all' | 'documents' | 'templates'>('all'),
-            templates: signal<unknown[]>([{ id: 't1', name: 'Letter', slug: 'letter', format: 'docx' }]),
+            nameSearch: signal(''),
+            templates: signal<unknown[]>([
+                { id: 't1', name: 'Letter', slug: 'letter', format: 'docx' },
+                { id: 't9', name: 'Elsewhere', slug: 'elsewhere', format: 'docx' },
+            ]),
             viewMode: signal('large'),
             selectedId: signal(null),
             rightPanelMode: signal('properties'),
@@ -83,13 +92,12 @@ describe('FolderContentComponent -- documents and templates in one list', () => 
 
     const text = (f: { nativeElement: HTMLElement }) => f.nativeElement.textContent ?? '';
 
-    it('lists the open folder\'s documents beside the space\'s templates, with no filter sent for All', () => {
+    it('reads the open folder alone: its documents and its templates side by side, no filter sent for All', () => {
         const f = opened();
-        expect(calls).toEqual([{ path: '/docs/hr', kind: undefined }, { path: '/docs/.templates', kind: undefined }]);
-        const el = f.nativeElement as HTMLElement;
-        expect(el.querySelectorAll('[data-test="document-tile"]').length).withContext('the file, not the folder').toBe(1);
+        expect(calls).toEqual([{ path: '/docs/hr', kind: undefined }]);
         expect(text(f)).toContain('Offer.docx');
         expect(text(f)).toContain('Letter');
+        expect(text(f)).withContext('a template that lies in another folder is not here').not.toContain('Elsewhere');
     });
 
     it('a template says so beside its name in the catalogue\'s words; a document does not', () => {
@@ -105,26 +113,34 @@ describe('FolderContentComponent -- documents and templates in one list', () => 
         expect((f.nativeElement as HTMLElement).querySelectorAll('[data-test="template-badge"]').length).toBe(0);
     });
 
-    it('Documents asks the server for the documents, and reads no templates', () => {
+    it('the kind filters the same folder on the server; it never reads another', () => {
         state.kindFilter.set('documents');
         opened();
-        expect(calls).toEqual([{ path: '/docs/hr', kind: 'documents' }]);
-    });
-
-    it('Templates asks the server for the templates, and reads the space\'s templates too', () => {
+        TestBed.resetTestingModule();
         state.kindFilter.set('templates');
-        answers['/docs/hr'] = [node('x1', '/docs/hr/Invoice.ddoc', 'document-template')];
-        const f = opened();
-        expect(calls).toEqual([{ path: '/docs/hr', kind: 'templates' }, { path: '/docs/.templates', kind: undefined }]);
-        expect((f.nativeElement as HTMLElement).querySelectorAll('[data-test="template-badge"]').length)
-            .withContext('a file of a template kind and a template from the templates service').toBe(2);
+        opened();
+        expect(calls).toEqual([{ path: '/docs/hr', kind: 'documents' }, { path: '/docs/hr', kind: 'templates' }]);
     });
 
-    it('an empty list says what was asked for', () => {
+    it('the search narrows the list by name, whatever the case, and says when nothing matches', () => {
+        const f = opened();
+        state.nameSearch.set('OFFER');
+        f.detectChanges();
+        expect(text(f)).toContain('Offer.docx');
+        expect(text(f)).not.toContain('Letter');
+        state.nameSearch.set('nothing like it');
+        f.detectChanges();
+        expect(text(f)).toContain('Nothing in this folder matches the search.');
+        expect(text(f)).withContext('no invitation to upload under a search').not.toContain('Upload a document');
+    });
+
+    it('an empty list says what was asked for, and how to fill it; it names no Templates folder', () => {
         state.kindFilter.set('documents');
         answers['/docs/hr'] = [];
         const f = opened();
         expect(text(f)).toContain('No documents in this folder.');
+        expect(text(f)).toContain('Upload a document, or create one from a template.');
+        expect(text(f)).not.toMatch(/open Templates|Templates folder/i);
     });
 
     it('a double-clicked document goes to the page to open, as the File System opens a file', () => {
@@ -134,5 +150,15 @@ describe('FolderContentComponent -- documents and templates in one list', () => 
         (f.nativeElement as HTMLElement).querySelector<HTMLElement>('[data-test="document-tile"]')!
             .dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
         expect(opened$.map(n => n.id)).toEqual(['d1']);
+    });
+});
+
+describe('placeOf -- no one stands in the leftover templates folder', () => {
+    it('cuts a path at the templates folder, and leaves any other path as it is', () => {
+        expect(placeOf('/docs/.templates')).toBe('/docs');
+        expect(placeOf('/docs/.templates/Letter.docx')).toBe('/docs');
+        expect(placeOf('/home/anna/docs/.templates')).toBe('/home/anna/docs');
+        expect(placeOf('/docs/hr')).toBe('/docs/hr');
+        expect(placeOf('/docs/.templatesque')).withContext('only the folder itself, as a whole segment').toBe('/docs/.templatesque');
     });
 });

@@ -7,7 +7,7 @@ import { Subject } from 'rxjs';
 import type { DocumentInstance } from '@coolms/document-angular';
 import { AppConfigState, UserPreferencesService, NaviGraphService, NaviGraphNode } from '@coolms/core-angular';
 import { ExplorerViewMode, toExplorerViewMode, type VfsNodeDto } from '@coolms/ui-angular';
-import { type DocumentFolder, type DocumentTemplate } from '../shared/document-explorer.types';
+import { type DocumentFolder, type DocumentTemplate, placeOf } from '../shared/document-explorer.types';
 import type { NodeDto } from '../../vfs/vfs.types';
 import { ConsoleSettingsService } from '../../settings/console-settings.service';
 
@@ -152,7 +152,7 @@ export class DocumentPageStateService {
         // rather than a failure anything could react to.
         const lastPath = saved?.lastPath;
         if (isRestorablePath(lastPath)) {
-            this.currentPath.set(lastPath as string);
+            this.currentPath.set(placeOf(lastPath as string));
         }
 
         // -- Documents was the only explorer that forgot its view mode:
@@ -255,6 +255,9 @@ export class DocumentPageStateService {
      * listing's `kind`), so paging and totals stay right; the page never filters on its own.
      */
     readonly kindFilter = signal<'all' | 'documents' | 'templates'>('all');
+
+    /** The words the open folder's list is searched by: a file's name. */
+    readonly nameSearch = signal('');
 
     /** A file of the folder (not a template) the person asked to open: the page opens it as the File System does. */
     readonly fileOpenRequested$ = new Subject<NodeDto>();
@@ -460,25 +463,12 @@ export class DocumentPageStateService {
      * touch the path -- it overlays the detail view.
      */
     selectFolder(path: string): void {
-        this.currentPath.set(path);
+        // Every folder is the same one list of its documents and templates; none is a view of its own.
+        this.currentPath.set(placeOf(path));
         this.selectedId.set(null);
-
-        // -- a folder BELOW the space root cannot hold templates:
-        // `TemplateRootResolver` recognises only `<spaceRoot>/.templates`.
-        // So picking a subfolder in the tree is DOCUMENTS navigation, and
-        // staying in the templates view left the pane showing the space's
-        // templates under a `Templates` breadcrumb no matter which folder
-        // was selected -- the tree row highlighted and nothing else moved.
-        // Selecting the space root itself leaves the current view alone,
-        // which is what keeps the accordion's own re-sync from yanking the
-        // user out of Templates.
-        const root = this.spaceRoot();
-        if (null === root || '' === root) {
-            return;
-        }
-        if (path.replace(/\/+$/, '') !== root.replace(/\/+$/, '')) {
-            this.instancesScopePath.set(path);
-            this.rightPanelMode.set('instances');
+        this.instancesScopePath.set(null);
+        if ('instances' === this.rightPanelMode()) {
+            this.rightPanelMode.set('properties');
         }
     }
 
@@ -508,21 +498,6 @@ export class DocumentPageStateService {
         // this view answering?".
         this.instancesScopePath.set(null);
         this.rightPanelMode.set(mode);
-    }
-
-    /**
-     * -- enter the space-scoped Documents view: "everything this
-     * space has produced", regardless of which template produced it.
-     *
-     * Reached by clicking the space segment in the breadcrumb while
-     * browsing templates. The way BACK is the Templates folder tile the
-     * instances browser renders in this scope -- the space root is the
-     * last breadcrumb segment here, so it isn't a link.
-     */
-    enterSpaceDocuments(rootPath: string): void {
-        this.selectedId.set(null);
-        this.instancesScopePath.set(rootPath);
-        this.rightPanelMode.set('instances');
     }
 
     /**
