@@ -61,7 +61,7 @@ import { VfsDownloadService } from '../vfs/vfs-download.service';
                                  (error)="onImgError($event)" />
                         } @else {
                             <div class="media-tile-icon">
-                                <i class="bi {{ svc.mimeIcon(asset.mimeType) }}"></i>
+                                <i class="bi {{ svc.assetIcon(asset) }}"></i>
                             </div>
                         }
 

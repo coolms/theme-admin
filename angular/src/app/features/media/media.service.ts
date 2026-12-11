@@ -1,4 +1,5 @@
 import { inject, Injectable } from '@angular/core';
+import { fileKindsOf, kindIconClass, type FileKindRow } from '../documents/shared/file-kinds';
 import { HttpClient, HttpEventType, HttpRequest } from '@angular/common/http';
 import { Store } from '@ngxs/store';
 import { catchError, map, Observable, of } from 'rxjs';
@@ -351,6 +352,25 @@ export class MediaService {
         if (mimeType.startsWith('audio/')) return 'audio';
         if (mimeType.includes('pdf') || mimeType.includes('document')) return 'document';
         return 'other';
+    }
+
+    /**
+     * An asset's icon: the one the file-kind catalogue declares for its kind (Dmitry, 2026-11-30: "each kind declares
+     * its icon once, every surface shows the same one"), read from the theme config's table. An asset the server names
+     * no known kind for keeps the icon by its type.
+     */
+    assetIcon(asset: { readonly fileKind?: string | null; readonly mimeType?: string | null }): string {
+        const kind = asset.fileKind ?? null;
+        if (kind !== null && this.fileKinds().has(kind)) {
+            return kindIconClass(this.fileKinds(), kind);
+        }
+        return this.mimeIcon(asset.mimeType);
+    }
+
+    /** The theme config's file-kind table, read when first asked. */
+    private fileKindTable: ReadonlyMap<string, FileKindRow> | null = null;
+    private fileKinds(): ReadonlyMap<string, FileKindRow> {
+        return this.fileKindTable ??= fileKindsOf(this.store.selectSnapshot(AppConfigState.manifest));
     }
 
     mimeIcon(mimeType: string | null | undefined): string {

@@ -54,7 +54,7 @@ import {
                              title="Drag to set focal point"></div>
                     } @else {
                         <div class="media-preview-placeholder">
-                            <i class="bi {{ svc.mimeIcon(asset()!.mimeType) }}" style="font-size:3rem" data-test="media-preview-placeholder"></i>
+                            <i class="bi {{ svc.assetIcon(asset()!) }}" style="font-size:3rem" data-test="media-preview-placeholder"></i>
                             <div class="small text-muted mt-2">{{ asset()!.originalFilename }}</div>
                         </div>
                     }

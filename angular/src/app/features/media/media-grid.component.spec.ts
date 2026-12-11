@@ -50,6 +50,7 @@ describe('MediaGridComponent thumbnails', () => {
                     useValue: {
                         mimeCategory: (m: string) => (m.startsWith('image/') ? 'image' : 'other'),
                         mimeIcon:     () => 'bi-file-earmark-image',
+                        assetIcon:    () => 'bi-file-earmark-image',
                     },
                 },
                 { provide: ContextMenuService, useValue: { open: () => undefined } },
