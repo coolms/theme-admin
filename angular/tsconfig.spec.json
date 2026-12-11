@@ -14,10 +14,7 @@
     "include": [
         "src/**/*.spec.ts",
         "src/**/*.d.ts",
- // core moved to packages/core-angular; without this line its 33
- // specs leave the suite SILENTLY -- a green run testing less,
- // which is the exact failure the note above exists to prevent.
-        "../../core-angular/src/**/*.spec.ts",
+ // core-angular's specs run under Vitest (tsconfig.vitest.json, the `test-vitest` target).
  // and the UI kit moved to packages/ui-angular, taking 23 spec files
  // with it. Same trap, same fix: the suite total is the only thing that
  // notices, so it is 656 before and after the move by construction.

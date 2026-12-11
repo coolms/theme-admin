@@ -20,3 +20,5 @@ src/app/console.registry.ts
 # Generated on prebuild/pretest/prestart by scripts/stamp-client.mjs from ../theme.yaml: the admin's client identity
 # (`com.coolms.admin/<version>`), kept in one place, so not tracked.
 src/app/client.generated.ts
+# Vitest's run output (browser mode keeps a test's attachments here).
+.vitest/

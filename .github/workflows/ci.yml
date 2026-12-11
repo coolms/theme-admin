@@ -354,6 +354,28 @@ jobs:
           if [ "$ran" != "$total" ]; then echo "::error::FOUND: $ran of $total specs executed -- ${skipped:-some} were skipped"; exit 1; fi
           echo "CLEAR: $ran of $total specs executed, none failed"
 
+      # The specs that have moved to Vitest (the karma replacement, 2026-12-05; core-angular's first): Angular's
+      # unit-test builder, Vitest in browser mode through playwright, on the runner's own Chrome (no browser fetched).
+      - name: Vitest suite
+        working-directory: sources/theme-admin/angular
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
+        run: |
+          export CHROME_BIN="$(command -v google-chrome || command -v chromium)"
+          if [ -z "$CHROME_BIN" ]; then echo "::error::UNEVALUABLE: no Chrome on the runner"; exit 2; fi
+          set +e
+          npm run test:vitest > "$RUNNER_TEMP/vitest.log" 2>&1
+          rc=$?
+          set -e
+          sed 's/\x1b\[[0-9;]*[A-Za-z]//g' "$RUNNER_TEMP/vitest.log" | grep -E ' × |FAIL |Tests |Test Files ' | tail -40
+          line="$(sed 's/\x1b\[[0-9;]*[A-Za-z]//g' "$RUNNER_TEMP/vitest.log" | grep -E '^\s+Tests\s' | tail -1)"
+          passed="$(grep -oE '([0-9]+) passed' <<< "$line" | grep -oE '[0-9]+' || true)"
+          failed="$(grep -oE '([0-9]+) failed' <<< "$line" | grep -oE '[0-9]+' || true)"
+          echo "Vitest suite: ${passed:-0} passed, ${failed:-0} failed (exit $rc)"
+          if [ -z "$passed" ] || [ "$passed" = 0 ]; then echo "::error::UNEVALUABLE: the Vitest suite ran no test"; exit 2; fi
+          if [ "$rc" != 0 ] || [ "${failed:-0}" != 0 ]; then echo "::error::FOUND: ${failed:-?} Vitest tests failed (exit $rc)"; exit 1; fi
+          echo "CLEAR: ${passed} Vitest tests, none failed"
+
   # README, a LICENSE matching the manifest, and CHANGELOG (coolms/.github's basic-files.yml), pinned to a commit.
   basic-files:
     uses: coolms/.github/.github/workflows/basic-files.yml@595d36957a135e7d753abe34ca1ce90a0a6f2215
