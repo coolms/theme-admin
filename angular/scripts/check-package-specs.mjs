@@ -30,8 +30,8 @@ const PACKAGES = join(HERE, '..', '..', '..');
 const BRIDGES = [
     { bridge: 'src/core-angular-specs.vitest.ts', pkg: 'core-angular' },
     { bridge: 'src/ui-angular-specs.vitest.ts', pkg: 'ui-angular' },
-    { bridge: 'src/editor-angular-specs.spec.ts', pkg: 'editor-angular' },
-    { bridge: 'src/dtmpl-angular-specs.spec.ts', pkg: 'dtmpl-angular' },
+    { bridge: 'src/editor-angular-specs.vitest.ts', pkg: 'editor-angular' },
+    { bridge: 'src/dtmpl-angular-specs.vitest.ts', pkg: 'dtmpl-angular' },
     { bridge: 'src/document-viewer-angular-specs.spec.ts', pkg: 'document-viewer-angular' },
     { bridge: 'src/sheet-editor-angular-specs.spec.ts', pkg: 'sheet-editor-angular' },
     { bridge: 'src/image-editor-angular-specs.spec.ts', pkg: 'image-editor-angular' },
