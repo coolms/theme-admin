@@ -39,6 +39,7 @@ import { DocumentPageStateService } from './document-page-state.service';
 import type { NodeDto } from '../../vfs/vfs.types';
 import { filenameOf } from './vfs-location.helpers';
 import { DocumentUploadDialog, DocumentUploadDialogData } from './document-upload.dialog';
+import { DocumentSaveAsService, extensionOf, isNameTaken, keepBothName, refusalOf, savedName, type SaveAs } from '../save-as/save-as';
 import { DocumentsUploadService } from '../upload/documents-upload.service';
 import { UploadKindDialogComponent, type UploadKindDialogData } from '../upload/upload-kind-dialog.component';
 import { asksTheQuestion, keptAs, type InspectedFile, type UploadChoice } from '../upload/upload-kind';
@@ -242,6 +243,7 @@ export class DocumentLibraryPage implements OnInit {
     // -- VFS mkdir + binary upload for the Documents view.
     private readonly vfsApi = inject(VfsApiService);
     private readonly confirmSvc = inject(ConfirmDialogService);
+    private readonly saveAsApi = inject(DocumentSaveAsService);
     private readonly esc = inject(EscCoordinatorService);
     private readonly router = inject(Router);
 
@@ -408,6 +410,9 @@ export class DocumentLibraryPage implements OnInit {
             // over listings of generated documents.
             _view: this.state.browseView(),
             _selected: kind !== 'background',
+            // The selected file's extension: Save as template is offered on an Office document, Save as document on
+            // an Office template (the server's toolbar nodes ask it).
+            _ext: kind === 'template' ? extensionOf(selectedTpl?.path) : '',
             _selectedHasInstance: this.state.instanceCount() > 0,
             _viewMode: this.state.viewMode(),
             _rightPanelMode: this.state.rightPanelMode(),
@@ -550,6 +555,14 @@ export class DocumentLibraryPage implements OnInit {
                         disposition: 'attachment',
                         filename: this.templateFilename(t),
                     }));
+                }
+                break;
+            }
+            case 'save-as-template':
+            case 'save-as-document': {
+                const t = this.state.selectedTemplate();
+                if (t?.path) {
+                    void this.runSaveAs(t.path, action === 'save-as-template' ? 'template' : 'document');
                 }
                 break;
             }
@@ -1549,6 +1562,39 @@ export class DocumentLibraryPage implements OnInit {
                 },
                 error: (err: Error) => this.toast.error('Delete failed: ' + (err.message ?? 'unknown error')),
             });
+    }
+
+    /**
+     * Save as template / Save as document: a new file beside the source, which is left as it was. A name already taken
+     * asks once: Keep both (the next free "Name (2).dotx") or Cancel. A refusal says the server's sentence.
+     */
+    private async runSaveAs(path: string, as: SaveAs): Promise<void> {
+        const wanted = savedName(path, as);
+        if (wanted === null) return;
+        let name: string | undefined;
+        for (let n = 2; n < 100; n++) {
+            try {
+                const made = await firstValueFrom(this.saveAsApi.saveAs(path, as, name));
+                this.toast.success(as === 'template' ? `Saved "${made.name}" as a template beside it.` : `Saved "${made.name}" as a document beside it.`);
+                this.refresh();
+                return;
+            } catch (err: unknown) {
+                if (!isNameTaken(err)) {
+                    this.toast.error(`Not saved: ${refusalOf(err)}`);
+                    return;
+                }
+                if (name === undefined) {
+                    const keep = await firstValueFrom(this.confirmSvc.open({
+                        title: `"${wanted}" is already there`,
+                        message: `Keep both: the new file is named "${keepBothName(wanted, 2)}", or the next free name.`,
+                        confirmLabel: 'Keep both',
+                    }));
+                    if (!keep) return;
+                }
+                name = keepBothName(wanted, n);
+            }
+        }
+        this.toast.error('Not saved: no free name was found beside it.');
     }
 
     private runDelete(template: DocumentTemplate): void {
