@@ -44,7 +44,7 @@ import { Dialog } from '@angular/cdk/dialog';
 import { DefinitionsApiService } from '../definitions/definitions-api.service';
 import { settleOlderDraft } from './shared/older-draft';
 import { CatalogRowReader } from '../definitions/catalog-row-reader';
-import { errorMessage } from './shared/error-message';
+import { errorMessage, openFailure } from './shared/error-message';
 import { DesignerService, type DraftVersion, isOlderDraftRefusal } from './designer.service';
 import { DraftConflictBannerComponent } from './shared/draft-conflict-banner.component';
 import { draftConflictOf, type DraftConflict } from './shared/draft-conflict';
@@ -369,7 +369,7 @@ export class DecisionDrdEditorPage implements AfterViewInit, OnDestroy {
             this.drdEditor.load(readDrdXml(xml));
             queueMicrotask(() => this.fitToContent());
         } catch (err) {
-            this.loadError.set(`Version ${version} could not be read: ${errorMessage(err)}`);
+            this.loadError.set(`Version ${version} of this decision could not be opened. ${openFailure(err)}`);
             this.loadErrorFailure.set(err);
             this.draftUnread.set(true);
         } finally {
@@ -408,7 +408,7 @@ export class DecisionDrdEditorPage implements AfterViewInit, OnDestroy {
                 this.drdEditor.load(emptyDmnDrdModel(key));
                 queueMicrotask(() => this.fitToContent());
             } else {
-                this.loadError.set(`Failed to load draft: ${errorMessage(err)}`);
+                this.loadError.set(`This decision could not be opened. ${openFailure(err)}`);
                 this.loadErrorFailure.set(err);
                 this.draftUnread.set(true);
             }

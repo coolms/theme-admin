@@ -158,6 +158,7 @@ describe('Designer pages -- a draft that could not be read is never saved over',
 
         expect(page.draftUnread()).toBeTrue();
         expect(hidden(f, '.dmn-editor-page__chrome')).toBeTrue();
+        expect((f.componentInstance as unknown as { loadError(): string | null }).loadError()).withContext('a sentence a person reads').toMatch(/^This decision could not be opened. [A-Z].+\.$/);
         await page.onSave();
         await page.onDeploy();
         expect(designer['saveDraft']).not.toHaveBeenCalled();
@@ -171,6 +172,7 @@ describe('Designer pages -- a draft that could not be read is never saved over',
 
         expect(page.draftUnread()).toBeTrue();
         expect(hidden(f, '.sm-editor-page__chrome')).toBeTrue();
+        expect((f.componentInstance as unknown as { loadError(): string | null }).loadError()).withContext('a sentence a person reads').toMatch(/^This state machine could not be opened. [A-Z].+\.$/);
         await page.onSave();
         await page.onDeploy();
         expect(designer['saveStateMachineDraft']).not.toHaveBeenCalled();
@@ -202,6 +204,7 @@ describe('Designer pages -- a draft that could not be read is never saved over',
 
         expect(page.draftUnread()).toBeTrue();
         expect(hidden(f, '.drd-editor-page__chrome')).toBeTrue();
+        expect((f.componentInstance as unknown as { loadError(): string | null }).loadError()).withContext('a sentence a person reads').toMatch(/^This decision could not be opened. [A-Z].+\.$/);
         await page.onSave();
         await page.onDeploy();
         expect(designer['saveDraft']).not.toHaveBeenCalled();

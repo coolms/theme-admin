@@ -35,7 +35,7 @@ import {
   UnsavedChangesService,
 } from '@coolms/ui-angular';
 import { DesignerActionFooterComponent } from './shared/designer-action-footer.component';
-import { errorMessage } from './shared/error-message';
+import { errorMessage, openFailure } from './shared/error-message';
 import { DesignerService, type DraftVersion } from './designer.service';
 import { DraftConflictBannerComponent } from './shared/draft-conflict-banner.component';
 import { draftConflictOf, type DraftConflict } from './shared/draft-conflict';
@@ -434,7 +434,7 @@ export class StateMachineEditorPage implements AfterViewInit, OnDestroy {
             // has received its initial size (getBoundingClientRect != 0x0).
             queueMicrotask(() => this.fitToContent());
         } catch (err) {
-            this.loadError.set(`Failed to load draft: ${errorMessage(err)}`);
+            this.loadError.set(`This state machine could not be opened. ${openFailure(err)}`);
             this.loadErrorFailure.set(err);
             this.draftUnread.set(true);
         } finally {
