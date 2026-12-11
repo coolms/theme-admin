@@ -60,12 +60,12 @@ describe('SignOutService', () => {
         callOver();
         const request = http.expectOne(r => r.url === '/api/v1/auth/logout');
         expect(request.request.method).toBe('POST');
-        expect(request.request.params.has('everywhere')).toBeFalse();
-        expect(dispatched).toEqual([], 'nothing is cleared before the server was asked');
+        expect(request.request.params.has('everywhere')).toBe(false);
+        expect(dispatched, 'nothing is cleared before the server was asked').toEqual([]);
         request.flush(null, { status: 204, statusText: 'No Content' });
 
         expect(dispatched.length).toBe(1);
-        expect(dispatched[0] instanceof Logout).toBeTrue();
+        expect(dispatched[0] instanceof Logout).toBe(true);
         expect(navigated).toEqual([['/login']]);
     });
 
@@ -76,7 +76,7 @@ describe('SignOutService', () => {
         const request = http.expectOne(r => r.url === '/api/v1/auth/logout');
         expect(request.request.params.get('everywhere')).toBe('true');
         request.flush(null, { status: 204, statusText: 'No Content' });
-        expect(dispatched[0] instanceof Logout).toBeTrue();
+        expect(dispatched[0] instanceof Logout).toBe(true);
     });
 
     it('signs this browser out even when the server refuses', () => {
@@ -85,7 +85,7 @@ describe('SignOutService', () => {
 
         http.expectOne(r => r.url === '/api/v1/auth/logout').flush(null, { status: 401, statusText: 'Unauthorized' });
 
-        expect(dispatched[0] instanceof Logout).toBeTrue();
+        expect(dispatched[0] instanceof Logout).toBe(true);
         expect(navigated).toEqual([['/login']]);
     });
 });

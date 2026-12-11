@@ -17,16 +17,16 @@ describe('Sending: Auto, API or SMTP', () => {
         for (const missing of [null, undefined]) {
             expect(sendApiWhyNot(missing)).toBeNull();
             expect(sendViaHint('auto', missing)).toContain('not checked yet');
-            expect(sendViaChoices(missing, 'auto').find(c => c.value === 'api')!.disabled).toBeFalse();
+            expect(sendViaChoices(missing, 'auto').find(c => c.value === 'api')!.disabled).toBe(false);
         }
     });
 
     it('offers API only where it may be chosen, or where it already is', () => {
         const disabled = (api: ReturnType<typeof gmail>, current: 'auto' | 'api') => sendViaChoices(api, current).find(c => c.value === 'api')!.disabled;
-        expect(disabled(gmail(true), 'auto')).toBeFalse();
-        expect(disabled(gmail(null), 'auto')).toBeFalse();
-        expect(disabled(gmail(false, 'no_consent'), 'auto')).toBeTrue();
-        expect(disabled(gmail(false, 'no_consent'), 'api')).toBeFalse();
+        expect(disabled(gmail(true), 'auto')).toBe(false);
+        expect(disabled(gmail(null), 'auto')).toBe(false);
+        expect(disabled(gmail(false, 'no_consent'), 'auto')).toBe(true);
+        expect(disabled(gmail(false, 'no_consent'), 'api')).toBe(false);
         expect(sendViaChoices(gmail(true), 'auto').map(c => c.label)).toEqual(['Auto', 'API (Gmail API)', 'SMTP']);
     });
 
@@ -51,7 +51,7 @@ describe('Sending: Auto, API or SMTP', () => {
         expect(sendFailureText(new HttpErrorResponse({ status: 500, error: { type: 'about:blank', detail: 'smtp.example.test internals' } })))
             .toBe('Something went wrong. Try again.');
         expect(sendFailureText(new HttpErrorResponse({ status: 0 }))).toBe('Something went wrong. Try again.');
-        expect(sendFailureText(new HttpErrorResponse({ status: 502, error: { type: '/errors/mailbox-send/rejected', server: 'Gmail API' } })))
-            .withContext('declared with no detail').toBe('Not available right now');
+        expect(sendFailureText(new HttpErrorResponse({ status: 502, error: { type: '/errors/mailbox-send/rejected', server: 'Gmail API' } })), 'declared with no detail')
+            .toBe('Not available right now');
     });
 });

@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -145,13 +146,13 @@ describe('EmailMailboxPageComponent -- archive', () => {
         expect(singles).toEqual(['m2']);
         expect(bulks).toEqual([]);
         expect(ids(page)).toEqual(['m1', 'm3']);
-        expect(page.selectedMessage()?.id).withContext('the reader after Archive').toBe('m3');
+        expect(page.selectedMessage()?.id, 'the reader after Archive').toBe('m3');
 
         const deleted = build();
         open(deleted, 'm2');
         deleted.onDetailAction('delete');
         expect(ids(deleted)).toEqual(['m1', 'm3']);
-        expect(deleted.selectedMessage()?.id).withContext('the reader after Delete, the same').toBe('m3');
+        expect(deleted.selectedMessage()?.id, 'the reader after Delete, the same').toBe('m3');
     });
 
     it("an unchecked row's menu archives that row alone by the single call, whatever else is checked", () => {
@@ -163,7 +164,7 @@ describe('EmailMailboxPageComponent -- archive', () => {
 
         expect(singles).toEqual(['m2']);
         expect(ids(page)).toEqual(['m1', 'm3']);
-        expect(page.selectedMessage()?.id).withContext('another open message stays open').toBe('m1');
+        expect(page.selectedMessage()?.id, 'another open message stays open').toBe('m1');
     });
 
     it('the row stays when the folder shown is the folder the server answered, and the list is read again', () => {
@@ -174,7 +175,7 @@ describe('EmailMailboxPageComponent -- archive', () => {
 
         expect(singles).toEqual(['m1']);
         expect(ids(page)).toEqual(['m1', 'm2', 'm3']);
-        expect(listReads).withContext('read again for its new state').toBe(1);
+        expect(listReads, 'read again for its new state').toBe(1);
     });
 
     it('several checked: one bulk call; the archived leave, the refused stay, one summary says how many and why', () => {
@@ -221,15 +222,15 @@ describe('EmailMailboxPageComponent -- archive', () => {
         });
 
         it('moved into the folder shown and not listed: the list is read again rather than a row guessed', () => {
-            jasmine.clock().install();
+            vi.useFakeTimers();
             try {
                 const page = build({ folder: '[Gmail]/All Mail' });
                 page.messages.set(page.messages().filter(m => m.id !== 'm2'));
                 apply(page, moved(6, '[Gmail]/All Mail'));
-                jasmine.clock().tick(400);
+                vi.advanceTimersByTime(400);
                 expect(listReads).toBe(1);
             } finally {
-                jasmine.clock().uninstall();
+                vi.useRealTimers();
             }
         });
     });

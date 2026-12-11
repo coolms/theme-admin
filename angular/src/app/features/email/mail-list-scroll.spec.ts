@@ -12,16 +12,16 @@ const page = (list: EmailMessageDto[], next: string | null = null): EmailMessage
 describe('mail-list-scroll', () => {
     it('the next page: the cursor an answer gives, else the next number after a full page, else none', () => {
         expect(nextPageOf(page(rows(LIST_PAGE_SIZE), 'c-2'), FIRST_PAGE)).toEqual({ cursor: 'c-2' });
-        expect(nextPageOf(page(rows(3), 'c-2'), { cursor: 'c-1' })).withContext('a cursor however short the page').toEqual({ cursor: 'c-2' });
+        expect(nextPageOf(page(rows(3), 'c-2'), { cursor: 'c-1' }), 'a cursor however short the page').toEqual({ cursor: 'c-2' });
         expect(nextPageOf(page(rows(LIST_PAGE_SIZE)), { page: 2 })).toEqual({ page: 3 });
-        expect(nextPageOf(page(rows(LIST_PAGE_SIZE - 1)), { page: 2 })).withContext('a short page is the last').toBeNull();
-        expect(nextPageOf(page(rows(LIST_PAGE_SIZE)), { cursor: 'c-9' })).withContext('a cursor list ends without one').toBeNull();
+        expect(nextPageOf(page(rows(LIST_PAGE_SIZE - 1)), { page: 2 }), 'a short page is the last').toBeNull();
+        expect(nextPageOf(page(rows(LIST_PAGE_SIZE)), { cursor: 'c-9' }), 'a cursor list ends without one').toBeNull();
     });
 
     it('near the end: one and a half screens or fewer below the view', () => {
-        expect(nearListEnd(4000, 4000 - 400 - 601, 400)).toBeFalse();
-        expect(nearListEnd(4000, 4000 - 400 - 600, 400)).toBeTrue();
-        expect(nearListEnd(300, 0, 400)).withContext('rows shorter than the view').toBeTrue();
+        expect(nearListEnd(4000, 4000 - 400 - 601, 400)).toBe(false);
+        expect(nearListEnd(4000, 4000 - 400 - 600, 400)).toBe(true);
+        expect(nearListEnd(300, 0, 400), 'rows shorter than the view').toBe(true);
     });
 
     it('reads a refused page: stale, rate-limited with its wait, or failed', () => {
@@ -40,7 +40,7 @@ describe('mail-list-scroll', () => {
         const after = [row(100), row(101), ...before];
         expect(offsetOfAnchor(after, anchor, 80)).toBe(5 * 80 + 12);
         expect(arrivedAbove(before, after, anchor)).toBe(2);
-        expect(offsetOfAnchor([row(1)], anchor, 80)).withContext('the row gone').toBeNull();
+        expect(offsetOfAnchor([row(1)], anchor, 80), 'the row gone').toBeNull();
     });
 
     it('a next page adds only rows not shown already', () => {

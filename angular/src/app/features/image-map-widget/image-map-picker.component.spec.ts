@@ -35,7 +35,7 @@ describe('ImageMapPickerComponent', () => {
     const items = (): number => (fixture.nativeElement as HTMLElement).querySelectorAll('.imp__item').length;
 
     it('narrows the list to the maps that match what is typed', async () => {
-        expect(items()).withContext('both maps before any filter').toBe(2);
+        expect(items(), 'both maps before any filter').toBe(2);
         const input = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('.imp__search')!;
         input.value = 'ware';
         input.dispatchEvent(new Event('input'));

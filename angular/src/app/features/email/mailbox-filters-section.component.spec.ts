@@ -1,3 +1,4 @@
+import { createSpyObj, type SpyObj } from '../../../testing/spy-obj';
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
@@ -20,11 +21,11 @@ const filter = (id: string, position: number, over: Partial<MailboxFilter> = {})
  * the open filter saved with the pane's Save -- checked before it is sent, and a 422 shown where the server names it.
  */
 describe('MailboxFiltersSectionComponent -- a mailbox\'s filters', () => {
-    let email: jasmine.SpyObj<EmailService>;
+    let email: SpyObj<EmailService>;
     let confirmed: boolean;
 
     function make(canManage: boolean, rows: MailboxFilter[]) {
-        email.listFilters.and.returnValue(of(rows));
+        email.listFilters.mockReturnValue(of(rows));
         const fixture = TestBed.createComponent(MailboxFiltersSectionComponent);
         fixture.componentRef.setInput('mailboxId', 'mb-1');
         fixture.componentRef.setInput('canManage', canManage);
@@ -36,16 +37,16 @@ describe('MailboxFiltersSectionComponent -- a mailbox\'s filters', () => {
 
     beforeEach(() => {
         confirmed = true;
-        email = jasmine.createSpyObj('EmailService', [
+        email = createSpyObj('EmailService', [
             'listFilters', 'createFilter', 'updateFilter', 'deleteFilter', 'reorderFilters', 'listFilterFolders', 'listFolders',
         ]);
-        email.listFilterFolders.and.returnValue(of([{ folder: 'INBOX/Accounts', selectable: true }, { folder: '[Gmail]', selectable: false }]));
+        email.listFilterFolders.mockReturnValue(of([{ folder: 'INBOX/Accounts', selectable: true }, { folder: '[Gmail]', selectable: false }]));
         TestBed.configureTestingModule({
             imports: [MailboxFiltersSectionComponent],
             providers: [
                 { provide: EmailService, useValue: email },
                 { provide: ConfirmDialogService, useValue: { open: () => of(confirmed) } },
-                { provide: ToastService, useValue: jasmine.createSpyObj('ToastService', ['success', 'error']) },
+                { provide: ToastService, useValue: createSpyObj('ToastService', ['success', 'error']) },
                 { provide: ErrorHandlerService, useValue: { humanize: () => 'failed' } },
             ],
         });
@@ -79,22 +80,22 @@ describe('MailboxFiltersSectionComponent -- a mailbox\'s filters', () => {
         const { c, el } = make(false, [filter('a', 0)]);
         expect(buttons(el, 'Add a filter').length).toBe(0);
         expect(buttons(el, 'Edit').length).toBe(0);
-        expect((el.querySelector('.flt__toggle input') as HTMLInputElement).disabled).toBeTrue();
-        expect(c.editable()).toBeFalse();
+        expect((el.querySelector('.flt__toggle input') as HTMLInputElement).disabled).toBe(true);
+        expect(c.editable()).toBe(false);
     });
 
     it('switching a filter off is its own write, and the row takes the answer', () => {
         const { fixture, c } = make(true, [filter('a', 0)]);
-        email.updateFilter.and.returnValue(of(filter('a', 0, { enabled: false })));
+        email.updateFilter.mockReturnValue(of(filter('a', 0, { enabled: false })));
         c.setEnabled(c.filters()[0], false);
         fixture.detectChanges();
         expect(email.updateFilter).toHaveBeenCalledWith('mb-1', 'a', { enabled: false });
-        expect(c.filters()[0].enabled).toBeFalse();
+        expect(c.filters()[0].enabled).toBe(false);
     });
 
     it('moving one down sends every filter once in the new order, and shows the order answered', () => {
         const { c } = make(true, [filter('a', 0), filter('b', 1), filter('c', 2)]);
-        email.reorderFilters.and.returnValue(of([filter('b', 0), filter('a', 1), filter('c', 2)]));
+        email.reorderFilters.mockReturnValue(of([filter('b', 0), filter('a', 1), filter('c', 2)]));
         c.move(c.filters()[0], 1);
         expect(email.reorderFilters).toHaveBeenCalledWith('mb-1', ['b', 'a', 'c']);
         expect(c.filters().map(f => f.id)).toEqual(['b', 'a', 'c']);
@@ -103,8 +104,8 @@ describe('MailboxFiltersSectionComponent -- a mailbox\'s filters', () => {
     it('a new filter: dirty once changed, checked before sending, and sent clean', () => {
         const { c } = make(true, []);
         c.add();
-        expect(c.editable()).toBeTrue();
-        expect(c.dirty()).toBeFalse();
+        expect(c.editable()).toBe(true);
+        expect(c.dirty()).toBe(false);
 
         c.save();
         expect(email.createFilter).not.toHaveBeenCalled();
@@ -115,10 +116,10 @@ describe('MailboxFiltersSectionComponent -- a mailbox\'s filters', () => {
         c.setCondition(0, { value: ' billing@ ' });
         c.setAction(0, { type: 'move' });
         c.setAction(0, { folder: 'INBOX/Accounts' });
-        expect(c.dirty()).toBeTrue();
+        expect(c.dirty()).toBe(true);
 
-        email.createFilter.and.returnValue(of(filter('n', 0)));
-        email.listFilters.and.returnValue(of([filter('n', 0)]));
+        email.createFilter.mockReturnValue(of(filter('n', 0)));
+        email.listFilters.mockReturnValue(of([filter('n', 0)]));
         c.save();
         expect(email.createFilter).toHaveBeenCalledWith('mb-1', {
             name: 'Accounts', enabled: true, match: 'all',
@@ -134,11 +135,11 @@ describe('MailboxFiltersSectionComponent -- a mailbox\'s filters', () => {
         const { c } = make(true, [filter('a', 0)]);
         c.edit(c.filters()[0]);
         c.patch({ name: 'Renamed' });
-        email.updateFilter.and.returnValue(throwError(() => ({ status: 422, error: { violations: [
+        email.updateFilter.mockReturnValue(throwError(() => ({ status: 422, error: { violations: [
             { propertyPath: 'conditions[0].operator', message: 'Not an operator the server knows.' },
         ] } })));
         c.save();
-        expect(email.updateFilter).toHaveBeenCalledWith('mb-1', 'a', jasmine.objectContaining({ name: 'Renamed' }));
+        expect(email.updateFilter).toHaveBeenCalledWith('mb-1', 'a', expect.objectContaining({ name: 'Renamed' }));
         expect(c.err('conditions[0].operator')).toBe('Not an operator the server knows.');
         expect(c.editing()).not.toBeNull();
     });
@@ -155,31 +156,31 @@ describe('MailboxFiltersSectionComponent -- a mailbox\'s filters', () => {
         expect(email.createFilter).not.toHaveBeenCalled();
 
         c.setCondition(0, { value: '' });
-        expect(c.err('conditions[0].value')).withContext('emptied again').toBe('Enter what to look for.');
+        expect(c.err('conditions[0].value'), 'emptied again').toBe('Enter what to look for.');
     });
 
     it('a problem only the server finds stays until its own field is edited, not on an unrelated edit', () => {
         const { c } = make(true, [filter('a', 0)]);
         c.edit(c.filters()[0]);
         c.patch({ name: 'Taken' });
-        email.updateFilter.and.returnValue(throwError(() => ({ status: 422, error: { violations: [
+        email.updateFilter.mockReturnValue(throwError(() => ({ status: 422, error: { violations: [
             { propertyPath: 'name', message: 'Another filter of this mailbox has this name.' },
         ] } })));
         c.save();
         expect(c.err('name')).toBe('Another filter of this mailbox has this name.');
 
         c.setCondition(0, { value: 'other@' });
-        expect(c.err('name')).withContext('an unrelated edit').toBe('Another filter of this mailbox has this name.');
+        expect(c.err('name'), 'an unrelated edit').toBe('Another filter of this mailbox has this name.');
         c.addAction();
-        expect(c.err('name')).withContext('a list edit elsewhere').toBe('Another filter of this mailbox has this name.');
+        expect(c.err('name'), 'a list edit elsewhere').toBe('Another filter of this mailbox has this name.');
 
         c.patch({ name: 'Free' });
-        expect(c.err('name')).withContext('its own field').toBeNull();
+        expect(c.err('name'), 'its own field').toBeNull();
     });
 
     it('the note on the folder list is said only while an action moves mail', () => {
-        email.listFilterFolders.and.returnValue(throwError(() => ({ status: 404 })));
-        email.listFolders.and.returnValue(of([{ folder: 'INBOX', total: 1, unseen: 0 }]));
+        email.listFilterFolders.mockReturnValue(throwError(() => ({ status: 404 })));
+        email.listFolders.mockReturnValue(of([{ folder: 'INBOX', total: 1, unseen: 0 }]));
         const { fixture, c, el } = make(true, []);
         c.add();
         fixture.detectChanges();
@@ -197,7 +198,7 @@ describe('MailboxFiltersSectionComponent -- a mailbox\'s filters', () => {
         c.patch({ name: 'Changed' });
         c.discard();
         expect(c.editing()).toBeNull();
-        expect(c.dirty()).toBeFalse();
+        expect(c.dirty()).toBe(false);
         expect(email.updateFilter).not.toHaveBeenCalled();
     });
 
@@ -213,12 +214,12 @@ describe('MailboxFiltersSectionComponent -- a mailbox\'s filters', () => {
             providers: [
                 { provide: EmailService, useValue: email },
                 { provide: ConfirmDialogService, useValue: { open: () => of(true) } },
-                { provide: ToastService, useValue: jasmine.createSpyObj('ToastService', ['success', 'error']) },
+                { provide: ToastService, useValue: createSpyObj('ToastService', ['success', 'error']) },
                 { provide: ErrorHandlerService, useValue: { humanize: () => 'failed' } },
             ],
         });
-        email.listFilterFolders.and.returnValue(throwError(() => ({ status: 404 })));
-        email.listFolders.and.returnValue(of([{ folder: 'INBOX', total: 3, unseen: 1 }]));
+        email.listFilterFolders.mockReturnValue(throwError(() => ({ status: 404 })));
+        email.listFolders.mockReturnValue(of([{ folder: 'INBOX', total: 3, unseen: 1 }]));
         const second = make(true, []);
         second.c.add();
         expect(second.c.folderOptions()).toEqual(['INBOX']);
@@ -232,22 +233,22 @@ describe('MailboxFiltersSectionComponent -- a mailbox\'s filters', () => {
         expect(email.deleteFilter).not.toHaveBeenCalled();
 
         confirmed = true;
-        email.deleteFilter.and.returnValue(of(null));
-        email.listFilters.and.returnValue(of([]));
+        email.deleteFilter.mockReturnValue(of(null));
+        email.listFilters.mockReturnValue(of([]));
         c.remove(c.filters()[0]);
         expect(email.deleteFilter).toHaveBeenCalledWith('mb-1', 'a');
         expect(c.filters()).toEqual([]);
     });
 
     it('folders the caller may not read are not spoken of; folders not read for another reason are', () => {
-        email.listFilterFolders.and.returnValue(throwError(() => new HttpErrorResponse({ status: 403 })));
-        email.listFolders.and.returnValue(throwError(() => new HttpErrorResponse({ status: 403 })));
+        email.listFilterFolders.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 403 })));
+        email.listFolders.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 403 })));
         const { c } = make(true, []);
         c.add();
         expect(c.folderOptions()).toEqual([]);
         expect(c.foldersNote()).toBe('');
 
-        email.listFolders.and.returnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+        email.listFolders.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
         const other = make(true, []);
         other.c.add();
         expect(other.c.foldersNote()).toContain('could not be read');

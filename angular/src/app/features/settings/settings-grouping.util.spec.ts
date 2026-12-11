@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { deslugify, groupBlocks, isEdited } from './settings-grouping.util';
 import { ModuleSettingsBlockDto } from './module-settings.types';
 
@@ -109,7 +110,7 @@ describe('settings grouping', () => {
     });
 
  it('marks only the blocks that have saved values', () => {
-        expect(isEdited(block({ data: { countries: ['BY'] } }))).toBeTrue();
-        expect(isEdited(block({}))).toBeFalse();
+        expect(isEdited(block({ data: { countries: ['BY'] } }))).toBe(true);
+        expect(isEdited(block({}))).toBe(false);
     });
 });

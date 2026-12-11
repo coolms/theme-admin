@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
@@ -89,7 +90,7 @@ describe('MessagesPageComponent -- a message\'s actions', () => {
                         matchesShowWhen: (when: unknown, ctx: Record<string, unknown>) => holds(when, ctx),
                     },
                 },
-                { provide: ContextMenuService, useValue: { openFrom: jasmine.createSpy('openFrom'), menu: () => null, close: (): void => {} } },
+                { provide: ContextMenuService, useValue: { openFrom: vi.fn(), menu: () => null, close: (): void => {} } },
                 { provide: ToastService, useValue: { error: (): void => {} } },
                 ...new ChatAddressFake().providers,
                 { provide: DateTimeFormatService, useValue: new Proxy({}, { get: () => () => '' }) },

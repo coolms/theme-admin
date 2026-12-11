@@ -44,12 +44,12 @@ describe('DocumentUploadDialog', () => {
         file.files = chosen.files;
         file.dispatchEvent(new Event('change'));
         await settle();
-        expect(upload().disabled).withContext('a file and the default folder: Upload is offered').toBeFalse();
+        expect(upload().disabled, 'a file and the default folder: Upload is offered').toBe(false);
 
         const folder = page().querySelector<HTMLInputElement>('.cms-document-upload__field input')!;
         folder.value = '';
         folder.dispatchEvent(new Event('input'));
         await settle();
-        expect(upload().disabled).toBeTrue();
+        expect(upload().disabled).toBe(true);
     });
 });

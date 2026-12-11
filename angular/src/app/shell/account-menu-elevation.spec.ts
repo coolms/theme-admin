@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -77,7 +78,7 @@ describe('the account menu and elevation', () => {
 
     it('offers "Elevate session" to an account that may elevate, while not elevated, and it asks', () => {
         const elevation = TestBed.inject(ElevationService);
-        const asked = spyOn(elevation, 'offerFor').and.returnValue(of(true));
+        const asked = vi.spyOn(elevation, 'offerFor').mockReturnValue(of(true));
         const { text, el } = openMenuWith(state(false, true));
 
         expect(text).toContain('Elevate session');

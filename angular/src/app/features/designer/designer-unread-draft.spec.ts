@@ -1,3 +1,5 @@
+import { vi } from 'vitest';
+import type { Mock } from 'vitest';
 import { type Type } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -25,24 +27,24 @@ import { DesignerI18nService } from './designer-i18n.service';
  * reads again. The pages are built for real, the designer's canvas included; only the server is stubbed.
  */
 describe('Designer pages -- a draft that could not be read is never saved over', () => {
-    let designer: { [k: string]: jasmine.Spy };
+    let designer: { [k: string]: Mock };
     /** The key the route carries: the state-machine and requirements pages read it there, having no input. */
     let routeKey = '';
 
     function configure(draft: Observable<unknown>, decision: Observable<string>, machine: Observable<unknown> = of(null)): void {
         designer = {
-            getWorkflowDraft: jasmine.createSpy('getWorkflowDraft').and.returnValue(draft),
-            saveWorkflowDraft: jasmine.createSpy('saveWorkflowDraft').and.returnValue(of({ lastModifiedAt: null })),
-            deployWorkflow: jasmine.createSpy('deployWorkflow').and.returnValue(of({ version: 2 })),
-            listWorkflowHandlers: jasmine.createSpy('listWorkflowHandlers').and.returnValue(of([])),
-            listForms: jasmine.createSpy('listForms').and.returnValue(of([])),
-            getDraft: jasmine.createSpy('getDraft').and.returnValue(decision.pipe(map(xml => ({ xml, version: 'd1' })))),
-            saveDraft: jasmine.createSpy('saveDraft').and.returnValue(of('d2')),
-            deploy: jasmine.createSpy('deploy').and.returnValue(of({ version: 2 })),
-            getDecisionVersion: jasmine.createSpy('getDecisionVersion').and.returnValue(decision),
-            getStateMachineDraft: jasmine.createSpy('getStateMachineDraft').and.returnValue(machine),
-            saveStateMachineDraft: jasmine.createSpy('saveStateMachineDraft').and.returnValue(of({ key: 'order', body: '{}', latestVersion: 1 })),
-            deployStateMachine: jasmine.createSpy('deployStateMachine').and.returnValue(of({ version: 2 })),
+            getWorkflowDraft: vi.fn().mockReturnValue(draft),
+            saveWorkflowDraft: vi.fn().mockReturnValue(of({ lastModifiedAt: null })),
+            deployWorkflow: vi.fn().mockReturnValue(of({ version: 2 })),
+            listWorkflowHandlers: vi.fn().mockReturnValue(of([])),
+            listForms: vi.fn().mockReturnValue(of([])),
+            getDraft: vi.fn().mockReturnValue(decision.pipe(map(xml => ({ xml, version: 'd1' })))),
+            saveDraft: vi.fn().mockReturnValue(of('d2')),
+            deploy: vi.fn().mockReturnValue(of({ version: 2 })),
+            getDecisionVersion: vi.fn().mockReturnValue(decision),
+            getStateMachineDraft: vi.fn().mockReturnValue(machine),
+            saveStateMachineDraft: vi.fn().mockReturnValue(of({ key: 'order', body: '{}', latestVersion: 1 })),
+            deployStateMachine: vi.fn().mockReturnValue(of({ version: 2 })),
         };
         TestBed.configureTestingModule({
             providers: [
@@ -108,8 +110,8 @@ describe('Designer pages -- a draft that could not be read is never saved over',
         const f = await workflowPage();
         const page = f.componentInstance as unknown as { draftUnread(): boolean; onSave(): Promise<void>; onDeploy(): Promise<void> };
 
-        expect(page.draftUnread()).toBeTrue();
-        expect(hidden(f, '.bpmn-editor-page__chrome')).withContext('no canvas, no footer').toBeTrue();
+        expect(page.draftUnread()).toBe(true);
+        expect(hidden(f, '.bpmn-editor-page__chrome'), 'no canvas, no footer').toBe(true);
         await page.onSave();
         await page.onDeploy();
         expect(designer['saveWorkflowDraft']).not.toHaveBeenCalled();
@@ -121,7 +123,7 @@ describe('Designer pages -- a draft that could not be read is never saved over',
         const f = await workflowPage();
         const page = f.componentInstance as unknown as { draftUnread(): boolean; loadError(): string | null; onSave(): Promise<void> };
 
-        expect(page.draftUnread()).toBeTrue();
+        expect(page.draftUnread()).toBe(true);
         expect(page.loadError()).toContain('stored in a form the editor cannot read');
         await page.onSave();
         expect(designer['saveWorkflowDraft']).not.toHaveBeenCalled();
@@ -132,12 +134,12 @@ describe('Designer pages -- a draft that could not be read is never saved over',
         const f = await workflowPage();
         const page = f.componentInstance as unknown as { draftUnread(): boolean; loadError(): string | null; onSave(): Promise<void> };
 
-        expect(page.draftUnread()).toBeFalse();
+        expect(page.draftUnread()).toBe(false);
         expect(page.loadError()).toBeNull();
-        expect(hidden(f, '.bpmn-editor-page__chrome')).toBeFalse();
-        expect(designer['saveWorkflowDraft']).withContext('opening it makes nothing').not.toHaveBeenCalled();
+        expect(hidden(f, '.bpmn-editor-page__chrome')).toBe(false);
+        expect(designer['saveWorkflowDraft'], 'opening it makes nothing').not.toHaveBeenCalled();
         await page.onSave();
-        expect(designer['saveWorkflowDraft']).toHaveBeenCalledOnceWith('claim', jasmine.any(String), null);
+        expect(designer['saveWorkflowDraft']).toHaveBeenCalledExactlyOnceWith('claim', expect.any(String), null);
     });
 
     it('workflow, the control: a draft read whole is saved', async () => {
@@ -145,8 +147,8 @@ describe('Designer pages -- a draft that could not be read is never saved over',
         const f = await workflowPage();
         const page = f.componentInstance as unknown as { draftUnread(): boolean; onSave(): Promise<void> };
 
-        expect(page.draftUnread()).toBeFalse();
-        expect(hidden(f, '.bpmn-editor-page__chrome')).toBeFalse();
+        expect(page.draftUnread()).toBe(false);
+        expect(hidden(f, '.bpmn-editor-page__chrome')).toBe(false);
         await page.onSave();
         expect(designer['saveWorkflowDraft']).toHaveBeenCalledTimes(1);
     });
@@ -156,9 +158,9 @@ describe('Designer pages -- a draft that could not be read is never saved over',
         const f = await decisionPage();
         const page = f.componentInstance as unknown as { draftUnread(): boolean; onSave(): Promise<void>; onDeploy(): Promise<void> };
 
-        expect(page.draftUnread()).toBeTrue();
-        expect(hidden(f, '.dmn-editor-page__chrome')).toBeTrue();
-        expect((f.componentInstance as unknown as { loadError(): string | null }).loadError()).withContext('a sentence a person reads').toMatch(/^This decision could not be opened. [A-Z].+\.$/);
+        expect(page.draftUnread()).toBe(true);
+        expect(hidden(f, '.dmn-editor-page__chrome')).toBe(true);
+        expect((f.componentInstance as unknown as { loadError(): string | null }).loadError(), 'a sentence a person reads').toMatch(/^This decision could not be opened. [A-Z].+\.$/);
         await page.onSave();
         await page.onDeploy();
         expect(designer['saveDraft']).not.toHaveBeenCalled();
@@ -170,9 +172,9 @@ describe('Designer pages -- a draft that could not be read is never saved over',
         const f = await built(StateMachineEditorPage, 'order');
         const page = f.componentInstance as unknown as Guarded;
 
-        expect(page.draftUnread()).toBeTrue();
-        expect(hidden(f, '.sm-editor-page__chrome')).toBeTrue();
-        expect((f.componentInstance as unknown as { loadError(): string | null }).loadError()).withContext('a sentence a person reads').toMatch(/^This state machine could not be opened. [A-Z].+\.$/);
+        expect(page.draftUnread()).toBe(true);
+        expect(hidden(f, '.sm-editor-page__chrome')).toBe(true);
+        expect((f.componentInstance as unknown as { loadError(): string | null }).loadError(), 'a sentence a person reads').toMatch(/^This state machine could not be opened. [A-Z].+\.$/);
         await page.onSave();
         await page.onDeploy();
         expect(designer['saveStateMachineDraft']).not.toHaveBeenCalled();
@@ -183,7 +185,7 @@ describe('Designer pages -- a draft that could not be read is never saved over',
         configure(draft(''), of(''), machine('{"states": ['));
         const page = (await built(StateMachineEditorPage, 'order')).componentInstance as unknown as Guarded;
 
-        expect(page.draftUnread()).toBeTrue();
+        expect(page.draftUnread()).toBe(true);
         await page.onSave();
         expect(designer['saveStateMachineDraft']).not.toHaveBeenCalled();
     });
@@ -192,7 +194,7 @@ describe('Designer pages -- a draft that could not be read is never saved over',
         configure(draft(''), of(''), machine(JSON.stringify(emptyStateMachineModel('order'))));
         const page = (await built(StateMachineEditorPage, 'order')).componentInstance as unknown as Guarded;
 
-        expect(page.draftUnread()).toBeFalse();
+        expect(page.draftUnread()).toBe(false);
         await page.onSave();
         expect(designer['saveStateMachineDraft']).toHaveBeenCalledTimes(1);
     });
@@ -202,9 +204,9 @@ describe('Designer pages -- a draft that could not be read is never saved over',
         const f = await built(DecisionDrdEditorPage, 'discount');
         const page = f.componentInstance as unknown as Guarded;
 
-        expect(page.draftUnread()).toBeTrue();
-        expect(hidden(f, '.drd-editor-page__chrome')).toBeTrue();
-        expect((f.componentInstance as unknown as { loadError(): string | null }).loadError()).withContext('a sentence a person reads').toMatch(/^This decision could not be opened. [A-Z].+\.$/);
+        expect(page.draftUnread()).toBe(true);
+        expect(hidden(f, '.drd-editor-page__chrome')).toBe(true);
+        expect((f.componentInstance as unknown as { loadError(): string | null }).loadError(), 'a sentence a person reads').toMatch(/^This decision could not be opened. [A-Z].+\.$/);
         await page.onSave();
         await page.onDeploy();
         expect(designer['saveDraft']).not.toHaveBeenCalled();
@@ -215,7 +217,7 @@ describe('Designer pages -- a draft that could not be read is never saved over',
         configure(draft(''), of('<definitions><decision id="d"><decisionTable'));
         const page = (await built(DecisionDrdEditorPage, 'discount')).componentInstance as unknown as Guarded;
 
-        expect(page.draftUnread()).toBeTrue();
+        expect(page.draftUnread()).toBe(true);
         await page.onSave();
         expect(designer['saveDraft']).not.toHaveBeenCalled();
     });
@@ -223,14 +225,14 @@ describe('Designer pages -- a draft that could not be read is never saved over',
     it('requirements diagram, the controls: a diagram read whole is saved, and so is a new decision (404)', async () => {
         configure(draft(''), of(writeDrdXml(emptyDmnDrdModel('discount'))));
         const page = (await built(DecisionDrdEditorPage, 'discount')).componentInstance as unknown as Guarded;
-        expect(page.draftUnread()).toBeFalse();
+        expect(page.draftUnread()).toBe(false);
         await page.onSave();
         expect(designer['saveDraft']).toHaveBeenCalledTimes(1);
 
         TestBed.resetTestingModule();
         configure(draft(''), throwError(() => new HttpErrorResponse({ status: 404, statusText: 'Not Found' })));
         const fresh = (await built(DecisionDrdEditorPage, 'discount')).componentInstance as unknown as Guarded;
-        expect(fresh.draftUnread()).withContext('a new decision has no draft yet: its blank is right').toBeFalse();
+        expect(fresh.draftUnread(), 'a new decision has no draft yet: its blank is right').toBe(false);
         await fresh.onSave();
         expect(designer['saveDraft']).toHaveBeenCalledTimes(1);
     });
@@ -240,7 +242,7 @@ describe('Designer pages -- a draft that could not be read is never saved over',
         const f = await decisionPage();
         const page = f.componentInstance as unknown as { draftUnread(): boolean; onSave(): Promise<void> };
 
-        expect(page.draftUnread()).toBeFalse();
+        expect(page.draftUnread()).toBe(false);
         await page.onSave();
         expect(designer['saveDraft']).toHaveBeenCalledTimes(1);
     });
@@ -253,27 +255,27 @@ describe('Designer pages -- a draft that could not be read is never saved over',
 
         expect(designer['getDecisionVersion']).toHaveBeenCalledWith('discount', 3);
         expect(designer['getDraft']).not.toHaveBeenCalled();
-        expect(page.draftUnread()).toBeFalse();
-        expect(el.querySelector('.coolms-designer__dmn-table--read-only')).withContext('the table read only').not.toBeNull();
+        expect(page.draftUnread()).toBe(false);
+        expect(el.querySelector('.coolms-designer__dmn-table--read-only'), 'the table read only').not.toBeNull();
         const labels = [...el.querySelectorAll('app-designer-action-footer button')].map(b => (b.textContent || '').trim());
         expect(labels).not.toContain('Save');
         expect(labels).not.toContain('Deploy');
-        expect(page.dirty()).toBeFalse();
+        expect(page.dirty()).toBe(false);
     });
 
     it('decision table on a deployed version: Retry after a failed read reads that version again, never the draft', async () => {
         configure(draft(''), failed() as Observable<string>);
         const f = await decisionPage(3);
         const page = f.componentInstance as unknown as { draftUnread(): boolean; retryLoad(): void; isLoading(): boolean };
-        expect(page.draftUnread()).withContext('the subject: the version read failed').toBeTrue();
+        expect(page.draftUnread(), 'the subject: the version read failed').toBe(true);
 
-        designer['getDecisionVersion'].and.returnValue(of(''));
+        designer['getDecisionVersion'].mockReturnValue(of(''));
         page.retryLoad();
         await settled(f);
 
         expect(designer['getDecisionVersion']).toHaveBeenCalledTimes(2);
-        expect(designer['getDecisionVersion'].calls.mostRecent().args).toEqual(['discount', 3]);
+        expect(designer['getDecisionVersion'].mock.lastCall!).toEqual(['discount', 3]);
         expect(designer['getDraft']).not.toHaveBeenCalled();
-        expect(page.draftUnread()).withContext('read now, so shown').toBeFalse();
+        expect(page.draftUnread(), 'read now, so shown').toBe(false);
     });
 });

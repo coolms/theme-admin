@@ -83,11 +83,11 @@ describe('CalendarQuickPanelComponent', () => {
         fixture.componentInstance.onMiniDateSelect(new Date(2030, 2, 10));
         fixture.detectChanges();
 
-        expect(browserWould().day)
-            .withContext('this spec is vacuous unless the browser puts the instant on another day')
+        expect(browserWould().day, 'this spec is vacuous unless the browser puts the instant on another day')
+            
             .not.toBe(11);
-        expect(browserWould().clock)
-            .withContext('this spec is vacuous unless the browser renders the clock differently')
+        expect(browserWould().clock, 'this spec is vacuous unless the browser renders the clock differently')
+            
             .not.toBe('01:00');
 
         const headings = texts('.day__title');
@@ -107,8 +107,8 @@ describe('CalendarQuickPanelComponent', () => {
         fixture.componentInstance.onMiniDateSelect(new Date(2030, 2, 11));
         fixture.detectChanges();
 
-        expect(browserWould().day)
-            .withContext('this spec is vacuous unless the browser puts the instant on another day')
+        expect(browserWould().day, 'this spec is vacuous unless the browser puts the instant on another day')
+            
             .not.toBe(11);
 
         expect(texts('.day__title').length).toBe(1);

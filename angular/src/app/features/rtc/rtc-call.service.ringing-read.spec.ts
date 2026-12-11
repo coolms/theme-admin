@@ -1,5 +1,8 @@
+import { createSpyObj, type SpyObj } from '../../../testing/spy-obj';
+import { vi } from 'vitest';
+import type { Mock } from 'vitest';
 import { WritableSignal, signal } from '@angular/core';
-import { TestBed, fakeAsync, tick } from '@angular/core/testing';
+import { TestBed } from '@angular/core/testing';
 import { Store } from '@ngxs/store';
 import { Observable, Subject, of } from 'rxjs';
 
@@ -31,7 +34,7 @@ describe('RtcCallService -- the calls ringing now are read once the ring subscri
     let calls: Map<string, Subject<RtcCallChannelNudge>>;
     /** What GET /rtc/ringing answers now. */
     let ringingNow: RtcCallDto[];
-    let ringing: jasmine.Spy<() => Observable<RtcCallDto[]>>;
+    let ringing: Mock<() => Observable<RtcCallDto[]>>;
 
     function record(id: string, state: RtcCallState, version: number): RtcCallDto {
         return {
@@ -69,7 +72,7 @@ describe('RtcCallService -- the calls ringing now are read once the ring subscri
     function ringService(): RtcCallService {
         TestBed.configureTestingModule({
             providers: [
-                { provide: RtcMediaController, useValue: jasmine.createSpyObj<RtcMediaController>('RtcMediaController', ['start', 'handleSignal', 'setPolite', 'stop']) },
+                { provide: RtcMediaController, useValue: createSpyObj<RtcMediaController>('RtcMediaController', ['start', 'handleSignal', 'setPolite', 'stop']) },
                 { provide: RtcSfuMediaController, useValue: { start: () => Promise.resolve(), stop: () => undefined } },
                 { provide: RtcService, useValue: { ringing, get: (id: string) => of(record(id, 'ringing', 1)) } },
                 {
@@ -103,28 +106,28 @@ describe('RtcCallService -- the calls ringing now are read once the ring subscri
         rings = [];
         calls = new Map();
         ringingNow = [];
-        ringing = jasmine.createSpy('ringing').and.callFake(() => of(ringingNow));
+        ringing = vi.fn().mockImplementation(() => of(ringingNow));
     });
 
     it('a ring published while the subscribe is unconfirmed is lost on the channel, and rings once the read on confirmation lists it', () => {
         const service = ringService();
         TestBed.tick();
-        expect(rings.length).withContext('the ring is subscribed').toBe(1);
+        expect(rings.length, 'the ring is subscribed').toBe(1);
 
         publishRing('call-1');
         ringingNow = [record('call-1', 'ringing', 1)];
-        expect(service.activeCall()).withContext('the ring reached nobody: the subscription was not confirmed').toBeNull();
-        expect(ringing).withContext('nothing is read before the confirmation').not.toHaveBeenCalled();
+        expect(service.activeCall(), 'the ring reached nobody: the subscription was not confirmed').toBeNull();
+        expect(ringing, 'nothing is read before the confirmation').not.toHaveBeenCalled();
 
         confirm();
 
         expect(ringing).toHaveBeenCalledTimes(1);
         const call = service.activeCall();
-        expect(call?.callId).withContext('the read raised the missed call').toBe('call-1');
+        expect(call?.callId, 'the read raised the missed call').toBe('call-1');
         expect(call?.ui).toBe('ringing-in');
         expect(call?.role).toBe('callee');
         expect(call?.peerUserId).toBe(CALLER);
-        expect(call?.version).withContext('applied at its version').toBe(1);
+        expect(call?.version, 'applied at its version').toBe(1);
     });
 
     it('reads again at every reconnect\'s confirmation', () => {
@@ -137,8 +140,8 @@ describe('RtcCallService -- the calls ringing now are read once the ring subscri
         TestBed.tick();
         connected.set(true);
         TestBed.tick();
-        expect(rings.length).withContext('subscribed again on the reconnect').toBe(2);
-        expect(ringing).withContext('not before that subscription is confirmed').toHaveBeenCalledTimes(1);
+        expect(rings.length, 'subscribed again on the reconnect').toBe(2);
+        expect(ringing, 'not before that subscription is confirmed').toHaveBeenCalledTimes(1);
 
         confirm();
         expect(ringing).toHaveBeenCalledTimes(2);
@@ -149,12 +152,12 @@ describe('RtcCallService -- the calls ringing now are read once the ring subscri
         TestBed.tick();
         rings[0].confirmed = true;
         publishRing('call-1');
-        expect(service.activeCall()?.version).withContext('the ring carries no version').toBe(0);
+        expect(service.activeCall()?.version, 'the ring carries no version').toBe(0);
 
         ringingNow = [record('call-1', 'ringing', 1)];
         rings[0].onSubscribed?.();
 
-        expect(calls.size).withContext('its channel is watched once').toBe(1);
+        expect(calls.size, 'its channel is watched once').toBe(1);
         expect(service.activeCall()?.version).toBe(1);
     });
 
@@ -170,21 +173,22 @@ describe('RtcCallService -- the calls ringing now are read once the ring subscri
         expect(service.activeCall()?.callId).toBe('call-1');
     });
 
-    it('a call this client has seen end is not brought back by a read older than its end', fakeAsync(() => {
+    it('a call this client has seen end is not brought back by a read older than its end', async () => {
+        vi.useFakeTimers();
         const service = ringService();
         TestBed.tick();
         confirm();
         publishRing('call-1');
         calls.get('call-1')?.next({ type: 'call.state', callId: 'call-1', state: 'cancelled', politeUserId: null, version: 2 });
         expect(service.activeCall()?.ui).toBe('ended');
-        tick(2_000);
-        expect(service.activeCall()).withContext('dismissed').toBeNull();
+        await vi.advanceTimersByTimeAsync(2_000);
+        expect(service.activeCall(), 'dismissed').toBeNull();
 
         ringingNow = [record('call-1', 'ringing', 1)]; // a read made before the cancel, returning after it
         rings[0].onSubscribed?.();
 
-        expect(service.activeCall()).withContext('the ended call does not ring again').toBeNull();
-    }));
+        expect(service.activeCall(), 'the ended call does not ring again').toBeNull();
+    });
 
     it('an empty read raises nothing', () => {
         const service = ringService();

@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
@@ -145,7 +146,7 @@ describe('ModuleSettingsService', () => {
         expect(req.request.method).toBe('DELETE');
         req.flush(null);
 
-        expect(done).toBeTrue();
+        expect(done).toBe(true);
     });
 
  it('percent-encodes the key so it cannot escape its path segment', () => {
@@ -164,7 +165,7 @@ describe('ModuleSettingsService', () => {
         http.expectOne('/api/v1/module-settings/dynamic_chat.prechat')
             .flush({ ...BLOCK, data: [] });
 
-        expect(Array.isArray(got!.data)).toBeFalse();
+        expect(Array.isArray(got!.data)).toBe(false);
         expect(got!.data).toEqual({});
     });
 
@@ -217,7 +218,7 @@ describe('ModuleSettingsService', () => {
             .flush({ ...BLOCK, data: [], defaults: { require_contact: 'either' }, effective: { require_contact: 'either' } });
 
         expect(got!.effective).toEqual({ require_contact: 'either' });
-        expect(got!.data).toEqual({}, 'still says nothing is saved');
+        expect(got!.data, 'still says nothing is saved').toEqual({});
     });
 
  it('carries the environment-pinned keys and the variables that own them', () => {
@@ -289,7 +290,7 @@ describe('ModuleSettingsService', () => {
         http.expectOne('/api/v1/module-settings/dynamic_chat.prechat').flush(withoutEffective);
 
         expect(got!.effective).toEqual({});
-        expect(got!.data).toEqual(BLOCK.data, 'the saved values still arrive');
+        expect(got!.data, 'the saved values still arrive').toEqual(BLOCK.data);
     });
 
  it('filters the collection to one module', () => {

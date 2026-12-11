@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
@@ -60,7 +61,7 @@ describe('MessagesPageComponent -- rows and bubbles', () => {
                     },
                 },
                 { provide: NaviGraphService, useValue: { loadTree: () => of([] as NaviGraphNode[]), isVisible: () => true, matchesShowWhen: () => true } },
-                { provide: ContextMenuService, useValue: { openFrom: jasmine.createSpy('openFrom'), menu: () => null, close: (): void => {} } },
+                { provide: ContextMenuService, useValue: { openFrom: vi.fn(), menu: () => null, close: (): void => {} } },
                 { provide: ToastService, useValue: { error: (): void => {} } },
                 ...new ChatAddressFake().providers,
                 { provide: DateTimeFormatService, useValue: TIMES },
@@ -88,10 +89,10 @@ describe('MessagesPageComponent -- rows and bubbles', () => {
     it('a direct conversation: rows, one\'s own message on the left with a name and time over it like anyone\'s', () => {
         show('d1', message('m1', 'd1', 'p-u2', '2026-12-01T09:51:00Z'), message('m2', 'd1', 'p-u1', '2026-12-01T09:52:00Z'));
         for (const id of ['m1', 'm2']) {
-            expect(line(id).classList).withContext(id).toContain('msg__line--rows');
-            expect(line(id).classList).withContext(id).not.toContain('msg__line--me');
-            expect(line(id).querySelector('.msg__bubble--me')).withContext(id).toBeNull();
-            expect(line(id).querySelector('app-user-avatar')).withContext(id).not.toBeNull();
+            expect(line(id).classList, id).toContain('msg__line--rows');
+            expect(line(id).classList, id).not.toContain('msg__line--me');
+            expect(line(id).querySelector('.msg__bubble--me'), id).toBeNull();
+            expect(line(id).querySelector('app-user-avatar'), id).not.toBeNull();
         }
         expect(line('m1').querySelector('[data-test="row-head"]')?.textContent).toContain('Boris Other');
         expect(line('m2').querySelector('[data-test="row-head"]')?.textContent).toContain('Anna Me');

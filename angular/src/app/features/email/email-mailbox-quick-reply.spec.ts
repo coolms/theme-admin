@@ -222,43 +222,43 @@ describe('EmailMailboxPageComponent -- the quick reply, pinned below the message
         const pane = section().getBoundingClientRect();
         const at = quick().getBoundingClientRect();
 
-        expect(scroll().contains(quick())).withContext('not inside the scroll region').toBeFalse();
-        expect(section().contains(quick())).withContext('in the message pane').toBeTrue();
-        expect([at.left, at.right]).withContext('the full width of the pane, edge to edge').toEqual([pane.left, pane.right]);
-        expect(at.bottom).withContext('at the pane\'s bottom').toBeCloseTo(pane.bottom, 0);
-        expect(scroll().getBoundingClientRect().bottom).withContext('the scroll region ends above it').toBeLessThanOrEqual(at.top + 0.5);
-        expect(scroll().scrollHeight).withContext('the long message scrolls').toBeGreaterThan(scroll().clientHeight + 100);
+        expect(scroll().contains(quick()), 'not inside the scroll region').toBe(false);
+        expect(section().contains(quick()), 'in the message pane').toBe(true);
+        expect([at.left, at.right], 'the full width of the pane, edge to edge').toEqual([pane.left, pane.right]);
+        expect(at.bottom, 'at the pane\'s bottom').toBeCloseTo(pane.bottom, 0);
+        expect(scroll().getBoundingClientRect().bottom, 'the scroll region ends above it').toBeLessThanOrEqual(at.top + 0.5);
+        expect(scroll().scrollHeight, 'the long message scrolls').toBeGreaterThan(scroll().clientHeight + 100);
 
         scroll().scrollTop = scroll().scrollHeight;
         await settle();
-        expect(quick().getBoundingClientRect().top).withContext('scrolling the message leaves it in place').toBeCloseTo(at.top, 0);
+        expect(quick().getBoundingClientRect().top, 'scrolling the message leaves it in place').toBeCloseTo(at.top, 0);
 
         await open(2);
-        expect(quick().getBoundingClientRect().bottom).withContext('under a short message too').toBeCloseTo(section().getBoundingClientRect().bottom, 0);
+        expect(quick().getBoundingClientRect().bottom, 'under a short message too').toBeCloseTo(section().getBoundingClientRect().bottom, 0);
     });
 
     it('is one line reading "Reply…" and named for the sender, grows with the text to six lines, then scrolls inside', async () => {
         await open(3);
-        expect(box().placeholder).withContext('as in the Workspace').toBe('Reply…');
-        expect(box().getAttribute('aria-label')).withContext('the sender\'s name').toBe('Quick reply to Ann Lee');
-        expect(box().getBoundingClientRect().height).withContext('one line').toBeCloseTo(heightFor(1), 0);
+        expect(box().placeholder, 'as in the Workspace').toBe('Reply…');
+        expect(box().getAttribute('aria-label'), 'the sender\'s name').toBe('Quick reply to Ann Lee');
+        expect(box().getBoundingClientRect().height, 'one line').toBeCloseTo(heightFor(1), 0);
 
         await type('one\ntwo\nthree');
-        expect(box().getBoundingClientRect().height).withContext('three lines').toBeCloseTo(heightFor(3), 0);
-        expect(box().scrollHeight).withContext('no scroll at three lines').toBeLessThanOrEqual(box().clientHeight);
+        expect(box().getBoundingClientRect().height, 'three lines').toBeCloseTo(heightFor(3), 0);
+        expect(box().scrollHeight, 'no scroll at three lines').toBeLessThanOrEqual(box().clientHeight);
 
         await type(Array.from({ length: 20 }, (_, i) => `line ${i + 1}`).join('\n'));
         expect(QUICK_REPLY_MAX_LINES).toBe(6);
-        expect(box().getBoundingClientRect().height).withContext('capped at six lines').toBeCloseTo(heightFor(6), 0);
-        expect(box().scrollHeight).withContext('scrolls inside past six').toBeGreaterThan(box().clientHeight + 10);
+        expect(box().getBoundingClientRect().height, 'capped at six lines').toBeCloseTo(heightFor(6), 0);
+        expect(box().scrollHeight, 'scrolls inside past six').toBeGreaterThan(box().clientHeight + 10);
         expect(getComputedStyle(box()).overflowY).toBe('auto');
-        expect(scroll().contains(box())).toBeFalse();
+        expect(scroll().contains(box())).toBe(false);
     });
 
     it('has no To or Subject, and sends plain text to the prefill\'s recipient with Re: and quote: true', async () => {
         await open(3);
         expect(asked).toEqual([['m1', 'reply']]);
-        expect(quick().querySelector('app-tag-input, input[type="text"]')).withContext('no To, no Subject').toBeNull();
+        expect(quick().querySelector('app-tag-input, input[type="text"]'), 'no To, no Subject').toBeNull();
 
         await type('Friday works.');
         quick().querySelector<HTMLButtonElement>('[data-test="quick-reply-send"]')!.click();
@@ -267,8 +267,8 @@ describe('EmailMailboxPageComponent -- the quick reply, pinned below the message
         expect(replies).toEqual([{ id: 'm1', request: {
             text: 'Friday works.', to: ['desks@example.com'], subject: 'Re: Desk move on Friday', from: 'work@example.com', quote: true,
         } }]);
-        expect(box().value).withContext('cleared after the send').toBe('');
-        expect(server.drafts.size).withContext('no draft left').toBe(0);
+        expect(box().value, 'cleared after the send').toBe('');
+        expect(server.drafts.size, 'no draft left').toBe(0);
     });
 
     it('Ctrl+Enter and Cmd+Enter send; Enter alone is a new line', async () => {
@@ -277,7 +277,7 @@ describe('EmailMailboxPageComponent -- the quick reply, pinned below the message
         const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
         box().dispatchEvent(enter);
         await settle();
-        expect(enter.defaultPrevented).withContext('Enter is left to the box').toBeFalse();
+        expect(enter.defaultPrevented, 'Enter is left to the box').toBe(false);
         expect(replies.length).toBe(0);
 
         box().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true, cancelable: true }));
@@ -292,7 +292,7 @@ describe('EmailMailboxPageComponent -- the quick reply, pinned below the message
     it('its text is the message\'s reply draft on the server, saved after a pause with quote: true, and found again after a reload', async () => {
         await open(3);
         await type('Will reply properly later.');
-        expect(server.of('create').length).withContext('not before the pause').toBe(0);
+        expect(server.of('create').length, 'not before the pause').toBe(0);
         await wait(QUICK_REPLY_SAVE_MS + 100);
 
         const made = server.of('create');
@@ -302,14 +302,14 @@ describe('EmailMailboxPageComponent -- the quick reply, pinned below the message
             html: null, attachments: [], from: 'work@example.com', quote: true, messageParts: [], answers: REPLY,
             composedIn: 'quick-reply',
         });
-        expect(Object.keys(made[0].body!)).withContext('never the server\'s threading').not.toContain('inReplyTo');
+        expect(Object.keys(made[0].body!), 'never the server\'s threading').not.toContain('inReplyTo');
 
         fixture.destroy();
         (fixture.nativeElement as HTMLElement).remove();
         mount();
         await open(3);
 
-        expect(server.of('lookup').at(-1)?.messageId).withContext('found by the message').toBe('m1');
+        expect(server.of('lookup').at(-1)?.messageId, 'found by the message').toBe('m1');
         expect(box().value).toBe('Will reply properly later.');
     });
 
@@ -320,13 +320,13 @@ describe('EmailMailboxPageComponent -- the quick reply, pinned below the message
 
         await typeAndSave('Typed here.');
 
-        expect(server.of('create').length).withContext('one create, refused').toBe(1);
-        expect(server.of('read').map(c => c.id)).withContext('the named draft is read').toEqual(['d-other']);
-        expect([...server.drafts.keys()]).withContext('still one draft').toEqual(['d-other']);
-        expect(box().value).withContext('the box shows that draft').toBe('Written on the phone.');
+        expect(server.of('create').length, 'one create, refused').toBe(1);
+        expect(server.of('read').map(c => c.id), 'the named draft is read').toEqual(['d-other']);
+        expect([...server.drafts.keys()], 'still one draft').toEqual(['d-other']);
+        expect(box().value, 'the box shows that draft').toBe('Written on the phone.');
 
         await typeAndSave('Written on the phone. And here.');
-        expect(server.of('save').map(c => [c.id, c.version])).withContext('saved to that draft, from its version').toEqual([['d-other', 1]]);
+        expect(server.of('save').map(c => [c.id, c.version]), 'saved to that draft, from its version').toEqual([['d-other', 1]]);
         expect(server.drafts.get('d-other')!.text).toBe('Written on the phone. And here.');
     });
 
@@ -339,10 +339,10 @@ describe('EmailMailboxPageComponent -- the quick reply, pinned below the message
 
         await typeAndSave('First words, and more.');
 
-        expect(server.of('save').map(c => c.version)).withContext('made from version 1').toEqual([1]);
-        expect(server.drafts.get('d1')!.text).withContext('not written over').toBe('Changed on the laptop.');
+        expect(server.of('save').map(c => c.version), 'made from version 1').toEqual([1]);
+        expect(server.drafts.get('d1')!.text, 'not written over').toBe('Changed on the laptop.');
         expect(server.drafts.get('d1')!.version).toBe(2);
-        expect(box().value).withContext('the stored draft, reloaded').toBe('Changed on the laptop.');
+        expect(box().value, 'the stored draft, reloaded').toBe('Changed on the laptop.');
     });
 
     it('Expand hands the same draft id to the compose window; the box says so and brings the window up', async () => {
@@ -353,12 +353,12 @@ describe('EmailMailboxPageComponent -- the quick reply, pinned below the message
         quick().querySelector<HTMLButtonElement>('[data-test="quick-reply-expand"]')!.click();
         await settle();
 
-        expect(dock()).withContext('the compose window').not.toBeNull();
-        expect(server.of('read').map(c => c.id)).withContext('the window reads the draft handed to it').toEqual([id]);
+        expect(dock(), 'the compose window').not.toBeNull();
+        expect(server.of('read').map(c => c.id), 'the window reads the draft handed to it').toEqual([id]);
         expect(dock()!.querySelector('textarea')!.value).toBe('Long answer coming.');
-        expect(fixture.componentInstance.composeTo).withContext('the prefill\'s To').toEqual(['desks@example.com']);
+        expect(fixture.componentInstance.composeTo, 'the prefill\'s To').toEqual(['desks@example.com']);
         expect(fixture.componentInstance.composeSubject).toBe('Re: Desk move on Friday');
-        expect(el().querySelector('[data-test="quick-reply-box"]')).withContext('the box clears').toBeNull();
+        expect(el().querySelector('[data-test="quick-reply-box"]'), 'the box clears').toBeNull();
         expect(handed()?.textContent).toContain('Your reply is open in the compose window.');
 
         // Written on in the window: the same draft, saved from the version the box left.
@@ -366,9 +366,9 @@ describe('EmailMailboxPageComponent -- the quick reply, pinned below the message
         fixture.componentInstance.onComposeChange();
         await wait(QUICK_REPLY_SAVE_MS + 100);
         const saves = server.of('save');
-        expect(saves.length).withContext('saved from the window').toBeGreaterThan(0);
-        expect(saves.map(c => c.id)).withContext('one draft id for both').toEqual(saves.map(() => id));
-        expect(saves[0].version).withContext('from the version the box left').toBe(1);
+        expect(saves.length, 'saved from the window').toBeGreaterThan(0);
+        expect(saves.map(c => c.id), 'one draft id for both').toEqual(saves.map(() => id));
+        expect(saves[0].version, 'from the version the box left').toBe(1);
         expect(server.drafts.get(id)!.text).toBe('Long answer coming. Here it is.');
         expect(server.of('create').length).toBe(1);
         expect(server.drafts.size).toBe(1);
@@ -377,7 +377,7 @@ describe('EmailMailboxPageComponent -- the quick reply, pinned below the message
         await settle();
         handed()!.querySelector<HTMLButtonElement>('[data-test="quick-reply-show-window"]')!.click();
         await settle();
-        expect(fixture.componentInstance.composeMinimized()).withContext('Show it brings the window up').toBeFalse();
+        expect(fixture.componentInstance.composeMinimized(), 'Show it brings the window up').toBe(false);
     });
 
     it('Reply while the box holds text does what Expand does, before the pause too', async () => {
@@ -388,7 +388,7 @@ describe('EmailMailboxPageComponent -- the quick reply, pinned below the message
         await settle();
 
         expect(dock()!.querySelector('textarea')!.value).toBe('Typed just now.');
-        expect(server.of('create').length).withContext('saved at the hand-off').toBe(1);
+        expect(server.of('create').length, 'saved at the hand-off').toBe(1);
         expect(server.of('read').map(c => c.id)).toEqual([only()]);
         expect(handed()).not.toBeNull();
     });
@@ -402,12 +402,12 @@ describe('EmailMailboxPageComponent -- the quick reply, pinned below the message
 
         expect(replies.length).toBe(1);
         expect(replies[0].request.draftId).toBe(first);
-        expect(replies[0].request.quote).toBeTrue();
-        expect(server.drafts.size).withContext('removed with the send').toBe(0);
+        expect(replies[0].request.quote).toBe(true);
+        expect(server.drafts.size, 'removed with the send').toBe(0);
 
         await typeAndSave('Then from the window.');
         const second = only();
-        expect(second).withContext('a new reply draft').not.toBe(first);
+        expect(second, 'a new reply draft').not.toBe(first);
         quick().querySelector<HTMLButtonElement>('[data-test="quick-reply-expand"]')!.click();
         await settle();
         fixture.componentInstance.sendCompose();
@@ -416,7 +416,7 @@ describe('EmailMailboxPageComponent -- the quick reply, pinned below the message
         expect(replies.length).toBe(2);
         expect(replies[1].id).toBe('m1');
         expect(replies[1].request.draftId).toBe(second);
-        expect(replies[1].request.quote).withContext('the quote choice stated').toBeTrue();
+        expect(replies[1].request.quote, 'the quote choice stated').toBe(true);
         expect(server.drafts.size).toBe(0);
     });
 
@@ -440,10 +440,10 @@ describe('EmailMailboxPageComponent -- the quick reply, pinned below the message
         server.drafts.delete(id);
         live.next({ type: 'mail.drafts.changed', mailboxId: 'mb1', draftId: id, version: null, answers: REPLY });
         await settle();
-        expect(box().value).withContext('gone elsewhere: cleared').toBe('');
+        expect(box().value, 'gone elsewhere: cleared').toBe('');
 
         await typeAndSave('A new one.');
-        expect(server.of('create').length).withContext('the next text makes a new draft').toBe(2);
+        expect(server.of('create').length, 'the next text makes a new draft').toBe(2);
     });
 
     it('a reply draft made on another device is taken up by the box from its event', async () => {
@@ -454,7 +454,7 @@ describe('EmailMailboxPageComponent -- the quick reply, pinned below the message
 
         expect(box().value).toBe('From the phone.');
         await typeAndSave('From the phone. Done here.');
-        expect(server.of('create').length).withContext('no second draft').toBe(0);
+        expect(server.of('create').length, 'no second draft').toBe(0);
         expect(server.of('save').map(c => c.id)).toEqual(['d-phone']);
     });
 
@@ -463,16 +463,16 @@ describe('EmailMailboxPageComponent -- the quick reply, pinned below the message
         await type('Racing the window.');
         server.hold();
         await wait(QUICK_REPLY_SAVE_MS + 100);
-        expect(server.waiting).withContext('the box\'s create is on its way').toBe(1);
+        expect(server.waiting, 'the box\'s create is on its way').toBe(1);
 
         quick().querySelector<HTMLButtonElement>('[data-test="quick-reply-expand"]')!.click();
         await settle();
-        expect(server.of('lookup').length + server.of('read').length).withContext('the window waits').toBe(1);
+        expect(server.of('lookup').length + server.of('read').length, 'the window waits').toBe(1);
 
         server.release();
         await settle();
-        expect(server.of('create').length).withContext('one create').toBe(1);
-        expect(server.of('read').map(c => c.id)).withContext('the window reads the box\'s draft').toEqual([only()]);
+        expect(server.of('create').length, 'one create').toBe(1);
+        expect(server.of('read').map(c => c.id), 'the window reads the box\'s draft').toEqual([only()]);
         expect(dock()!.querySelector('textarea')!.value).toBe('Racing the window.');
     });
 
@@ -484,8 +484,8 @@ describe('EmailMailboxPageComponent -- the quick reply, pinned below the message
 
         await typeAndSave('Typed here.');
 
-        expect(server.of('create').length).withContext('no second create').toBe(1);
-        expect(server.of('lookup').map(c => c.messageId)).withContext('looked up by the message').toEqual(['m1', 'm1']);
+        expect(server.of('create').length, 'no second create').toBe(1);
+        expect(server.of('lookup').map(c => c.messageId), 'looked up by the message').toEqual(['m1', 'm1']);
         expect(box().value).toBe('Made by the other create.');
         expect([...server.drafts.keys()]).toEqual(['d-race']);
     });
@@ -496,13 +496,13 @@ describe('EmailMailboxPageComponent -- the quick reply, pinned below the message
 
         await type('Keep me.');
         await wait(QUICK_REPLY_SAVE_MS + 100);
-        expect(server.of('create').length).withContext('the first create failed').toBe(1);
-        expect(server.drafts.size).withContext('nothing made yet').toBe(0);
-        expect(box().value).withContext('the text kept').toBe('Keep me.');
+        expect(server.of('create').length, 'the first create failed').toBe(1);
+        expect(server.drafts.size, 'nothing made yet').toBe(0);
+        expect(box().value, 'the text kept').toBe('Keep me.');
 
         await wait(DRAFT_RETRY_FIRST_MS + 200);
-        expect(server.of('create').length).withContext('tried again').toBe(2);
-        expect(server.of('create')[1].key).withContext('with the same Idempotency-Key').toBe(server.of('create')[0].key);
+        expect(server.of('create').length, 'tried again').toBe(2);
+        expect(server.of('create')[1].key, 'with the same Idempotency-Key').toBe(server.of('create')[0].key);
         expect(server.drafts.size).toBe(1);
         expect(server.drafts.get(only())!.text).toBe('Keep me.');
     });
@@ -516,10 +516,10 @@ describe('EmailMailboxPageComponent -- the quick reply, pinned below the message
 
         await typeAndSave('First part. Second part.');
 
-        expect(server.of('save').map(c => c.id)).withContext('the save found it gone').toEqual([first]);
-        expect(infos).withContext('the person is told').toEqual([DRAFT_GONE_KEPT]);
-        expect(box().value).withContext('the text stays').toBe('First part. Second part.');
-        expect(server.of('create').length).withContext('kept as a new draft').toBe(2);
+        expect(server.of('save').map(c => c.id), 'the save found it gone').toEqual([first]);
+        expect(infos, 'the person is told').toEqual([DRAFT_GONE_KEPT]);
+        expect(box().value, 'the text stays').toBe('First part. Second part.');
+        expect(server.of('create').length, 'kept as a new draft').toBe(2);
         expect([...server.drafts.values()].map(d => d.text)).toEqual(['First part. Second part.']);
         expect(only()).not.toBe(first);
     });
@@ -529,18 +529,18 @@ describe('EmailMailboxPageComponent -- the quick reply, pinned below the message
 
         fixture.componentInstance.onDetailAction('reply');
         await settle();
-        expect(dock()).withContext('Reply').not.toBeNull();
+        expect(dock(), 'Reply').not.toBeNull();
         expect(fixture.componentInstance.composeMode()).toBe('reply');
         expect(dock()!.querySelector('textarea')!.value).toBe('');
         fixture.componentInstance.closeCompose();
         await settle();
-        expect(handed()).withContext('nothing written: no draft for the window').toBeNull();
+        expect(handed(), 'nothing written: no draft for the window').toBeNull();
         expect(server.drafts.size).toBe(0);
 
         fixture.componentInstance.onDetailAction('reply-all');
         await settle();
         expect(fixture.componentInstance.composeMode()).toBe('reply_all');
-        expect(handed()).withContext('reply all writes the same reply draft: the box says it is in the window').not.toBeNull();
+        expect(handed(), 'reply all writes the same reply draft: the box says it is in the window').not.toBeNull();
         fixture.componentInstance.closeCompose();
         await settle();
 
@@ -563,11 +563,11 @@ describe('EmailMailboxPageComponent -- the quick reply, pinned below the message
         const send = r(sendButton());
         const gap = parseFloat(getComputedStyle(row).columnGap);
         const rowBox = r(row);
-        expect(attach.left).withContext(`${state}: attach at the start`).toBeCloseTo(rowBox.left, 0);
-        expect(field.left - attach.right).withContext(`${state}: the field right after attach`).toBeCloseTo(gap, 0);
-        expect(expand.left - field.right).withContext(`${state}: Expand right after the field`).toBeCloseTo(gap, 0);
-        expect(send.right).withContext(`${state}: Send at the end`).toBeCloseTo(rowBox.right, 0);
-        expect(field.width).withContext(`${state}: the field is the rest of the row`)
+        expect(attach.left, `${state}: attach at the start`).toBeCloseTo(rowBox.left, 0);
+        expect(field.left - attach.right, `${state}: the field right after attach`).toBeCloseTo(gap, 0);
+        expect(expand.left - field.right, `${state}: Expand right after the field`).toBeCloseTo(gap, 0);
+        expect(send.right, `${state}: Send at the end`).toBeCloseTo(rowBox.right, 0);
+        expect(field.width, `${state}: the field is the rest of the row`)
             .toBeCloseTo(rowBox.width - attach.width - expand.width - send.width - 3 * gap, 0);
     }
 
@@ -579,25 +579,25 @@ describe('EmailMailboxPageComponent -- the quick reply, pinned below the message
         expect(parts).toEqual(['attach-button', 'quick-reply-box', 'quick-reply-expand', 'quick-reply-send']);
         expect(row.querySelector('[data-test="attach-button"]')!.getAttribute('aria-label')).toBe('Attach files');
         const tops = [...row.children].map(c => Math.round(c.getBoundingClientRect().bottom));
-        expect(new Set(tops).size).withContext('on one line').toBe(1);
+        expect(new Set(tops).size, 'on one line').toBe(1);
 
         expectFieldFillsTheRow('idle');
 
-        expect(sendButton().disabled).withContext('empty').toBeTrue();
+        expect(sendButton().disabled, 'empty').toBe(true);
         await type('   ');
-        expect(sendButton().disabled).withContext('blank').toBeTrue();
+        expect(sendButton().disabled, 'blank').toBe(true);
         await type('Yes.');
-        expect(sendButton().disabled).withContext('text').toBeFalse();
+        expect(sendButton().disabled, 'text').toBe(false);
         await type('Yes, Friday at ten works for me, and I will bring the plan of the new desks with me as well.');
         expectFieldFillsTheRow('typing');
         await type('');
-        expect(sendButton().disabled).withContext('emptied again').toBeTrue();
+        expect(sendButton().disabled, 'emptied again').toBe(true);
     });
 
     it('the file chips and the size meter show above the line only once files are attached', async () => {
         await open(3);
         expect(quick().querySelector('[data-test="attachment-chip"]')).toBeNull();
-        expect(quick().querySelector('[data-test="attachment-meter"]')).withContext('no meter without files').toBeNull();
+        expect(quick().querySelector('[data-test="attachment-meter"]'), 'no meter without files').toBeNull();
         expect(quick().querySelector('[data-test="attachment-size"]')).toBeNull();
 
         const qr = fixture.debugElement.query(d => d.name === 'app-mail-quick-reply').componentInstance as {
@@ -612,8 +612,8 @@ describe('EmailMailboxPageComponent -- the quick reply, pinned below the message
         const chip = quick().querySelector<HTMLElement>('[data-test="attachment-chip"]');
         const meter = quick().querySelector<HTMLElement>('[data-test="attachment-meter"]');
         expect(chip?.textContent).toContain('agenda.pdf');
-        expect(meter).withContext('the meter with files').not.toBeNull();
-        expect(chip!.getBoundingClientRect().bottom).withContext('above the line').toBeLessThanOrEqual(box().getBoundingClientRect().top);
+        expect(meter, 'the meter with files').not.toBeNull();
+        expect(chip!.getBoundingClientRect().bottom, 'above the line').toBeLessThanOrEqual(box().getBoundingClientRect().top);
         expect(meter!.getBoundingClientRect().bottom).toBeLessThanOrEqual(box().getBoundingClientRect().top);
         expectFieldFillsTheRow('with files');
 
@@ -638,9 +638,9 @@ describe('EmailMailboxPageComponent -- the quick reply, pinned below the message
         handed()!.querySelector<HTMLButtonElement>('[data-test="quick-reply-show-window"]')!.click();
         await settle();
         await wait(50);
-        expect(fixture.componentInstance.composeMinimized()).withContext('restored').toBeFalse();
+        expect(fixture.componentInstance.composeMinimized(), 'restored').toBe(false);
         const win = el().querySelector<HTMLElement>('[data-testid="compose-window"]')!;
-        expect(win.contains(document.activeElement)).withContext('and focused').toBeTrue();
+        expect(win.contains(document.activeElement), 'and focused').toBe(true);
     });
 
     it('the box has a stronger edge and no ring while it has the focus, and is the size it was', async () => {
@@ -678,12 +678,12 @@ describe('EmailMailboxPageComponent -- the quick reply, pinned below the message
         await settle();
 
         expect(handed()).toBeNull();
-        expect(el().querySelector('[data-test="quick-reply-box"]')).withContext('the text is not put back in the box').toBeNull();
+        expect(el().querySelector('[data-test="quick-reply-box"]'), 'the text is not put back in the box').toBeNull();
         expect(draftLine()).not.toBeNull();
-        expect(draftLine()!.querySelector('[data-test="quick-reply-draft-text"]')!.textContent!.trim())
-            .withContext('its first words').toBe('Draft: \u201CHi Ann, Friday works for me and I will bring the plan\u2026\u201D');
+        expect(draftLine()!.querySelector('[data-test="quick-reply-draft-text"]')!.textContent!.trim(), 'its first words')
+            .toBe('Draft: \u201CHi Ann, Friday works for me and I will bring the plan\u2026\u201D');
         expect([...draftLine()!.querySelectorAll('button')].map(b => b.textContent!.trim())).toEqual(['Open', 'Discard']);
-        expect(server.drafts.get(id)!.text).withContext('the draft kept').toContain('Hi Ann');
+        expect(server.drafts.get(id)!.text, 'the draft kept').toContain('Hi Ann');
 
         // A page whose lookup answered before the window's save of the draft landed (the server still said quick-reply)
         // gives way once it learns a window held it: this page's own list covers that moment.
@@ -692,7 +692,7 @@ describe('EmailMailboxPageComponent -- the quick reply, pinned below the message
         mount();
         server.put({ id, composedIn: 'quick-reply' });
         await open(3);
-        expect(box().value).withContext('the control: drawn in the box').toContain('Hi Ann');
+        expect(box().value, 'the control: drawn in the box').toContain('Hi Ann');
         fixture.componentInstance.windowReplyDrafts.set(new Set([id]));
         await settle();
         expect(el().querySelector('[data-test="quick-reply-box"]')).toBeNull();
@@ -700,8 +700,8 @@ describe('EmailMailboxPageComponent -- the quick reply, pinned below the message
 
         draftLine()!.querySelector<HTMLButtonElement>('[data-test="quick-reply-open-draft"]')!.click();
         await settle();
-        expect(el().querySelector('[data-testid="compose-window"]')).withContext('Open opens the window').not.toBeNull();
-        expect(server.of('read').at(-1)?.id).withContext('on that draft').toBe(id);
+        expect(el().querySelector('[data-testid="compose-window"]'), 'Open opens the window').not.toBeNull();
+        expect(server.of('read').at(-1)?.id, 'on that draft').toBe(id);
         expect(fixture.componentInstance.composeText).toContain('Hi Ann');
         expect(handed()).not.toBeNull();
     });
@@ -725,15 +725,15 @@ describe('EmailMailboxPageComponent -- the quick reply, pinned below the message
         expect(server.of('delete').map(c => c.id)).toEqual([id]);
         expect(server.drafts.size).toBe(0);
         expect(draftLine()).toBeNull();
-        expect(box()).withContext('the normal line').not.toBeNull();
+        expect(box(), 'the normal line').not.toBeNull();
         expect(box().value).toBe('');
         expect(shown.map(n => [n.message, n.ms, n.action?.label])).toEqual([['Draft discarded.', 10_000, 'Undo']]);
 
         shown[0].action!.run();
         await settle();
-        expect(server.drafts.size).withContext('Undo makes it again').toBe(1);
+        expect(server.drafts.size, 'Undo makes it again').toBe(1);
         expect([...server.drafts.values()][0].text).toBe('Draft to throw away.');
-        expect(el().querySelector('[data-testid="compose-window"]')).withContext('in its window').not.toBeNull();
+        expect(el().querySelector('[data-testid="compose-window"]'), 'in its window').not.toBeNull();
         expect(handed()).not.toBeNull();
     });
 
@@ -761,11 +761,11 @@ describe('EmailMailboxPageComponent -- the quick reply, pinned below the message
         await open(3);
         await typeAndSave('From the box.');
         await typeAndSave('From the box, saved again.');
-        expect(server.of('create').map(c => c.body!.composedIn)).withContext('the box\'s create').toEqual(['quick-reply']);
-        expect(server.of('save').map(c => c.body!.composedIn)).withContext('the box\'s save').toEqual(['quick-reply']);
+        expect(server.of('create').map(c => c.body!.composedIn), 'the box\'s create').toEqual(['quick-reply']);
+        expect(server.of('save').map(c => c.body!.composedIn), 'the box\'s save').toEqual(['quick-reply']);
         sendButton().click();
         await settle();
-        expect(server.drafts.size).withContext('sent: no draft left').toBe(0);
+        expect(server.drafts.size, 'sent: no draft left').toBe(0);
 
         /** What the window wrote since `from`: each create and save, with where it said it was written. */
         const wrote = (from: number): Array<[string, string | undefined]> => server.calls.slice(from)
@@ -785,11 +785,11 @@ describe('EmailMailboxPageComponent -- the quick reply, pinned below the message
             expect(page.composeMode()).toBe(mode);
             await inWindow('Written in the window.');
             await inWindow('Written in the window, and more.');
-            expect(wrote(from)).withContext(mode).toEqual(both);
+            expect(wrote(from), mode).toEqual(both);
             // Sent, so the next answer makes its own draft.
             page.sendCompose();
             await settle();
-            expect(server.drafts.size).withContext(`${mode} sent`).toBe(0);
+            expect(server.drafts.size, `${mode} sent`).toBe(0);
         }
 
         let from = server.calls.length;
@@ -799,7 +799,7 @@ describe('EmailMailboxPageComponent -- the quick reply, pinned below the message
         page.composeTo = ['lee@example.com'];
         await inWindow('Forwarded.');
         await inWindow('Forwarded, with a note.');
-        expect(wrote(from)).withContext('forward').toEqual(both);
+        expect(wrote(from), 'forward').toEqual(both);
         page.closeCompose();
         await settle();
 
@@ -812,20 +812,20 @@ describe('EmailMailboxPageComponent -- the quick reply, pinned below the message
         page.composeSubject = 'Lunch';
         await inWindow('Noon?');
         await inWindow('Noon? Or one.');
-        expect(wrote(from)).withContext('a new message').toEqual(both);
+        expect(wrote(from), 'a new message').toEqual(both);
     }, 30_000);
 
     it('a reply draft found marked window shows the Draft line with Open and Discard: its text is not put in the box', async () => {
         server.put({ ...written('d-win', 'Written in the window on the laptop.'), composedIn: 'window' });
         await open(3);
 
-        expect(server.of('lookup').at(-1)?.messageId).withContext('found by the message').toBe('m1');
-        expect(el().querySelector('[data-test="quick-reply-box"]')).withContext('the text is not put in the box').toBeNull();
-        expect(draftLine()).withContext('the Draft line').not.toBeNull();
+        expect(server.of('lookup').at(-1)?.messageId, 'found by the message').toBe('m1');
+        expect(el().querySelector('[data-test="quick-reply-box"]'), 'the text is not put in the box').toBeNull();
+        expect(draftLine(), 'the Draft line').not.toBeNull();
         expect(draftLine()!.querySelector('[data-test="quick-reply-draft-text"]')!.textContent!.trim())
             .toBe('Draft: \u201CWritten in the window on the laptop.\u201D');
         expect([...draftLine()!.querySelectorAll('button')].map(b => b.textContent!.trim())).toEqual(['Open', 'Discard']);
-        expect(server.of('save').length).withContext('nothing written over').toBe(0);
+        expect(server.of('save').length, 'nothing written over').toBe(0);
     });
 
     it('a reply draft marked window made on another device shows as the Draft line from its event, never in the box', async () => {
@@ -835,8 +835,8 @@ describe('EmailMailboxPageComponent -- the quick reply, pinned below the message
         live.next({ type: 'mail.drafts.changed', mailboxId: 'mb1', draftId: 'd-phone', version: 1, answers: REPLY });
         await settle();
 
-        expect(server.of('read').map(c => c.id)).withContext('read from its event').toEqual(['d-phone']);
-        expect(el().querySelector('[data-test="quick-reply-box"]')).withContext('the text is not put in the box').toBeNull();
+        expect(server.of('read').map(c => c.id), 'read from its event').toEqual(['d-phone']);
+        expect(el().querySelector('[data-test="quick-reply-box"]'), 'the text is not put in the box').toBeNull();
         expect(draftLine()!.querySelector('[data-test="quick-reply-draft-text"]')!.textContent!.trim())
             .toBe('Draft: \u201COpened in the window on the phone.\u201D');
     });
@@ -856,8 +856,8 @@ describe('EmailMailboxPageComponent -- the quick reply, pinned below the message
         server.put(older);
         await open(3);
 
-        expect('composedIn' in server.drafts.get('d-old')!).withContext('it says nothing').toBeFalse();
-        expect(el().querySelector('[data-test="quick-reply-box"]')).withContext('the text is not put in the box').toBeNull();
+        expect('composedIn' in server.drafts.get('d-old')!, 'it says nothing').toBe(false);
+        expect(el().querySelector('[data-test="quick-reply-box"]'), 'the text is not put in the box').toBeNull();
         expect(draftLine()!.querySelector('[data-test="quick-reply-draft-text"]')!.textContent!.trim())
             .toBe('Draft: \u201CWritten before the server said.\u201D');
     });
@@ -866,7 +866,7 @@ describe('EmailMailboxPageComponent -- the quick reply, pinned below the message
         await open(3);
         await typeAndSave('Started in the box.');
         const id = only();
-        expect(server.drafts.get(id)!.composedIn).withContext('the box\'s, before Expand').toBe('quick-reply');
+        expect(server.drafts.get(id)!.composedIn, 'the box\'s, before Expand').toBe('quick-reply');
         const mark = server.calls.length;
 
         quick().querySelector<HTMLButtonElement>('[data-test="quick-reply-expand"]')!.click();
@@ -874,13 +874,13 @@ describe('EmailMailboxPageComponent -- the quick reply, pinned below the message
 
         // The box saves what it holds as its own at the hand-off; the window reads the draft, then saves it as its own.
         const took = server.calls.findIndex((c, i) => i >= mark && c.op === 'read');
-        expect(took).withContext('the window read the draft').toBeGreaterThan(-1);
-        expect(server.calls.slice(mark, took).filter(c => c.op === 'save').map(c => c.body!.composedIn))
-            .withContext('the box\'s hand-off').toEqual(['quick-reply']);
+        expect(took, 'the window read the draft').toBeGreaterThan(-1);
+        expect(server.calls.slice(mark, took).filter(c => c.op === 'save').map(c => c.body!.composedIn), 'the box\'s hand-off')
+            .toEqual(['quick-reply']);
         const saves = server.calls.slice(took).filter(c => c.op === 'save');
-        expect(saves.length).withContext('the window saves it on taking it').toBeGreaterThan(0);
-        expect(saves[0].id).withContext('the same draft').toBe(id);
-        expect(saves[0].body!.composedIn).withContext('its first save').toBe('window');
+        expect(saves.length, 'the window saves it on taking it').toBeGreaterThan(0);
+        expect(saves[0].id, 'the same draft').toBe(id);
+        expect(saves[0].body!.composedIn, 'its first save').toBe('window');
         expect(server.drafts.get(id)!.composedIn).toBe('window');
         expect(dock()!.querySelector('textarea')!.value).toBe('Started in the box.');
 
@@ -890,9 +890,9 @@ describe('EmailMailboxPageComponent -- the quick reply, pinned below the message
         (fixture.nativeElement as HTMLElement).remove();
         mount();
         await open(3);
-        expect(fixture.componentInstance.windowReplyDrafts().size).withContext('a new page remembers nothing').toBe(0);
-        expect(el().querySelector('[data-test="quick-reply-box"]')).withContext('after a reload, not in the box').toBeNull();
-        expect(draftLine()).withContext('the Draft line').not.toBeNull();
+        expect(fixture.componentInstance.windowReplyDrafts().size, 'a new page remembers nothing').toBe(0);
+        expect(el().querySelector('[data-test="quick-reply-box"]'), 'after a reload, not in the box').toBeNull();
+        expect(draftLine(), 'the Draft line').not.toBeNull();
     });
 
     it('no quick reply on a server row: a row with no id, not yet stored', async () => {
@@ -901,7 +901,7 @@ describe('EmailMailboxPageComponent -- the quick reply, pinned below the message
         await settle();
 
         expect(el().querySelector('[data-test="quick-reply"]')).toBeNull();
-        expect(asked).withContext('no reply prefill asked for').toEqual([]);
+        expect(asked, 'no reply prefill asked for').toEqual([]);
     });
 
     it('no quick reply while the message loads, and none for a copy from the server no longer kept', async () => {

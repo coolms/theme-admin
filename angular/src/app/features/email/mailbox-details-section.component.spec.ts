@@ -1,3 +1,5 @@
+import { createSpyObj, type SpyObj } from '../../../testing/spy-obj';
+import { vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { ElevationService, ErrorHandlerService } from '@coolms/core-angular';
@@ -15,7 +17,7 @@ describe('MailboxDetailsSectionComponent -- whose the mailbox is', () => {
     const MAILBOX: EmailMailboxDto = {
         id: 'mb-1', label: 'Notifications', emailAddress: 'notifications@example.test', kind: 'personal', version: 'v3',
     };
-    let email: jasmine.SpyObj<EmailService>;
+    let email: SpyObj<EmailService>;
 
     function render(mailbox: EmailMailboxDto) {
         const fixture = TestBed.createComponent(MailboxDetailsSectionComponent);
@@ -26,12 +28,12 @@ describe('MailboxDetailsSectionComponent -- whose the mailbox is', () => {
     }
 
     beforeEach(() => {
-        email = jasmine.createSpyObj<EmailService>('EmailService', ['saveMailboxSection']);
+        email = createSpyObj<EmailService>('EmailService', ['saveMailboxSection']);
         TestBed.configureTestingModule({
             imports: [MailboxDetailsSectionComponent],
             providers: [
                 { provide: EmailService, useValue: email },
-                { provide: ToastService, useValue: jasmine.createSpyObj<ToastService>('ToastService', ['success', 'error', 'show']) },
+                { provide: ToastService, useValue: createSpyObj<ToastService>('ToastService', ['success', 'error', 'show']) },
                 { provide: ErrorHandlerService, useValue: { humanize: () => 'failed' } },
                 { provide: ElevationService, useValue: { elevated: () => false, offerFor: () => of(true) } },
             ],
@@ -48,8 +50,8 @@ describe('MailboxDetailsSectionComponent -- whose the mailbox is', () => {
         const select = (fixture.nativeElement as HTMLElement).querySelector('select[name="kind"]') as HTMLSelectElement;
 
         expect(fixture.componentInstance.kind()).toBe('shared');
-        expect(select).withContext('the pane draws the kind').not.toBeNull();
-        expect(fixture.componentInstance.dirty()).toBeFalse();
+        expect(select, 'the pane draws the kind').not.toBeNull();
+        expect(fixture.componentInstance.dirty()).toBe(false);
     });
 
     it('names the organisation\'s kind "Organization mailbox", and says in one hint what each kind means', () => {
@@ -63,17 +65,17 @@ describe('MailboxDetailsSectionComponent -- whose the mailbox is', () => {
 
     it('handing a personal mailbox over sends only the kind, at the version it was read', () => {
         const answer = { ...MAILBOX, kind: 'shared', version: 'v4' };
-        email.saveMailboxSection.and.returnValue(of(answer));
+        email.saveMailboxSection.mockReturnValue(of(answer));
         const fixture = render(MAILBOX);
         const section = fixture.componentInstance;
-        const saved = jasmine.createSpy('saved');
+        const saved = vi.fn();
         section.saved.subscribe(saved);
 
         section.kind.set('shared');
         section.save();
 
-        expect(email.saveMailboxSection).toHaveBeenCalledOnceWith('mb-1', { kind: 'shared' }, 'v3');
-        expect(saved).toHaveBeenCalledOnceWith(answer);
+        expect(email.saveMailboxSection).toHaveBeenCalledExactlyOnceWith('mb-1', { kind: 'shared' }, 'v3');
+        expect(saved).toHaveBeenCalledExactlyOnceWith(answer);
     });
 
     it('Discard puts the kind back as read', () => {
@@ -81,11 +83,11 @@ describe('MailboxDetailsSectionComponent -- whose the mailbox is', () => {
         const section = fixture.componentInstance;
 
         section.kind.set('shared');
-        expect(section.dirty()).toBeTrue();
+        expect(section.dirty()).toBe(true);
         section.discard();
 
         expect(section.kind()).toBe('personal');
-        expect(section.dirty()).toBeFalse();
+        expect(section.dirty()).toBe(false);
     });
 
     it('another section\'s save keeps a kind chosen here and not saved', () => {

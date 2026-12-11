@@ -178,7 +178,7 @@ describe('ProfilePageComponent -- its tabs', () => {
         page.declaredSaved('region');
 
         expect(settingsReads).toBe(before + 1);
-        expect(calendars).toContain({ tz: 'Europe/Berlin' });
-        expect(calendars).not.toContain(jasmine.objectContaining({ tz: 'Europe/Paris' }));
+        expect(calendars).toContainEqual({ tz: 'Europe/Berlin' });
+        expect(calendars).not.toContainEqual(expect.objectContaining({ tz: 'Europe/Paris' }));
     });
 });

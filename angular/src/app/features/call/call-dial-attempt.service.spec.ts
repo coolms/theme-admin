@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { Store } from '@ngxs/store';
@@ -57,11 +58,11 @@ describe('CallDialAttemptService', () => {
                 { provide: CallLiveEventsService, useValue: { watchAgent: (a: string) => { watched.push(a); return events; } } },
             ],
         });
-        jasmine.clock().install();
-        jasmine.clock().mockDate(new Date('2026-10-21T18:00:00Z'));
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date('2026-10-21T18:00:00Z'));
     });
 
-    afterEach(() => jasmine.clock().uninstall());
+    afterEach(() => vi.useRealTimers());
 
     it('starts a placing attempt on the person\'s own channel and counts its seconds', () => {
         const s = service();
@@ -75,8 +76,8 @@ describe('CallDialAttemptService', () => {
         expect(s.attempt()?.callId).toBe('c1');
         expect(s.elapsedSeconds()).toBe(0);
 
-        jasmine.clock().tick(3000);
-        expect(s.elapsedSeconds()).withContext('the 1 s ticker').toBe(3);
+        vi.advanceTimersByTime(3000);
+        expect(s.elapsedSeconds(), 'the 1 s ticker').toBe(3);
     });
 
     it('a second dial while placing shows the same attempt and sends no second POST', () => {
@@ -86,7 +87,7 @@ describe('CallDialAttemptService', () => {
         let outcome = '';
         s.dial('PJSIP/101', '123').subscribe(o => outcome = o);
 
-        expect(posts.length).withContext('one POST only').toBe(1);
+        expect(posts.length, 'one POST only').toBe(1);
         expect(outcome).toBe('attempt');
         expect(s.attempt()).toBe(first);
     });
@@ -94,18 +95,18 @@ describe('CallDialAttemptService', () => {
     it('call.not_placed ends the attempt with its reason and stops the ticker; a retry is a new POST', () => {
         const s = service();
         s.dial('PJSIP/101', '123').subscribe();
-        jasmine.clock().tick(2000);
+        vi.advanceTimersByTime(2000);
         events.next(ev('call.not_placed', 'c1', { reason: 'the line is busy' }));
 
         expect(s.attempt()?.state).toBe('not_placed');
         expect(s.attempt()?.reason).toBe('the line is busy');
-        jasmine.clock().tick(5000);
-        expect(s.elapsedSeconds()).withContext('stopped at the end').toBe(2);
-        expect(posts.length).withContext('nothing retried by itself').toBe(1);
+        vi.advanceTimersByTime(5000);
+        expect(s.elapsedSeconds(), 'stopped at the end').toBe(2);
+        expect(posts.length, 'nothing retried by itself').toBe(1);
 
         answer = () => placing('c2');
         s.dial('PJSIP/101', '123').subscribe();
-        expect(posts.length).withContext('the retry').toBe(2);
+        expect(posts.length, 'the retry').toBe(2);
         expect(s.attempt()?.callId).toBe('c2');
         expect(s.attempt()?.state).toBe('placing');
     });
@@ -151,7 +152,7 @@ describe('CallDialAttemptService', () => {
         const s = service();
         answer = () => ({ callId: 'c1', state: 'not_placed', reason: 'refused', originated: false });
         s.dial('PJSIP/101', '123').subscribe();
-        jasmine.clock().tick(4000);
+        vi.advanceTimersByTime(4000);
 
         expect(s.attempt()?.state).toBe('not_placed');
         expect(s.elapsedSeconds()).toBe(0);
@@ -211,7 +212,7 @@ describe('CallDialAttemptService', () => {
         let failed = false;
         s.cancel().subscribe({ error: () => failed = true });
 
-        expect(failed).toBeTrue();
+        expect(failed).toBe(true);
         expect(s.attempt()?.state).toBe('placing');
     });
 

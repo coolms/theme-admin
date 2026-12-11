@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
@@ -92,7 +93,7 @@ describe('MessagesPageComponent -- the bar\'s names', () => {
                         matchesShowWhen: (when: unknown, ctx: Record<string, unknown>) => holds(when, ctx),
                     },
                 },
-                { provide: ContextMenuService, useValue: { openFrom: jasmine.createSpy('openFrom'), menu: () => null, close: (): void => {} } },
+                { provide: ContextMenuService, useValue: { openFrom: vi.fn(), menu: () => null, close: (): void => {} } },
                 { provide: ToastService, useValue: { error: (): void => {} } },
                 ...new ChatAddressFake().providers,
                 { provide: DateTimeFormatService, useValue: new Proxy({}, { get: () => () => '' }) },
@@ -132,12 +133,12 @@ describe('MessagesPageComponent -- the bar\'s names', () => {
         // Scroll so a row sits right under the pane's top edge, as the first row under the header does.
         pane.scrollTop += top(lines[4]!) - 2;
         lines[4]!.dispatchEvent(new MouseEvent('mouseenter'));
-        expect(lines[4]!.hasAttribute('data-bar-inside')).withContext('the first visible row').toBe(true);
+        expect(lines[4]!.hasAttribute('data-bar-inside'), 'the first visible row').toBe(true);
         const bar = lines[4]!.querySelector<HTMLElement>('.msg__threadbar')!;
-        expect(getComputedStyle(bar).transform).withContext('inside the row, not lifted above it').toBe('none');
+        expect(getComputedStyle(bar).transform, 'inside the row, not lifted above it').toBe('none');
         const lower = lines.find((l) => top(l) > 80)!;
         lower.dispatchEvent(new MouseEvent('mouseenter'));
-        expect(lower.hasAttribute('data-bar-inside')).withContext('a row lower down').toBe(false);
+        expect(lower.hasAttribute('data-bar-inside'), 'a row lower down').toBe(false);
     });
 
     for (const [state, width, collapsed] of [['labels shown', 900, false], ['labels collapsed', 300, true]] as const) {
@@ -145,13 +146,13 @@ describe('MessagesPageComponent -- the bar\'s names', () => {
             show(message('m1', 'Hello', 'plain'));
             const buttons = bar(width);
             expect(buttons.map(b => b.getAttribute('aria-label'))).toEqual(NAMES);
-            expect(buttons.map(b => b.title)).withContext('the tooltip says the name').toEqual(NAMES);
+            expect(buttons.map(b => b.title), 'the tooltip says the name').toEqual(NAMES);
             for (const b of buttons) {
                 const label = b.querySelector<HTMLElement>('.msg__bar-label')!;
-                expect(label.getAttribute('aria-hidden')).withContext(b.title + ' label hidden from assistive technology').toBe('true');
-                expect(label.textContent?.trim().length).withContext(b.title + ' label words kept').toBeGreaterThan(0);
-                expect(getComputedStyle(label).maxWidth === '0px').withContext(b.title + ' label collapsed').toBe(collapsed);
-                expect(b.querySelector('i.bi')).withContext(b.title + ' icon').not.toBeNull();
+                expect(label.getAttribute('aria-hidden'), b.title + ' label hidden from assistive technology').toBe('true');
+                expect(label.textContent?.trim().length, b.title + ' label words kept').toBeGreaterThan(0);
+                expect(getComputedStyle(label).maxWidth === '0px', b.title + ' label collapsed').toBe(collapsed);
+                expect(b.querySelector('i.bi'), b.title + ' icon').not.toBeNull();
             }
         });
     }

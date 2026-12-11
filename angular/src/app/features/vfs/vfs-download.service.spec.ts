@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -27,7 +28,7 @@ describe('VfsDownloadService', () => {
         http = TestBed.inject(HttpTestingController);
         downloads = TestBed.inject(VfsDownloadService);
         opened = [];
-        spyOn(downloads, 'open').and.callFake((url: string) => { opened.push(url); });
+        vi.spyOn(downloads, 'open').mockImplementation((url: string) => { opened.push(url); });
     });
 
     afterEach(() => http.verify());
@@ -39,12 +40,12 @@ describe('VfsDownloadService', () => {
         const req = http.expectOne(r => r.url === '/api/v1/vfs/files/download-link');
         expect(req.request.method).toBe('GET');
         expect(req.request.params.get('path')).toBe('/docs/plan v2.pdf');
-        expect(opened).withContext('nothing opens before the link answers').toEqual([]);
+        expect(opened, 'nothing opens before the link answers').toEqual([]);
 
         req.flush({ url: SIGNED });
 
         expect(opened).toEqual([SIGNED]);
-        expect(done).toBeTrue();
+        expect(done).toBe(true);
     });
 
     it('goes nowhere and fails when the file may not be read (404)', () => {

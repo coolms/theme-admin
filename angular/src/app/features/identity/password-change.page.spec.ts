@@ -77,7 +77,7 @@ describe('PasswordChangePage', () => {
         expect(el.querySelector<HTMLInputElement>('#currentPassword')?.type).toBe('password');
         expect(el.querySelector<HTMLInputElement>('#newPassword')?.type).toBe('password');
         expect(el.textContent).toContain('The policy sentence as served.');
-        expect(el.querySelector('button[name="_submit"]')?.textContent?.trim()).withContext('the declared submit, in its words').toBe('Declared submit label');
+        expect(el.querySelector('button[name="_submit"]')?.textContent?.trim(), 'the declared submit, in its words').toBe('Declared submit label');
         expect(el.querySelector('#currentPassword')?.getAttribute('autocomplete')).toBe('current-password');
         expect(el.querySelector('#newPassword')?.getAttribute('autocomplete')).toBe('new-password');
     });
@@ -92,7 +92,7 @@ describe('PasswordChangePage', () => {
         expect(req.request.body).toEqual({ currentPassword: 'old secret', newPassword: 'new long secret' });
         req.flush({ passwordChangeRequired: false });
 
-        expect(TestBed.inject(PasswordChangeGate).required()).toBeFalse();
+        expect(TestBed.inject(PasswordChangeGate).required()).toBe(false);
         expect(went).toEqual(['/users?tab=2']);
     });
 
@@ -125,9 +125,9 @@ describe('PasswordChangePage', () => {
         fixture.detectChanges();
         const said = Array.from(el.querySelectorAll('.invalid-feedback')).map(n => n.textContent?.trim());
         expect(said).toEqual(['Server sentence one.', 'Server sentence two.']);
-        expect(TestBed.inject(PasswordChangeGate).required()).toBeTrue();
+        expect(TestBed.inject(PasswordChangeGate).required()).toBe(true);
         expect(went).toEqual([]);
-        expect(el.querySelector<HTMLButtonElement>('button[name="_submit"]')?.disabled).withContext('it may be tried again').toBeFalse();
+        expect(el.querySelector<HTMLButtonElement>('button[name="_submit"]')?.disabled, 'it may be tried again').toBe(false);
     });
 
     it('too many tries is said above the form in the server\'s words', () => {

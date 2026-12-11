@@ -1,5 +1,6 @@
+import { vi } from 'vitest';
 import { EnvironmentInjector, createEnvironmentInjector, signal } from '@angular/core';
-import { TestBed, fakeAsync, tick } from '@angular/core/testing';
+import { TestBed } from '@angular/core/testing';
 import { CentrifugoClientService } from '@coolms/ui-angular';
 import { NEVER } from 'rxjs';
 import { RealtimeChannelsService } from '../../realtime/realtime-channels.service';
@@ -134,7 +135,7 @@ describe('mail.messages.changed -- two admin tabs on the same mailbox', () => {
         b = new Client(server);
         await Promise.resolve();
         await Promise.resolve();
-        expect(server.subscribers).withContext('the subject: both tabs listen on the person\'s channel').toBe(2);
+        expect(server.subscribers, 'the subject: both tabs listen on the person\'s channel').toBe(2);
     });
 
     afterEach(() => {
@@ -149,7 +150,7 @@ describe('mail.messages.changed -- two admin tabs on the same mailbox', () => {
             { INBOX: { total: 3, unseen: 1, serverTotal: 3, serverUnseen: 2 } }, 2));
 
         for (const tab of [a, b]) {
-            expect(tab.row('m1')?.seen).toBeTrue();
+            expect(tab.row('m1')?.seen).toBe(true);
             expect(tab.folder('INBOX')?.unseen).toBe(1);
             expect(tab.view.messages.length).toBe(3);
         }
@@ -159,16 +160,16 @@ describe('mail.messages.changed -- two admin tabs on the same mailbox', () => {
     it('a star set elsewhere shows in the row', () => {
         server.publish(changed(6, [{ id: 'm2', threadId: 't2', folder: 'INBOX', seen: false, flagged: true }]));
 
-        expect(a.row('m2')?.flagged).toBeTrue();
-        expect(b.row('m2')?.flagged).toBeTrue();
+        expect(a.row('m2')?.flagged).toBe(true);
+        expect(b.row('m2')?.flagged).toBe(true);
     });
 
     it('a change older than the one applied to its row is ignored', () => {
         server.publish(changed(9, [{ id: 'm1', threadId: 't1', folder: 'INBOX', seen: true, flagged: false }]));
         server.publish(changed(8, [{ id: 'm1', threadId: 't1', folder: 'INBOX', seen: false, flagged: false }]));
 
-        expect(a.row('m1')?.seen).withContext('the older event came second and must not put the row back to unread').toBeTrue();
-        expect(b.row('m1')?.seen).toBeTrue();
+        expect(a.row('m1')?.seen, 'the older event came second and must not put the row back to unread').toBe(true);
+        expect(b.row('m1')?.seen).toBe(true);
     });
 
     it('counts older than the last applied to their folder are ignored; the mailbox number likewise', () => {
@@ -197,8 +198,8 @@ describe('mail.messages.changed -- two admin tabs on the same mailbox', () => {
             Archive: { total: 10, unseen: 0, serverTotal: 10, serverUnseen: 0 },
         }));
 
-        expect(b.row('m3')).withContext('moved to Archive: no longer in the INBOX list').toBeUndefined();
-        expect(b.row('x9')).withContext('moved in: the event has no subject or date, so the row waits for the list read, never a guess').toBeUndefined();
+        expect(b.row('m3'), 'moved to Archive: no longer in the INBOX list').toBeUndefined();
+        expect(b.row('x9'), 'moved in: the event has no subject or date, so the row waits for the list read, never a guess').toBeUndefined();
         expect(b.view.messages.map(m => m.id)).toEqual(['m1', 'm2']);
     });
 
@@ -210,31 +211,33 @@ describe('mail.messages.changed -- two admin tabs on the same mailbox', () => {
         expect(a.view.messages.map(m => m.id)).toEqual(['m3']);
     });
 
-    it('a message restored in one tab appears in the other tab open on its folder, with no reload by the person', fakeAsync(() => {
-        expect(b.row('r1')).withContext('the subject: the restored message is not in the INBOX list yet').toBeUndefined();
+    it('a message restored in one tab appears in the other tab open on its folder, with no reload by the person', async () => {
+        vi.useFakeTimers();
+        expect(b.row('r1'), 'the subject: the restored message is not in the INBOX list yet').toBeUndefined();
         // Tab A restores r1 from Trash; the server moved it, and the event reaches both tabs.
         server.mailbox = server.mailbox.map(m => m.id === 'r1' ? { ...m, folder: 'INBOX' } : m);
         server.publish(changed(60, [{ id: 'r1', threadId: 't9', folder: 'Trash', movedTo: 'INBOX', seen: true, flagged: false }],
             { INBOX: { total: 4, unseen: 2, serverTotal: 4, serverUnseen: 2 }, Trash: { total: 0, unseen: 0, serverTotal: 0, serverUnseen: 0 } }));
-        tick(300);
+        await vi.advanceTimersByTimeAsync(300);
 
-        expect(b.row('r1')).withContext('B shows the restored message').toBeDefined();
+        expect(b.row('r1'), 'B shows the restored message').toBeDefined();
         expect(b.folder('INBOX')?.total).toBe(4);
         expect(b.reads).toBe(1);
-    }));
+    });
 
-    it('a bulk restore of several messages reads the open folder\'s list exactly once', fakeAsync(() => {
+    it('a bulk restore of several messages reads the open folder\'s list exactly once', async () => {
+        vi.useFakeTimers();
         const ids = ['r1', 'r2', 'r3'];
         server.mailbox = [...server.mailbox.filter(m => !ids.includes(m.id)), ...ids.map(id => ({ id, folder: 'INBOX', seen: true, flagged: false }))];
         // One event per request, and a sync may split a burst over chunks: here, one event and then a second chunk.
         server.publish(changed(70, ids.slice(0, 2).map(id => ({ id, threadId: id, folder: 'Trash', movedTo: 'INBOX', seen: true, flagged: false }))));
-        tick(100);
+        await vi.advanceTimersByTimeAsync(100);
         server.publish(changed(71, ids.slice(2).map(id => ({ id, threadId: id, folder: 'Trash', movedTo: 'INBOX', seen: true, flagged: false }))));
-        tick(300);
+        await vi.advanceTimersByTimeAsync(300);
 
-        expect(b.reads).withContext('one read for the burst, not one per message or per chunk').toBe(1);
-        expect(ids.every(id => b.row(id) !== undefined)).toBeTrue();
-    }));
+        expect(b.reads, 'one read for the burst, not one per message or per chunk').toBe(1);
+        expect(ids.every(id => b.row(id) !== undefined)).toBe(true);
+    });
 
     it('an event for another mailbox moves only its number in the switcher', () => {
         const before = b.view.messages;
@@ -256,7 +259,7 @@ describe('mail.messages.changed -- two admin tabs on the same mailbox', () => {
             '[Gmail]/All Mail': { total: 40, unseen: 9, serverTotal: 40, serverUnseen: 9 },
         }, 5, 'sync'));
 
-        expect(b.view.mailboxUnread[MAILBOX]).withContext('mailboxUnseen 5, not the inbox entry 4').toBe(5);
+        expect(b.view.mailboxUnread[MAILBOX], 'mailboxUnseen 5, not the inbox entry 4').toBe(5);
     });
 
     it('an event touching no folder still sets the number it carries', () => {
@@ -272,7 +275,7 @@ describe('mail.messages.changed -- two admin tabs on the same mailbox', () => {
             '[Gmail]/All Mail': { total: 40, unseen: 9, serverTotal: 40, serverUnseen: 9 },
         }, 0, 'sync')));
 
-        expect(b.view.mailboxUnread[MAILBOX]).withContext('the inbox\'s serverUnseen, not 17').toBe(5);
+        expect(b.view.mailboxUnread[MAILBOX], 'the inbox\'s serverUnseen, not 17').toBe(5);
     });
 
     it('without mailboxUnseen, an inbox entry the server has not counted yet gives the platform\'s unseen', () => {
@@ -284,7 +287,7 @@ describe('mail.messages.changed -- two admin tabs on the same mailbox', () => {
     it('without mailboxUnseen, an event whose counts touch Archive only leaves the mailbox number unchanged', () => {
         server.publish(unnumbered(changed(82, [], { Archive: { total: 10, unseen: 0, serverTotal: 10, serverUnseen: 0 } }, 0, 'sync')));
 
-        expect(b.view.mailboxUnread[MAILBOX]).withContext('kept, never 0').toBe(2);
+        expect(b.view.mailboxUnread[MAILBOX], 'kept, never 0').toBe(2);
     });
 });
 
@@ -306,9 +309,9 @@ describe('mail.messages.changed -- read strictly', () => {
         const empty = readMessagesChanged({ ...(changed(1, []) as object), mailboxUnseen: null });
 
         expect(absent).not.toBeNull();
-        expect(absent !== null && 'mailboxUnseen' in absent).withContext('absent').toBeFalse();
+        expect(absent !== null && 'mailboxUnseen' in absent, 'absent').toBe(false);
         expect(empty).not.toBeNull();
-        expect(empty !== null && 'mailboxUnseen' in empty).withContext('null').toBeFalse();
+        expect(empty !== null && 'mailboxUnseen' in empty, 'null').toBe(false);
     });
 
     it('is no event at all when any part is not the contract\'s', () => {
@@ -323,7 +326,7 @@ describe('mail.messages.changed -- read strictly', () => {
             { ...(changed(1, []) as object), mailboxUnseen: -1 },
         ];
         for (const raw of bad) {
-            expect(readMessagesChanged(raw)).withContext(JSON.stringify(raw)).toBeNull();
+            expect(readMessagesChanged(raw), JSON.stringify(raw)).toBeNull();
         }
     });
 });

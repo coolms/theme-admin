@@ -1,3 +1,5 @@
+import { vi } from 'vitest';
+import type { Mock } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { HttpClient } from '@angular/common/http';
 import { Dialog } from '@angular/cdk/dialog';
@@ -16,9 +18,9 @@ describe('VfsActionsService.executeOn', () => {
     const action = (name: string) => ({ path: '/' + name, meta: { action: name } }) as unknown as NaviGraphNode;
     const node = (path: string, isSystem = false) => ({ path, name: path.slice(1), isSystem }) as unknown as VfsNodeDto;
 
-    function service(): { svc: VfsActionsService; cut: jasmine.Spy; copy: jasmine.Spy } {
-        const cut = jasmine.createSpy('cut');
-        const copy = jasmine.createSpy('copy');
+    function service(): { svc: VfsActionsService; cut: Mock; copy: Mock } {
+        const cut = vi.fn();
+        const copy = vi.fn();
         TestBed.resetTestingModule();
         TestBed.configureTestingModule({
             providers: [
@@ -40,12 +42,12 @@ describe('VfsActionsService.executeOn', () => {
 
     it('deletes every selected node but a system one, each asked for as the toolbar does', () => {
         const { svc } = service();
-        const confirmDelete = spyOn(svc, 'confirmDelete').and.resolveTo();
+        const confirmDelete = vi.spyOn(svc, 'confirmDelete').mockResolvedValue(undefined);
         const [a, sys, b] = [node('/a'), node('/sys', true), node('/b')];
 
         svc.executeOn(action('VfsDelete'), [a, sys, b]);
 
-        expect(confirmDelete.calls.allArgs()).toEqual([[a], [b]]);
+        expect(confirmDelete.mock.calls).toEqual([[a], [b]]);
     });
 
     it('cuts and copies the whole selection', () => {
@@ -55,18 +57,18 @@ describe('VfsActionsService.executeOn', () => {
         svc.executeOn(action('VfsCut'), selection);
         svc.executeOn(action('VfsCopy'), selection);
 
-        expect(cut).toHaveBeenCalledOnceWith(selection);
-        expect(copy).toHaveBeenCalledOnceWith(selection);
+        expect(cut).toHaveBeenCalledExactlyOnceWith(selection);
+        expect(copy).toHaveBeenCalledExactlyOnceWith(selection);
     });
 
     it('hands one node, or none, to execute as before', () => {
         const { svc } = service();
-        const execute = spyOn(svc, 'execute');
+        const execute = vi.spyOn(svc, 'execute').mockImplementation(() => undefined);
         const a = node('/a');
 
         svc.executeOn(action('VfsChmod'), [a]);
         svc.executeOn(action('VfsNewFolder'), []);
 
-        expect(execute.calls.allArgs()).toEqual([[action('VfsChmod'), a], [action('VfsNewFolder'), null]]);
+        expect(execute.mock.calls).toEqual([[action('VfsChmod'), a], [action('VfsNewFolder'), null]]);
     });
 });

@@ -1,3 +1,4 @@
+import { createSpyObj, type SpyObj } from '../../../testing/spy-obj';
 import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
@@ -73,9 +74,9 @@ const refused = (status: number, reason: string, retryAfter?: string): HttpError
  * for the mailbox reads the list again.
  */
 describe('MailboxAliasesSectionComponent -- the addresses a mailbox sends from', () => {
-    let email: jasmine.SpyObj<EmailService>;
+    let email: SpyObj<EmailService>;
     let channel: FakeChannel;
-    let toast: jasmine.SpyObj<ToastService>;
+    let toast: SpyObj<ToastService>;
     let confirmed: boolean;
     let asked: { title?: string; message?: string; confirmLabel?: string } | null;
     let served: MailAliasesDto;
@@ -83,8 +84,8 @@ describe('MailboxAliasesSectionComponent -- the addresses a mailbox sends from',
     async function render(list: MailAliasesDto, sendAs: readonly string[] = [OWN, 'team@example.test', CONFIRMED.address]):
         Promise<ComponentFixture<MailboxAliasesSectionComponent>> {
         served = list;
-        email.listAliases.and.callFake(() => of(served));
-        email.getSendAs.and.returnValue(of({ id: MAILBOX, addresses: [...sendAs], unreadable: null }));
+        email.listAliases.mockImplementation(() => of(served));
+        email.getSendAs.mockReturnValue(of({ id: MAILBOX, addresses: [...sendAs], unreadable: null }));
         const fixture = TestBed.createComponent(MailboxAliasesSectionComponent);
         fixture.componentRef.setInput('mailboxId', MAILBOX);
         fixture.componentRef.setInput('ownAddress', OWN);
@@ -118,10 +119,10 @@ describe('MailboxAliasesSectionComponent -- the addresses a mailbox sends from',
     }
 
     beforeEach(() => {
-        email = jasmine.createSpyObj<EmailService>('EmailService', ['listAliases', 'getSendAs', 'askAlias', 'withdrawAlias']);
-        email.withdrawAlias.and.returnValue(of(null));
+        email = createSpyObj<EmailService>('EmailService', ['listAliases', 'getSendAs', 'askAlias', 'withdrawAlias']);
+        email.withdrawAlias.mockReturnValue(of(null));
         channel = new FakeChannel();
-        toast = jasmine.createSpyObj<ToastService>('ToastService', ['success', 'error', 'show']);
+        toast = createSpyObj<ToastService>('ToastService', ['success', 'error', 'show']);
         confirmed = true;
         asked = null;
         TestBed.configureTestingModule({
@@ -147,8 +148,8 @@ describe('MailboxAliasesSectionComponent -- the addresses a mailbox sends from',
     it('lists the own and provider addresses read-only, then each alias with its status and its actions', async () => {
         const host = (await render({ canManage: true, aliases: [CONFIRMED, PENDING, EXPIRED, DECLINED] })).nativeElement as HTMLElement;
 
-        expect(email.listAliases).toHaveBeenCalledOnceWith(MAILBOX);
-        expect(email.getSendAs).toHaveBeenCalledOnceWith(MAILBOX);
+        expect(email.listAliases).toHaveBeenCalledExactlyOnceWith(MAILBOX);
+        expect(email.getSendAs).toHaveBeenCalledExactlyOnceWith(MAILBOX);
         // The confirmed alias is in send-as too: it is shown once, as an alias.
         expect(Array.from(host.querySelectorAll('.sfa__address')).map(a => a.textContent?.trim()))
             .toEqual([OWN, 'team@example.test', CONFIRMED.address, PENDING.address, EXPIRED.address, DECLINED.address]);
@@ -180,20 +181,20 @@ describe('MailboxAliasesSectionComponent -- the addresses a mailbox sends from',
 
         for (const declined of [DECLINED, dated]) {
             expect(row(host, declined.address).textContent).toContain('Declined by the address\'s owner.');
-            expect(buttonsOf(row(host, declined.address))).withContext(declined.address).toEqual([]);
+            expect(buttonsOf(row(host, declined.address)), declined.address).toEqual([]);
         }
         expect(row(host, dated.address).textContent).toContain('It can be asked for again after ON 2026-12-09');
         expect(row(host, DECLINED.address).textContent).not.toContain('asked for again');
 
         fixture.componentInstance.withdraw(DECLINED);
-        expect(asked).withContext('a declined address is never withdrawn').toBeNull();
+        expect(asked, 'a declined address is never withdrawn').toBeNull();
         expect(email.withdrawAlias).not.toHaveBeenCalled();
     });
 
     it('a withdraw refused as declined-recently (a stale list) says so on the row, with Retry-After\'s date, and reads the list again', async () => {
         const fixture = await render({ canManage: true, aliases: [PENDING] });
         const host = fixture.nativeElement as HTMLElement;
-        email.withdrawAlias.and.returnValue(throwError(() => new HttpErrorResponse({
+        email.withdrawAlias.mockReturnValue(throwError(() => new HttpErrorResponse({
             status: 409,
             error: { type: '/errors/email/alias/declined-recently', title: 'Declined', status: 409 },
             headers: new HttpHeaders({ 'Retry-After': String(30 * 86400) }),
@@ -215,8 +216,8 @@ describe('MailboxAliasesSectionComponent -- the addresses a mailbox sends from',
 
     it('a reader refused send-as is told the provider\'s addresses are shown to who may send, not that the list failed', async () => {
         served = { canManage: false, aliases: [] };
-        email.listAliases.and.callFake(() => of(served));
-        email.getSendAs.and.returnValue(throwError(() => new HttpErrorResponse({ status: 403 })));
+        email.listAliases.mockImplementation(() => of(served));
+        email.getSendAs.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 403 })));
         const fixture = TestBed.createComponent(MailboxAliasesSectionComponent);
         fixture.componentRef.setInput('mailboxId', MAILBOX);
         fixture.componentRef.setInput('ownAddress', OWN);
@@ -230,8 +231,8 @@ describe('MailboxAliasesSectionComponent -- the addresses a mailbox sends from',
     });
 
     it('a list refused to the caller (403) shows nothing, says nothing, and tells the host', async () => {
-        email.listAliases.and.callFake(() => throwError(() => new HttpErrorResponse({ status: 403 })));
-        email.getSendAs.and.callFake(() => throwError(() => new HttpErrorResponse({ status: 403 })));
+        email.listAliases.mockImplementation(() => throwError(() => new HttpErrorResponse({ status: 403 })));
+        email.getSendAs.mockImplementation(() => throwError(() => new HttpErrorResponse({ status: 403 })));
         const fixture = TestBed.createComponent(MailboxAliasesSectionComponent);
         let told = 0;
         fixture.componentInstance.refused.subscribe(() => told++);
@@ -246,8 +247,8 @@ describe('MailboxAliasesSectionComponent -- the addresses a mailbox sends from',
     });
 
     it('any other failure of the list is said', async () => {
-        email.listAliases.and.callFake(() => throwError(() => new HttpErrorResponse({ status: 500 })));
-        email.getSendAs.and.callFake(() => throwError(() => new HttpErrorResponse({ status: 500 })));
+        email.listAliases.mockImplementation(() => throwError(() => new HttpErrorResponse({ status: 500 })));
+        email.getSendAs.mockImplementation(() => throwError(() => new HttpErrorResponse({ status: 500 })));
         const fixture = TestBed.createComponent(MailboxAliasesSectionComponent);
         let told = 0;
         fixture.componentInstance.refused.subscribe(() => told++);
@@ -263,12 +264,12 @@ describe('MailboxAliasesSectionComponent -- the addresses a mailbox sends from',
     it('Add mails the link: the row waits for confirmation, with the line that names the address and the 24 hours', async () => {
         const fixture = await render({ canManage: true, aliases: [] });
         const host = fixture.nativeElement as HTMLElement;
-        email.askAlias.and.returnValue(of({ id: 'a-9', address: 'new@example.test', status: 'pending', expiresAt: '2026-11-10T10:00:00+00:00' }));
+        email.askAlias.mockReturnValue(of({ id: 'a-9', address: 'new@example.test', status: 'pending', expiresAt: '2026-11-10T10:00:00+00:00' }));
 
         type(fixture, '  new@example.test ');
         submit(fixture);
 
-        expect(email.askAlias).toHaveBeenCalledOnceWith(MAILBOX, 'new@example.test');
+        expect(email.askAlias).toHaveBeenCalledExactlyOnceWith(MAILBOX, 'new@example.test');
         expect(row(host, 'new@example.test').textContent).toContain('Waiting for confirmation');
         expect(buttonsOf(row(host, 'new@example.test'))).toEqual(['Send again', 'Withdraw']);
         expect(notice(host)).toBe('We sent a link to new@example.test. It works for 24 hours.');
@@ -292,15 +293,15 @@ describe('MailboxAliasesSectionComponent -- the addresses a mailbox sends from',
             [new HttpErrorResponse({ status: 403 }), 'failed'],
         ];
         for (const [err, words] of cases) {
-            email.askAlias.and.returnValue(throwError(() => err));
+            email.askAlias.mockReturnValue(throwError(() => err));
             type(fixture, 'x@example.test');
             submit(fixture);
 
-            expect(notice(host)).withContext(`${err.status} ${JSON.stringify(err.error)}`).toBe(words);
+            expect(notice(host), `${err.status} ${JSON.stringify(err.error)}`).toBe(words);
             expect(host.querySelector('.sfa__notice')?.getAttribute('role')).toBe('alert');
             expect(host.querySelector<HTMLInputElement>('input[name=address]')!.value).toBe('x@example.test');
         }
-        expect(rows(host).length).withContext('no row is added for a refusal').toBe(2);
+        expect(rows(host).length, 'no row is added for a refusal').toBe(2);
     });
 
     it('Withdraw asks first: a No sends nothing; a Yes withdraws the alias and its row goes', async () => {
@@ -319,7 +320,7 @@ describe('MailboxAliasesSectionComponent -- the addresses a mailbox sends from',
         button(row(host, PENDING.address), 'Withdraw').click();
         fixture.detectChanges();
         expect(asked?.message).toContain('a link already sent to it stops working');
-        expect(email.withdrawAlias).toHaveBeenCalledOnceWith(MAILBOX, PENDING.id);
+        expect(email.withdrawAlias).toHaveBeenCalledExactlyOnceWith(MAILBOX, PENDING.id);
         expect(row(host, PENDING.address)).toBeUndefined();
         expect(row(host, CONFIRMED.address)).toBeDefined();
         expect(toast.success).toHaveBeenCalledWith(`${PENDING.address} withdrawn`);
@@ -328,12 +329,12 @@ describe('MailboxAliasesSectionComponent -- the addresses a mailbox sends from',
     it('Send again asks for the same address: the row takes the fresh link\'s expiry and the line is shown', async () => {
         const fixture = await render({ canManage: true, aliases: [PENDING] });
         const host = fixture.nativeElement as HTMLElement;
-        email.askAlias.and.returnValue(of({ id: PENDING.id, address: PENDING.address, status: 'pending', expiresAt: '2026-11-11T12:00:00+00:00' }));
+        email.askAlias.mockReturnValue(of({ id: PENDING.id, address: PENDING.address, status: 'pending', expiresAt: '2026-11-11T12:00:00+00:00' }));
 
         button(row(host, PENDING.address), 'Send again').click();
         fixture.detectChanges();
 
-        expect(email.askAlias).toHaveBeenCalledOnceWith(MAILBOX, PENDING.address);
+        expect(email.askAlias).toHaveBeenCalledExactlyOnceWith(MAILBOX, PENDING.address);
         expect(fixture.componentInstance.aliases().map(a => [a.id, a.expiresAt])).toEqual([[PENDING.id, '2026-11-11T12:00:00+00:00']]);
         expect(rows(host).filter(r => r.includes(PENDING.address)).length).toBe(1);
         expect(notice(host)).toBe(`We sent a link to ${PENDING.address}. It works for 24 hours.`);
@@ -360,7 +361,7 @@ describe('MailboxAliasesSectionComponent -- the addresses a mailbox sends from',
     it('mail.aliases.changed for this mailbox reads the list again in place; another mailbox\'s, or a malformed one, does not', async () => {
         const fixture = await render({ canManage: true, aliases: [PENDING] });
         const host = fixture.nativeElement as HTMLElement;
-        expect(channel.handlers.length).withContext('the subject: the section listens on the person\'s channel').toBe(1);
+        expect(channel.handlers.length, 'the subject: the section listens on the person\'s channel').toBe(1);
         expect(row(host, PENDING.address).textContent).toContain('Waiting for confirmation');
 
         served = { canManage: true, aliases: [{ ...PENDING, status: 'confirmed', confirmedAt: '2026-11-09T10:00:00+00:00', expiresAt: null }] };
@@ -379,7 +380,7 @@ describe('MailboxAliasesSectionComponent -- the addresses a mailbox sends from',
     it('the mail channel coming back reads the list again: what changed meanwhile was not replayed', async () => {
         const fixture = await render({ canManage: true, aliases: [PENDING] });
         const host = fixture.nativeElement as HTMLElement;
-        expect(email.listAliases).withContext('the subject: read once on opening').toHaveBeenCalledTimes(1);
+        expect(email.listAliases, 'the subject: read once on opening').toHaveBeenCalledTimes(1);
 
         served = { canManage: true, aliases: [{ ...PENDING, status: 'confirmed', confirmedAt: '2026-11-09T10:00:00+00:00', expiresAt: null }] };
         channel.resubscribed.next();
@@ -396,7 +397,7 @@ describe('MailboxAliasesSectionComponent -- the addresses a mailbox sends from',
         const second = live.watch('user-1').subscribe(evt => b.push(evt.type));
         await Promise.resolve();
         await Promise.resolve();
-        expect(channel.handlers.length).withContext('the subject: one handler on the channel').toBe(1);
+        expect(channel.handlers.length, 'the subject: one handler on the channel').toBe(1);
 
         second.unsubscribe();
         channel.publish({ type: 'mail.aliases.changed', mailboxId: MAILBOX });

@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { type NaviGraphNode } from '@coolms/core-angular';
 
@@ -76,10 +77,10 @@ describe('folder actions: what the server\'s flags offer', () => {
     it('each flag offers its action and nothing else; no flag, no action', () => {
         expect(ids(only({ canMarkRead: true }))).toEqual(['mark-read']);
         expect(ids(only({ canCreateChild: true }))).toEqual(['new-folder']);
-        expect(ids(only({ canRename: true }))).withContext('Move is offered with Rename').toEqual(['rename', 'move']);
+        expect(ids(only({ canRename: true })), 'Move is offered with Rename').toEqual(['rename', 'move']);
         expect(ids(only({ canDelete: true }))).toEqual(['delete']);
-        expect(ids(only({ canMarkRead: true, canCreateChild: true, canRename: true })))
-            .withContext('in the tree\'s order').toEqual(['new-folder', 'rename', 'move', 'mark-read']);
+        expect(ids(only({ canMarkRead: true, canCreateChild: true, canRename: true })), 'in the tree\'s order')
+            .toEqual(['new-folder', 'rename', 'move', 'mark-read']);
         expect(ids(NO_FLAGS)).toEqual([]);
     });
 
@@ -87,11 +88,11 @@ describe('folder actions: what the server\'s flags offer', () => {
         const all = only({ canMarkRead: true, canCreateChild: true, canRename: true, canDelete: true, canEmpty: true });
 
         expect(ids({ ...all, busy: 'mark-read' })).toEqual([]);
-        expect(ids(withJob(all, 'mark-read'))).withContext('a job started here').toEqual([]);
+        expect(ids(withJob(all, 'mark-read')), 'a job started here').toEqual([]);
         expect(withJob(all, 'mark-read').busy).toBe('mark-read');
-        expect(withJob(only({ busy: 'empty' }), null).busy).withContext('the tree\'s own busy stays').toBe('empty');
+        expect(withJob(only({ busy: 'empty' }), null).busy, 'the tree\'s own busy stays').toBe('empty');
         for (const action of ['mark-read', 'new-folder', 'rename']) {
-            expect(mayRun(withJob(all, 'empty'), action)).withContext(action).toBeFalse();
+            expect(mayRun(withJob(all, 'empty'), action), action).toBe(false);
         }
     });
 
@@ -107,11 +108,11 @@ describe('folder actions: what the server\'s flags offer', () => {
         const nodes = [served('delete', 'Delete'), served('empty', 'Empty'), served('mark-read', 'Mark all as read')];
 
         expect(ids(only({ canDelete: true, canEmpty: true, canMarkRead: true }), nodes)).toEqual(['delete', 'empty', 'mark-read']);
-        expect(ids(only({ canDelete: true, canMarkRead: true }), nodes)).withContext('canEmpty false').toEqual(['delete', 'mark-read']);
-        expect(ids(only({ canEmpty: true }))).withContext('the served tree').toEqual(['empty']);
-        expect(folderMenuItems(folderNodes(TREE), only({ canDelete: true }), conditions)[0].danger).toBeTrue();
-        expect(ids(only({ canEmpty: true, busy: 'mark-read' }))).withContext('busy').toEqual([]);
-        expect(folderMenuItems(folderNodes(TREE), only({ canEmpty: true }), conditions)[0].danger).toBeTrue();
+        expect(ids(only({ canDelete: true, canMarkRead: true }), nodes), 'canEmpty false').toEqual(['delete', 'mark-read']);
+        expect(ids(only({ canEmpty: true })), 'the served tree').toEqual(['empty']);
+        expect(folderMenuItems(folderNodes(TREE), only({ canDelete: true }), conditions)[0].danger).toBe(true);
+        expect(ids(only({ canEmpty: true, busy: 'mark-read' })), 'busy').toEqual([]);
+        expect(folderMenuItems(folderNodes(TREE), only({ canEmpty: true }), conditions)[0].danger).toBe(true);
     });
 
     it('the tree\'s flags are read strictly: only true offers, and an unknown busy is none', () => {
@@ -164,23 +165,23 @@ describe('folder actions: offers show, can* runs, disabledBy says why', () => {
     it('a node\'s offers are read strictly; a tree with none offers what the can* flags say', () => {
         expect(flagsOf({ offers: { rename: true, delete: 'yes' as unknown as boolean } }).offers)
             .toEqual({ createChild: false, rename: true, delete: false, empty: false, markRead: false });
-        expect(flagsOf({ canRename: true }).offers).withContext('none served').toBeNull();
-        expect(offers(flagsOf({ canRename: true }), 'move')).withContext('can* stands in').toBeTrue();
-        expect(flagsOf({}, true).readOnly).toBeTrue();
+        expect(flagsOf({ canRename: true }).offers, 'none served').toBeNull();
+        expect(offers(flagsOf({ canRename: true }), 'move'), 'can* stands in').toBe(true);
+        expect(flagsOf({}, true).readOnly).toBe(true);
     });
 
     it('the facts carry the offers, the can* flags and the read-only mark; busy keeps the offers and turns can* off', () => {
         const facts = folderFacts(delegate);
 
-        expect(facts['_offersRename']).toBeTrue();
-        expect(facts['_canRename']).toBeFalse();
-        expect(facts['_mailboxReadOnly']).toBeTrue();
+        expect(facts['_offersRename']).toBe(true);
+        expect(facts['_canRename']).toBe(false);
+        expect(facts['_mailboxReadOnly']).toBe(true);
         const owner = flagsOf({ canRename: true, offers: { rename: true } });
         const busy = folderFacts(withJob(owner, 'empty'));
-        expect(busy['_offersRename']).withContext('what the folder offers stays').toBeTrue();
-        expect(busy['_canRename']).withContext('what may run now').toBeFalse();
+        expect(busy['_offersRename'], 'what the folder offers stays').toBe(true);
+        expect(busy['_canRename'], 'what may run now').toBe(false);
         expect(busy['_busy']).toBe('empty');
-        expect(folderFacts(owner)['_busy']).withContext('no job: the empty string the tree declares').toBe('');
+        expect(folderFacts(owner)['_busy'], 'no job: the empty string the tree declares').toBe('');
     });
 
     it('a free folder is not greyed by the tree\'s busy condition; a busy one is, in the tree\'s words', () => {
@@ -191,18 +192,18 @@ describe('folder actions: offers show, can* runs, disabledBy says why', () => {
 
         const free = folderMenuItems([rename], owner, conditions);
         expect(free.map(i => i.id)).toEqual(['rename']);
-        expect(free[0].disabled).withContext('a free folder runs it').toBeFalsy();
+        expect(free[0].disabled, 'a free folder runs it').toBeFalsy();
         expect(free[0].refusal).toBeUndefined();
         const busy = folderMenuItems([rename], withJob(owner, 'empty'), conditions);
-        expect(busy[0].disabled).toBeTrue();
+        expect(busy[0].disabled).toBe(true);
         expect(busy[0].refusal).toBe('This folder is busy with another change. Try again when it ends.');
     });
 
     it('a busy folder still offers something, so its row keeps its tab stop and its menu opens by key', () => {
         const owner = flagsOf({ canDelete: true, offers: { delete: true } });
 
-        expect(offersAny(withJob(owner, 'delete'))).toBeTrue();
-        expect(offersAny(withJob(NO_FLAGS, 'delete'))).withContext('a folder offering nothing stays out').toBeFalse();
+        expect(offersAny(withJob(owner, 'delete'))).toBe(true);
+        expect(offersAny(withJob(NO_FLAGS, 'delete')), 'a folder offering nothing stays out').toBe(false);
     });
 
     it('a busy folder\'s menu: what it offers, each greyed with the job\'s reason', () => {
@@ -214,13 +215,13 @@ describe('folder actions: offers show, can* runs, disabledBy says why', () => {
     });
 
     it('offers decides what shows, can* what runs', () => {
-        expect(offers(delegate, 'rename')).toBeTrue();
-        expect(mayRun(delegate, 'rename')).toBeFalse();
-        expect(mayRun(only({ canRename: true }), 'move')).toBeTrue();
-        expect(mayRun(only({ canRename: true, busy: 'empty' }), 'rename')).withContext('busy').toBeFalse();
-        expect(offersAny(delegate)).toBeTrue();
-        expect(offersAny(only({ canDelete: true }))).withContext('Delete alone still opens the row\'s menu').toBeTrue();
-        expect(offersAny(NO_FLAGS)).toBeFalse();
+        expect(offers(delegate, 'rename')).toBe(true);
+        expect(mayRun(delegate, 'rename')).toBe(false);
+        expect(mayRun(only({ canRename: true }), 'move')).toBe(true);
+        expect(mayRun(only({ canRename: true, busy: 'empty' }), 'rename'), 'busy').toBe(false);
+        expect(offersAny(delegate)).toBe(true);
+        expect(offersAny(only({ canDelete: true })), 'Delete alone still opens the row\'s menu').toBe(true);
+        expect(offersAny(NO_FLAGS)).toBe(false);
     });
 
     it('a read-only delegate\'s menu: the owner\'s actions, each disabled with the served reason', () => {
@@ -235,14 +236,14 @@ describe('folder actions: offers show, can* runs, disabledBy says why', () => {
         const items = folderMenuItems(OFFERS, owner, conditions);
 
         expect(items.map(i => i.id)).toEqual(['rename', 'move']);
-        expect(items.some(i => i.disabled === true || i.refusal !== undefined)).toBeFalse();
+        expect(items.some(i => i.disabled === true || i.refusal !== undefined)).toBe(false);
     });
 
     it('shown but not runnable with no condition saying why: disabled with the one generic reason, never runnable', () => {
         const odd = flagsOf({ offers: { rename: true } });
         const items = folderMenuItems([treeNode('rename', 'Rename', 'pencil', '_offersRename', 20)], odd, conditions);
 
-        expect(items).toEqual([jasmine.objectContaining({ id: 'rename', disabled: true, refusal: 'Not available right now' })]);
+        expect(items).toEqual([expect.objectContaining({ id: 'rename', disabled: true, refusal: 'Not available right now' })]);
     });
 
     it('disabledBy: the first entry that holds wins; disabledWhen when there is no list; a blank sentence is the generic one', () => {
@@ -269,8 +270,8 @@ describe('folder actions: offers show, can* runs, disabledBy says why', () => {
         expect(topFolderOffer(OFFERS, { canCreateTop: true, offersCreateTop: true, readOnly: false }, conditions))
             .toEqual({ label: 'New folder', disabledReason: null });
         expect(topFolderOffer(OFFERS, { canCreateTop: false, offersCreateTop: false, readOnly: false }, conditions)).toBeNull();
-        expect(topFolderOffer(folderNodes(TREE), { canCreateTop: false, offersCreateTop: true, readOnly: true }, conditions))
-            .withContext('the tree seeded before the offers shows it by _canCreateTop: hidden').toBeNull();
+        expect(topFolderOffer(folderNodes(TREE), { canCreateTop: false, offersCreateTop: true, readOnly: true }, conditions), 'the tree seeded before the offers shows it by _canCreateTop: hidden')
+            .toBeNull();
     });
 });
 
@@ -279,8 +280,8 @@ describe('folder actions: what is said', () => {
         const said = ['server-failed', 'folder-not-found', 'renumbered', 'other']
             .map(reason => jobFailureText({ action: 'mark-read', reason }, 'Projects'));
 
-        expect(new Set(said).size).withContext('four different sentences').toBe(4);
-        expect(jobFailureText({ action: 'mark-read', reason: null }, 'Projects')).withContext('no reason: the plain one')
+        expect(new Set(said).size, 'four different sentences').toBe(4);
+        expect(jobFailureText({ action: 'mark-read', reason: null }, 'Projects'), 'no reason: the plain one')
             .toBe(said[3]);
         said.forEach(s => expect(s).toContain('Projects'));
         expect(said[0]).toContain('did not finish');
@@ -290,7 +291,7 @@ describe('folder actions: what is said', () => {
 
     it('a folder refusal says the server\'s detail as given; one without says Not available right now; a fault the generic sentence', () => {
         const busy = problem(409, { type: '/errors/email/folder-busy', action: 'empty', detail: 'Empty is running in this folder.' });
-        expect(busyRefusal(busy)).withContext('the code still drives behaviour').toBe('empty');
+        expect(busyRefusal(busy), 'the code still drives behaviour').toBe('empty');
         expect(markReadRefusalText(busy, 'Trash')).toBe('Empty is running in this folder.');
         expect(folderChangeRefusalText(busy)).toBe('Empty is running in this folder.');
         expect(emptyRefusalText(problem(409, { type: '/errors/email/mailbox-held', detail: 'Said by the server.' }), 'Trash')).toBe('Said by the server.');
@@ -299,8 +300,8 @@ describe('folder actions: what is said', () => {
         expect(emptyRefusalText(problem(502, {}), 'Trash')).toBe('Something went wrong. Try again.');
         expect(busyText(null)).toBe('Another action is running in this folder.');
         expect(busyRefusal(problem(404, { type: '/errors/email/folder-not-found' }))).toBeUndefined();
-        expect(isRenumbered(problem(409, { type: '/errors/email/folder-renumbered' }))).toBeTrue();
-        expect(isRenumbered(problem(409, { type: '/errors/email/mailbox-held' }))).toBeFalse();
+        expect(isRenumbered(problem(409, { type: '/errors/email/folder-renumbered' }))).toBe(true);
+        expect(isRenumbered(problem(409, { type: '/errors/email/mailbox-held' }))).toBe(false);
     });
 
     it('a failed Empty says its reason, each in its own sentence', () => {
@@ -323,7 +324,7 @@ describe('folder actions: what is said', () => {
             outcome: 'failed', count: 3, reason: 'renumbered' };
 
         expect(readFolderJobEvent(evt)).toEqual({ ...evt, type: 'mail.folders.job', action: 'mark-read', outcome: 'failed', reasonText: null });
-        expect(readFolderJobEvent({ ...evt, outcome: 'running' })).withContext('a job ends: done or failed').toBeNull();
+        expect(readFolderJobEvent({ ...evt, outcome: 'running' }), 'a job ends: done or failed').toBeNull();
         expect(readFolderJobEvent({ ...evt, action: 'shred' })).toBeNull();
         expect(readFolderJobEvent({ ...evt, jobId: 7 })).toBeNull();
     });

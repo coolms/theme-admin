@@ -78,10 +78,10 @@ describe('DesignerI18nService', () => {
         ]));
         await loading;
 
-        expect(svc.translate(UNDO)).withContext('the locale over its parent').toBe('Скасувати');
-        expect(svc.translate(REDO)).withContext('the parent over the default').toBe('Повторити');
-        expect(svc.translate(SAVE)).withContext('the default').toBe('Speichern');
-        expect(svc.translate(ZOOM)).withContext('the designer\'s base catalogue, last').toBe(designerMessages[ZOOM] as string);
+        expect(svc.translate(UNDO), 'the locale over its parent').toBe('Скасувати');
+        expect(svc.translate(REDO), 'the parent over the default').toBe('Повторити');
+        expect(svc.translate(SAVE), 'the default').toBe('Speichern');
+        expect(svc.translate(ZOOM), 'the designer\'s base catalogue, last').toBe(designerMessages[ZOOM] as string);
     });
 
     it('takes a catalogue\'s baseline where it has no override', async () => {

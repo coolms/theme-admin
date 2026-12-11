@@ -33,8 +33,8 @@ describe('clientHeaderInterceptor', () => {
 
         const asset = backend.expectOne('assets/document-fonts/fonts.manifest.json');
         const other = backend.expectOne('https://example.org/api/v1/x');
-        expect(asset.request.headers.has('X-CoolMS-Client')).toBeFalse();
-        expect(other.request.headers.has('X-CoolMS-Client')).toBeFalse();
+        expect(asset.request.headers.has('X-CoolMS-Client')).toBe(false);
+        expect(other.request.headers.has('X-CoolMS-Client')).toBe(false);
         asset.flush({});
         other.flush({});
     });

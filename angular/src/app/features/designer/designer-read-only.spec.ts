@@ -1,3 +1,5 @@
+import { vi } from 'vitest';
+import type { Mock } from 'vitest';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
@@ -19,9 +21,9 @@ import { DesignerI18nService } from './designer-i18n.service';
  * banner speak from the same answer. The page is built for real, the canvas included; only the server is stubbed.
  */
 describe('Workflow designer -- what cannot be changed says why', () => {
-    let designer: { [k: string]: jasmine.Spy };
-    let confirm: { open: jasmine.Spy };
-    let offerFor: jasmine.Spy;
+    let designer: { [k: string]: Mock };
+    let confirm: { open: Mock };
+    let offerFor: Mock;
 
     const body = bpmnLiteModelToJson(emptyBpmnLiteModel('claim'));
     const elevationRefusal = () => throwError(() => new HttpErrorResponse({
@@ -34,17 +36,17 @@ describe('Workflow designer -- what cannot be changed says why', () => {
         version?: Observable<unknown>; yes?: boolean;
     } = {}): void {
         designer = {
-            getWorkflowDraft: jasmine.createSpy('getWorkflowDraft').and.returnValue(of({ body, lastModifiedAt: null, latestVersionSource: null, moduleLock: false })),
-            getWorkflowVersion: jasmine.createSpy('getWorkflowVersion').and.returnValue(opts.version ?? of({ body, deployedAt: null })),
-            saveWorkflowDraft: jasmine.createSpy('saveWorkflowDraft').and.returnValue(of({ lastModifiedAt: null })),
-            deployWorkflow: jasmine.createSpy('deployWorkflow').and.returnValue(of({ version: 4 })),
-            discardDraft: jasmine.createSpy('discardDraft').and.returnValue(of(undefined)),
-            listWorkflowHandlers: jasmine.createSpy('listWorkflowHandlers').and.returnValue(of([])),
-            listForms: jasmine.createSpy('listForms').and.returnValue(of([])),
+            getWorkflowDraft: vi.fn().mockReturnValue(of({ body, lastModifiedAt: null, latestVersionSource: null, moduleLock: false })),
+            getWorkflowVersion: vi.fn().mockReturnValue(opts.version ?? of({ body, deployedAt: null })),
+            saveWorkflowDraft: vi.fn().mockReturnValue(of({ lastModifiedAt: null })),
+            deployWorkflow: vi.fn().mockReturnValue(of({ version: 4 })),
+            discardDraft: vi.fn().mockReturnValue(of(undefined)),
+            listWorkflowHandlers: vi.fn().mockReturnValue(of([])),
+            listForms: vi.fn().mockReturnValue(of([])),
         };
-        confirm = { open: jasmine.createSpy('open').and.returnValue(of(opts.yes ?? true)) };
+        confirm = { open: vi.fn().mockReturnValue(of(opts.yes ?? true)) };
         const state = { elevated: opts.elevated ?? true, mayElevate: opts.mayElevate ?? true };
-        offerFor = jasmine.createSpy('offerFor').and.callFake(() => { state.elevated = true; return of(true); });
+        offerFor = vi.fn().mockImplementation(() => { state.elevated = true; return of(true); });
         TestBed.configureTestingModule({
             providers: [
                 provideRouter([]),
@@ -87,21 +89,21 @@ describe('Workflow designer -- what cannot be changed says why', () => {
         configure({ version: elevationRefusal(), row: { latestVersion: 3, draftState: 'older_draft' } });
         const f = await page(3);
         expect(f.componentInstance.loadError()).toMatch(/^Version 3 of this workflow could not be opened\. [A-Z].+\.$/);
-        expect(chromeHidden(f)).withContext('no canvas, toolbar, palette or properties').toBeTrue();
+        expect(chromeHidden(f), 'no canvas, toolbar, palette or properties').toBe(true);
         expect(line(f)).toBeNull();
     });
 
     it('a person who may read but not change: read only, told why, Save and Deploy absent; Edit elevates, then the draft opens', async () => {
         configure({ elevated: false, mayElevate: true, row: { latestVersion: 3, draftState: 'none' } });
         const f = await page();
-        expect(chromeHidden(f)).toBeFalse();
+        expect(chromeHidden(f)).toBe(false);
         expect(line(f)).toBe('You can read this workflow. Changing it needs an elevated session.Edit');
         expect(footer(f)).not.toContain('Save');
         expect(footer(f)).not.toContain('Deploy');
-        expect(el(f).querySelector('.coolms-designer__palette-rail')).withContext('no palette while read only').toBeNull();
+        expect(el(f).querySelector('.coolms-designer__palette-rail'), 'no palette while read only').toBeNull();
         expect(offerFor).not.toHaveBeenCalled();
 
-        const opened = jasmine.createSpy('editDraft');
+        const opened = vi.fn();
         f.componentInstance.editDraft.subscribe(opened);
         action(f)!.click();
         await settle(f);
@@ -115,7 +117,7 @@ describe('Workflow designer -- what cannot be changed says why', () => {
         expect(line(f)).toBeNull();
         expect(footer(f)).toContain('Save');
         expect(footer(f)).toContain('Deploy');
-        expect(el(f).querySelector('.coolms-designer__palette-rail')).withContext('the palette, as an editor has').not.toBeNull();
+        expect(el(f).querySelector('.coolms-designer__palette-rail'), 'the palette, as an editor has').not.toBeNull();
     });
 
     it('an account that cannot elevate opens the draft as before; the server answers its first change', async () => {
@@ -132,11 +134,11 @@ describe('Workflow designer -- what cannot be changed says why', () => {
         expect(footer(f)).toContain('Deployed v3');
         expect(footer(f)).not.toContain('Not deployed');
 
-        const opened = jasmine.createSpy('editDraft');
+        const opened = vi.fn();
         f.componentInstance.editDraft.subscribe(opened);
         action(f)!.click();
         await settle(f);
-        expect(confirm.open).toHaveBeenCalledOnceWith(jasmine.objectContaining({
+        expect(confirm.open).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
             title: 'Start a new draft from version 3?',
             message: 'This replaces the older draft, made from version 1, and its changes are lost.',
             danger: true,
@@ -148,7 +150,7 @@ describe('Workflow designer -- what cannot be changed says why', () => {
     it('a new draft answered No: nothing is sent and the version stays', async () => {
         configure({ row: { latestVersion: 3, draftState: 'changes_not_deployed' }, yes: false });
         const f = await page(3);
-        const opened = jasmine.createSpy('editDraft');
+        const opened = vi.fn();
         f.componentInstance.editDraft.subscribe(opened);
         action(f)!.click();
         await settle(f);
@@ -159,7 +161,7 @@ describe('Workflow designer -- what cannot be changed says why', () => {
     it('with no draft of its own: the new draft opens without asking or discarding', async () => {
         configure({ row: { latestVersion: 3, draftState: 'none' } });
         const f = await page(3);
-        const opened = jasmine.createSpy('editDraft');
+        const opened = vi.fn();
         f.componentInstance.editDraft.subscribe(opened);
         action(f)!.click();
         await settle(f);
@@ -170,14 +172,14 @@ describe('Workflow designer -- what cannot be changed says why', () => {
 
     it('a version a module shipped: view-only, and an editable copy in place of a new draft', async () => {
         configure({ row: { latestVersion: 4, latestVersionSource: 'contributor', hasDraft: false, draftState: 'none' } });
-        designer['forkWorkflowToVfs'] = jasmine.createSpy('forkWorkflowToVfs').and.returnValue(of({}));
+        designer['forkWorkflowToVfs'] = vi.fn().mockReturnValue(of({}));
         const f = await page(4);
         expect(line(f)).toBe('This is version 4, as shipped by a module. It cannot be changed here; make an editable copy to change it.Make an editable copy');
-        const opened = jasmine.createSpy('editDraft');
+        const opened = vi.fn();
         f.componentInstance.editDraft.subscribe(opened);
         action(f)!.click();
         await settle(f);
-        expect(designer['forkWorkflowToVfs']).toHaveBeenCalledOnceWith('claim');
+        expect(designer['forkWorkflowToVfs']).toHaveBeenCalledExactlyOnceWith('claim');
         expect(designer['discardDraft']).not.toHaveBeenCalled();
         expect(opened).toHaveBeenCalledTimes(1);
     });

@@ -161,7 +161,7 @@ describe('EmailMailboxPageComponent -- the read state the person chose', () => {
 
         list.next(ROWS.map(r => ({ ...r, seen: true })));
 
-        expect(row(page, 'm1')?.seen).toBeFalse();
+        expect(row(page, 'm1')?.seen).toBe(false);
     });
 
     it('a live event saying read before the answer is held off; the row stays unread', () => {
@@ -170,7 +170,7 @@ describe('EmailMailboxPageComponent -- the read state the person chose', () => {
 
         liveSeen(page, 'm1', true);
 
-        expect(row(page, 'm1')?.seen).toBeFalse();
+        expect(row(page, 'm1')?.seen).toBe(false);
     });
 
     it('after the answer, an event saying read is the server refusing: the row reverts and the refusal is said', () => {
@@ -181,8 +181,8 @@ describe('EmailMailboxPageComponent -- the read state the person chose', () => {
 
         liveSeen(page, 'm1', true);
 
-        expect(row(page, 'm1')?.seen).toBeTrue();
-        expect(dismissed).withContext('the "Marked" notice is replaced').toEqual([1]);
+        expect(row(page, 'm1')?.seen).toBe(true);
+        expect(dismissed, 'the "Marked" notice is replaced').toEqual([1]);
         expect(errors).toEqual(["Couldn't mark as unread."]);
     });
 
@@ -192,12 +192,12 @@ describe('EmailMailboxPageComponent -- the read state the person chose', () => {
         answerWrite();
 
         liveSeen(page, 'm1', false);
-        expect(row(page, 'm1')?.seen).toBeFalse();
+        expect(row(page, 'm1')?.seen).toBe(false);
         expect(errors).toEqual([]);
 
         liveSeen(page, 'm1', true);
-        expect(row(page, 'm1')?.seen).withContext('a genuine change elsewhere').toBeTrue();
-        expect(errors).withContext('no refusal: the choice had ended').toEqual([]);
+        expect(row(page, 'm1')?.seen, 'a genuine change elsewhere').toBe(true);
+        expect(errors, 'no refusal: the choice had ended').toEqual([]);
     });
 
     it('a list read started after the answer is the server\'s word', () => {
@@ -208,7 +208,7 @@ describe('EmailMailboxPageComponent -- the read state the person chose', () => {
 
         list.next(serverList());
 
-        expect(row(page, 'm1')?.seen).withContext('the server still had it read').toBeTrue();
+        expect(row(page, 'm1')?.seen, 'the server still had it read').toBe(true);
     });
 
     it('the open message: an event before the answer keeps it unread, and an event after it saying read refuses', () => {
@@ -217,13 +217,13 @@ describe('EmailMailboxPageComponent -- the read state the person chose', () => {
         expect(page.selectedMessage()?.id).toBe('m2');
         page.onDetailAction('mark-unread');
         liveSeen(page, 'm2', true);
-        expect(page.selectedMessage()?.seen).withContext('held before the answer').toBeFalse();
-        expect(row(page, 'm2')?.seen).toBeFalse();
+        expect(page.selectedMessage()?.seen, 'held before the answer').toBe(false);
+        expect(row(page, 'm2')?.seen).toBe(false);
 
         answerWrite(writes.findIndex(w => w.id === 'm2' && !w.seen));
         liveSeen(page, 'm2', true);
 
-        expect(page.selectedMessage()?.seen).toBeTrue();
+        expect(page.selectedMessage()?.seen).toBe(true);
         expect(errors).toEqual(["Couldn't mark as unread."]);
     });
 
@@ -247,8 +247,8 @@ describe('EmailMailboxPageComponent -- the read state the person chose', () => {
         expect(dismissed).toEqual([1]);
         expect(errors).toEqual(["Couldn't mark as unread: It was changed elsewhere in the meantime."]);
         liveSeen(page, 'm3', true);
-        expect(row(page, 'm3')?.seen).toBeTrue();
-        expect(errors.length).withContext('said once, not inferred again').toBe(1);
+        expect(row(page, 'm3')?.seen).toBe(true);
+        expect(errors.length, 'said once, not inferred again').toBe(1);
     });
 
     for (const [said, extra] of [
@@ -312,19 +312,19 @@ describe('EmailMailboxPageComponent -- the read state the person chose', () => {
         it('the answer\'s ids: every row shows the choice, and an event below the answer\'s seq for any of them is held off', () => {
             const page = build();
             page.bulkMarkSeen(false, new Set(['m1']));
-            expect(row(page, 'm3')?.seen).withContext('only the chosen row before the answer').toBeTrue();
+            expect(row(page, 'm3')?.seen, 'only the chosen row before the answer').toBe(true);
 
             answerWrite(0, { id: 'm1', seen: false, seq: 10, ids: ['m1', 'm3'] });
 
-            expect(row(page, 'm1')?.seen).toBeFalse();
-            expect(row(page, 'm3')?.seen).withContext('the label row too').toBeFalse();
+            expect(row(page, 'm1')?.seen).toBe(false);
+            expect(row(page, 'm3')?.seen, 'the label row too').toBe(false);
             liveSeen(page, 'm3', true, 5);
-            expect(row(page, 'm3')?.seen).withContext('older than the answer: held off').toBeFalse();
+            expect(row(page, 'm3')?.seen, 'older than the answer: held off').toBe(false);
             liveSeen(page, 'm3', false, 10);
             liveSeen(page, 'm1', false, 10);
             expect(errors).toEqual([]);
             liveSeen(page, 'm3', true, 12);
-            expect(row(page, 'm3')?.seen).withContext('the choice has ended: a later change applies').toBeTrue();
+            expect(row(page, 'm3')?.seen, 'the choice has ended: a later change applies').toBe(true);
         });
 
         it('mail.flag.refused naming both rows: said once, in place of the one notice, and the event restores both', () => {
@@ -342,9 +342,9 @@ describe('EmailMailboxPageComponent -- the read state the person chose', () => {
                 counts: {}, mailboxUnseen: 0,
             }) as MailMessagesChangedEvent;
             (page as unknown as { onMessagesChanged(e: MailMessagesChangedEvent): void }).onMessagesChanged(evt);
-            expect(row(page, 'm1')?.seen).toBeTrue();
-            expect(row(page, 'm3')?.seen).toBeTrue();
-            expect(errors.length).withContext('said once').toBe(1);
+            expect(row(page, 'm1')?.seen).toBe(true);
+            expect(row(page, 'm3')?.seen).toBe(true);
+            expect(errors.length, 'said once').toBe(1);
         });
 
         it('a rollback event naming both rows, with no mail.flag.refused before it, is said once with its code', () => {
@@ -359,8 +359,8 @@ describe('EmailMailboxPageComponent -- the read state the person chose', () => {
             }) as MailMessagesChangedEvent;
             (page as unknown as { onMessagesChanged(e: MailMessagesChangedEvent): void }).onMessagesChanged(evt);
 
-            expect(row(page, 'm1')?.seen).toBeTrue();
-            expect(row(page, 'm3')?.seen).toBeTrue();
+            expect(row(page, 'm1')?.seen).toBe(true);
+            expect(row(page, 'm3')?.seen).toBe(true);
             expect(dismissed).toEqual([1]);
             // A rollback entry carries only the reason's code, which is never worded: the notice names the choice.
             expect(errors).toEqual(["Couldn't mark as unread."]);
@@ -374,15 +374,15 @@ describe('EmailMailboxPageComponent -- the read state the person chose', () => {
         page.messages.set(page.messages().map(m => (m.id === 'm2' ? { ...m, seen: false } : m)));
         page.openMessage(row(page, 'm2')!);
         const opening = writes.findIndex(w => w.id === 'm2' && w.seen);
-        expect(opening).withContext('the open marks it read').toBeGreaterThanOrEqual(0);
+        expect(opening, 'the open marks it read').toBeGreaterThanOrEqual(0);
         page.onDetailAction('mark-unread');
         const unread = writes.findIndex(w => w.id === 'm2' && !w.seen);
-        expect(unread).withContext('Mark unread is sent though the row still shows unread').toBeGreaterThanOrEqual(0);
+        expect(unread, 'Mark unread is sent though the row still shows unread').toBeGreaterThanOrEqual(0);
 
         answerWrite(unread);
         answerWrite(opening);
 
-        expect(row(page, 'm2')?.seen).toBeFalse();
-        expect(page.selectedMessage()?.seen).toBeFalse();
+        expect(row(page, 'm2')?.seen).toBe(false);
+        expect(page.selectedMessage()?.seen).toBe(false);
     });
 });

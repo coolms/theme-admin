@@ -57,14 +57,14 @@ describe('ProfilePageComponent -- a failed read of the profile', () => {
 
         page.ngOnInit();
 
-        expect(asked).withContext('the load asked the API').toBe(1);
-        expect(page.loadFailure()).withContext('the failure is held for the banner').toBe(failure);
-        expect(toasts).withContext('no toast for a failed load').toEqual([]);
+        expect(asked, 'the load asked the API').toBe(1);
+        expect(page.loadFailure(), 'the failure is held for the banner').toBe(failure);
+        expect(toasts, 'no toast for a failed load').toEqual([]);
 
         page.load();
 
-        expect(asked).withContext('Retry asked the API again').toBe(2);
-        expect(page.loadFailure()).withContext('a load that succeeds clears the failure').toBeNull();
+        expect(asked, 'Retry asked the API again').toBe(2);
+        expect(page.loadFailure(), 'a load that succeeds clears the failure').toBeNull();
         expect(page.user()).toBe(me);
         expect(toasts).toEqual([]);
     });

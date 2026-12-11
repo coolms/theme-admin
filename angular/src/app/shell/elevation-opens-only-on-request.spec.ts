@@ -1,3 +1,5 @@
+import { vi } from 'vitest';
+import type { Mock } from 'vitest';
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Dialog } from '@angular/cdk/dialog';
@@ -45,10 +47,10 @@ function refuseForElevation(req: TestRequest, body: object = { detail: 'Access D
 
 describe('The elevation prompt opens only on a person\'s request', () => {
     let http: HttpTestingController;
-    let dialogOpen: jasmine.Spy;
+    let dialogOpen: Mock;
 
     beforeEach(() => {
-        dialogOpen = jasmine.createSpy('Dialog.open').and.returnValue({ closed: of(false) });
+        dialogOpen = vi.fn().mockReturnValue({ closed: of(false) });
         TestBed.configureTestingModule({
             providers: [
                 provideHttpClient(withInterceptors([elevationInterceptor])),
@@ -130,7 +132,7 @@ describe('The elevation prompt opens only on a person\'s request', () => {
         fixture.detectChanges();
 
         const inline = fixture.nativeElement.querySelector('[data-test="explorer-elevation-required"]') as HTMLElement | null;
-        expect(inline).withContext('the inline state, not an empty page').not.toBeNull();
+        expect(inline, 'the inline state, not an empty page').not.toBeNull();
         expect(inline!.textContent).toContain('This section needs an elevated session');
         expect(dialogOpen).not.toHaveBeenCalled();
         http.expectNone(ELEVATION);
@@ -146,7 +148,7 @@ describe('The elevation prompt opens only on a person\'s request', () => {
 describe('The Media Library shows what its list holds', () => {
     let http: HttpTestingController;
     let state: MediaPageStateService;
-    let dialogOpen: jasmine.Spy;
+    let dialogOpen: Mock;
 
     const asset = (i: number): MediaAssetDto => ({
         id: `0199a1b2-0000-7000-8000-${String(i).padStart(12, '0')}`,
@@ -169,7 +171,7 @@ describe('The Media Library shows what its list holds', () => {
     beforeEach(() => {
         // The page's own binding: the layout names the slot, the registry turns the name into the component.
         ComponentRegistry.register('MediaGrid', MediaGridSlotComponent);
-        dialogOpen = jasmine.createSpy('Dialog.open').and.returnValue({ closed: of(false) });
+        dialogOpen = vi.fn().mockReturnValue({ closed: of(false) });
         TestBed.configureTestingModule({
             providers: [
                 provideHttpClient(withInterceptors([elevationInterceptor])),
@@ -212,10 +214,10 @@ describe('The Media Library shows what its list holds', () => {
         // footer said "All 25 files loaded".
         const el = open(refuseForElevation);
 
-        expect(el.querySelector('[data-test="explorer-elevation-required"]'))
-            .withContext('the inline state in place of the grid').not.toBeNull();
+        expect(el.querySelector('[data-test="explorer-elevation-required"]'), 'the inline state in place of the grid')
+            .not.toBeNull();
         expect(el.querySelectorAll('.media-tile').length).toBe(0);
-        expect(el.querySelector('.explorer-footer')).withContext('no count over a grid that is not there').toBeNull();
+        expect(el.querySelector('.explorer-footer'), 'no count over a grid that is not there').toBeNull();
         expect(dialogOpen).not.toHaveBeenCalled();
     });
 });
@@ -230,7 +232,7 @@ describe('The Media grid\'s own states', () => {
                 provideHttpClientTesting(),
                 MediaPageStateService,
                 { provide: Store, useValue: { selectSnapshot: () => MANIFEST, select: () => of(null), dispatch: () => of(null) } },
-                { provide: Dialog, useValue: { open: jasmine.createSpy('Dialog.open').and.returnValue({ closed: of(false) }) } },
+                { provide: Dialog, useValue: { open: vi.fn().mockReturnValue({ closed: of(false) }) } },
                 { provide: NaviGraphService, useValue: { loadTree: () => of([]), loadAdminNav: () => of([]) } },
                 { provide: ContextMenuService, useValue: { open: () => undefined, close: () => undefined } },
             ],
@@ -270,7 +272,7 @@ describe('The Media grid\'s own states', () => {
 
 describe('On an installation that cannot elevate', () => {
     it('says so when Elevate is clicked, instead of doing nothing', () => {
-        const dialogOpen = jasmine.createSpy('Dialog.open').and.returnValue({ closed: of(false) });
+        const dialogOpen = vi.fn().mockReturnValue({ closed: of(false) });
         TestBed.configureTestingModule({
             providers: [
                 provideHttpClient(withInterceptors([elevationInterceptor])),

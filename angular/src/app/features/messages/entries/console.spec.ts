@@ -19,7 +19,7 @@ describe('the Chat console entry', () => {
         expect(routes[0].data).toEqual({ activeNav: '/chat', fullHeight: true });
         expect(routes[1].redirectTo).toBe('chat');
         expect(routes[1].pathMatch).toBe('full');
-        expect(routes[2].redirectTo).withContext('an open conversation').toBe('chat/:conversationId');
+        expect(routes[2].redirectTo, 'an open conversation').toBe('chat/:conversationId');
         expect(routes[2].pathMatch).toBe('full');
     });
 

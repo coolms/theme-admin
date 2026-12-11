@@ -44,14 +44,14 @@ describe('TemplateConflictDialogComponent', () => {
     };
 
     it('disables confirming the existing name as the new one', async () => {
-        expect(confirm().disabled).withContext('the suggested name may be confirmed').toBeFalse();
+        expect(confirm().disabled, 'the suggested name may be confirmed').toBe(false);
         await type('invoice.docx');
-        expect(confirm().disabled).toBeTrue();
+        expect(confirm().disabled).toBe(true);
     });
 
     it('names the problem with every keystroke, not only the first', async () => {
         await type('x');
-        expect(page().textContent).withContext('a different name is fine').not.toContain('must differ');
+        expect(page().textContent, 'a different name is fine').not.toContain('must differ');
         await type('invoice.docx');
         expect(page().textContent).toContain('New name must differ from the existing template.');
     });

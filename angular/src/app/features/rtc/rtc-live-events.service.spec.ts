@@ -1,3 +1,5 @@
+import { vi } from 'vitest';
+import type { Mock } from 'vitest';
 import { EnvironmentInjector, createEnvironmentInjector, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { CentrifugoClientService } from '@coolms/ui-angular';
@@ -44,7 +46,7 @@ describe('RtcLiveEventsService -- call.state carries the polite peer', () => {
         await Promise.resolve(); // connect() resolves, the handler is attached
         await Promise.resolve();
         publish = data => {
-            expect(handler).withContext('the service subscribed to the channel').not.toBeNull();
+            expect(handler, 'the service subscribed to the channel').not.toBeNull();
             handler?.({ data });
         };
     });
@@ -81,7 +83,7 @@ describe('RtcLiveEventsService -- call.state carries the polite peer', () => {
  */
 describe('RtcLiveEventsService -- a call watch says when its subscription is active', () => {
     let handlers: Map<string, (ctx: unknown) => void>;
-    let subscription: { state: string; on: unknown; off: unknown; subscribe: jasmine.Spy; unsubscribe: () => void };
+    let subscription: { state: string; on: unknown; off: unknown; subscribe: Mock; unsubscribe: () => void };
     let injector: EnvironmentInjector;
 
     function setUp(state: string): RtcLiveEventsService {
@@ -94,7 +96,7 @@ describe('RtcLiveEventsService -- a call watch says when its subscription is act
                     handlers.delete(event);
                 }
             },
-            subscribe: jasmine.createSpy('subscribe'),
+            subscribe: vi.fn(),
             unsubscribe: () => undefined,
         };
         const client = {
@@ -118,12 +120,12 @@ describe('RtcLiveEventsService -- a call watch says when its subscription is act
         await Promise.resolve();
         await Promise.resolve();
 
-        expect(subscription.subscribe).withContext('it asked for the subscription').toHaveBeenCalledTimes(1);
-        expect(told).withContext('nothing active yet').toBe(0);
+        expect(subscription.subscribe, 'it asked for the subscription').toHaveBeenCalledTimes(1);
+        expect(told, 'nothing active yet').toBe(0);
         handlers.get('subscribed')?.({});
         expect(told).toBe(1);
         handlers.get('subscribed')?.({});
-        expect(told).withContext('a resubscribe is told too').toBe(2);
+        expect(told, 'a resubscribe is told too').toBe(2);
     });
 
     it('tells the watcher at once when the subscription is already active', async () => {
@@ -143,7 +145,7 @@ describe('RtcLiveEventsService -- a call watch says when its subscription is act
         await Promise.resolve();
         watch.unsubscribe();
 
-        expect(handlers.has('subscribed')).withContext('the handler was removed').toBeFalse();
+        expect(handlers.has('subscribed'), 'the handler was removed').toBe(false);
         expect(told).toBe(0);
     });
 });

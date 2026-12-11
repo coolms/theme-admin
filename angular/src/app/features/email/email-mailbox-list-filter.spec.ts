@@ -1,3 +1,5 @@
+import { vi } from 'vitest';
+import type { Mock } from 'vitest';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { Store } from '@ngxs/store';
@@ -40,17 +42,17 @@ describe('EmailMailboxPageComponent -- the list\'s filter from its tree', () => 
     let fixture: ComponentFixture<EmailMailboxPageComponent>;
     let listTree: () => Observable<NaviGraphNode[]>;
     let hidden: string[];
-    let menu: { openFrom: jasmine.Spy; openFromNodes: () => void; menu: () => null; close: () => void };
+    let menu: { openFrom: Mock; openFromNodes: () => void; menu: () => null; close: () => void };
     const el = (): HTMLElement => fixture.nativeElement as HTMLElement;
     const button = (): HTMLButtonElement | null => el().querySelector<HTMLButtonElement>('[data-test="mail-filter"] button');
     const keys = (): string[] => fixture.componentInstance.shownMessages().map(m => m.id ?? '');
     const choices = (): { id: string; label: string; checked: boolean }[] => {
         button()!.click();
-        return menu.openFrom.calls.mostRecent().args[1] as { id: string; label: string; checked: boolean }[];
+        return menu.openFrom.mock.lastCall![1] as { id: string; label: string; checked: boolean }[];
     };
     const choose = async (id: string): Promise<void> => {
         choices();
-        (menu.openFrom.calls.mostRecent().args[2] as (id: string) => void)(id);
+        (menu.openFrom.mock.lastCall![2] as (id: string) => void)(id);
         await settle();
     };
     const settle = async (): Promise<void> => {
@@ -72,7 +74,7 @@ describe('EmailMailboxPageComponent -- the list\'s filter from its tree', () => 
     beforeEach(() => {
         listTree = () => of([REFRESH, ...FILTERS]);
         hidden = [];
-        menu = { openFrom: jasmine.createSpy('openFrom'), openFromNodes: () => undefined, menu: () => null, close: () => undefined };
+        menu = { openFrom: vi.fn(), openFromNodes: () => undefined, menu: () => null, close: () => undefined };
         TestBed.configureTestingModule({
             imports: [EmailMailboxPageComponent],
             providers: [
@@ -136,7 +138,7 @@ describe('EmailMailboxPageComponent -- the list\'s filter from its tree', () => 
             ['attachments', 'With files', false], ['all', 'Everything', true], ['unread', 'Not read', false],
         ]);
         expect(button()!.getAttribute('aria-label')).toBe('Show: Everything');
-        expect(button()!.querySelector('.bi-funnel')).withContext('the marked default, though not the first').not.toBeNull();
+        expect(button()!.querySelector('.bi-funnel'), 'the marked default, though not the first').not.toBeNull();
         expect(keys()).toEqual(['read', 'unread', 'files']);
 
         await choose('unread');
@@ -158,9 +160,9 @@ describe('EmailMailboxPageComponent -- the list\'s filter from its tree', () => 
         fixture.componentInstance.chosenListFilter.set('unread');
         await settle();
         expect(button()).toBeNull();
-        expect(keys()).withContext('a kept value').toEqual(['read', 'unread', 'files']);
+        expect(keys(), 'a kept value').toEqual(['read', 'unread', 'files']);
         expect(fixture.componentInstance.titleFilter()).toBe('');
-        expect(el().querySelector('[data-test="list-name"]')!.textContent!.trim()).withContext('the row stays, with the name').toBe('Inbox');
+        expect(el().querySelector('[data-test="list-name"]')!.textContent!.trim(), 'the row stays, with the name').toBe('Inbox');
     }
 
     it('without filter nodes: no button, and every row', async () => {
@@ -173,13 +175,13 @@ describe('EmailMailboxPageComponent -- the list\'s filter from its tree', () => 
         listTree = () => throwError(() => new Error('unavailable'));
         await render();
         await unfiltered();
-        expect(fixture.componentInstance.listActions()).withContext('the tree serves no action').toEqual([]);
-        const email = TestBed.inject(EmailService) as unknown as { syncMailbox: jasmine.Spy };
-        email.syncMailbox = jasmine.createSpy('syncMailbox').and.returnValue(of({ syncId: 's1' }));
+        expect(fixture.componentInstance.listActions(), 'the tree serves no action').toEqual([]);
+        const email = TestBed.inject(EmailService) as unknown as { syncMailbox: Mock };
+        email.syncMailbox = vi.fn().mockReturnValue(of({ syncId: 's1' }));
         const refresh = el().querySelector<HTMLButtonElement>('app-mailbox-sync [data-action="refresh"]')!;
-        expect(refresh).withContext('the list keeps its own Refresh').not.toBeNull();
+        expect(refresh, 'the list keeps its own Refresh').not.toBeNull();
         refresh.click();
-        expect(email.syncMailbox).toHaveBeenCalledOnceWith('mb1');
+        expect(email.syncMailbox).toHaveBeenCalledExactlyOnceWith('mb1');
     });
 
     it('before the tree answers there is no button; once it has, its filters, and a value it does not have reads as the default', async () => {

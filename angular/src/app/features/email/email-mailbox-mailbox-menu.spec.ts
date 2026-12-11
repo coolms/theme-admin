@@ -102,9 +102,9 @@ describe('EmailMailboxPageComponent -- a mailbox menu keeps the open mailbox', (
 
         page.onMailboxContextMenu(new MouseEvent('contextmenu'), 'mb2');
 
-        expect(page.selectedMailboxId()).withContext('the open mailbox').toBe('mb1');
+        expect(page.selectedMailboxId(), 'the open mailbox').toBe('mb1');
         expect(menus.length).toBe(1);
-        expect(menus[0].context['_mailboxNeedsReconnect']).withContext('read of the right-clicked mailbox').toBeTrue();
+        expect(menus[0].context['_mailboxNeedsReconnect'], 'read of the right-clicked mailbox').toBe(true);
     });
 
     it('offers on another mailbox only the actions told their mailbox; on the open one, all of the bar\'s', () => {

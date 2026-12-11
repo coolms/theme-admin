@@ -31,16 +31,16 @@ describe('A gone message in the reader: evicted, or deleted', () => {
             .toEqual({ id: 'open', folder: 'Archive', gone: true, reason: 'evicted' });
         expect(event(2, { id: 'open', folder: 'Archive', gone: true }).changes[0])
             .toEqual({ id: 'open', folder: 'Archive', gone: true });
-        expect(event(3, { id: 'open', folder: 'Archive', gone: true, reason: 'something' }).changes[0])
-            .withContext('another reason is a plain gone').toEqual({ id: 'open', folder: 'Archive', gone: true });
+        expect(event(3, { id: 'open', folder: 'Archive', gone: true, reason: 'something' }).changes[0], 'another reason is a plain gone')
+            .toEqual({ id: 'open', folder: 'Archive', gone: true });
     });
 
     it('evicted: the row leaves the list, the reader keeps the message and is told it is no longer kept', () => {
         const after = new MailLiveFollower(() => undefined).apply(view(), event(5, { id: 'open', folder: 'Archive', gone: true, reason: 'evicted' }));
 
         expect(after.messages.map(m => m.id)).toEqual(['kept']);
-        expect(after.openMessage?.id).withContext('still shown').toBe('open');
-        expect(after.evictedOpen).toBeTrue();
+        expect(after.openMessage?.id, 'still shown').toBe('open');
+        expect(after.evictedOpen).toBe(true);
     });
 
     it('deleted (no reason): the row leaves the list, and the reader is as it was', () => {
@@ -48,13 +48,13 @@ describe('A gone message in the reader: evicted, or deleted', () => {
 
         expect(after.messages.map(m => m.id)).toEqual(['kept']);
         expect(after.openMessage?.id).toBe('open');
-        expect(after.evictedOpen).withContext('a deletion is not an eviction').toBeFalse();
+        expect(after.evictedOpen, 'a deletion is not an eviction').toBe(false);
     });
 
     it('an evicted message that is not the one open only leaves the list', () => {
         const after = new MailLiveFollower(() => undefined).apply(view(), event(5, { id: 'kept', folder: 'Archive', gone: true, reason: 'evicted' }));
 
         expect(after.messages.map(m => m.id)).toEqual(['open']);
-        expect(after.evictedOpen).toBeFalse();
+        expect(after.evictedOpen).toBe(false);
     });
 });

@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { ApplicationRef } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 
@@ -39,7 +40,7 @@ describe('Chat -- the open conversation in the address', () => {
         server = { rows: FAKE_ROWS, older, reads: [] };
         TestBed.configureTestingModule({ imports: [MessagesPageComponent], providers: chatPageProviders(server, address) });
         const original = window.matchMedia.bind(window);
-        spyOn(window, 'matchMedia').and.callFake((query: string) => (query === PHONE_QUERY
+        vi.spyOn(window, 'matchMedia').mockImplementation((query: string) => (query === PHONE_QUERY
             ? { matches: width < 600, media: query, addEventListener: (): void => {}, removeEventListener: (): void => {} } as unknown as MediaQueryList
             : original(query)));
         fixture = TestBed.createComponent(MessagesPageComponent);
@@ -53,12 +54,12 @@ describe('Chat -- the open conversation in the address', () => {
     async function open(id: string): Promise<void> {
         (q(`.msg__row[data-conversation="${id}"]`) as HTMLButtonElement).click();
         await settle();
-        expect(fixture.componentInstance.selectedId()).withContext('opened ' + id).toBe(id);
+        expect(fixture.componentInstance.selectedId(), 'opened ' + id).toBe(id);
     }
 
     it('opening one from the list writes /chat/<id>, an entry of its own', async () => {
         await load(new ChatAddressFake());
-        expect(address.navigations).withContext('nothing asked on load').toEqual([]);
+        expect(address.navigations, 'nothing asked on load').toEqual([]);
 
         await open('d1');
 
@@ -72,13 +73,13 @@ describe('Chat -- the open conversation in the address', () => {
         await open('d2');
         await open('d3');
 
-        expect(history()).withContext('the history').toEqual([null, 'd3']);
+        expect(history(), 'the history').toEqual([null, 'd3']);
         expect(address.navigations.map(n => n.replaceUrl)).toEqual([false, true, true]);
 
         address.back();
         await settle();
-        expect(fixture.componentInstance.selectedId()).withContext('back to the list').toBeNull();
-        expect(q('.msg__empty')).withContext('the empty pane').not.toBeNull();
+        expect(fixture.componentInstance.selectedId(), 'back to the list').toBeNull();
+        expect(q('.msg__empty'), 'the empty pane').not.toBeNull();
     });
 
     it('a reload of /chat/<id>, or a link to it, opens that conversation', async () => {
@@ -86,7 +87,7 @@ describe('Chat -- the open conversation in the address', () => {
 
         expect(fixture.componentInstance.selectedId()).toBe('d2');
         expect(q('.msg__thread-name')?.textContent?.trim()).toBe('Person d2');
-        expect(address.navigations).withContext('the address stays').toEqual([]);
+        expect(address.navigations, 'the address stays').toEqual([]);
     });
 
     it('a link to a conversation not on the first page reads that one row and opens it', async () => {
@@ -99,28 +100,28 @@ describe('Chat -- the open conversation in the address', () => {
 
     it('on a phone, a link opens the conversation alone; its Back shows the list in place of the address', async () => {
         await load(new ChatAddressFake('d2'), 390);
-        expect(shown(q('.msg__thread'))).withContext('conversation pane').toBe(true);
-        expect(shown(q('.msg__list'))).withContext('list').toBe(false);
+        expect(shown(q('.msg__thread')), 'conversation pane').toBe(true);
+        expect(shown(q('.msg__list')), 'list').toBe(false);
 
         (q('[data-test="chat-phone-back"]') as HTMLButtonElement).click();
         await settle();
 
-        expect(history()).withContext('replaced, not stepped out of the page').toEqual([null]);
+        expect(history(), 'replaced, not stepped out of the page').toEqual([null]);
         expect(address.index).toBe(0);
-        expect(shown(q('.msg__list'))).withContext('list').toBe(true);
+        expect(shown(q('.msg__list')), 'list').toBe(true);
         expect(fixture.componentInstance.selectedId()).toBeNull();
     });
 
     it('an id the person may not read opens nothing, shows nothing of it, and leaves the address', async () => {
         await load(new ChatAddressFake('x9'));
 
-        expect(server.reads).withContext('asked the server').toContain('x9');
+        expect(server.reads, 'asked the server').toContain('x9');
         expect(fixture.componentInstance.selectedId()).toBeNull();
-        expect(q('.msg__thread-head')).withContext('no conversation drawn').toBeNull();
-        expect(q('.msg__empty')).withContext('the empty pane').not.toBeNull();
+        expect(q('.msg__thread-head'), 'no conversation drawn').toBeNull();
+        expect(q('.msg__empty'), 'the empty pane').not.toBeNull();
         expect(el().textContent).not.toContain('x9');
         expect(address.navigations).toEqual([{ commands: ['/chat'], replaceUrl: true }]);
-        expect(history()).withContext('in place').toEqual([null]);
+        expect(history(), 'in place').toEqual([null]);
     });
 
     it('the older ?c=<id> link is replaced by /chat/<id> and opens it', async () => {
@@ -128,7 +129,7 @@ describe('Chat -- the open conversation in the address', () => {
 
         expect(address.navigations[0]).toEqual({ commands: ['/chat', 'd3'], replaceUrl: true });
         expect(history()).toEqual(['d3']);
-        expect(address.current.query).withContext('no ?c= left').toEqual({});
+        expect(address.current.query, 'no ?c= left').toEqual({});
         expect(fixture.componentInstance.selectedId()).toBe('d3');
     });
 

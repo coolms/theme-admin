@@ -13,6 +13,7 @@
     "pretest": "node scripts/assemble-console.mjs && node scripts/stamp-client.mjs",
     "test": "node scripts/run-tests.mjs",
     "test:watch": "ng test",
+    "pretest:vitest": "node scripts/assemble-console.mjs && node scripts/stamp-client.mjs",
     "test:vitest": "ng run coolms-admin:test-vitest",
     "test:scripts": "node --test \"scripts/*.test.mjs\"",
     "lint": "eslint 'src/**/*.{ts,html}'",

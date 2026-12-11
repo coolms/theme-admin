@@ -52,11 +52,11 @@ describe('mailbox filters -- the contract, kept by the editor', () => {
         for (const typed of ['', '  ', 'abc', '1.5', '-3']) {
             const f = valid();
             f.conditions = [{ field: 'size', operator: 'greaterThan', value: typed as unknown as number }];
-            expect(validateFilter(f)['conditions[0].value']).withContext(JSON.stringify(typed)).toBe('A whole number of bytes.');
+            expect(validateFilter(f)['conditions[0].value'], JSON.stringify(typed)).toBe('A whole number of bytes.');
         }
         const ok = valid();
         ok.conditions = [{ field: 'size', operator: 'greaterThan', value: 0 }];
-        expect(validateFilter(ok)).withContext('0 typed on purpose').toEqual({});
+        expect(validateFilter(ok), '0 typed on purpose').toEqual({});
     });
 
     it('a move or Move to Trash comes last: what would follow it never runs', () => {

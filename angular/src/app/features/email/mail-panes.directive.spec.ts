@@ -186,7 +186,7 @@ describe('Mail pane widths', () => {
             expect(req.request.headers.get('Content-Type')).toBe('application/merge-patch+json');
             expect(JSON.stringify(req.request.body))
                 .toBe('{"uiPrefs":{"admin:mail:panes":{"columnWidths":{"folders":230,"list":356}}}}');
-            expect(req.request.context.get(BACKGROUND_REQUEST)).toBeTrue();
+            expect(req.request.context.get(BACKGROUND_REQUEST)).toBe(true);
             req.flush(null);
             expect(localStorage.getItem(MAIL_PANE_CACHE_KEYS.list)).toBe('356');
             expect(http.match(r => r.method === 'PATCH')).toEqual([]);

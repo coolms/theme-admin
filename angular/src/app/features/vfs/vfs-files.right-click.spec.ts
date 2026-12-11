@@ -1,3 +1,5 @@
+import { vi } from 'vitest';
+import type { Mock } from 'vitest';
 import { provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Dialog } from '@angular/cdk/dialog';
@@ -47,17 +49,17 @@ describe('VfsFilesComponent -- a right-click on a row', () => {
     interface Built {
         fixture: ComponentFixture<VfsFilesComponent>;
         selected: WritableSignal<VfsNodeDto[]>;
-        openFromNodes: jasmine.Spy;
-        whenAllowed: jasmine.Spy;
-        executeOn: jasmine.Spy;
+        openFromNodes: Mock;
+        whenAllowed: Mock;
+        executeOn: Mock;
     }
 
     function render(nodes: VfsNodeDto[], selection: VfsNodeDto[]): Built {
         // As the real service does (ui-angular ContextMenuService.openFromNodes): the event goes no further, so the
         // list's own background menu, one element up, does not open over the row's.
-        const openFromNodes = jasmine.createSpy('openFromNodes').and.callFake((event: MouseEvent) => event.stopPropagation());
-        const whenAllowed = jasmine.createSpy('whenAllowed');
-        const executeOn = jasmine.createSpy('executeOn');
+        const openFromNodes = vi.fn().mockImplementation((event: MouseEvent) => event.stopPropagation());
+        const whenAllowed = vi.fn();
+        const executeOn = vi.fn();
         const selected = signal<VfsNodeDto[]>(selection);
         const state = {
             currentPath:     signal('/docs'),
@@ -68,15 +70,15 @@ describe('VfsFilesComponent -- a right-click on a row', () => {
             viewMode:        signal('grid'),
             selectedNodes:   selected,
             setSelection:    (next: VfsNodeDto[]) => selected.set(next),
-            selectNode:      jasmine.createSpy('selectNode'),
+            selectNode:      vi.fn(),
             hasMore:         signal(false),
             vfsToolbarNodes: signal([deleteNode]),
             uploads:         signal([]),
-            clearUploads:    jasmine.createSpy('clearUploads'),
+            clearUploads:    vi.fn(),
             uploadRequested$: new Subject<void>(),
-            reload:          jasmine.createSpy('reload'),
-            loadMore:        jasmine.createSpy('loadMore'),
-            navigateTo:      jasmine.createSpy('navigateTo'),
+            reload:          vi.fn(),
+            loadMore:        vi.fn(),
+            navigateTo:      vi.fn(),
         };
 
         TestBed.resetTestingModule();
@@ -89,7 +91,7 @@ describe('VfsFilesComponent -- a right-click on a row', () => {
                 { provide: VfsPageStateService, useValue: state },
                 { provide: VfsLiveEventsService, useValue: { watch: () => new Subject<VfsNodeChangeEvent>() } },
                 { provide: ContextMenuService,   useValue: { openFromNodes } },
-                { provide: DrawerService,        useValue: { close: jasmine.createSpy('close') } },
+                { provide: DrawerService,        useValue: { close: vi.fn() } },
                 { provide: Dialog,               useValue: {} },
                 { provide: FileEditorRegistry,   useValue: { resolve: () => null } },
                 { provide: ToastService,         useValue: {} },
@@ -115,7 +117,7 @@ describe('VfsFilesComponent -- a right-click on a row', () => {
 
     function rightClick(fixture: ComponentFixture<VfsFilesComponent>, target: VfsNodeDto): void {
         const row = (fixture.nativeElement as HTMLElement).querySelector(`[data-node-id="${target.id}"]`);
-        expect(row).withContext(`the row of ${target.name} is rendered`).not.toBeNull();
+        expect(row, `the row of ${target.name} is rendered`).not.toBeNull();
         row!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
         fixture.detectChanges();
     }
@@ -123,12 +125,12 @@ describe('VfsFilesComponent -- a right-click on a row', () => {
     /** Choose Delete from the menu that opened; returns the nodes it runs on once whenAllowed lets it. */
     function chooseDelete(built: Built): VfsNodeDto[] {
         expect(built.openFromNodes).toHaveBeenCalledTimes(1);
-        (built.openFromNodes.calls.mostRecent().args[3] as (id: string) => void)('VfsDelete');
+        (built.openFromNodes.mock.lastCall![3] as (id: string) => void)('VfsDelete');
         expect(built.whenAllowed).toHaveBeenCalledTimes(1);
-        const [chosen, subjects, act] = built.whenAllowed.calls.mostRecent().args as [unknown, VfsNodeDto[], () => void];
+        const [chosen, subjects, act] = built.whenAllowed.mock.lastCall! as [unknown, VfsNodeDto[], () => void];
         expect(chosen).toBe(deleteNode);
         act();
-        expect(built.executeOn).toHaveBeenCalledOnceWith(deleteNode, subjects);
+        expect(built.executeOn).toHaveBeenCalledExactlyOnceWith(deleteNode, subjects);
         return subjects;
     }
 
@@ -138,11 +140,11 @@ describe('VfsFilesComponent -- a right-click on a row', () => {
 
         rightClick(built.fixture, c);
 
-        expect(built.selected()).withContext('the selection is the clicked file alone').toEqual([c]);
-        const record = built.openFromNodes.calls.mostRecent().args[2] as Record<string, unknown>;
+        expect(built.selected(), 'the selection is the clicked file alone').toEqual([c]);
+        const record = built.openFromNodes.mock.lastCall![2] as Record<string, unknown>;
         expect(record['path']).toBe(c.path);
-        expect(record['_single']).withContext('the menu is drawn for one node').toBe(true);
-        expect(chooseDelete(built)).withContext('Delete runs on the clicked file alone').toEqual([c]);
+        expect(record['_single'], 'the menu is drawn for one node').toBe(true);
+        expect(chooseDelete(built), 'Delete runs on the clicked file alone').toEqual([c]);
     });
 
     it('keeps the selection when the file is inside it, and acts on the whole selection', () => {
@@ -151,10 +153,10 @@ describe('VfsFilesComponent -- a right-click on a row', () => {
 
         rightClick(built.fixture, a);
 
-        expect(built.selected()).withContext('the selection is kept').toEqual([a, b]);
-        const record = built.openFromNodes.calls.mostRecent().args[2] as Record<string, unknown>;
+        expect(built.selected(), 'the selection is kept').toEqual([a, b]);
+        const record = built.openFromNodes.mock.lastCall![2] as Record<string, unknown>;
         expect(record['path']).toBe(a.path);
-        expect(record['_single']).withContext('the menu is drawn for several nodes').toBe(false);
-        expect(chooseDelete(built)).withContext('Delete runs on every selected file').toEqual([a, b]);
+        expect(record['_single'], 'the menu is drawn for several nodes').toBe(false);
+        expect(chooseDelete(built), 'Delete runs on every selected file').toEqual([a, b]);
     });
 });

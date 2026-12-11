@@ -88,7 +88,7 @@ describe('ScheduleFormDialogComponent', () => {
 
     it('drops the cron summary when the kind switches to RRule', async () => {
         await type('0 9 * * 1-5');
-        expect(summary()).withContext('the control: typing a cron spec draws its summary').toBeTruthy();
+        expect(summary(), 'the control: typing a cron spec draws its summary').toBeTruthy();
         await chooseKind('rrule');
         expect(summary()).toBeNull();
     });

@@ -1,3 +1,5 @@
+import { vi } from 'vitest';
+import type { Mock } from 'vitest';
 import { Component, createEnvironmentInjector, ElementRef, EnvironmentInjector, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Dialog, type DialogConfig } from '@angular/cdk/dialog';
@@ -60,8 +62,8 @@ const KEYS: ReadonlyArray<KeyboardEventInit> = [
 
 describe('VfsManagerComponent -- no shortcut reaches it while a surface is open over it', () => {
     let host: HTMLElement;
-    let whenAllowed: jasmine.Spy;
-    let clipboard: { hasAny: () => boolean; cut: jasmine.Spy; copy: jasmine.Spy; paste: jasmine.Spy; clear: jasmine.Spy };
+    let whenAllowed: Mock;
+    let clipboard: { hasAny: () => boolean; cut: Mock; copy: Mock; paste: Mock; clear: Mock };
 
     const selected = [{
         id: '/docs/a.png', name: 'a.png', path: '/docs/a.png', type: 'file', isSystem: false, isHidden: false,
@@ -72,11 +74,11 @@ describe('VfsManagerComponent -- no shortcut reaches it while a surface is open 
         host = document.createElement('div');
         host.tabIndex = -1; // as the component's host binding does
         document.body.appendChild(host);
-        whenAllowed = jasmine.createSpy('whenAllowed');
+        whenAllowed = vi.fn();
         clipboard = {
             hasAny: () => true,
-            cut: jasmine.createSpy('cut'), copy: jasmine.createSpy('copy'),
-            paste: jasmine.createSpy('paste').and.resolveTo(undefined), clear: jasmine.createSpy('clear'),
+            cut: vi.fn(), copy: vi.fn(),
+            paste: vi.fn().mockResolvedValue(undefined), clear: vi.fn(),
         };
         TestBed.resetTestingModule();
         TestBed.configureTestingModule({
@@ -115,16 +117,16 @@ describe('VfsManagerComponent -- no shortcut reaches it while a surface is open 
 
     function reached(): string[] {
         return [
-            ...(whenAllowed.calls.count() ? ['Delete'] : []),
-            ...(clipboard.cut.calls.count() ? ['Ctrl+X'] : []),
-            ...(clipboard.copy.calls.count() ? ['Ctrl+C'] : []),
-            ...(clipboard.paste.calls.count() ? ['Ctrl+V'] : []),
-            ...(clipboard.clear.calls.count() ? ['Escape'] : []),
+            ...(whenAllowed.mock.calls.length ? ['Delete'] : []),
+            ...(clipboard.cut.mock.calls.length ? ['Ctrl+X'] : []),
+            ...(clipboard.copy.mock.calls.length ? ['Ctrl+C'] : []),
+            ...(clipboard.paste.mock.calls.length ? ['Ctrl+V'] : []),
+            ...(clipboard.clear.mock.calls.length ? ['Escape'] : []),
         ];
     }
 
     function resetSpies(): void {
-        for (const s of [whenAllowed, clipboard.cut, clipboard.copy, clipboard.paste, clipboard.clear]) s.calls.reset();
+        for (const s of [whenAllowed, clipboard.cut, clipboard.copy, clipboard.paste, clipboard.clear]) s.mockClear();
     }
 
     it('takes every one of its shortcuts with nothing open over it (the control)', () => {
@@ -148,18 +150,18 @@ describe('VfsManagerComponent -- no shortcut reaches it while a surface is open 
         it(`takes no key while ${surface.name} is open, and all again once it has closed`, () => {
             const ref = TestBed.inject(Dialog).open(SurfaceComponent, { ...surface.config, disableClose: true });
             const inside = ref.overlayRef.hostElement.querySelector('.inside')!;
-            expect(inside).withContext('the surface rendered').not.toBeNull();
+            expect(inside, 'the surface rendered').not.toBeNull();
             for (const init of KEYS) {
                 press(inside, init);
                 press(document.body, init);
                 press(host, init);
             }
-            expect(reached()).withContext(`reached the file manager while ${surface.name} was open`).toEqual([]);
+            expect(reached(), `reached the file manager while ${surface.name} was open`).toEqual([]);
 
             ref.close();
             resetSpies();
             press(host, { key: 'Delete' });
-            expect(reached()).withContext('once it has closed').toEqual(['Delete']);
+            expect(reached(), 'once it has closed').toEqual(['Delete']);
         });
     }
 
@@ -177,13 +179,13 @@ describe('VfsManagerComponent -- no shortcut reaches it while a surface is open 
             press(menuFixture.nativeElement as Element, init);
             press(host, init);
         }
-        expect(reached()).withContext('reached the file manager while the context menu was open').toEqual([]);
+        expect(reached(), 'reached the file manager while the context menu was open').toEqual([]);
 
         menu.close();
         menuFixture.detectChanges();
         menuFixture.detectChanges();
         press(host, { key: 'Delete' });
-        expect(reached()).withContext('once it has closed').toEqual(['Delete']);
+        expect(reached(), 'once it has closed').toEqual(['Delete']);
         menuFixture.destroy();
     });
 
@@ -194,13 +196,13 @@ describe('VfsManagerComponent -- no shortcut reaches it while a surface is open 
         (document.activeElement as HTMLElement | null)?.blur();
 
         image.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }));
-        expect(host.contains(document.activeElement)).withContext('focus is in the file manager').toBeTrue();
+        expect(host.contains(document.activeElement), 'focus is in the file manager').toBe(true);
         press(document.activeElement!, { key: 'Delete' });
         expect(reached()).toEqual(['Delete']);
 
         rename.focus();
         image.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }));
-        expect(document.activeElement).withContext('a field of its own keeps its focus').toBe(rename);
+        expect(document.activeElement, 'a field of its own keeps its focus').toBe(rename);
     });
 
     it('takes every one of its shortcuts during a connected video or group call: the call screen is a card, no layer', () => {

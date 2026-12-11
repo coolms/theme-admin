@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { ModuleShippedCardComponent } from './module-shipped-card.component';
 
@@ -17,18 +18,18 @@ describe('ModuleShippedCardComponent', () => {
         expect(text).toContain('You can view the deployed version read-only, or make an editable copy to change it.');
         expect(text).toContain('View version 4 (read-only)');
         expect(text).toContain('Make an editable copy');
-        for (const word of ['VFS', 'Fork', 'body', 'contributor', 'v4']) expect(text).withContext(word).not.toContain(word);
+        for (const word of ['VFS', 'Fork', 'body', 'contributor', 'v4']) expect(text, word).not.toContain(word);
         expect(el.querySelector('.cms-badge.cms-badge--muted')?.textContent?.trim()).toBe('Shipped by module');
-        expect(el.querySelector('.bg-info, .badge')).withContext('no blue badge').toBeNull();
+        expect(el.querySelector('.bg-info, .badge'), 'no blue badge').toBeNull();
 
-        const copy = jasmine.createSpy('copy');
-        const view = jasmine.createSpy('view');
+        const copy = vi.fn();
+        const view = vi.fn();
         f.componentInstance.copy.subscribe(copy);
         f.componentInstance.view.subscribe(view);
         el.querySelector<HTMLButtonElement>('[data-choice="copy"]')!.click();
         el.querySelector<HTMLButtonElement>('[data-choice="view"]')!.click();
         expect(copy).toHaveBeenCalledTimes(1);
-        expect(view).toHaveBeenCalledOnceWith(4);
+        expect(view).toHaveBeenCalledExactlyOnceWith(4);
     });
 
     it('with a draft made before: Open draft in place of a second copy', () => {

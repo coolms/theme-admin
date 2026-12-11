@@ -61,14 +61,14 @@ describe('MediaLibraryPage: a reset during a quiet refresh', () => {
 
     it('asks for the reset\'s first page, and drops the refresh\'s late answer', () => {
         page.refreshInPlace();
-        expect(calls.length).withContext('the refresh asked').toBe(1);
+        expect(calls.length, 'the refresh asked').toBe(1);
 
         page.resetAndLoad();
-        expect(calls.length).withContext('the reset asked for its first page').toBe(2);
+        expect(calls.length, 'the reset asked for its first page').toBe(2);
         expect(calls[1].page).toBe(1);
 
         calls[0].answer.next({ member: Array.from({ length: 24 }, (_, i) => row(100 + i)), totalItems: 40 });
-        expect(assets().some((a) => a.id === 'a100')).withContext('the refresh\'s late answer is dropped').toBeFalse();
+        expect(assets().some((a) => a.id === 'a100'), 'the refresh\'s late answer is dropped').toBe(false);
 
         calls[1].answer.next({ member: [row(7)], totalItems: 1 });
         expect(assets().map((a) => a.id)).toEqual(['a7']);
@@ -79,7 +79,7 @@ describe('MediaLibraryPage: a reset during a quiet refresh', () => {
         page.refreshInPlace();
         expect(calls[0].limit).toBe(48);
         calls[0].answer.next({ member: Array.from({ length: 30 }, (_, i) => row(i)), totalItems: 60 });
-        expect(assets().length).withContext('one whole page of 24 kept').toBe(24);
+        expect(assets().length, 'one whole page of 24 kept').toBe(24);
         expect(page.page()).toBe(1);
     });
 });

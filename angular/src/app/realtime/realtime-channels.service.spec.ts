@@ -62,7 +62,7 @@ describe('RealtimeChannelsService -- only the standing channels the server hands
         TestBed.flushEffects();
         http.expectOne(URL).flush({ channels: ['notifications.user.u1'] });
         expect(given.opened()).toBe(1);
-        expect(other.opened()).withContext('not handed: never subscribed').toBe(0);
+        expect(other.opened(), 'not handed: never subscribed').toBe(0);
     });
 
     it('elevation reads the list again: a channel it hands opens, one it takes away closes', () => {
@@ -77,8 +77,8 @@ describe('RealtimeChannelsService -- only the standing channels the server hands
         elevated.set(true);
         TestBed.flushEffects();
         http.expectOne(URL).flush({ channels: ['email.user.u1'] });
-        expect(mail.opened()).withContext('handed with elevation').toBe(1);
-        expect(ring.closed()).withContext('no longer handed').toBe(1);
+        expect(mail.opened(), 'handed with elevation').toBe(1);
+        expect(ring.closed(), 'no longer handed').toBe(1);
     });
 
     it('a server without the route subscribes as before; any other failure subscribes to nothing', () => {

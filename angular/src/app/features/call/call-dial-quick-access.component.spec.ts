@@ -52,8 +52,8 @@ describe('CallDialQuickAccessComponent and the navigation\'s answer', () => {
         const el = render();
 
         const button = el.querySelector('button') as HTMLButtonElement;
-        expect(button).withContext('shown, not hidden').not.toBeNull();
-        expect(el.querySelector('.bi-lock-fill')).withContext('the lock').not.toBeNull();
+        expect(button, 'shown, not hidden').not.toBeNull();
+        expect(el.querySelector('.bi-lock-fill'), 'the lock').not.toBeNull();
         expect(button.getAttribute('aria-label')).toContain('needs an elevated session');
 
         button.click();

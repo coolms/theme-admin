@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Store } from '@ngxs/store';
@@ -145,11 +146,11 @@ describe('EmailMailboxPageComponent -- one record per message, busy at once', ()
 
         open(page, 'm1');
 
-        expect(page.messages().find(m => m.id === 'm1')?.canArchive).withContext('the row took the detail state').toBeTrue();
+        expect(page.messages().find(m => m.id === 'm1')?.canArchive, 'the row took the detail state').toBe(true);
         expect(shown(page.detailActions())).toContain('archive');
-        expect(menuFor(page, 'm1')['_anyCanArchive']).withContext('the row menu').toBeTrue();
+        expect(menuFor(page, 'm1')['_anyCanArchive'], 'the row menu').toBe(true);
         page.selectedIds.set(new Set(['m1']));
-        expect(shown(page.bulkActions())).withContext('the checked-rows bar').toContain('archive');
+        expect(shown(page.bulkActions()), 'the checked-rows bar').toContain('archive');
     });
 
     it('a mailbox that says why it cannot archive: the toolbar, the row menu and the checked-rows bar read the same _archive', () => {
@@ -161,30 +162,30 @@ describe('EmailMailboxPageComponent -- one record per message, busy at once', ()
 
         open(page, 'm1');
 
-        expect(page.detailFacts()['_archive']).withContext('the toolbar').toBe('blocked');
-        expect(menuFor(page, 'm1')['_archive']).withContext('the row menu').toBe('blocked');
-        expect(menuFor(page, 'm1')['_anyCanArchive']).withContext('kept as it was').toBeFalse();
+        expect(page.detailFacts()['_archive'], 'the toolbar').toBe('blocked');
+        expect(menuFor(page, 'm1')['_archive'], 'the row menu').toBe('blocked');
+        expect(menuFor(page, 'm1')['_anyCanArchive'], 'kept as it was').toBe(false);
         page.selectedIds.set(new Set(['m1']));
-        expect(page.bulkFacts()['_archive']).withContext('the checked-rows bar').toBe('blocked');
+        expect(page.bulkFacts()['_archive'], 'the checked-rows bar').toBe('blocked');
         page.selectedIds.set(new Set(['m1', 'm2']));
-        expect(page.bulkFacts()['_archive']).withContext('one of them can').toBe('can');
+        expect(page.bulkFacts()['_archive'], 'one of them can').toBe('can');
 
         page.mailboxes.set([MAILBOX]);
         page.selectedIds.set(new Set(['m1']));
-        expect(page.bulkFacts()['_archive']).withContext('a mailbox list without archiveBlockedBy').toBe('no');
+        expect(page.bulkFacts()['_archive'], 'a mailbox list without archiveBlockedBy').toBe('no');
     });
 
     it('the list says Reply all is of no use (null) and the detail says it is: the toolbar and the row menu both show it', () => {
         listed = listed.map(m => ({ ...m, replyAllUseful: null }));
         detailOf = id => (id === 'm2' ? { replyAllUseful: true } : {});
         const page = build();
-        expect(menuFor(page, 'm2')['_replyAll']).withContext('the row menu before the detail').toBeFalse();
+        expect(menuFor(page, 'm2')['_replyAll'], 'the row menu before the detail').toBe(false);
 
         open(page, 'm2');
 
-        expect(page.messages().find(m => m.id === 'm2')?.replyAllUseful).withContext('the row took the detail state').toBeTrue();
+        expect(page.messages().find(m => m.id === 'm2')?.replyAllUseful, 'the row took the detail state').toBe(true);
         expect(shown(page.detailActions())).toContain('reply-all');
-        expect(menuFor(page, 'm2')['_replyAll']).withContext('the row menu').toBeTrue();
+        expect(menuFor(page, 'm2')['_replyAll'], 'the row menu').toBe(true);
     });
 
     it('the list says it can be archived and the detail says it cannot: neither shows Archive', () => {
@@ -194,7 +195,7 @@ describe('EmailMailboxPageComponent -- one record per message, busy at once', ()
         open(page, 'm2');
 
         expect(shown(page.detailActions())).not.toContain('archive');
-        expect(menuFor(page, 'm2')['_anyCanArchive']).withContext('the row menu').toBeFalse();
+        expect(menuFor(page, 'm2')['_anyCanArchive'], 'the row menu').toBe(false);
     });
 
     it('the toolbar reads the list row: a realtime flag change reaches the toolbar and the menu', () => {
@@ -210,7 +211,7 @@ describe('EmailMailboxPageComponent -- one record per message, busy at once', ()
 
         expect(shown(page.detailActions())).toContain('unstar');
         expect(shown(page.detailActions())).not.toContain('star');
-        expect(menuFor(page, 'm2')['_anyFlagged']).withContext('the row menu').toBeTrue();
+        expect(menuFor(page, 'm2')['_anyFlagged'], 'the row menu').toBe(true);
     });
 
     it('Archive pressed is not run again on that message until the server answers; the next message opened is its own', () => {
@@ -220,16 +221,16 @@ describe('EmailMailboxPageComponent -- one record per message, busy at once', ()
         page.onDetailAction('archive');
         page.onMessageAction('archive', ['m2']);
 
-        expect(archives).withContext('one call while it waits').toEqual(['m2']);
+        expect(archives, 'one call while it waits').toEqual(['m2']);
         expect(page.pending()?.action).toBe('archive');
-        expect(page.selectedMessage()?.id).withContext('taken out at once: the next one opened').toBe('m1');
-        expect(page.detailActions().some(a => a.busy || a.disabled)).withContext("the next message's row").toBeFalse();
+        expect(page.selectedMessage()?.id, 'taken out at once: the next one opened').toBe('m1');
+        expect(page.detailActions().some(a => a.busy || a.disabled), "the next message's row").toBe(false);
 
         archiveAnswers.error(new Error('offline'));
 
         expect(page.pending()).toBeNull();
-        expect(page.selectedMessage()?.id).withContext('refused: back and open again').toBe('m2');
-        expect(page.detailActions().some(a => a.busy || a.disabled)).withContext('after the answer').toBeFalse();
+        expect(page.selectedMessage()?.id, 'refused: back and open again').toBe('m2');
+        expect(page.detailActions().some(a => a.busy || a.disabled), 'after the answer').toBe(false);
     });
 
     it('star from the checked-rows bar is busy there and not run again until it is answered', () => {
@@ -240,8 +241,8 @@ describe('EmailMailboxPageComponent -- one record per message, busy at once', ()
         page.onBulkAction('star');
 
         expect(flags).toEqual(['m1', 'm2']);
-        expect(page.bulkActions().filter(a => a.busy).map(a => a.id)).withContext('starred at once: its other state waits').toEqual(['unstar']);
-        expect(page.bulkActions().filter(a => !a.busy).every(a => a.disabled === true)).toBeTrue();
+        expect(page.bulkActions().filter(a => a.busy).map(a => a.id), 'starred at once: its other state waits').toEqual(['unstar']);
+        expect(page.bulkActions().filter(a => !a.busy).every(a => a.disabled === true)).toBe(true);
 
         flagAnswers.next(null);
         flagAnswers.complete();
@@ -256,6 +257,6 @@ describe('EmailMailboxPageComponent -- one record per message, busy at once', ()
         page.onMessageAction('archive', ['m2']);
 
         expect(archives).toEqual(['m2']);
-        expect(page.detailActions().some(a => a.busy || a.disabled)).toBeFalse();
+        expect(page.detailActions().some(a => a.busy || a.disabled)).toBe(false);
     });
 });

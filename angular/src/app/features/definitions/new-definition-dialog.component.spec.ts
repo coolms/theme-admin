@@ -67,13 +67,13 @@ describe('NewDefinitionDialogComponent -- a new definition of a kind the server 
         key.dispatchEvent(new Event('input'));
         f.detectChanges();
         expect(el(f).querySelector('[data-test="key-problem"]')).not.toBeNull();
-        expect(el(f).querySelector<HTMLButtonElement>('[data-test="new-create"]')!.disabled).toBeTrue();
+        expect(el(f).querySelector<HTMLButtonElement>('[data-test="new-create"]')!.disabled).toBe(true);
 
         key.value = 'invoice.approval';
         key.dispatchEvent(new Event('input'));
         f.detectChanges();
         el(f).querySelector<HTMLButtonElement>('[data-test="new-create"]')!.click();
-        expect(closed).toEqual(jasmine.objectContaining({ key: 'invoice.approval', kind: jasmine.objectContaining({ kind: 'decision' }) }));
+        expect(closed).toEqual(expect.objectContaining({ key: 'invoice.approval', kind: expect.objectContaining({ kind: 'decision' }) }));
     });
 
     it('says so when there is no kind this person may create', () => {
@@ -81,14 +81,14 @@ describe('NewDefinitionDialogComponent -- a new definition of a kind the server 
         http.expectOne('/api/v1/definitions/kinds').flush([]);
         f.detectChanges();
         expect(el(f).querySelector('[data-test="kinds-none"]')).not.toBeNull();
-        expect(el(f).querySelector('[data-test="elevate"]')).withContext('and cannot elevate').toBeNull();
+        expect(el(f).querySelector('[data-test="elevate"]'), 'and cannot elevate').toBeNull();
     });
 
     it('offers elevation to an administrator who is offered no kind yet, and reads the kinds again after it', () => {
         const f = opened(true);
         http.expectOne('/api/v1/definitions/kinds').flush([]);
         f.detectChanges();
-        expect(el(f).querySelector('[data-test="kinds-none"]')).withContext('never told there is none').toBeNull();
+        expect(el(f).querySelector('[data-test="kinds-none"]'), 'never told there is none').toBeNull();
 
         el(f).querySelector<HTMLButtonElement>('[data-test="elevate"]')!.click();
         http.expectOne('/api/v1/definitions/kinds').flush(KINDS);
@@ -109,7 +109,7 @@ describe('NewDefinitionDialogComponent -- a new definition of a kind the server 
         el(f).querySelector<HTMLButtonElement>('[data-test="elevate"]')!.click();
         http.expectOne('/api/v1/definitions/kinds').flush(KINDS);
         f.detectChanges();
-        expect(el(f).querySelector<HTMLInputElement>('[data-kind="decision"]')!.checked).toBeTrue();
+        expect(el(f).querySelector<HTMLInputElement>('[data-kind="decision"]')!.checked).toBe(true);
         expect(el(f).querySelector<HTMLInputElement>('[data-test="new-key"]')!.value).toBe('invoice.approval');
     });
 });
@@ -118,7 +118,7 @@ describe('kindsOf -- the kinds as the server answers them', () => {
     it('reads a pattern written with or without slashes, and skips a malformed row', () => {
         const kinds = kindsOf([{ kind: 'x', label: 'X', editor: 'e', keyPattern: '^[a-z]+$' }, { kind: 'bad' }]);
         expect(kinds.length).toBe(1);
-        expect(kinds[0].keyPattern!.test('abc')).toBeTrue();
-        expect(kinds[0].keyPattern!.test('ABC')).toBeFalse();
+        expect(kinds[0].keyPattern!.test('abc')).toBe(true);
+        expect(kinds[0].keyPattern!.test('ABC')).toBe(false);
     });
 });

@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute } from '@angular/router';
 import { Store } from '@ngxs/store';
@@ -41,7 +42,7 @@ describe('External tasks: Retry from the action bar', () => {
 
     it('a Retry chosen in the bar or the row menu re-opens the selected task, confirmed', () => {
         const p = page();
-        spyOn(p as unknown as { load: () => void }, 'load').and.stub();
+        vi.spyOn(p as unknown as { load: () => void }, 'load').mockImplementation(() => undefined);
         p.selectedRow.set({ id: 't1', state: 'failed' });
         p.onToolbarAction('retry');
         expect(retried).toEqual(['t1']);

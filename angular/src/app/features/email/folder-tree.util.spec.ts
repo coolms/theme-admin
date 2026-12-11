@@ -47,7 +47,7 @@ describe('folderRows', () => {
         expect(rows.map(r => r.name)).toEqual(folderRows(TREE, []).map(r => r.name));
         expect(rows[0].folder.unseen).toBe(2);
         expect(rows[7].folder.unseen).toBe(4);
-        expect(rows[1].folder.unseen).withContext('a folder the flat list lacks keeps the tree\'s count').toBe(0);
+        expect(rows[1].folder.unseen, 'a folder the flat list lacks keeps the tree\'s count').toBe(0);
     });
 
     it('with no tree there are no rows, whatever the flat list holds', () => {

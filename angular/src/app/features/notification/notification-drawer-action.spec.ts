@@ -1,3 +1,5 @@
+import { vi } from 'vitest';
+import type { Mock } from 'vitest';
 import { NO_ERRORS_SCHEMA, type WritableSignal, computed, signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
@@ -61,7 +63,7 @@ describe('NotificationDrawerContentComponent -- a notification\'s action', () =>
                 queryParams: { mailbox: MAILBOX_ID, settings: 'connection' },
             });
             expect(notificationActionTarget(action({ mailboxId: MAILBOX_ID }))?.queryParams).toEqual({ mailbox: MAILBOX_ID, settings: 'general' });
-            expect(notificationActionTarget(action({ section: 'reconnect' }))).withContext('no mailbox').toBeNull();
+            expect(notificationActionTarget(action({ section: 'reconnect' })), 'no mailbox').toBeNull();
         });
 
         it('a label code the admin has no words for shows the server\'s labelText', () => {
@@ -82,20 +84,20 @@ describe('NotificationDrawerContentComponent -- a notification\'s action', () =>
         let fixture: ComponentFixture<NotificationDrawerContentComponent>;
         let rows: WritableSignal<NotificationDto[]>;
         let expandedId: WritableSignal<string | null>;
-        let markRead: jasmine.Spy;
-        let navigate: jasmine.Spy;
-        let navigateByUrl: jasmine.Spy;
-        let close: jasmine.Spy;
+        let markRead: Mock;
+        let navigate: Mock;
+        let navigateByUrl: Mock;
+        let close: Mock;
 
         function render(list: NotificationDto[]): HTMLElement {
             rows = signal(list);
             expandedId = signal<string | null>(null);
             // As the server answers: the row itself, read.
-            markRead = jasmine.createSpy('markRead').and.callFake((id: string) =>
+            markRead = vi.fn().mockImplementation((id: string) =>
                 of({ ...(rows().find(r => r.id === id) ?? row()), id, isRead: true, readAt: '2026-11-12T10:00:00+00:00' }));
-            navigate = jasmine.createSpy('navigate').and.resolveTo(true);
-            navigateByUrl = jasmine.createSpy('navigateByUrl').and.resolveTo(true);
-            close = jasmine.createSpy('close');
+            navigate = vi.fn().mockResolvedValue(true);
+            navigateByUrl = vi.fn().mockResolvedValue(true);
+            close = vi.fn();
             const store = {
                 notifications: rows.asReadonly(),
                 selectedIds: signal<ReadonlySet<string>>(new Set()).asReadonly(),
@@ -152,20 +154,20 @@ describe('NotificationDrawerContentComponent -- a notification\'s action', () =>
             const host = render([row({ action: reconnect() })]);
             const button = actionButton(host);
 
-            expect(button).withContext('the button is drawn').not.toBeNull();
+            expect(button, 'the button is drawn').not.toBeNull();
             expect(button?.tagName).toBe('BUTTON');
             expect(button?.type).toBe('button');
             expect(button?.className).toBe(actionButtonClass);
             expect(button?.textContent?.trim()).toBe('Reconnect');
-            expect(button?.hasAttribute('aria-label')).withContext('named by its visible label').toBeFalse();
+            expect(button?.hasAttribute('aria-label'), 'named by its visible label').toBe(false);
             const primary = host.querySelector('.cms-notification-row__primary') as HTMLElement;
-            expect(primary.compareDocumentPosition(button as Node) & Node.DOCUMENT_POSITION_FOLLOWING)
-                .withContext('after the text').toBeTruthy();
+            expect(primary.compareDocumentPosition(button as Node) & Node.DOCUMENT_POSITION_FOLLOWING, 'after the text')
+                .toBeTruthy();
 
             button?.click();
 
-            expect(markRead).toHaveBeenCalledOnceWith('n-1');
-            expect(navigate).toHaveBeenCalledOnceWith(['/email', { mailbox: MAILBOX_ID }], { queryParams: { settings: 'connection' } });
+            expect(markRead).toHaveBeenCalledExactlyOnceWith('n-1');
+            expect(navigate).toHaveBeenCalledExactlyOnceWith(['/email', { mailbox: MAILBOX_ID }], { queryParams: { settings: 'connection' } });
             expect(close).toHaveBeenCalledTimes(1);
             expect(navigateByUrl).not.toHaveBeenCalled();
         });
@@ -180,7 +182,7 @@ describe('NotificationDrawerContentComponent -- a notification\'s action', () =>
             expect(body.textContent).toBe('The server refused the sign-in.');
             expect(body.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
             const focusable = Array.from(host.querySelectorAll('button, a[href], [tabindex]'));
-            expect(focusable[focusable.length - 1]).withContext('the last stop in the row').toBe(button);
+            expect(focusable[focusable.length - 1], 'the last stop in the row').toBe(button);
         });
 
         it('a row already read is not marked read again', () => {
@@ -208,7 +210,7 @@ describe('NotificationDrawerContentComponent -- a notification\'s action', () =>
 
                 expect(actionButton(host)).toBeNull();
                 expect(host.querySelector('.cms-notification-row .fw-semibold')?.textContent?.trim()).toBe('Support stopped fetching mail');
-                expect(host.querySelector('.cms-notification-row button[aria-label="Expand"]')).withContext('the chevron').not.toBeNull();
+                expect(host.querySelector('.cms-notification-row button[aria-label="Expand"]'), 'the chevron').not.toBeNull();
             });
         }
 
@@ -253,13 +255,13 @@ describe('NotificationDrawerContentComponent -- a notification\'s action', () =>
             const host = render([both]);
 
             expect(actionButton(host)?.textContent?.trim()).toBe('Reconnect');
-            expect(openLinkButton(host)).withContext('only the action\'s button').toBeNull();
+            expect(openLinkButton(host), 'only the action\'s button').toBeNull();
             expect(host.querySelectorAll('.cms-notification-row__action button').length).toBe(1);
             (fixture.componentInstance as unknown as { onActivate(n: NotificationDto): void }).onActivate(both);
             expect(navigateByUrl).not.toHaveBeenCalled();
 
             actionButton(host)?.click();
-            expect(navigate).toHaveBeenCalledOnceWith(['/email', { mailbox: MAILBOX_ID }], { queryParams: { settings: 'connection' } });
+            expect(navigate).toHaveBeenCalledExactlyOnceWith(['/email', { mailbox: MAILBOX_ID }], { queryParams: { settings: 'connection' } });
         });
 
         it('pressing a row with a link and no action reads it and goes nowhere: the link opens from its Open button only', () => {
@@ -268,7 +270,7 @@ describe('NotificationDrawerContentComponent -- a notification\'s action', () =>
 
             (fixture.componentInstance as unknown as { onActivate(n: NotificationDto): void }).onActivate(linked);
 
-            expect(markRead).toHaveBeenCalledOnceWith('n-1');
+            expect(markRead).toHaveBeenCalledExactlyOnceWith('n-1');
             expect(navigateByUrl).not.toHaveBeenCalled();
             expect(navigate).not.toHaveBeenCalled();
             expect(close).not.toHaveBeenCalled();
@@ -280,7 +282,7 @@ describe('NotificationDrawerContentComponent -- a notification\'s action', () =>
 
             (fixture.componentInstance as unknown as { onActivate(n: NotificationDto): void }).onActivate(plain);
 
-            expect(markRead).toHaveBeenCalledOnceWith('n-1');
+            expect(markRead).toHaveBeenCalledExactlyOnceWith('n-1');
             expect(navigateByUrl).not.toHaveBeenCalled();
             expect(navigate).not.toHaveBeenCalled();
             expect(close).not.toHaveBeenCalled();
@@ -291,7 +293,7 @@ describe('NotificationDrawerContentComponent -- a notification\'s action', () =>
 
             (host.querySelector('button[aria-label="Expand"]') as HTMLButtonElement).click();
 
-            expect(markRead).toHaveBeenCalledOnceWith('n-1');
+            expect(markRead).toHaveBeenCalledExactlyOnceWith('n-1');
             expect(navigateByUrl).not.toHaveBeenCalled();
             expect(navigate).not.toHaveBeenCalled();
         });
@@ -300,19 +302,19 @@ describe('NotificationDrawerContentComponent -- a notification\'s action', () =>
             const host = render([row({ type: 'document.generated', extras: { title: 'Report ready' }, link: { kind: 'route', href: '/content/report', target: null } })]);
             const open = openLinkButton(host) as HTMLButtonElement;
 
-            expect(open).withContext('the Open button').not.toBeNull();
+            expect(open, 'the Open button').not.toBeNull();
             expect(open.tagName).toBe('BUTTON');
             expect(open.type).toBe('button');
             expect(open.textContent?.trim()).toBe('Open');
-            expect(open.className).withContext('the action button\'s look').toBe(actionButtonClass);
+            expect(open.className, 'the action button\'s look').toBe(actionButtonClass);
             expect(open.closest('.cms-notification-row__action')).not.toBeNull();
             const primary = host.querySelector('.cms-notification-row__primary') as HTMLElement;
-            expect(primary.compareDocumentPosition(open) & Node.DOCUMENT_POSITION_FOLLOWING).withContext('under the text').toBeTruthy();
+            expect(primary.compareDocumentPosition(open) & Node.DOCUMENT_POSITION_FOLLOWING, 'under the text').toBeTruthy();
 
             open.click();
 
-            expect(markRead).toHaveBeenCalledOnceWith('n-1');
-            expect(navigateByUrl).toHaveBeenCalledOnceWith('/content/report');
+            expect(markRead).toHaveBeenCalledExactlyOnceWith('n-1');
+            expect(navigateByUrl).toHaveBeenCalledExactlyOnceWith('/content/report');
             expect(close).toHaveBeenCalledTimes(1);
             expect(navigate).not.toHaveBeenCalled();
         });
@@ -324,11 +326,11 @@ describe('NotificationDrawerContentComponent -- a notification\'s action', () =>
             fixture.detectChanges();
             (host.querySelector('button[aria-label="Collapse"]') as HTMLButtonElement).click();
             fixture.detectChanges();
-            expect(navigateByUrl).withContext('the chevron never navigates').not.toHaveBeenCalled();
+            expect(navigateByUrl, 'the chevron never navigates').not.toHaveBeenCalled();
             expect(close).not.toHaveBeenCalled();
 
             openLinkButton(host)?.click();
-            expect(navigateByUrl).toHaveBeenCalledOnceWith('/content/report');
+            expect(navigateByUrl).toHaveBeenCalledExactlyOnceWith('/content/report');
         });
 
         it('a row with neither a link nor an action shows no button under the text', () => {
@@ -356,7 +358,7 @@ describe('NotificationDrawerContentComponent -- a notification\'s action', () =>
 
                 expect(actionButton(host)?.textContent?.trim()).toBe('Reconnect');
                 expect(rowEl(host).getAttribute('role')).toBeNull();
-                expect(rowEl(host).hasAttribute('tabindex')).toBeFalse();
+                expect(rowEl(host).hasAttribute('tabindex')).toBe(false);
                 expect(notificationActionTarget({ ...reconnect(), presentation: 'button' })?.presentation).toBe('button');
             });
 
@@ -374,19 +376,19 @@ describe('NotificationDrawerContentComponent -- a notification\'s action', () =>
                 const host = render([n]);
                 const r = rowEl(host);
 
-                expect(actionButton(host)).withContext('no button').toBeNull();
+                expect(actionButton(host), 'no button').toBeNull();
                 expect(r.getAttribute('role')).toBe('link');
                 expect(r.getAttribute('tabindex')).toBe('0');
-                expect(r.getAttribute('aria-label')).withContext('the name is the title').toBe('Support stopped fetching mail');
-                expect(r.getAttribute('aria-description')).withContext('the action is its description').toBe('Reconnect');
+                expect(r.getAttribute('aria-label'), 'the name is the title').toBe('Support stopped fetching mail');
+                expect(r.getAttribute('aria-description'), 'the action is its description').toBe('Reconnect');
 
                 enter(r);
-                expect(markRead).toHaveBeenCalledOnceWith('n-1');
-                expect(navigate).toHaveBeenCalledOnceWith(['/email', { mailbox: MAILBOX_ID }], { queryParams: { settings: 'connection' } });
+                expect(markRead).toHaveBeenCalledExactlyOnceWith('n-1');
+                expect(navigate).toHaveBeenCalledExactlyOnceWith(['/email', { mailbox: MAILBOX_ID }], { queryParams: { settings: 'connection' } });
                 expect(close).toHaveBeenCalledTimes(1);
 
                 activate(n);
-                expect(navigate).withContext('a click opens it too').toHaveBeenCalledTimes(2);
+                expect(navigate, 'a click opens it too').toHaveBeenCalledTimes(2);
                 expect(navigateByUrl).not.toHaveBeenCalled();
             });
 
@@ -406,18 +408,18 @@ describe('NotificationDrawerContentComponent -- a notification\'s action', () =>
                 const host = render([n]);
                 const r = rowEl(host);
 
-                expect(actionButton(host)).withContext('no button').toBeNull();
+                expect(actionButton(host), 'no button').toBeNull();
                 expect(r.getAttribute('role')).toBe('link');
                 expect(r.getAttribute('aria-label')).toBe('3 missed calls');
                 expect(r.getAttribute('aria-description')).toBe('Open conversation');
 
                 enter(r);
-                expect(markRead).toHaveBeenCalledOnceWith('n-1');
-                expect(navigate).toHaveBeenCalledOnceWith(['/chat', CONVERSATION_ID], { queryParams: {} });
+                expect(markRead).toHaveBeenCalledExactlyOnceWith('n-1');
+                expect(navigate).toHaveBeenCalledExactlyOnceWith(['/chat', CONVERSATION_ID], { queryParams: {} });
                 expect(close).toHaveBeenCalledTimes(1);
 
                 activate(n);
-                expect(navigate).withContext('a click opens it too').toHaveBeenCalledTimes(2);
+                expect(navigate, 'a click opens it too').toHaveBeenCalledTimes(2);
                 expect(navigateByUrl).not.toHaveBeenCalled();
             });
 
@@ -427,8 +429,8 @@ describe('NotificationDrawerContentComponent -- a notification\'s action', () =>
 
                 activate(n);
 
-                expect(markRead).toHaveBeenCalledOnceWith('n-1');
-                expect(navigate).toHaveBeenCalledOnceWith(['/chat', CONVERSATION_ID], { queryParams: {} });
+                expect(markRead).toHaveBeenCalledExactlyOnceWith('n-1');
+                expect(navigate).toHaveBeenCalledExactlyOnceWith(['/chat', CONVERSATION_ID], { queryParams: {} });
             });
 
             it('a row action to chat.conversation without a conversationId stays inert: no button, no role, pressing reads it and goes nowhere', () => {
@@ -440,14 +442,14 @@ describe('NotificationDrawerContentComponent -- a notification\'s action', () =>
                 expect(notificationActionTarget(noId)).toBeNull();
                 expect(actionButton(host)).toBeNull();
                 expect(r.getAttribute('role')).toBeNull();
-                expect(r.hasAttribute('tabindex')).toBeFalse();
-                expect(r.hasAttribute('aria-label')).toBeFalse();
-                expect(r.hasAttribute('aria-description')).toBeFalse();
+                expect(r.hasAttribute('tabindex')).toBe(false);
+                expect(r.hasAttribute('aria-label')).toBe(false);
+                expect(r.hasAttribute('aria-description')).toBe(false);
 
                 enter(r);
-                expect(markRead).withContext('Enter on an inert row that cannot take focus does nothing').not.toHaveBeenCalled();
+                expect(markRead, 'Enter on an inert row that cannot take focus does nothing').not.toHaveBeenCalled();
                 activate(n);
-                expect(markRead).withContext('pressing it still reads it').toHaveBeenCalledOnceWith('n-1');
+                expect(markRead, 'pressing it still reads it').toHaveBeenCalledExactlyOnceWith('n-1');
                 expect(navigate).not.toHaveBeenCalled();
                 expect(navigateByUrl).not.toHaveBeenCalled();
                 expect(close).not.toHaveBeenCalled();

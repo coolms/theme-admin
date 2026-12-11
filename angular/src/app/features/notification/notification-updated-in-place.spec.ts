@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { NO_ERRORS_SCHEMA, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
@@ -77,7 +78,7 @@ describe('A notification updated in place', () => {
 
     /** A realtime ping's re-read, past the re-read's debounce, and its answers applied. */
     async function ping(polling: NotificationPollingService, at: number): Promise<void> {
-        jasmine.clock().mockDate(new Date(at));
+        vi.setSystemTime(new Date(at));
         polling.fetchNow();
         // The re-read answers through a few promise steps; none waits on a timer.
         for (let i = 0; i < 10; i++) {
@@ -85,8 +86,8 @@ describe('A notification updated in place', () => {
         }
     }
 
-    beforeEach(() => jasmine.clock().install());
-    afterEach(() => jasmine.clock().uninstall());
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
 
     it('one row with the new title, at the top, and the unread badge unchanged', async () => {
         pages = [
@@ -107,10 +108,10 @@ describe('A notification updated in place', () => {
 
         const titles = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.cms-notification-row .fw-semibold'))
             .map(t => t.textContent?.trim());
-        expect(titles).withContext('one row for the id, the new title, at the top').toEqual(['3 missed calls', 'You were mentioned']);
+        expect(titles, 'one row for the id, the new title, at the top').toEqual(['3 missed calls', 'You were mentioned']);
         expect(store.notifications().filter(n => n.id === 'missed-1').length).toBe(1);
-        expect(store.unreadCount()).withContext('counted once').toBe(2);
-        expect(store.hasUnread()).toBeTrue();
+        expect(store.unreadCount(), 'counted once').toBe(2);
+        expect(store.hasUnread()).toBe(true);
     });
 
     it('a page that carries the same id twice, or out of order, is drawn once per id, newest first', () => {

@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 
@@ -86,7 +87,7 @@ async function until(what: string, condition: () => boolean): Promise<void> {
         }
         await new Promise(resolve => setTimeout(resolve, 0));
     }
-    fail('never happened: ' + what);
+    expect.fail('never happened: ' + what);
 }
 
 /**
@@ -102,7 +103,7 @@ describe('RtcMediaController -- the signals held until the media is ready', () =
         FakePeerConnection.created = [];
         FakePeerConnection.holdNext = false;
         window.RTCPeerConnection = FakePeerConnection as unknown as typeof RTCPeerConnection;
-        spyOn(navigator.mediaDevices, 'getUserMedia').and.callFake(() => Promise.resolve(new MediaStream()));
+        vi.spyOn(navigator.mediaDevices, 'getUserMedia').mockImplementation(() => Promise.resolve(new MediaStream()));
         TestBed.configureTestingModule({
             providers: [
                 { provide: RtcService, useValue: { getCallIceServers: () => of({ iceServers: [] }), sendSignal: () => of(null) } },
@@ -125,8 +126,8 @@ describe('RtcMediaController -- the signals held until the media is ready', () =
         await controller.start('call-y', true, 'audio');
         await settle();
 
-        expect(FakePeerConnection.created[0].events.filter(e => e.startsWith('candidate')))
-            .withContext('the batch\'s three, in order, then the lone one')
+        expect(FakePeerConnection.created[0].events.filter(e => e.startsWith('candidate')), 'the batch\'s three, in order, then the lone one')
+            
             .toEqual(['candidate c1', 'candidate c2', 'candidate c3', 'candidate c4']);
     });
 
@@ -139,8 +140,8 @@ describe('RtcMediaController -- the signals held until the media is ready', () =
 
         const events = FakePeerConnection.created[0].events;
         expect(events.filter(e => e.startsWith('candidate'))).toEqual(['candidate c1', 'candidate c2']);
-        expect(events.indexOf('remote o set'))
-            .withContext('added only after the remote description was set')
+        expect(events.indexOf('remote o set'), 'added only after the remote description was set')
+            
             .toBeLessThan(events.indexOf('candidate c1'));
     });
 
@@ -151,8 +152,8 @@ describe('RtcMediaController -- the signals held until the media is ready', () =
         await controller.start('call-y', true, 'audio');
 
         expect(FakePeerConnection.created.length).toBe(1);
-        expect(FakePeerConnection.created[0].events)
-            .withContext('call-y\'s offer applied, call-x\'s never')
+        expect(FakePeerConnection.created[0].events, 'call-y\'s offer applied, call-x\'s never')
+            
             .toEqual(['remote y begins', 'remote y set']);
     });
 
@@ -167,25 +168,25 @@ describe('RtcMediaController -- the signals held until the media is ready', () =
         FakePeerConnection.created[0].release!();
         await started;
 
-        expect(FakePeerConnection.created[0].events)
-            .withContext('the second offer began only once the first was set')
+        expect(FakePeerConnection.created[0].events, 'the second offer began only once the first was set')
+            
             .toEqual(['remote first begins', 'remote first set', 'remote second begins', 'remote second set']);
     });
 
     it('says once when the queue is full, and still applies everything it kept, first come first', async () => {
-        const warn = spyOn(console, 'warn');
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
         controller.handleSignal('call-y', offer('y'));
         for (let n = 0; n < 201; n++) {
             controller.handleSignal('call-y', candidate(n));
         }
 
-        expect(warn).withContext('two refused, one warning').toHaveBeenCalledTimes(1);
-        expect(String(warn.calls.argsFor(0)[0])).toContain('200 signals are already held');
+        expect(warn, 'two refused, one warning').toHaveBeenCalledTimes(1);
+        expect(String(warn.mock.calls[0][0])).toContain('200 signals are already held');
 
         await controller.start('call-y', true, 'audio');
         const events = FakePeerConnection.created[0].events;
         expect(events.slice(0, 2)).toEqual(['remote y begins', 'remote y set']);
-        expect(events.filter(e => e.startsWith('candidate')).length).withContext('the 199 candidates kept').toBe(199);
+        expect(events.filter(e => e.startsWith('candidate')).length, 'the 199 candidates kept').toBe(199);
         expect(events[events.length - 1]).toBe('candidate c198');
     });
 });
@@ -206,7 +207,7 @@ describe('RtcMediaController -- the relay credentials are asked for the call it 
         FakePeerConnection.created = [];
         FakePeerConnection.holdNext = false;
         window.RTCPeerConnection = FakePeerConnection as unknown as typeof RTCPeerConnection;
-        spyOn(navigator.mediaDevices, 'getUserMedia').and.callFake(() => Promise.resolve(new MediaStream()));
+        vi.spyOn(navigator.mediaDevices, 'getUserMedia').mockImplementation(() => Promise.resolve(new MediaStream()));
         TestBed.configureTestingModule({
             providers: [
                 {
@@ -233,7 +234,7 @@ describe('RtcMediaController -- the relay credentials are asked for the call it 
     it('asks once, for the call it starts, and the peer connection is built with that call\'s relay', async () => {
         await controller.start('call-y', true, 'audio');
 
-        expect(asked).withContext('asked for this call, once').toEqual(['call-y']);
-        expect(FakePeerConnection.created[0].config?.iceServers).withContext('built with the call\'s relay').toEqual([relay]);
+        expect(asked, 'asked for this call, once').toEqual(['call-y']);
+        expect(FakePeerConnection.created[0].config?.iceServers, 'built with the call\'s relay').toEqual([relay]);
     });
 });

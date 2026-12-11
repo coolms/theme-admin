@@ -79,7 +79,7 @@ describe('UserEditDialogComponent -- what a save sends', () => {
         expect(calls.create[0].identifier).toBe('new@example.test');
 
         build(undefined).onSubmit({ identifier: 'new@example.test', password: 'pw', isActive: true, deactivatedReason: 'stale text' });
-        expect('deactivatedReason' in calls.create[0]).toBeFalse();
+        expect('deactivatedReason' in calls.create[0]).toBe(false);
     });
 
     it('Add User with the Groups field sends the memberships and the primary group', () => {

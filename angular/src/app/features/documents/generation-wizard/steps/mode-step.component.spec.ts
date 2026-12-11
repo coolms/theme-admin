@@ -31,7 +31,7 @@ describe('CmsWizardModeStepComponent -- the options it offers', () => {
     it('says in plain words when Filter entities is not available', () => {
         const el = render(false);
         const filter = el.querySelector<HTMLInputElement>('input[value="filter"]')!;
-        expect(filter.disabled).toBeTrue();
+        expect(filter.disabled).toBe(true);
         expect(words(el)).toContain('Available when the template uses a person\'s details.');
     });
 

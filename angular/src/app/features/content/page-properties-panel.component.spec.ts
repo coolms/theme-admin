@@ -164,7 +164,7 @@ describe('Page properties: each card shows where its values come from and saves 
         panel.setRow('meta', 0, 'key', 'author');
         panel.setRow('meta', 0, 'value', 'Bo');
         detect();
-        expect(panel.dirty()).toBeTrue();
+        expect(panel.dirty()).toBe(true);
         (el.querySelector('button[aria-label="Save meta"]') as HTMLButtonElement).click();
 
         const req = write();
@@ -173,7 +173,7 @@ describe('Page properties: each card shows where its values come from and saves 
         });
         req.flush(view({ '*': { meta: { op: 'override', values: { author: 'Bo' } } } }, 'v2'));
         read().flush(view({ '*': { meta: { op: 'override', values: { author: 'Bo' } } } }, 'v2'));
-        expect(panel.dirty()).toBeFalse();
+        expect(panel.dirty()).toBe(false);
     });
 
     it('sends the page language as the scope when the card is switched to it', () => {
@@ -238,7 +238,7 @@ describe('Page properties: each card shows where its values come from and saves 
         const meta = panel.cards().find(c => c.name === 'meta');
         expect(meta?.rows).toEqual([{ key: 'author', value: 'Theirs' }]);
         expect(meta?.version).toBe('v2');
-        expect(panel.dirty()).toBeFalse();
+        expect(panel.dirty()).toBe(false);
     });
 
     it('resets a set the page has, naming the version', () => {
@@ -277,7 +277,7 @@ describe('Page properties: each card shows where its values come from and saves 
         expect(el.querySelector('button[aria-label^="Save"]')).toBeNull();
         expect(el.textContent).toContain('You may read these properties but not change them.');
         // Rows the editor can no longer see or save are not unsaved changes for the close guard.
-        expect(panel.dirty()).toBeFalse();
+        expect(panel.dirty()).toBe(false);
     });
 
     it('is read-only from the read when it says the reader may not write: nothing to change, nothing unsaved', () => {
@@ -289,7 +289,7 @@ describe('Page properties: each card shows where its values come from and saves 
         expect(el.textContent).toContain('from this page');
         panel.addRow('meta');
         panel.setRow('meta', 0, 'key', 'author');
-        expect(panel.dirty()).toBeFalse();
+        expect(panel.dirty()).toBe(false);
     });
 
     it('is read-only when the read does not say the reader may write: a missing flag grants nothing', () => {
@@ -301,7 +301,7 @@ describe('Page properties: each card shows where its values come from and saves 
         expect(el.textContent).toContain('You may read these properties but not change them.');
         panel.addRow('meta');
         panel.setRow('meta', 0, 'key', 'author');
-        expect(panel.dirty()).toBeFalse();
+        expect(panel.dirty()).toBe(false);
     });
 
     it('keeps an unsaved card\'s language as an option after the page\'s language changes', () => {

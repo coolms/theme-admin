@@ -12,7 +12,7 @@
  // whole target exists to end.
     "exclude": [],
     "include": [
-        "src/**/*.spec.ts",
+        "src/*-specs.spec.ts",
         "src/**/*.d.ts",
  // core-angular's and ui-angular's specs run under Vitest (tsconfig.vitest.json, the `test-vitest` target).
  // The editor and the spreadsheet editor. Each line here

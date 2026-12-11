@@ -115,15 +115,15 @@ describe('EmailMailboxPageComponent -- a mailbox\'s unread number is its inbox\'
         page.loadMailboxes();
 
         expect(page.selectedMailboxId()).toBe('mb1');
-        expect(page.mailboxUnread()['mb1']).withContext('the inbox alone, after the list and the open mailbox\'s folders').toBe(5);
+        expect(page.mailboxUnread()['mb1'], 'the inbox alone, after the list and the open mailbox\'s folders').toBe(5);
     });
 
     it('the fallback is the inbox\'s serverUnseen when present, else its unseen', () => {
         const page = build([WORK, HOME]);
         page.loadMailboxes();
 
-        expect(page.mailboxUnread()['mb1']).withContext('serverUnseen 5 over unseen 4').toBe(5);
-        expect(page.mailboxUnread()['mb2']).withContext('no serverUnseen: the INBOX path\'s unseen, Archive not added').toBe(2);
+        expect(page.mailboxUnread()['mb1'], 'serverUnseen 5 over unseen 4').toBe(5);
+        expect(page.mailboxUnread()['mb2'], 'no serverUnseen: the INBOX path\'s unseen, Archive not added').toBe(2);
     });
 
     it('the unread the mailbox list serves wins when present, and its mailbox\'s folders are not read for it', () => {
@@ -131,14 +131,14 @@ describe('EmailMailboxPageComponent -- a mailbox\'s unread number is its inbox\'
         page.loadMailboxes();
 
         expect(page.mailboxUnread()).toEqual({ mb1: 11, mb2: 0 });
-        expect(foldersAsked.filter(id => id === 'mb2')).withContext('no folder read for a served number').toEqual([]);
+        expect(foldersAsked.filter(id => id === 'mb2'), 'no folder read for a served number').toEqual([]);
     });
 
     it('an event carrying mailboxUnseen 7 sets a served mailbox to 7, with no request for the mailbox list', () => {
         const page = build([{ ...WORK, unread: 11 }, { ...HOME, unread: 2 }]);
         page.loadMailboxes();
         const before = mailboxesAsked;
-        expect(before).withContext('the subject: the list was read once, on load').toBe(1);
+        expect(before, 'the subject: the list was read once, on load').toBe(1);
         expect(page.mailboxUnread()['mb2']).toBe(2);
 
         changed(page, {
@@ -147,7 +147,7 @@ describe('EmailMailboxPageComponent -- a mailbox\'s unread number is its inbox\'
         });
 
         expect(page.mailboxUnread()['mb2']).toBe(7);
-        expect(mailboxesAsked - before).withContext('requests to /mailboxes on the event').toBe(0);
+        expect(mailboxesAsked - before, 'requests to /mailboxes on the event').toBe(0);
     });
 
     it('an event carrying mailboxUnseen sets the open mailbox\'s number over its inbox entry, with no request', () => {
@@ -161,7 +161,7 @@ describe('EmailMailboxPageComponent -- a mailbox\'s unread number is its inbox\'
         });
 
         expect(page.mailboxUnread()['mb1']).toBe(3);
-        expect(mailboxesAsked - before).withContext('requests to /mailboxes on the event').toBe(0);
+        expect(mailboxesAsked - before, 'requests to /mailboxes on the event').toBe(0);
     });
 
     it('without mailboxUnseen, a change event updates the number from the inbox\'s entry, never a sum', () => {
@@ -178,7 +178,7 @@ describe('EmailMailboxPageComponent -- a mailbox\'s unread number is its inbox\'
         });
 
         expect(page.mailboxUnread()['mb1']).toBe(1);
-        expect(mailboxesAsked - before).withContext('requests to /mailboxes on the event').toBe(0);
+        expect(mailboxesAsked - before, 'requests to /mailboxes on the event').toBe(0);
     });
 
     it('without mailboxUnseen, a change event with counts for Archive only leaves the number unchanged', () => {
@@ -190,7 +190,7 @@ describe('EmailMailboxPageComponent -- a mailbox\'s unread number is its inbox\'
         changed(page, { mailboxId: 'mb2', seq: 3, counts: { Archive: { total: 30, unseen: 0, serverTotal: null, serverUnseen: null } } });
 
         expect(page.mailboxUnread()['mb2']).toBe(2);
-        expect(mailboxesAsked - before).withContext('requests to /mailboxes on the event').toBe(0);
+        expect(mailboxesAsked - before, 'requests to /mailboxes on the event').toBe(0);
     });
 
     it('new mail carrying mailboxUnseen 4 sets that mailbox to 4, with no request for the mailbox list', () => {
@@ -198,13 +198,13 @@ describe('EmailMailboxPageComponent -- a mailbox\'s unread number is its inbox\'
         page.loadMailboxes();
         const before = mailboxesAsked;
         const foldersBefore = foldersAsked.length;
-        expect(before).withContext('the subject: the list was read once, on load').toBe(1);
+        expect(before, 'the subject: the list was read once, on load').toBe(1);
 
         received(page, { mailboxId: 'mb2', mailboxUnseen: 4 });
 
         expect(page.mailboxUnread()['mb2']).toBe(4);
-        expect(mailboxesAsked - before).withContext('requests to /mailboxes on new mail').toBe(0);
-        expect(foldersAsked.length - foldersBefore).withContext('folder reads on new mail').toBe(0);
+        expect(mailboxesAsked - before, 'requests to /mailboxes on new mail').toBe(0);
+        expect(foldersAsked.length - foldersBefore, 'folder reads on new mail').toBe(0);
     });
 
     it('new mail without mailboxUnseen reads the mailbox list again for a mailbox it serves', () => {
@@ -214,8 +214,8 @@ describe('EmailMailboxPageComponent -- a mailbox\'s unread number is its inbox\'
 
         received(page, { mailboxId: 'mb2' });
 
-        expect(mailboxesAsked - before).withContext('requests to /mailboxes on new mail').toBe(1);
-        expect(page.mailboxUnread()['mb2']).withContext('the list\'s number').toBe(2);
+        expect(mailboxesAsked - before, 'requests to /mailboxes on new mail').toBe(1);
+        expect(page.mailboxUnread()['mb2'], 'the list\'s number').toBe(2);
     });
 
     it('new mail for the open mailbox takes the number it carries and still reads its folders', () => {
@@ -227,8 +227,8 @@ describe('EmailMailboxPageComponent -- a mailbox\'s unread number is its inbox\'
         received(page, { mailboxId: 'mb1', mailboxUnseen: 12 });
 
         expect(page.mailboxUnread()['mb1']).toBe(12);
-        expect(mailboxesAsked - before).withContext('requests to /mailboxes on new mail').toBe(0);
-        expect(foldersAsked.length - foldersBefore).withContext('the open mailbox\'s folders, for its new mail').toBeGreaterThan(0);
+        expect(mailboxesAsked - before, 'requests to /mailboxes on new mail').toBe(0);
+        expect(foldersAsked.length - foldersBefore, 'the open mailbox\'s folders, for its new mail').toBeGreaterThan(0);
     });
 
     /** A served mailbox mb2 whose number a change event at seq 10 has set to 5. */
@@ -236,7 +236,7 @@ describe('EmailMailboxPageComponent -- a mailbox\'s unread number is its inbox\'
         const page = build([{ ...WORK, unread: 11 }, { ...HOME, unread: 2 }]);
         page.loadMailboxes();
         changed(page, { mailboxId: 'mb2', seq: 10, mailboxUnseen: 5 });
-        expect(page.mailboxUnread()['mb2']).withContext('the subject: the change at seq 10 applied').toBe(5);
+        expect(page.mailboxUnread()['mb2'], 'the subject: the change at seq 10 applied').toBe(5);
         return page;
     }
 
@@ -247,7 +247,7 @@ describe('EmailMailboxPageComponent -- a mailbox\'s unread number is its inbox\'
         received(page, { mailboxId: 'mb2', seq: 9, mailboxUnseen: 3 });
 
         expect(page.mailboxUnread()['mb2']).toBe(5);
-        expect(mailboxesAsked - before).withContext('requests to /mailboxes on new mail').toBe(0);
+        expect(mailboxesAsked - before, 'requests to /mailboxes on new mail').toBe(0);
     });
 
     it('new mail at seq 11 after a change at seq 10 applies its number', () => {
@@ -293,8 +293,8 @@ describe('EmailMailboxPageComponent -- a mailbox\'s unread number is its inbox\'
         const page = build([{ ...WORK, unread: 11 }, { ...HOME, unread: 2 }]);
         page.loadMailboxes();
         const frame = readFrame({ type: 'mail.received', mailboxId: 'mb2', folder: 'INBOX', newCount: 1, mailboxUnseen: '3', seq: 12 });
-        expect(frame.seq).withContext('the subject: seq kept').toBe(12);
-        expect('mailboxUnseen' in frame).withContext('the subject: the number dropped').toBeFalse();
+        expect(frame.seq, 'the subject: seq kept').toBe(12);
+        expect('mailboxUnseen' in frame, 'the subject: the number dropped').toBe(false);
 
         received(page, frame);
         changed(page, { mailboxId: 'mb2', seq: 11, mailboxUnseen: 4 });

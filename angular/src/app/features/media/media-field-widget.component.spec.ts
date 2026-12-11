@@ -65,7 +65,7 @@ describe('MediaFieldWidgetComponent', () => {
         expect(widget.previewSrc()).toBe(SIGNED_THUMBNAIL);
 
         fixture.componentRef.setInput('value', '/media/other.png');
-        expect(widget.previewSrc()).withContext('another value, no display URL map: the value itself').toBe('/media/other.png');
+        expect(widget.previewSrc(), 'another value, no display URL map: the value itself').toBe('/media/other.png');
     });
 
     describe('the display URL map in config.displayUrls', () => {
@@ -92,7 +92,7 @@ describe('MediaFieldWidgetComponent', () => {
             fixture.componentRef.setInput('config', { displayUrls: { '/media/other.png': '/media/other.png' } });
             fixture.componentRef.setInput('value', STABLE_ORIGINAL);
 
-            expect(widget.previewSrc()).withContext('an unreadable or gone file draws no image').toBeNull();
+            expect(widget.previewSrc(), 'an unreadable or gone file draws no image').toBeNull();
         });
 
         it('reads an empty map sent as a list as a map with no entries', () => {
@@ -126,7 +126,7 @@ describe('MediaFieldWidgetComponent', () => {
             fixture.componentRef.setInput('value', STABLE_ORIGINAL);
 
             expect(widget.previewSrc()).toBe(SIGNED_THUMBNAIL);
-            expect(stored).withContext('the stored value stays the stable URL').toEqual([STABLE_ORIGINAL]);
+            expect(stored, 'the stored value stays the stable URL').toEqual([STABLE_ORIGINAL]);
         });
     });
 

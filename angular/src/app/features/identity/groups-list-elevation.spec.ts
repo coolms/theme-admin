@@ -52,7 +52,7 @@ describe('GroupsListComponent -- refused for want of elevation', () => {
         const page = build(false);
         page.onLoadMore(FIRST);
 
-        expect(page.elevationRequired()).toBeTrue();
+        expect(page.elevationRequired()).toBe(true);
         expect(toasts).toEqual([]);
     });
 
@@ -64,8 +64,8 @@ describe('GroupsListComponent -- refused for want of elevation', () => {
         page.loadAgain();
 
         expect(asked).toBe(2);
-        expect(page.elevationRequired()).toBeFalse();
-        expect(page.loaded()).toBeTrue();
+        expect(page.elevationRequired()).toBe(false);
+        expect(page.loaded()).toBe(true);
     });
 
     it('makes the page anew after Elevate where the shell provides that', () => {
@@ -84,7 +84,7 @@ describe('GroupsListComponent -- refused for want of elevation', () => {
         const page = build(false);
         page.onLoadMore(FIRST);
 
-        expect(page.elevationRequired()).toBeFalse();
+        expect(page.elevationRequired()).toBe(false);
         expect(toasts).toEqual(['Failed to load groups']);
     });
 });

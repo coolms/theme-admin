@@ -1,6 +1,7 @@
+import { vi } from 'vitest';
 import { Dialog } from '@angular/cdk/dialog';
 import { HttpErrorResponse } from '@angular/common/http';
-import { TestBed, fakeAsync, tick } from '@angular/core/testing';
+import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Store } from '@ngxs/store';
 import { NEVER, type Observable, Subject, of, throwError } from 'rxjs';
@@ -257,12 +258,12 @@ describe('EmailMailboxPageComponent -- folder actions', () => {
         expect(menuOf(page, 'INBOX')).toEqual(['mark-read']);
         expect(menuOf(page, 'Projects')).toEqual(['new-folder', 'rename', 'move']);
         expect(menuOf(page, 'Archive')).toEqual(['rename', 'move', 'delete']);
-        expect(menuOf(page, 'Old')).withContext('busy: no menu opens').toBeNull();
+        expect(menuOf(page, 'Old'), 'busy: no menu opens').toBeNull();
         expect(page.newFolderLabel()).toBe('New folder');
-        expect(menus[1].map(i => i.label)).withContext('drawn by each node\'s label').toEqual(['New folder', 'Rename', 'Move']);
+        expect(menus[1].map(i => i.label), 'drawn by each node\'s label').toEqual(['New folder', 'Rename', 'Move']);
 
         page.onFolderAction('new-folder', 'Projects');
-        expect(dialogs.length).withContext('New folder inside opens its dialog').toBe(1);
+        expect(dialogs.length, 'New folder inside opens its dialog').toBe(1);
     });
 
     /** The tree as seeded with the offers: each action shown by its offer, disabled while the mailbox is read only. */
@@ -283,8 +284,8 @@ describe('EmailMailboxPageComponent -- folder actions', () => {
 
         expect(menuOf(page, 'Projects')).toEqual(['new-folder', 'rename', 'move', 'delete']);
         const items = menus[menus.length - 1];
-        expect(items.every(i => i.disabled === true)).withContext('every item disabled').toBeTrue();
-        expect(items.map(i => i.refusal)).withContext('each says the served reason')
+        expect(items.every(i => i.disabled === true), 'every item disabled').toBe(true);
+        expect(items.map(i => i.refusal), 'each says the served reason')
             .toEqual([READ_ONLY_TEXT, READ_ONLY_TEXT, READ_ONLY_TEXT, READ_ONLY_TEXT]);
         expect(menuOf(page, 'INBOX')).toEqual(['mark-read']);
         expect(page.topFolder()).toEqual({ label: 'New folder', disabledReason: READ_ONLY_TEXT });
@@ -294,9 +295,9 @@ describe('EmailMailboxPageComponent -- folder actions', () => {
         page.onFolderAction('mark-read', 'INBOX');
         page.onFolderAction('delete', 'Projects');
         page.createTopFolder();
-        expect(dialogs).withContext('no dialog opens').toEqual([]);
-        expect(marks).withContext('no job starts').toEqual([]);
-        expect(previewsAsked).withContext('no preview is asked').toEqual([]);
+        expect(dialogs, 'no dialog opens').toEqual([]);
+        expect(marks, 'no job starts').toEqual([]);
+        expect(previewsAsked, 'no preview is asked').toEqual([]);
     });
 
     it('an owner sees the offers tree exactly as before: every item enabled, New folder pressable', () => {
@@ -304,7 +305,7 @@ describe('EmailMailboxPageComponent -- folder actions', () => {
         page.folderActionNodes.set(OFFERS_TREE);
 
         expect(menuOf(page, 'Projects')).toEqual(['new-folder', 'rename', 'move']);
-        expect(menus[menus.length - 1].some(i => i.disabled === true)).toBeFalse();
+        expect(menus[menus.length - 1].some(i => i.disabled === true)).toBe(false);
         expect(page.topFolder()).toEqual({ label: 'New folder', disabledReason: null });
 
         page.onFolderAction('rename', 'Projects');
@@ -334,7 +335,7 @@ describe('EmailMailboxPageComponent -- folder actions', () => {
 
         expect(menuOf(page, 'INBOX')).toEqual(['mark-read']);
         expect(menuOf(page, 'Projects')).toEqual(['new-folder', 'rename', 'move']);
-        expect(menuOf(page, 'Old')).withContext('busy with Empty: no menu opens').toBeNull();
+        expect(menuOf(page, 'Old'), 'busy with Empty: no menu opens').toBeNull();
         expect(busyOf(page, 'Old')).toBe('empty');
         expect(page.newFolderLabel()).toBe('New folder');
 
@@ -351,14 +352,14 @@ describe('EmailMailboxPageComponent -- folder actions', () => {
 
         expect(marks).toEqual([['mb1', 'INBOX']]);
         expect(busyOf(page, 'INBOX')).toBe('mark-read');
-        expect(menuOf(page, 'INBOX')).withContext('busy: no menu opens').toBeNull();
+        expect(menuOf(page, 'INBOX'), 'busy: no menu opens').toBeNull();
         const asked = treeAsked;
 
         hear(page, { outcome: 'done', count: 40 });
 
         expect(busyOf(page, 'INBOX')).toBeNull();
-        expect(treeAsked).withContext('the folders and their counts are read again').toBe(asked + 1);
-        expect(shown).withContext('a job that is done adds nothing').toEqual([]);
+        expect(treeAsked, 'the folders and their counts are read again').toBe(asked + 1);
+        expect(shown, 'a job that is done adds nothing').toEqual([]);
         expect(errors).toEqual([]);
     });
 
@@ -371,37 +372,38 @@ describe('EmailMailboxPageComponent -- folder actions', () => {
             page.onFolderAction('mark-read', 'INBOX');
             hear(page, { outcome: 'failed', reason });
 
-            expect(busyOf(page, 'INBOX')).withContext(reason).toBeNull();
-            expect(shown.length).withContext(reason).toBe(1);
+            expect(busyOf(page, 'INBOX'), reason).toBeNull();
+            expect(shown.length, reason).toBe(1);
             expect(shown[0].type).toBe('error');
             expect(shown[0].message).toContain('Inbox');
             said.push(shown[0].message);
             expect(shown[0].action?.label).toBe('Retry');
             shown[0].action?.run();
-            expect(marks).withContext('Retry asks again').toEqual([['mb1', 'INBOX'], ['mb1', 'INBOX']]);
+            expect(marks, 'Retry asks again').toEqual([['mb1', 'INBOX'], ['mb1', 'INBOX']]);
             hear(page, { outcome: 'done' });
         }
-        expect(new Set(said).size).withContext('each reason its own sentence').toBe(3);
+        expect(new Set(said).size, 'each reason its own sentence').toBe(3);
     });
 
-    it('without realtime, the job is read until it ends', fakeAsync(() => {
+    it('without realtime, the job is read until it ends', async () => {
+        vi.useFakeTimers();
         realtime = false;
         const page = build();
         page.onFolderAction('mark-read', 'INBOX');
-        tick(POLL_FIRST_MS);
+        await vi.advanceTimersByTimeAsync(POLL_FIRST_MS);
         expect(jobReads).toEqual(['job-1']);
         expect(busyOf(page, 'INBOX')).toBe('mark-read');
 
         jobAnswer = () => of(running({ outcome: 'done', count: 7 }));
         const asked = treeAsked;
-        tick(POLL_FIRST_MS * 2);
+        await vi.advanceTimersByTimeAsync(POLL_FIRST_MS * 2);
 
         expect(jobReads.length).toBe(2);
         expect(busyOf(page, 'INBOX')).toBeNull();
         expect(treeAsked).toBe(asked + 1);
-        tick(POLL_FIRST_MS * 100);
-        expect(jobReads.length).withContext('nothing read after the end').toBe(2);
-    }));
+        await vi.advanceTimersByTimeAsync(POLL_FIRST_MS * 100);
+        expect(jobReads.length, 'nothing read after the end').toBe(2);
+    });
 
     it('done heard before the POST answers: the row is not busy, and nothing is said', () => {
         const answer = new Subject<FolderJobDto>();
@@ -423,7 +425,7 @@ describe('EmailMailboxPageComponent -- folder actions', () => {
         const page = build();
         page.onFolderAction('mark-read', 'INBOX');
         hear(page, { outcome: 'failed', reason: 'server-failed' });
-        expect(shown).withContext('not said while it is not known as this page\'s').toEqual([]);
+        expect(shown, 'not said while it is not known as this page\'s').toEqual([]);
         answer.next(running());
 
         expect(busyOf(page, 'INBOX')).toBeNull();
@@ -460,8 +462,8 @@ describe('EmailMailboxPageComponent -- folder actions', () => {
 
         expect(dialogs.length).toBe(1);
         expect(dialogs[0].title).toBe('Move Archive');
-        expect(dialogs[0].nameFixed).toBeTrue();
-        expect(dialogs[0].places.map(pl => pl.parent)).withContext('never into itself').not.toContain('Archive');
+        expect(dialogs[0].nameFixed).toBe(true);
+        expect(dialogs[0].places.map(pl => pl.parent), 'never into itself').not.toContain('Archive');
         expect(dialogs[0].places[0]).toEqual({ parent: null, label: 'Top level' });
         dialogs[0].save('Archive', 'Projects').subscribe();
         expect(renames).toEqual([['Archive', 'Archive', 'Projects']]);
@@ -487,7 +489,7 @@ describe('EmailMailboxPageComponent -- folder actions', () => {
 
         previewAnswer = { possible: false, body: 'Archive holds mail under a legal hold.' };
         page.onFolderAction('delete', 'Archive');
-        expect(confirms.length).withContext('only the first preview offered a confirm').toBe(1);
+        expect(confirms.length, 'only the first preview offered a confirm').toBe(1);
         expect(errors).toEqual(['Archive holds mail under a legal hold.']);
         expect(deletes).toEqual([]);
     });
@@ -506,6 +508,6 @@ describe('EmailMailboxPageComponent -- folder actions', () => {
         }))).toBe('Said by the server.');
 
         page.createTopFolder();
-        expect(dialogs[1].parent).withContext('New folder at the foot: the top level').toBeNull();
+        expect(dialogs[1].parent, 'New folder at the foot: the top level').toBeNull();
     });
 });

@@ -66,7 +66,7 @@ describe('DocumentPersonFieldComponent', () => {
         const el = fixture.nativeElement as HTMLElement;
         expect(el.textContent).toContain('This document is for you.');
         expect(el.textContent).toContain('Ada Lovelace');
-        expect(el.querySelector('input')).withContext('no search field').toBeNull();
+        expect(el.querySelector('input'), 'no search field').toBeNull();
         expect(fixture.debugElement.query(By.directive(CmsEntityPickerComponent))).toBeNull();
         expect(emitted).toEqual(['u-me']);
     });
@@ -95,7 +95,7 @@ describe('DocumentPersonFieldComponent', () => {
         const picker = fixture.debugElement.query(By.directive(CmsEntityPickerComponent));
         expect(picker).not.toBeNull();
         expect(picker.injector.get(EntitySearchService)).toBeInstanceOf(DocumentRecipientSearchService);
-        expect(emitted).withContext('nothing chosen for them').toEqual([]);
+        expect(emitted, 'nothing chosen for them').toEqual([]);
     });
 
     it('another entity is picked as everywhere else, whoever asks', () => {
@@ -124,7 +124,7 @@ describe('DocumentPersonFieldComponent', () => {
         TestBed.tick();
         answer(200);
         fixture.detectChanges();
-        expect(fixture.debugElement.query(By.directive(CmsEntityPickerComponent))).withContext('the picker once elevated').not.toBeNull();
+        expect(fixture.debugElement.query(By.directive(CmsEntityPickerComponent)), 'the picker once elevated').not.toBeNull();
         expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('This document is for you.');
     });
 
@@ -135,7 +135,7 @@ describe('DocumentPersonFieldComponent', () => {
         elevated.set(true);
         TestBed.tick();
         first.flush('refused', { status: 403, statusText: 'Refused' });
-        expect(access.choice()).withContext('the plain session\'s refusal is not the elevated one\'s answer').toBe('unknown');
+        expect(access.choice(), 'the plain session\'s refusal is not the elevated one\'s answer').toBe('unknown');
         http.expectOne((r) => r.url === '/api/v1/document/recipients').flush([]);
         expect(access.choice()).toBe('others');
     });

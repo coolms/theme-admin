@@ -66,7 +66,7 @@ describe('BlockEditorComponent -- the sections as stored, saved over the version
         f.componentInstance.setField(0, 'title', 'Hello again');
         f.detectChanges();
         f.componentInstance.save$().subscribe({ error: () => undefined });
-        expect(http.expectOne(WRITE).request.headers.get('If-Match')).withContext('the version the save answered').toBe('"m2"');
+        expect(http.expectOne(WRITE).request.headers.get('If-Match'), 'the version the save answered').toBe('"m2"');
     });
 
     it('a new section carries its own id, and a stored one goes back with the id it has', () => {
@@ -105,7 +105,7 @@ describe('BlockEditorComponent -- the sections as stored, saved over the version
         let refused = false;
         f.componentInstance.save$().subscribe({ error: () => (refused = true) });
         http.expectNone(WRITE);
-        expect(refused).withContext('the save is refused, not sent').toBeTrue();
+        expect(refused, 'the save is refused, not sent').toBe(true);
     });
 
     it('Reload after a refusal reads the sections and their version again, and the next save names it', () => {
@@ -146,6 +146,6 @@ describe('BlockEditorComponent -- the sections as stored, saved over the version
         let refused = false;
         f.componentInstance.save$().subscribe({ error: () => (refused = true) });
         http.expectNone(WRITE);
-        expect(refused).withContext('the save is refused, not sent').toBeTrue();
+        expect(refused, 'the save is refused, not sent').toBe(true);
     });
 });

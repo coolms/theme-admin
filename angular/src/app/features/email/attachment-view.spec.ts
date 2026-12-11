@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { Dialog } from '@angular/cdk/dialog';
 import { HttpHeaders, HttpResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
@@ -17,25 +18,25 @@ describe('attachment view', () => {
         });
 
         it('ignores the declared type once viewAs is served, either way', () => {
-            expect(attachmentViewKind({ contentType: 'application/octet-stream', viewAs: 'pdf' }))
-                .withContext('a PDF sent as octet-stream').toBe('pdf');
+            expect(attachmentViewKind({ contentType: 'application/octet-stream', viewAs: 'pdf' }), 'a PDF sent as octet-stream')
+                .toBe('pdf');
             expect(attachmentViewKind({ contentType: 'application/octet-stream', viewAs: 'image' })).toBe('image');
-            expect(attachmentViewKind({ contentType: 'application/pdf', viewAs: 'none' }))
-                .withContext('none never falls back to a declared PDF').toBeNull();
-            expect(attachmentViewKind({ contentType: 'image/png', viewAs: 'none' }))
-                .withContext('none never falls back to a declared PNG').toBeNull();
+            expect(attachmentViewKind({ contentType: 'application/pdf', viewAs: 'none' }), 'none never falls back to a declared PDF')
+                .toBeNull();
+            expect(attachmentViewKind({ contentType: 'image/png', viewAs: 'none' }), 'none never falls back to a declared PNG')
+                .toBeNull();
             const unknown = { contentType: 'application/pdf', viewAs: 'html' } as unknown as Parameters<typeof attachmentViewKind>[0];
-            expect(attachmentViewKind(unknown)).withContext('a value it does not know').toBeNull();
+            expect(attachmentViewKind(unknown), 'a value it does not know').toBeNull();
         });
 
         it('without viewAs, allows only a declared PDF, PNG, JPEG, GIF or WebP, never SVG', () => {
             expect(attachmentViewKind({ contentType: 'application/pdf' })).toBe('pdf');
             for (const type of ['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'IMAGE/PNG']) {
-                expect(attachmentViewKind({ contentType: type })).withContext(type).toBe('image');
+                expect(attachmentViewKind({ contentType: type }), type).toBe('image');
             }
             for (const type of ['image/svg+xml', 'text/html', 'application/xhtml+xml', 'image/bmp', 'image/tiff',
                 'application/octet-stream', 'image/pngx', 'application/pdfx', 'image', '']) {
-                expect(attachmentViewKind({ contentType: type })).withContext(type).toBeNull();
+                expect(attachmentViewKind({ contentType: type }), type).toBeNull();
             }
         });
 
@@ -53,7 +54,7 @@ describe('attachment view', () => {
         expect(viewableImageType('image/gif')).toBe('image/gif');
         expect(viewableImageType('image/webp')).toBe('image/webp');
         for (const type of ['image/svg+xml', 'text/html', 'application/octet-stream', 'application/pdf', '']) {
-            expect(viewableImageType(type)).withContext(type).toBeNull();
+            expect(viewableImageType(type), type).toBeNull();
         }
         expect(viewableImageType(null)).toBeNull();
     });
@@ -75,12 +76,12 @@ describe('attachment view', () => {
             revoked = [];
             const create = URL.createObjectURL.bind(URL);
             const revoke = URL.revokeObjectURL.bind(URL);
-            spyOn(URL, 'createObjectURL').and.callFake((blob: Blob | MediaSource) => {
+            vi.spyOn(URL, 'createObjectURL').mockImplementation((blob: Blob | MediaSource) => {
                 const url = create(blob);
                 made.push({ url, blob: blob as Blob });
                 return url;
             });
-            spyOn(URL, 'revokeObjectURL').and.callFake((url: string) => {
+            vi.spyOn(URL, 'revokeObjectURL').mockImplementation((url: string) => {
                 revoked.push(url);
                 revoke(url);
             });
@@ -107,15 +108,15 @@ describe('attachment view', () => {
             await settle();
 
             expect(made.length).toBe(1);
-            expect(made[0].blob.type).withContext('the served type, not the body\'s').toBe('image/png');
+            expect(made[0].blob.type, 'the served type, not the body\'s').toBe('image/png');
             const img = document.querySelector<HTMLImageElement>('[data-test="image-preview-img"]')!;
             expect(img.getAttribute('src')).toBe(made[0].url);
-            expect(img.src.startsWith('blob:')).toBeTrue();
+            expect(img.src.startsWith('blob:')).toBe(true);
             expect(img.alt).toBe('harbour.png');
             const container = document.querySelector<HTMLElement>('.cdk-dialog-container')!;
             expect(container.getAttribute('aria-label')).toBe('harbour.png (PNG image)');
             expect(document.querySelector('[data-test="image-preview-kind"]')!.textContent).toBe('PNG image');
-            expect(container.contains(document.activeElement)).withContext('focus moved into the preview').toBeTrue();
+            expect(container.contains(document.activeElement), 'focus moved into the preview').toBe(true);
             expect(container.querySelector('iframe, object, embed, svg')).toBeNull();
         });
 
@@ -131,17 +132,17 @@ describe('attachment view', () => {
             (document.activeElement ?? document.body).dispatchEvent(esc);
             await settle();
 
-            expect(closed).withContext('Escape closed it').toBeTrue();
+            expect(closed, 'Escape closed it').toBe(true);
             expect(revoked).toEqual([made[0].url]);
-            expect(document.activeElement).withContext('focus back on View').toBe(button);
+            expect(document.activeElement, 'focus back on View').toBe(button);
         });
 
         it('shows nothing for a download served as SVG, HTML or anything else', () => {
             for (const type of ['image/svg+xml', 'text/html', 'application/octet-stream']) {
-                expect(openImageAttachment(dialog, answer(type), 'logo.png', button)).withContext(type).toBeNull();
+                expect(openImageAttachment(dialog, answer(type), 'logo.png', button), type).toBeNull();
             }
             expect(dialog.openDialogs.length).toBe(0);
-            expect(made.length).withContext('no object URL made').toBe(0);
+            expect(made.length, 'no object URL made').toBe(0);
         });
     });
 });

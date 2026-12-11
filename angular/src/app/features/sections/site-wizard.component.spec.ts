@@ -1,3 +1,6 @@
+import { createSpyObj, type SpyObj } from '../../../testing/spy-obj';
+import { vi } from 'vitest';
+import type { Mock } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { DialogRef } from '@angular/cdk/dialog';
 import { provideHttpClient } from '@angular/common/http';
@@ -14,26 +17,26 @@ describe('SiteWizardComponent', () => {
     let fixture: ComponentFixture<SiteWizardComponent>;
     let store: Store;
     let http: HttpTestingController;
-    let closed: jasmine.Spy;
+    let closed: Mock;
 
     function setup(): void {
-        const apiStub = jasmine.createSpyObj<SectionsApiService>(
+        const apiStub = createSpyObj<SectionsApiService>(
             'SectionsApiService',
             ['getSections', 'createSection', 'applySections'],
         );
-        apiStub.getSections.and.returnValue(of([]));
-        apiStub.createSection.and.returnValue(of({ '@id': '/x', id: '9', slug: 'marketing', label: 'Marketing', isActive: true }));
-        apiStub.applySections.and.returnValue(of({
+        apiStub.getSections.mockReturnValue(of([]));
+        apiStub.createSection.mockReturnValue(of({ '@id': '/x', id: '9', slug: 'marketing', label: 'Marketing', isActive: true }));
+        apiStub.applySections.mockReturnValue(of({
             created: ['marketing'], updated: [], unchanged: [], skipped: [],
             outputDir: '/app/var/nginx/sites', reloadCommand: 'nginx -s reload', dryRun: false,
         }));
 
-        const prefs = jasmine.createSpyObj<UserPreferencesService>(
+        const prefs = createSpyObj<UserPreferencesService>(
             'UserPreferencesService',
             ['getPageState', 'setPageState'],
         );
-        prefs.getPageState.and.returnValue(null);
-        closed = jasmine.createSpy('close');
+        prefs.getPageState.mockReturnValue(null);
+        closed = vi.fn();
 
         TestBed.configureTestingModule({
             imports: [SiteWizardComponent],
@@ -92,7 +95,7 @@ describe('SiteWizardComponent', () => {
     // with no theme binding. The create endpoint always accepted it.
     it('sends the chosen theme with CreateSection', () => {
         setup();
-        const dispatched = spyOn(TestBed.inject(Store), 'dispatch').and.callThrough();
+        const dispatched = vi.spyOn(TestBed.inject(Store), 'dispatch');
         const wizard = fixture.componentInstance;
         wizard.slug = 'marketing';
         wizard.label = 'Marketing';
@@ -102,7 +105,7 @@ describe('SiteWizardComponent', () => {
         wizard.applyNginx = false;
         wizard.create();
 
-        const create = dispatched.calls.allArgs()
+        const create = dispatched.mock.calls
             .map(args => args[0])
             .find((a): a is CreateSection => a instanceof CreateSection);
         expect(create).toBeDefined();
@@ -115,14 +118,14 @@ describe('SiteWizardComponent', () => {
     // button dispatches, so a second implementation cannot drift from it.
     it('dispatches the existing apply action when asked to generate the vhost', () => {
         setup();
-        const dispatched = spyOn(TestBed.inject(Store), 'dispatch').and.callThrough();
+        const dispatched = vi.spyOn(TestBed.inject(Store), 'dispatch');
         const wizard = fixture.componentInstance;
         wizard.slug = 'marketing';
         wizard.label = 'Marketing';
         wizard.applyNginx = true;
         wizard.create();
 
-        const applied = dispatched.calls.allArgs()
+        const applied = dispatched.mock.calls
             .map(args => args[0])
             .some(a => a instanceof ApplyNginxChanges);
         expect(applied).toBe(true);
@@ -160,7 +163,7 @@ describe('SiteWizardComponent', () => {
         await settle();
         button('Next').click();
         await settle();
-        expect(page.textContent).withContext('the review, first time').toContain('shop.example.com at /');
+        expect(page.textContent, 'the review, first time').toContain('shop.example.com at /');
 
         button('Back').click();
         await settle();

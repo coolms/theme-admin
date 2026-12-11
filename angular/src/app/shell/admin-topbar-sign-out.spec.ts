@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -54,8 +55,8 @@ describe('AdminTopbarProfileComponent -- the account menu', () => {
     });
 
     afterEach(() => {
-        expect(httpMock.match(r => r.url.includes('/navi/')).length)
-            .withContext('the account menu asks for no navi tree')
+        expect(httpMock.match(r => r.url.includes('/navi/')).length, 'the account menu asks for no navi tree')
+            
             .toBe(0);
         httpMock.match(() => true).forEach(r => r.flush({
             elevated: false, expiresAt: null, ended: { reason: 'never', at: null },
@@ -77,7 +78,7 @@ describe('AdminTopbarProfileComponent -- the account menu', () => {
 
     function click(title: string): void {
         const entry = open().find(e => e.textContent?.trim().endsWith(title));
-        expect(entry).withContext(`"${title}" is in the menu`).toBeDefined();
+        expect(entry, `"${title}" is in the menu`).toBeDefined();
         entry!.click();
     }
 
@@ -99,7 +100,7 @@ describe('AdminTopbarProfileComponent -- the account menu', () => {
 
     it('"My Profile" opens the profile page', () => {
         const navigated: unknown[][] = [];
-        spyOn(TestBed.inject(Router), 'navigate').and.callFake((c: unknown[]) => (navigated.push(c), Promise.resolve(true)));
+        vi.spyOn(TestBed.inject(Router), 'navigate').mockImplementation((c: readonly unknown[]) => (navigated.push([...c]), Promise.resolve(true)));
 
         click('My Profile');
 

@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { ApplicationRef } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 
@@ -39,7 +40,7 @@ describe('Chat -- one pane at a time on a phone', () => {
     /** The page drawn this wide, the window answering the phone's query as a window that wide would. */
     function show(width: number): void {
         const original = window.matchMedia.bind(window);
-        spyOn(window, 'matchMedia').and.callFake((query: string) => (query === PHONE_QUERY
+        vi.spyOn(window, 'matchMedia').mockImplementation((query: string) => (query === PHONE_QUERY
             ? { matches: width < 600, media: query, addEventListener: (): void => {}, removeEventListener: (): void => {} } as unknown as MediaQueryList
             : original(query)));
         fixture = TestBed.createComponent(MessagesPageComponent);
@@ -47,22 +48,22 @@ describe('Chat -- one pane at a time on a phone', () => {
         el().style.height = '700px';
         document.body.appendChild(el());
         fixture.detectChanges();
-        expect(el().querySelectorAll('.msg__row').length).withContext('the rows drawn').toBe(3);
+        expect(el().querySelectorAll('.msg__row').length, 'the rows drawn').toBe(3);
     }
 
     async function open(id: string): Promise<void> {
         (q(`.msg__row[data-conversation="${id}"]`) as HTMLButtonElement).click();
         await settle();
-        expect(fixture.componentInstance.selectedId()).withContext('opened').toBe(id);
+        expect(fixture.componentInstance.selectedId(), 'opened').toBe(id);
     }
 
     it('on a phone with nothing open: the list fills the page, the conversation pane is not shown', () => {
         show(390);
         const page = q('.msg')!;
-        expect(shown(q('.msg__list'))).withContext('list').toBe(true);
-        expect(q('.msg__list')!.offsetWidth).withContext('list width').toBe(page.clientWidth);
-        expect(shown(q('.msg__thread'))).withContext('conversation pane').toBe(false);
-        expect(shown(q('[data-test="chat-phone-back"]'))).withContext('back').toBe(false);
+        expect(shown(q('.msg__list')), 'list').toBe(true);
+        expect(q('.msg__list')!.offsetWidth, 'list width').toBe(page.clientWidth);
+        expect(shown(q('.msg__thread')), 'conversation pane').toBe(false);
+        expect(shown(q('[data-test="chat-phone-back"]')), 'back').toBe(false);
     });
 
     it('on a phone with one open: the conversation fills the page with Back, the list is not shown', async () => {
@@ -70,35 +71,35 @@ describe('Chat -- one pane at a time on a phone', () => {
         await open('d2');
         const page = q('.msg')!;
         const thread = q('.msg__thread')!;
-        expect(shown(thread)).withContext('conversation pane').toBe(true);
-        expect(thread.offsetWidth).withContext('conversation width').toBe(page.clientWidth);
-        expect(shown(q('.msg__list'))).withContext('list').toBe(false);
+        expect(shown(thread), 'conversation pane').toBe(true);
+        expect(thread.offsetWidth, 'conversation width').toBe(page.clientWidth);
+        expect(shown(q('.msg__list')), 'list').toBe(false);
         const back = q('[data-test="chat-phone-back"]') as HTMLButtonElement;
-        expect(shown(back)).withContext('back shown').toBe(true);
+        expect(shown(back), 'back shown').toBe(true);
         expect(back.tagName).toBe('BUTTON');
-        expect(back.tabIndex).withContext('in the tab order').toBe(0);
+        expect(back.tabIndex, 'in the tab order').toBe(0);
         expect(back.disabled).toBe(false);
-        expect(back.getAttribute('aria-label')).withContext('named for where it goes').toBe('Conversations');
-        expect(back.textContent?.trim()).withContext('its label').toBe('Conversations');
-        expect(back.parentElement).withContext('the first action of the conversation header').toBe(thread.querySelector('.msg__thread-head'));
-        expect(back.parentElement?.firstElementChild).withContext('first in the header').toBe(back);
+        expect(back.getAttribute('aria-label'), 'named for where it goes').toBe('Conversations');
+        expect(back.textContent?.trim(), 'its label').toBe('Conversations');
+        expect(back.parentElement, 'the first action of the conversation header').toBe(thread.querySelector('.msg__thread-head'));
+        expect(back.parentElement?.firstElementChild, 'first in the header').toBe(back);
     });
 
     it('on a phone, Back returns to the list through the history, the focus on the row it came from', async () => {
         show(390);
         await open('d2');
-        expect(address.entries.length).withContext('the open is an entry of its own').toBe(2);
+        expect(address.entries.length, 'the open is an entry of its own').toBe(2);
         const back = q('[data-test="chat-phone-back"]') as HTMLButtonElement;
         back.focus();
         back.click();
         await settle();
 
-        expect(address.index).withContext('stepped back in the history').toBe(0);
-        expect(address.current.conversationId).withContext('the address').toBeNull();
-        expect(fixture.componentInstance.selectedId()).withContext('closed').toBeNull();
-        expect(shown(q('.msg__list'))).withContext('list').toBe(true);
-        expect(shown(q('.msg__thread'))).withContext('conversation pane').toBe(false);
-        expect(document.activeElement).withContext('focus').toBe(q('.msg__row[data-conversation="d2"]'));
+        expect(address.index, 'stepped back in the history').toBe(0);
+        expect(address.current.conversationId, 'the address').toBeNull();
+        expect(fixture.componentInstance.selectedId(), 'closed').toBeNull();
+        expect(shown(q('.msg__list')), 'list').toBe(true);
+        expect(shown(q('.msg__thread')), 'conversation pane').toBe(false);
+        expect(document.activeElement, 'focus').toBe(q('.msg__row[data-conversation="d2"]'));
     });
 
     it("on a phone, the browser's Back returns to the list, the focus on the row it came from", async () => {
@@ -107,10 +108,10 @@ describe('Chat -- one pane at a time on a phone', () => {
         address.back();
         await settle();
 
-        expect(fixture.componentInstance.selectedId()).withContext('closed').toBeNull();
-        expect(shown(q('.msg__list'))).withContext('list').toBe(true);
-        expect(shown(q('.msg__thread'))).withContext('conversation pane').toBe(false);
-        expect(document.activeElement).withContext('focus').toBe(q('.msg__row[data-conversation="d3"]'));
+        expect(fixture.componentInstance.selectedId(), 'closed').toBeNull();
+        expect(shown(q('.msg__list')), 'list').toBe(true);
+        expect(shown(q('.msg__thread')), 'conversation pane').toBe(false);
+        expect(document.activeElement, 'focus').toBe(q('.msg__row[data-conversation="d3"]'));
     });
 
     it('on a phone, a thread opened in the conversation fills the page in its place', async () => {
@@ -119,23 +120,23 @@ describe('Chat -- one pane at a time on a phone', () => {
         fixture.componentInstance.openThreadRoot.set({ id: 'm1', conversationId: 'd1', seq: 1, body: 'Root', replyCount: 0 } as unknown as ChatMessageDto);
         fixture.detectChanges();
         const page = q('.msg')!;
-        expect(shown(q('.msg__tp'))).withContext('thread panel').toBe(true);
-        expect(q('.msg__tp')!.offsetWidth).withContext('thread panel width').toBe(page.clientWidth);
-        expect(shown(q('.msg__thread'))).withContext('conversation pane').toBe(false);
-        expect(shown(q('.msg__list'))).withContext('list').toBe(false);
+        expect(shown(q('.msg__tp')), 'thread panel').toBe(true);
+        expect(q('.msg__tp')!.offsetWidth, 'thread panel width').toBe(page.clientWidth);
+        expect(shown(q('.msg__thread')), 'conversation pane').toBe(false);
+        expect(shown(q('.msg__list')), 'list').toBe(false);
     });
 
     it('on a desktop: the list and the conversation side by side, no Back', async () => {
         show(1200);
-        expect(shown(q('.msg__list'))).withContext('list, nothing open').toBe(true);
-        expect(shown(q('.msg__thread'))).withContext('conversation pane, nothing open').toBe(true);
+        expect(shown(q('.msg__list')), 'list, nothing open').toBe(true);
+        expect(shown(q('.msg__thread')), 'conversation pane, nothing open').toBe(true);
         await open('d2');
         const list = q('.msg__list')!;
         const thread = q('.msg__thread')!;
-        expect(shown(list)).withContext('list').toBe(true);
-        expect(shown(thread)).withContext('conversation pane').toBe(true);
-        expect(list.getBoundingClientRect().right).withContext('list left of the conversation').toBeLessThanOrEqual(thread.getBoundingClientRect().left);
-        expect(thread.offsetWidth).withContext('conversation shares the width').toBeLessThan(q('.msg')!.clientWidth - 200);
-        expect(shown(q('[data-test="chat-phone-back"]'))).withContext('back').toBe(false);
+        expect(shown(list), 'list').toBe(true);
+        expect(shown(thread), 'conversation pane').toBe(true);
+        expect(list.getBoundingClientRect().right, 'list left of the conversation').toBeLessThanOrEqual(thread.getBoundingClientRect().left);
+        expect(thread.offsetWidth, 'conversation shares the width').toBeLessThan(q('.msg')!.clientWidth - 200);
+        expect(shown(q('[data-test="chat-phone-back"]')), 'back').toBe(false);
     });
 });

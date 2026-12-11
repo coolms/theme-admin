@@ -143,7 +143,7 @@ describe('EmailMailboxPageComponent -- the open message\'s subject', () => {
             .filter((r): r is CSSMediaRule => r instanceof CSSMediaRule && r.conditionText.includes('max-width: 599.98px'))
             .flatMap(media => Array.from(media.cssRules))
             .filter((r): r is CSSStyleRule => r instanceof CSSStyleRule && r.selectorText.includes('.mbx__detail-subject'));
-        expect(phone.length).withContext('one phone rule for the subject').toBe(1);
+        expect(phone.length, 'one phone rule for the subject').toBe(1);
         expect(phone[0].style.fontSize).toBe('var(--cms-font-size-title-md)');
     });
 
@@ -168,11 +168,11 @@ describe('EmailMailboxPageComponent -- the open message\'s subject', () => {
         const plain = el().querySelector<HTMLElement>('[data-test="plain-body"]')!;
         expect(plain.tagName).toBe('DIV');
         expect(plain.textContent).toBe(body);
-        expect(plain.querySelector('b')).withContext('not read as HTML').toBeNull();
+        expect(plain.querySelector('b'), 'not read as HTML').toBeNull();
         const css = getComputedStyle(plain);
-        expect(css.fontFamily).withContext('the page\'s font').toBe(getComputedStyle(el().querySelector('.mbx__detail-meta')!).fontFamily);
+        expect(css.fontFamily, 'the page\'s font').toBe(getComputedStyle(el().querySelector('.mbx__detail-meta')!).fontFamily);
         expect(css.whiteSpace).toBe('pre-wrap');
-        expect(css.backgroundColor).withContext('no box').toBe('rgba(0, 0, 0, 0)');
+        expect(css.backgroundColor, 'no box').toBe('rgba(0, 0, 0, 0)');
         expect(css.borderTopWidth).toBe('0px');
         const links = Array.from(plain.querySelectorAll('a'));
         expect(links.map(a => a.getAttribute('href'))).toEqual(['https://example.com/a', 'mailto:s.taylor@example.test']);

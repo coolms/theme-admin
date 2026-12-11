@@ -272,7 +272,7 @@ describe('the focus ring, as drawn', () => {
                 const failing = measured.filter((m) => m.problems.length > 0)
                     .map((m) => `${m.control}: ${m.problems.join('; ')}`);
                 expect(measured.length).toBe(CONTROLS.length);
-                expect(failing.join('\n')).withContext(`${ground.name}, ${scheme}`).toBe('');
+                expect(failing.join('\n'), `${ground.name}, ${scheme}`).toBe('');
             });
         }
     }

@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
@@ -29,10 +30,10 @@ describe('how an upload\'s files are kept', () => {
     });
 
     it('asks only a person who may keep one of them as a template; "all as templates" only when all may be', () => {
-        expect(asksTheQuestion([file('a.docx', 'template', false), file('b.docx', 'document', false)])).toBeFalse();
-        expect(asksTheQuestion(batch)).toBeTrue();
-        expect(allMayBeTemplates(batch)).toBeTrue();
-        expect(allMayBeTemplates([...batch, file('c.docx', 'template', false)])).toBeFalse();
+        expect(asksTheQuestion([file('a.docx', 'template', false), file('b.docx', 'document', false)])).toBe(false);
+        expect(asksTheQuestion(batch)).toBe(true);
+        expect(allMayBeTemplates(batch)).toBe(true);
+        expect(allMayBeTemplates([...batch, file('c.docx', 'template', false)])).toBe(false);
     });
 
     it('says a tag error\'s place in words, and nothing when there is none', () => {
@@ -74,7 +75,7 @@ describe('DocumentsUploadService -- inspect first, then store as chosen', () => 
         let failed = false;
         svc.inspect([new File(['x'], 'a.docx')], '/docs').subscribe({ error: () => (failed = true) });
         http.expectOne('/api/v1/document/uploads/inspect').flush('', { status: 500, statusText: 'Server Error' });
-        expect(failed).toBeTrue();
+        expect(failed).toBe(true);
     });
 
     it('sends the folder and every file to inspect, and each file to store with how it is kept', () => {
@@ -91,19 +92,19 @@ describe('DocumentsUploadService -- inspect first, then store as chosen', () => 
         expect(form.get('path')).toBe('/docs/hr/a.docx');
         expect(form.get('as')).toBe('template');
         store.flush({});
-        expect(form.get('keepBoth')).withContext('only when asked').toBeNull();
+        expect(form.get('keepBoth'), 'only when asked').toBeNull();
 
         svc.keep(new File(['x'], 'a.docx'), '/docs/hr', 'document', true).subscribe();
         const again = http.expectOne('/api/v1/vfs/files/upload');
         expect((again.request.body as FormData).get('keepBoth')).toBe('1');
-        expect((again.request.body as FormData).get('overwrite')).withContext('this path never writes over a file').toBeNull();
+        expect((again.request.body as FormData).get('overwrite'), 'this path never writes over a file').toBeNull();
         again.flush({});
     });
 });
 
 describe('UploadKindDialogComponent -- one question for the batch', () => {
     function opened(files: InspectedFile[]) {
-        const close = jasmine.createSpy('close');
+        const close = vi.fn();
         TestBed.configureTestingModule({
             imports: [UploadKindDialogComponent],
             providers: [{ provide: DialogRef, useValue: { close } }, { provide: DIALOG_DATA, useValue: { files } }],
@@ -131,6 +132,6 @@ describe('UploadKindDialogComponent -- one question for the batch', () => {
         some.el.querySelector<HTMLInputElement>('[data-test="choice-documents"]')!.click();
         some.f.detectChanges();
         some.el.querySelector<HTMLButtonElement>('[data-test="upload-confirm"]')!.click();
-        expect(some.close).toHaveBeenCalledOnceWith('documents');
+        expect(some.close).toHaveBeenCalledExactlyOnceWith('documents');
     });
 });

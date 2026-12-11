@@ -45,7 +45,7 @@ describe('CallsEndWithTheSession', () => {
     it('hangs up when the session ends', () => {
         TestBed.inject(CallsEndWithTheSession).start();
         signedIn.next(true);
-        expect(localHangups).toBe(0, 'signing in ends nothing');
+        expect(localHangups, 'signing in ends nothing').toBe(0);
 
         signedIn.next(false);
         expect(localHangups).toBe(1);
@@ -56,11 +56,11 @@ describe('CallsEndWithTheSession', () => {
         closer.start();
         closer.start();
         signedIn.next(false);
-        expect(localHangups).toBe(0, 'never signed in: no session ended');
+        expect(localHangups, 'never signed in: no session ended').toBe(0);
 
         signedIn.next(true);
         signedIn.next(false);
-        expect(localHangups).toBe(1, 'one subscription, one hang-up');
+        expect(localHangups, 'one subscription, one hang-up').toBe(1);
     });
 
     it('before signing out, tells the server and waits for it, then ends the call here', () => {
@@ -69,11 +69,11 @@ describe('CallsEndWithTheSession', () => {
         TestBed.inject(CallsEndWithTheSession).endBeforeSigningOut().subscribe(() => (done = true));
 
         expect(serverHangups).toEqual(['call-1']);
-        expect(done).toBeFalse();
+        expect(done).toBe(false);
         expect(localHangups).toBe(0);
 
         serverAnswer.next({});
-        expect(done).toBeTrue();
+        expect(done).toBe(true);
         expect(localHangups).toBe(1);
     });
 
@@ -81,7 +81,7 @@ describe('CallsEndWithTheSession', () => {
         let done = false;
         TestBed.inject(CallsEndWithTheSession).endBeforeSigningOut().subscribe(() => (done = true));
 
-        expect(done).toBeTrue();
+        expect(done).toBe(true);
         expect(serverHangups).toEqual([]);
     });
 
@@ -91,7 +91,7 @@ describe('CallsEndWithTheSession', () => {
         let done = false;
         TestBed.inject(CallsEndWithTheSession).endBeforeSigningOut().subscribe(() => (done = true));
 
-        expect(done).toBeTrue();
+        expect(done).toBe(true);
         expect(localHangups).toBe(1);
     });
 });

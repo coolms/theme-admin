@@ -26,8 +26,8 @@ describe('an unchecked box shows no mark', () => {
         const on = box(true);
         const off = box(false);
         try {
-            expect(markShown(on)).withContext('the subject: a checked box shows its tick').toBeTrue();
-            expect(markShown(off)).withContext('an unchecked box').toBeFalse();
+            expect(markShown(on), 'the subject: a checked box shows its tick').toBe(true);
+            expect(markShown(off), 'an unchecked box').toBe(false);
             expect(off.getBoundingClientRect().width).toBe(on.getBoundingClientRect().width);
             expect(off.getBoundingClientRect().height).toBe(on.getBoundingClientRect().height);
         } finally {
@@ -49,10 +49,10 @@ describe('an unchecked box shows no mark', () => {
         const boxes = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.cms-checkbox'));
         document.body.appendChild(fixture.nativeElement);
         try {
-            expect(boxes.length).withContext('the subject: the dialog draws its boxes').toBeGreaterThan(10);
+            expect(boxes.length, 'the subject: the dialog draws its boxes').toBeGreaterThan(10);
             const drawn = boxes.map(b => markShown(b));
             const on = boxes.map(b => b.classList.contains('cms-checkbox--checked'));
-            expect(on.filter(Boolean).length).withContext('some boxes are on, some off').toBeGreaterThan(0);
+            expect(on.filter(Boolean).length, 'some boxes are on, some off').toBeGreaterThan(0);
             expect(on.filter(x => !x).length).toBeGreaterThan(0);
             expect(drawn).toEqual(on);
         } finally {

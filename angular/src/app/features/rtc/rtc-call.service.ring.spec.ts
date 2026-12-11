@@ -1,5 +1,8 @@
+import { createSpyObj, type SpyObj } from '../../../testing/spy-obj';
+import { vi } from 'vitest';
+import type { Mock } from 'vitest';
 import { WritableSignal, signal } from '@angular/core';
-import { TestBed, fakeAsync, flushMicrotasks, tick } from '@angular/core/testing';
+import { TestBed } from '@angular/core/testing';
 import { Store } from '@ngxs/store';
 import { Observable, Subject, of, throwError } from 'rxjs';
 
@@ -29,12 +32,12 @@ describe('RtcCallService -- the ring is subscribed when the user and the connect
     let teardowns: number;
     /** How the next subscribes go: 'refused' fails that subscribe, as a broken channel would. */
     let outcomes: ('ok' | 'refused')[];
-    let connect: jasmine.Spy<() => Promise<void>>;
+    let connect: Mock<() => Promise<void>>;
 
     function ringService(): RtcCallService {
         TestBed.configureTestingModule({
             providers: [
-                { provide: RtcMediaController, useValue: jasmine.createSpyObj<RtcMediaController>('RtcMediaController', ['start', 'handleSignal', 'setPolite', 'stop']) },
+                { provide: RtcMediaController, useValue: createSpyObj<RtcMediaController>('RtcMediaController', ['start', 'handleSignal', 'setPolite', 'stop']) },
                 { provide: RtcSfuMediaController, useValue: { start: () => Promise.resolve(), stop: () => undefined } },
                 { provide: RtcService, useValue: {} },
                 {
@@ -72,20 +75,20 @@ describe('RtcCallService -- the ring is subscribed when the user and the connect
         subscribes = [];
         teardowns = 0;
         outcomes = [];
-        connect = jasmine.createSpy('connect').and.callFake(() => Promise.resolve());
+        connect = vi.fn().mockImplementation(() => Promise.resolve());
     });
 
     it('subscribes nothing while the connection is down, and once when it comes up -- and a ring then rings', () => {
         const service = ringService();
         TestBed.tick();
-        expect(subscribes.length).withContext('no subscribe before the connection is up').toBe(0);
+        expect(subscribes.length, 'no subscribe before the connection is up').toBe(0);
 
         connected.set(true);
         TestBed.tick();
         expect(subscribes.map(s => s.userId)).toEqual([USER]);
 
         subscribes[0].channel.next(RING);
-        expect(service.activeCall()?.callId).withContext('the ring raised the call').toBe('call-1');
+        expect(service.activeCall()?.callId, 'the ring raised the call').toBe('call-1');
     });
 
     it('subscribes again after every reconnect, and lets the old subscription go', () => {
@@ -96,13 +99,13 @@ describe('RtcCallService -- the ring is subscribed when the user and the connect
 
         connected.set(false);
         TestBed.tick();
-        expect(teardowns).withContext('the subscription is dropped with the connection').toBe(1);
+        expect(teardowns, 'the subscription is dropped with the connection').toBe(1);
         connected.set(true);
         TestBed.tick();
-        expect(subscribes.length).withContext('made again on the reconnect').toBe(2);
+        expect(subscribes.length, 'made again on the reconnect').toBe(2);
 
         subscribes[1].channel.next(RING);
-        expect(service.activeCall()?.callId).withContext('the ring after the reconnect rang').toBe('call-1');
+        expect(service.activeCall()?.callId, 'the ring after the reconnect rang').toBe('call-1');
     });
 
     it('a subscribe that fails ends only itself: the next time the connection is up it is made again, and rings', () => {
@@ -116,41 +119,43 @@ describe('RtcCallService -- the ring is subscribed when the user and the connect
         TestBed.tick();
         connected.set(true);
         TestBed.tick();
-        expect(subscribes.length).withContext('subscribed again after the failed one').toBe(2);
+        expect(subscribes.length, 'subscribed again after the failed one').toBe(2);
 
         subscribes[1].channel.next(RING);
         expect(service.activeCall()?.callId).toBe('call-1');
     });
 
-    it('asks for the connection once the user is known, again with a doubling wait while it fails, and not after it succeeds', fakeAsync(() => {
+    it('asks for the connection once the user is known, again with a doubling wait while it fails, and not after it succeeds', async () => {
+        vi.useFakeTimers();
         let failures = 2;
-        connect.and.callFake(() => (failures-- > 0 ? Promise.reject(new Error('no connection token')) : Promise.resolve()));
+        connect.mockImplementation(() => (failures-- > 0 ? Promise.reject(new Error('no connection token')) : Promise.resolve()));
         ringService();
-        flushMicrotasks();
-        expect(connect).withContext('asked at once').toHaveBeenCalledTimes(1);
+        await vi.advanceTimersByTimeAsync(0);
+        expect(connect, 'asked at once').toHaveBeenCalledTimes(1);
 
-        tick(RING_CONNECT_RETRY_MS - 1);
-        expect(connect).withContext('not before the first wait').toHaveBeenCalledTimes(1);
-        tick(1);
-        flushMicrotasks();
-        expect(connect).withContext('asked again after the first wait').toHaveBeenCalledTimes(2);
+        await vi.advanceTimersByTimeAsync(RING_CONNECT_RETRY_MS - 1);
+        expect(connect, 'not before the first wait').toHaveBeenCalledTimes(1);
+        await vi.advanceTimersByTimeAsync(1);
+        await vi.advanceTimersByTimeAsync(0);
+        expect(connect, 'asked again after the first wait').toHaveBeenCalledTimes(2);
 
-        tick(2 * RING_CONNECT_RETRY_MS);
-        flushMicrotasks();
-        expect(connect).withContext('asked a third time after a doubled wait').toHaveBeenCalledTimes(3);
+        await vi.advanceTimersByTimeAsync(2 * RING_CONNECT_RETRY_MS);
+        await vi.advanceTimersByTimeAsync(0);
+        expect(connect, 'asked a third time after a doubled wait').toHaveBeenCalledTimes(3);
 
-        tick(60_000);
-        expect(connect).withContext('never again once it succeeded').toHaveBeenCalledTimes(3);
-    }));
+        await vi.advanceTimersByTimeAsync(60_000);
+        expect(connect, 'never again once it succeeded').toHaveBeenCalledTimes(3);
+    });
 
-    it('does not ask again for an account refused the console: the refusal holds for the whole sign-in', fakeAsync(() => {
-        connect.and.callFake(() => Promise.reject(new Error(RealtimeTokenClient.REFUSED)));
+    it('does not ask again for an account refused the console: the refusal holds for the whole sign-in', async () => {
+        vi.useFakeTimers();
+        connect.mockImplementation(() => Promise.reject(new Error(RealtimeTokenClient.REFUSED)));
         ringService();
-        flushMicrotasks();
-        expect(connect).withContext('asked once').toHaveBeenCalledTimes(1);
+        await vi.advanceTimersByTimeAsync(0);
+        expect(connect, 'asked once').toHaveBeenCalledTimes(1);
 
-        tick(10 * RING_CONNECT_RETRY_MAX_MS);
-        flushMicrotasks();
-        expect(connect).withContext('never again after the refusal').toHaveBeenCalledTimes(1);
-    }));
+        await vi.advanceTimersByTimeAsync(10 * RING_CONNECT_RETRY_MAX_MS);
+        await vi.advanceTimersByTimeAsync(0);
+        expect(connect, 'never again after the refusal').toHaveBeenCalledTimes(1);
+    });
 });

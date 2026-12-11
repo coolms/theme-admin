@@ -94,7 +94,7 @@ describe('EmailMailboxPageComponent -- one gear, on the mailbox card', () => {
         const gears = visibleGears(el);
 
         expect(gears.length).toBe(1);
-        expect(gears[0].closest('app-mailbox-switcher')).withContext('the gear sits on the mailbox card').not.toBeNull();
+        expect(gears[0].closest('app-mailbox-switcher'), 'the gear sits on the mailbox card').not.toBeNull();
     });
 
     it('without the settings node: no gear', () => {

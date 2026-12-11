@@ -115,7 +115,7 @@ describe('MailboxSwitcherComponent', () => {
         fixture.detectChanges();
         const gears = el.querySelectorAll<HTMLButtonElement>('[data-test="mailbox-settings"]');
         expect(gears.length).toBe(1);
-        expect(gears[0].closest('.mbs__head')?.querySelector('.mbs__card')).withContext('beside the card, in its frame').not.toBeNull();
+        expect(gears[0].closest('.mbs__head')?.querySelector('.mbs__card'), 'beside the card, in its frame').not.toBeNull();
         gears[0].click();
         expect(opened).toBe(1);
     });
@@ -143,15 +143,15 @@ describe('MailboxSwitcherComponent', () => {
                 const { el } = drawn(w);
                 const label = el.querySelector<HTMLElement>('.mbs__label')!;
                 const address = el.querySelector<HTMLElement>('.mbs__address')!;
-                expect(getComputedStyle(label).whiteSpace).withContext(w + 'px').toBe('nowrap');
+                expect(getComputedStyle(label).whiteSpace, w + 'px').toBe('nowrap');
                 expect(getComputedStyle(label).textOverflow).toBe('ellipsis');
-                expect(label.scrollWidth).withContext('the long name is cut').toBeGreaterThan(label.clientWidth);
+                expect(label.scrollWidth, 'the long name is cut').toBeGreaterThan(label.clientWidth);
                 expect(getComputedStyle(address).textOverflow).toBe('ellipsis');
                 const height = box(el.querySelector('.mbs__card')).height;
                 el.remove();
                 return height;
             });
-            expect(new Set(heights).size).withContext(heights.join(', ')).toBe(1);
+            expect(new Set(heights).size, heights.join(', ')).toBe(1);
         });
 
         it('says the whole name and address as its tooltip and its accessible name', () => {
@@ -171,10 +171,10 @@ describe('MailboxSwitcherComponent', () => {
                 expect(getComputedStyle(badge).position).toBe('absolute');
                 const a = box(avatar);
                 const b = box(badge);
-                expect(b.top).withContext(w + 'px: at the top').toBeLessThan(a.top);
-                expect(Math.abs(b.right - a.right)).withContext(w + 'px: at the right').toBeLessThanOrEqual(4);
-                expect(overlap(b, box(el.querySelector('.mbs__card .mbs__label')))).withContext(w + 'px: the name').toBeFalse();
-                expect(overlap(b, box(avatar.querySelector('.mbs__initial')))).withContext(w + 'px: the letter').toBeFalse();
+                expect(b.top, w + 'px: at the top').toBeLessThan(a.top);
+                expect(Math.abs(b.right - a.right), w + 'px: at the right').toBeLessThanOrEqual(4);
+                expect(overlap(b, box(el.querySelector('.mbs__card .mbs__label'))), w + 'px: the name').toBe(false);
+                expect(overlap(b, box(avatar.querySelector('.mbs__initial'))), w + 'px: the letter').toBe(false);
                 el.remove();
             }
         });

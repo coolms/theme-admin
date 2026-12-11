@@ -38,7 +38,7 @@ describe('MailHitRowComponent', () => {
         expect(lineOf(el, 'mhr__chip')).toBe('Inbox');
         expect(lineOf(el, 'mhr__snippet')).toBe('Please find the invoice attached.');
         const button = el.querySelector<HTMLButtonElement>('[data-test="local-hit"]');
-        expect(button?.classList.contains('mhr--unread')).toBeTrue();
+        expect(button?.classList.contains('mhr--unread')).toBe(true);
 
         button?.click();
         expect(chosen.length).toBe(1);

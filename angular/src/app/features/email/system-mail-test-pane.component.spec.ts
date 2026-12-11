@@ -1,3 +1,6 @@
+import { createSpyObj, type SpyObj } from '../../../testing/spy-obj';
+import { vi } from 'vitest';
+import type { Mock } from 'vitest';
 import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { Component } from '@angular/core';
 import { Location } from '@angular/common';
@@ -30,11 +33,11 @@ const PAGE = '/email/settings/email.system_mail';
  * does an address that names that mailbox, which also says a sign-in's outcome and is cleared.
  */
 describe('SystemMailTestPaneComponent -- a test to any address, or to one\'s own', () => {
-    let testSystemMail: jasmine.Spy;
-    let getSystemMail: jasmine.Spy;
-    let offerFor: jasmine.Spy;
-    let open: jasmine.Spy;
-    let toast: jasmine.SpyObj<ToastService>;
+    let testSystemMail: Mock;
+    let getSystemMail: Mock;
+    let offerFor: Mock;
+    let open: Mock;
+    let toast: SpyObj<ToastService>;
 
     function render(): ComponentFixture<SystemMailTestPaneComponent> {
         const f = TestBed.createComponent(SystemMailTestPaneComponent);
@@ -53,11 +56,11 @@ describe('SystemMailTestPaneComponent -- a test to any address, or to one\'s own
     }
 
     beforeEach(() => {
-        testSystemMail = jasmine.createSpy('testSystemMail').and.returnValue(of(null));
-        getSystemMail = jasmine.createSpy('getSystemMail').and.returnValue(of(SENDING));
-        offerFor = jasmine.createSpy('offerFor').and.returnValue(of(true));
-        open = jasmine.createSpy('open').and.returnValue(Promise.resolve());
-        toast = jasmine.createSpyObj<ToastService>('ToastService', ['success', 'error']);
+        testSystemMail = vi.fn().mockReturnValue(of(null));
+        getSystemMail = vi.fn().mockReturnValue(of(SENDING));
+        offerFor = vi.fn().mockReturnValue(of(true));
+        open = vi.fn().mockReturnValue(Promise.resolve());
+        toast = createSpyObj<ToastService>('ToastService', ['success', 'error']);
         TestBed.configureTestingModule({
             imports: [SystemMailTestPaneComponent],
             providers: [
@@ -81,7 +84,7 @@ describe('SystemMailTestPaneComponent -- a test to any address, or to one\'s own
         f.componentInstance.send();
         f.detectChanges();
 
-        expect(testSystemMail).toHaveBeenCalledOnceWith('check@mail-tester.example');
+        expect(testSystemMail).toHaveBeenCalledExactlyOnceWith('check@mail-tester.example');
         expect(text(f)).toContain('The test was sent to check@mail-tester.example.');
     });
 
@@ -91,12 +94,12 @@ describe('SystemMailTestPaneComponent -- a test to any address, or to one\'s own
         f.componentInstance.send();
         f.detectChanges();
 
-        expect(testSystemMail).toHaveBeenCalledOnceWith('');
+        expect(testSystemMail).toHaveBeenCalledExactlyOnceWith('');
         expect(text(f)).toContain('The test was sent to your own address.');
     });
 
     it('shows a refusal in the server\'s words, and no success', () => {
-        testSystemMail.and.returnValue(throwError(() => new Error('429')));
+        testSystemMail.mockReturnValue(throwError(() => new Error('429')));
         const f = render();
         f.componentInstance.to.set('check@mail-tester.example');
 
@@ -105,16 +108,16 @@ describe('SystemMailTestPaneComponent -- a test to any address, or to one\'s own
 
         expect(text(f)).toContain('Too many tests: try again in 41 minutes.');
         expect(text(f)).not.toContain('The test was sent');
-        expect(f.componentInstance.busy()).toBeFalse();
+        expect(f.componentInstance.busy()).toBe(false);
     });
     it('shows the state on open, and the held count only when something is held', () => {
-        getSystemMail.and.returnValue(of({ ...SENDING, state: 'stopped', stopReason: 'mailbox-needs-reconnect', held: 3 }));
+        getSystemMail.mockReturnValue(of({ ...SENDING, state: 'stopped', stopReason: 'mailbox-needs-reconnect', held: 3 }));
         const f = render();
 
         expect(text(f)).toContain('Stopped: the mailbox needs to be connected again.');
         expect(text(f)).toContain('Held, waiting for the mailbox: 3');
 
-        getSystemMail.and.returnValue(of(SENDING));
+        getSystemMail.mockReturnValue(of(SENDING));
         f.componentInstance.readState();
         f.detectChanges();
         expect(text(f)).toContain('Sending through the chosen mailbox.');
@@ -128,13 +131,13 @@ describe('SystemMailTestPaneComponent -- a test to any address, or to one\'s own
         f.componentInstance.send();
         expect(getSystemMail).toHaveBeenCalledTimes(2);
 
-        testSystemMail.and.returnValue(throwError(() => new Error('422')));
+        testSystemMail.mockReturnValue(throwError(() => new Error('422')));
         f.componentInstance.send();
         expect(getSystemMail).toHaveBeenCalledTimes(3);
     });
 
     it('says when the state could not be read, never a state it did not read', () => {
-        getSystemMail.and.returnValue(throwError(() => new Error('403')));
+        getSystemMail.mockReturnValue(throwError(() => new Error('403')));
         const f = render();
 
         expect(text(f)).toContain('The state could not be read:');
@@ -147,14 +150,14 @@ describe('SystemMailTestPaneComponent -- a test to any address, or to one\'s own
         const stamped = new HttpErrorResponse({
             status: 403, headers: new HttpHeaders({ [ELEVATION_REQUIRED_HEADER]: '1' }),
         });
-        getSystemMail.and.returnValue(throwError(() => stamped));
+        getSystemMail.mockReturnValue(throwError(() => stamped));
         const f = render();
 
         expect(elevateButton(f)).not.toBeNull();
         expect(text(f)).not.toContain('The state could not be read:');
         expect(text(f)).not.toContain('Sending');
 
-        getSystemMail.and.returnValue(of(SENDING));
+        getSystemMail.mockReturnValue(of(SENDING));
         elevateButton(f)!.click();
         f.detectChanges();
 
@@ -165,11 +168,11 @@ describe('SystemMailTestPaneComponent -- a test to any address, or to one\'s own
     });
 
     it('a declined prompt reads nothing again and keeps Elevate on offer', () => {
-        offerFor.and.returnValue(of(false));
+        offerFor.mockReturnValue(of(false));
         const stamped = new HttpErrorResponse({
             status: 403, headers: new HttpHeaders({ [ELEVATION_REQUIRED_HEADER]: '1' }),
         });
-        getSystemMail.and.returnValue(throwError(() => stamped));
+        getSystemMail.mockReturnValue(throwError(() => stamped));
         const f = render();
 
         elevateButton(f)!.click();
@@ -210,38 +213,38 @@ describe('SystemMailTestPaneComponent -- a test to any address, or to one\'s own
             button(f)!.click();
 
             expect(open).toHaveBeenCalledTimes(1);
-            expect(open.calls.mostRecent().args.slice(0, 2)).toEqual(['m-1', 'general']);
+            expect(open.mock.lastCall!.slice(0, 2)).toEqual(['m-1', 'general']);
             expect(getSystemMail).toHaveBeenCalledTimes(1);
-            (open.calls.mostRecent().args[2] as () => void)();
+            (open.mock.lastCall![2] as () => void)();
             expect(getSystemMail).toHaveBeenCalledTimes(2);
             expect(toast.success).not.toHaveBeenCalled();
         });
 
         it('is there for a stopped mailbox, and not when no mailbox is chosen', () => {
-            getSystemMail.and.returnValue(of({ ...SENDING, state: 'stopped', stopReason: 'mailbox-needs-reconnect' }));
+            getSystemMail.mockReturnValue(of({ ...SENDING, state: 'stopped', stopReason: 'mailbox-needs-reconnect' }));
             expect(button(render())).not.toBeNull();
 
-            getSystemMail.and.returnValue(of({ ...SENDING, state: 'none', mailboxId: null }));
+            getSystemMail.mockReturnValue(of({ ...SENDING, state: 'none', mailboxId: null }));
             expect(button(render())).toBeNull();
         });
 
         it('is not there when the state was not read: refused for want of elevation, or not read at all', () => {
             const stamped = new HttpErrorResponse({ status: 403, headers: new HttpHeaders({ [ELEVATION_REQUIRED_HEADER]: '1' }) });
-            getSystemMail.and.returnValue(throwError(() => stamped));
+            getSystemMail.mockReturnValue(throwError(() => stamped));
             const f = render();
             expect(elevateButton(f)).not.toBeNull();
             expect(button(f)).toBeNull();
 
-            getSystemMail.and.returnValue(throwError(() => new Error('500')));
+            getSystemMail.mockReturnValue(throwError(() => new Error('500')));
             expect(button(render())).toBeNull();
 
-            getSystemMail.and.returnValue(of(SENDING));
+            getSystemMail.mockReturnValue(of(SENDING));
             const read = render();
             expect(button(read)).not.toBeNull();
-            getSystemMail.and.returnValue(throwError(() => stamped));
+            getSystemMail.mockReturnValue(throwError(() => stamped));
             read.componentInstance.readState();
             read.detectChanges();
-            expect(button(read)).withContext('gone once a later read is refused').toBeNull();
+            expect(button(read), 'gone once a later read is refused').toBeNull();
         });
     });
 
@@ -259,13 +262,13 @@ describe('SystemMailTestPaneComponent -- a test to any address, or to one\'s own
             return f;
         };
         const address = (): string => TestBed.inject(Location).path();
-        const opened = (): unknown[][] => open.calls.allArgs().map(a => a.slice(0, 2));
+        const opened = (): unknown[][] => open.mock.calls.map(a => a.slice(0, 2));
 
         it('connected: the system mailbox\'s settings open, the sign-in is said, and the address is cleared', async () => {
             await visit('?oauth=connected&mailbox=m-1');
 
             expect(opened()).toEqual([['m-1', 'general']]);
-            expect(toast.success).toHaveBeenCalledOnceWith('Mailbox connected.');
+            expect(toast.success).toHaveBeenCalledExactlyOnceWith('Mailbox connected.');
             expect(toast.error).not.toHaveBeenCalled();
             expect(address()).toBe(PAGE);
         });
@@ -275,7 +278,7 @@ describe('SystemMailTestPaneComponent -- a test to any address, or to one\'s own
                 await visit(`?oauth=${outcome}&mailbox=m-1`);
 
                 expect(opened()).toEqual([['m-1', 'general']]);
-                expect(toast.error).toHaveBeenCalledOnceWith('The account was not connected. Nothing was saved. Please try again.');
+                expect(toast.error).toHaveBeenCalledExactlyOnceWith('The account was not connected. Nothing was saved. Please try again.');
                 expect(toast.success).not.toHaveBeenCalled();
                 expect(address()).toBe(PAGE);
             });
@@ -310,7 +313,7 @@ describe('SystemMailTestPaneComponent -- a test to any address, or to one\'s own
             expect(toast.success).not.toHaveBeenCalled();
             expect(address()).toBe(`${PAGE}?oauth=connected&mailbox=m-2`);
 
-            getSystemMail.and.returnValue(of({ ...SENDING, mailboxId: 'm-2' }));
+            getSystemMail.mockReturnValue(of({ ...SENDING, mailboxId: 'm-2' }));
             f.componentInstance.readState();
             expect(open).not.toHaveBeenCalled();
         });
@@ -318,7 +321,7 @@ describe('SystemMailTestPaneComponent -- a test to any address, or to one\'s own
         it('no query, an outcome with no mailbox, or no system mailbox: nothing', async () => {
             (await visit('')).destroy();
             (await visit('?oauth=connected')).destroy();
-            getSystemMail.and.returnValue(of({ ...SENDING, state: 'none', mailboxId: null }));
+            getSystemMail.mockReturnValue(of({ ...SENDING, state: 'none', mailboxId: null }));
             await visit('?mailbox=m-1&settings=sync');
 
             expect(open).not.toHaveBeenCalled();
@@ -328,13 +331,13 @@ describe('SystemMailTestPaneComponent -- a test to any address, or to one\'s own
 
         it('waits for an elevated session where the state needs one, then does it once', async () => {
             const stamped = new HttpErrorResponse({ status: 403, headers: new HttpHeaders({ [ELEVATION_REQUIRED_HEADER]: '1' }) });
-            getSystemMail.and.returnValue(throwError(() => stamped));
+            getSystemMail.mockReturnValue(throwError(() => stamped));
             const f = await visit('?oauth=connected&mailbox=m-1');
             expect(open).not.toHaveBeenCalled();
             expect(toast.success).not.toHaveBeenCalled();
-            expect(address()).withContext('kept until it is used').toBe(`${PAGE}?oauth=connected&mailbox=m-1`);
+            expect(address(), 'kept until it is used').toBe(`${PAGE}?oauth=connected&mailbox=m-1`);
 
-            getSystemMail.and.returnValue(of(SENDING));
+            getSystemMail.mockReturnValue(of(SENDING));
             elevateButton(f)!.click();
             await settle();
             expect(opened()).toEqual([['m-1', 'general']]);

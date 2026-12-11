@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { Store } from '@ngxs/store';
 import { AuthState } from '@coolms/core-angular';
@@ -134,15 +135,15 @@ describe('WizardDraftService', () => {
     it("never offers one person's draft to another: a draft holds the names of what was chosen", () => {
         service.save(TEMPLATE_ID, { ...sampleInput(), audienceLabels: { 'org-uuid-1': 'Larkwell Meridian Ltd' } });
         me = { id: 'u-grace' };
-        const apply = jasmine.createSpy('apply');
+        const apply = vi.fn();
         service.maybeRestore(TEMPLATE_ID, apply, () => true);
         expect(apply).not.toHaveBeenCalled();
-        expect(localStorage.getItem(KEY)).withContext('the first person\'s draft is still theirs').not.toBeNull();
+        expect(localStorage.getItem(KEY), 'the first person\'s draft is still theirs').not.toBeNull();
     });
 
     it('removes a draft saved before drafts were kept per person, and never offers it', () => {
         localStorage.setItem(`wizard-draft-${TEMPLATE_ID}`, JSON.stringify({ version: 2, timestamp: Date.now(), templateId: TEMPLATE_ID, ...sampleInput() }));
-        const apply = jasmine.createSpy('apply');
+        const apply = vi.fn();
         service.maybeRestore(TEMPLATE_ID, apply, () => true);
         expect(apply).not.toHaveBeenCalled();
         expect(localStorage.getItem(`wizard-draft-${TEMPLATE_ID}`)).toBeNull();

@@ -243,8 +243,8 @@ describe('conversation row', () => {
 
             // What the page did before: browser locale, browser zone.
             const browserWould = new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-            expect(browserWould)
-                .withContext('this spec is vacuous unless the browser renders it differently')
+            expect(browserWould, 'this spec is vacuous unless the browser renders it differently')
+                
                 .not.toBe('10:30');
 
             expect(rowWhen(iso, dtf, NOW)).toBe('10:30');
@@ -255,8 +255,8 @@ describe('conversation row', () => {
             // 16:30 UTC on Monday the 14th is 01:30 on Tuesday the 15th in Tokyo.
             const iso = '2026-09-14T16:30:00.000Z';
 
-            expect(new Date(iso).getDate())
-                .withContext('this spec is vacuous unless the browser puts the instant on another day')
+            expect(new Date(iso).getDate(), 'this spec is vacuous unless the browser puts the instant on another day')
+                
                 .not.toBe(15);
 
             expect(rowWhen(iso, dtf, NOW)).toBe('01:30');
@@ -270,8 +270,8 @@ describe('conversation row', () => {
             // 16:30 UTC on Thursday the 10th is Friday the 11th in Tokyo.
             const iso = '2026-09-10T16:30:00.000Z';
 
-            expect(new Date(iso).getDate())
-                .withContext('this spec is vacuous unless the browser puts the instant on another day')
+            expect(new Date(iso).getDate(), 'this spec is vacuous unless the browser puts the instant on another day')
+                
                 .not.toBe(11);
 
             expect(rowWhen(iso, dtf, NOW)).toBe(weekdayOf(new Date(Date.UTC(2026, 8, 11))));
@@ -295,8 +295,8 @@ describe('conversation row', () => {
             expect(rowWhen('2026-03-02T03:00:00.000Z', dtf, NOW)).toBe('2 Mar');
             expect(rowWhen('2025-03-02T03:00:00.000Z', dtf, NOW)).toBe('2 Mar 2025');
             chosen = true;
-            expect(rowWhen('2026-03-02T03:00:00.000Z', dtf, NOW)).withContext('this year: day and month, chosen or not').toBe('2 Mar');
-            expect(rowWhen('2025-03-02T03:00:00.000Z', dtf, NOW)).withContext('before this year: the chosen format').toBe('2025-03-02');
+            expect(rowWhen('2026-03-02T03:00:00.000Z', dtf, NOW), 'this year: day and month, chosen or not').toBe('2 Mar');
+            expect(rowWhen('2025-03-02T03:00:00.000Z', dtf, NOW), 'before this year: the chosen format').toBe('2025-03-02');
         });
     });
 

@@ -33,8 +33,8 @@ describe('template variables helpers', () => {
             'metadataNote',
         ]);
         expect(rows[0].filters).toEqual(['upper']);
-        expect(rows[0].callerFillable).toBeTrue();
-        expect(rows[1].callerFillable).toBeFalse();
+        expect(rows[0].callerFillable).toBe(true);
+        expect(rows[1].callerFillable).toBe(false);
         expect(rows[1].loopAlias).toBe('item');
     });
 
@@ -43,7 +43,7 @@ describe('template variables helpers', () => {
 
         expect(locked['customer.name']).toBeNull();
         expect(locked['item.title']).toBeNull();
-        expect(locked['metadataNote']).withContext('a root is a whole segment').toBeNull();
+        expect(locked['metadataNote'], 'a root is a whole segment').toBeNull();
         expect(locked['@customer']).toContain('record');
         expect(locked['metadata.generatedAt']).toBe('Filled by the server.');
     });

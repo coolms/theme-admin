@@ -29,8 +29,8 @@ describe('Drawn by: the page editor says which frame draws the page', () => {
         const el = render(FRAMED);
         const box = el.querySelector('.drawn-by') as HTMLElement;
 
-        expect(box).withContext('shown').not.toBeNull();
-        expect(box.classList.contains('drawn-by--warning')).withContext('no warning').toBeFalse();
+        expect(box, 'shown').not.toBeNull();
+        expect(box.classList.contains('drawn-by--warning'), 'no warning').toBe(false);
         expect(box.getAttribute('role')).toBe('note');
         expect(box.textContent).toContain('Drawn by frames/site.html.dtmpl, its content by content/landing.html.dtmpl.');
         expect(box.textContent).toContain('The frame is inherited from /content/coolms-docs');
@@ -41,7 +41,7 @@ describe('Drawn by: the page editor says which frame draws the page', () => {
         const el = render({ ...FRAMED, frame: 'frames/hand-written.html.dtmpl', origin: 'page', hasContent: false });
         const box = el.querySelector('.drawn-by') as HTMLElement;
 
-        expect(box.classList.contains('drawn-by--warning')).toBeTrue();
+        expect(box.classList.contains('drawn-by--warning')).toBe(true);
         expect(box.getAttribute('role')).toBe('alert');
         expect(box.textContent).toContain('drawn by frames/hand-written.html.dtmpl, which does not draw the page\'s content');
         expect(box.textContent).toContain('will not show');

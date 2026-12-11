@@ -1,4 +1,5 @@
-import { type ComponentFixture, TestBed, discardPeriodicTasks, fakeAsync, flush, tick } from '@angular/core/testing';
+import { vi } from 'vitest';
+import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { Store } from '@ngxs/store';
@@ -147,152 +148,158 @@ describe('EmailMailboxPageComponent -- one cursor, the inbox\'s older mail inclu
         rows().find(r => r.querySelector('.mbx__row-subject')?.textContent?.trim() === subject);
     const last = (): Subject<EmailMessageList> => answers[answers.length - 1];
     /** Lets the virtual viewport draw the rows: its own steps run after a microtask and a render. */
-    const draw = (): void => {
+    const draw = async (): Promise<void> => {
         for (let i = 0; i < 3; i++) {
             fixture.detectChanges();
-            tick(20);
+            await vi.advanceTimersByTimeAsync(20);
         }
         fixture.detectChanges();
     };
-    const answer = (list: EmailMessageList): void => {
+    const answer = async (list: EmailMessageList): Promise<void> => {
         last().next(list);
-        draw();
+        await draw();
     };
-    const click = (target: HTMLElement): void => {
+    const click = async (target: HTMLElement): Promise<void> => {
         target.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
-        draw();
+        await draw();
     };
     const endLine = (): HTMLElement | null => el().querySelector<HTMLElement>('[data-test="list-end"]');
-    const scrollToEnd = (): void => {
+    const scrollToEnd = async (): Promise<void> => {
         const region = el().querySelector<HTMLElement>('[data-test="list-scroll"]')!;
         region.scrollTop = region.scrollHeight;
         region.dispatchEvent(new Event('scroll'));
-        draw();
+        await draw();
     };
     /** How many times `text` is found in what the page shows. */
     const shown = (text: string): number => (el().textContent ?? '').split(text).length - 1;
 
-    it('the cursor runs past the stored rows into the server\'s older mail: each message listed once, no Older section', fakeAsync(() => {
-        answer(page([stored('m-1', 'Newest note'), stored('m-2', 'Second note'), stored('m-3', 'Third note')], 'c-2'));
-        expect(pageOf().serverListed()).withContext('the inbox is a stored folder').toBeFalse();
+    it('the cursor runs past the stored rows into the server\'s older mail: each message listed once, no Older section', async () => {
+        vi.useFakeTimers();
+        await answer(page([stored('m-1', 'Newest note'), stored('m-2', 'Second note'), stored('m-3', 'Third note')], 'c-2'));
+        expect(pageOf().serverListed(), 'the inbox is a stored folder').toBe(false);
 
-        scrollToEnd();
-        expect(asked.at(-1)).withContext('the cursor sent back unchanged').toEqual({ folder: FOLDER, page: 1, cursor: 'c-2' });
-        answer(page([server('r-5', 'Older notice'), server('r-6', 'Old receipt')], 'c-3'));
+        await scrollToEnd();
+        expect(asked.at(-1), 'the cursor sent back unchanged').toEqual({ folder: FOLDER, page: 1, cursor: 'c-2' });
+        await answer(page([server('r-5', 'Older notice'), server('r-6', 'Old receipt')], 'c-3'));
 
-        scrollToEnd();
+        await scrollToEnd();
         expect(asked.at(-1)).toEqual({ folder: FOLDER, page: 1, cursor: 'c-3' });
-        answer(page([server('r-7', 'Oldest letter')]));
+        await answer(page([server('r-7', 'Oldest letter')]));
 
         // The last page: no header. Scrolling on past it asks nothing more, of the list or of any other read.
         const count = asked.length;
-        scrollToEnd();
-        scrollToEnd();
-        expect(asked.length).withContext('nothing past the last page').toBe(count);
-        expect(pageOf().hasMore()).toBeFalse();
-        expect(olderAsked).withContext('the older mail is not read a second way').toBe(0);
-        expect(el().querySelector('app-mail-server-search')).withContext('no Older section').toBeNull();
+        await scrollToEnd();
+        await scrollToEnd();
+        expect(asked.length, 'nothing past the last page').toBe(count);
+        expect(pageOf().hasMore()).toBe(false);
+        expect(olderAsked, 'the older mail is not read a second way').toBe(0);
+        expect(el().querySelector('app-mail-server-search'), 'no Older section').toBeNull();
 
         const keys = pageOf().messages().map(m => pageOf().rowKeyOf(m));
         expect(keys).toEqual(['id:m-1', 'id:m-2', 'id:m-3', 'ref:r-5', 'ref:r-6', 'ref:r-7']);
         for (const subject of ['Older notice', 'Old receipt', 'Oldest letter']) {
-            expect(shown(subject)).withContext(`"${subject}" shown at most once`).toBeLessThanOrEqual(1);
+            expect(shown(subject), `"${subject}" shown at most once`).toBeLessThanOrEqual(1);
         }
 
         // The server rows are server rows, as in a folder listed from the server: keyed by ref, Open only, the room kept.
         const oldest = rowOf('Oldest letter')!;
-        expect(oldest).withContext('the last row is drawn').toBeDefined();
+        expect(oldest, 'the last row is drawn').toBeDefined();
         expect(shown('Oldest letter')).toBe(1);
         expect(oldest.getAttribute('data-ref')).toBe('r-7');
-        expect(oldest.querySelector('input[type="checkbox"]')).withContext('no checkbox').toBeNull();
-        expect(oldest.querySelector('button.mbx__row-star')).withContext('no star').toBeNull();
-        expect(oldest.querySelector('.mbx__row-check--none')).withContext('the checkbox\'s room').not.toBeNull();
-        flush();
-    }));
+        expect(oldest.querySelector('input[type="checkbox"]'), 'no checkbox').toBeNull();
+        expect(oldest.querySelector('button.mbx__row-star'), 'no star').toBeNull();
+        expect(oldest.querySelector('.mbx__row-check--none'), 'the checkbox\'s room').not.toBeNull();
+        await vi.runAllTimersAsync();
+    });
 
-    it('a stale cursor (409) on the inbox\'s cursor starts the list again from its top, without a cursor', fakeAsync(() => {
-        answer(page([stored('m-1', 'Newest note'), stored('m-2', 'Second note')], 'c-2'));
-        scrollToEnd();
+    it('a stale cursor (409) on the inbox\'s cursor starts the list again from its top, without a cursor', async () => {
+        vi.useFakeTimers();
+        await answer(page([stored('m-1', 'Newest note'), stored('m-2', 'Second note')], 'c-2'));
+        await scrollToEnd();
         expect(asked.at(-1)?.cursor).toBe('c-2');
 
         last().error(problem(409, 'stale-cursor'));
-        draw();
+        await draw();
 
-        expect(asked.at(-1)).withContext('from the top, no cursor').toEqual({ folder: FOLDER, page: 1, cursor: null });
-        expect(pageOf().messages()).withContext('nothing of the old pages is kept').toEqual([]);
+        expect(asked.at(-1), 'from the top, no cursor').toEqual({ folder: FOLDER, page: 1, cursor: null });
+        expect(pageOf().messages(), 'nothing of the old pages is kept').toEqual([]);
         expect(pageOf().messagesFailure()).toBeNull();
-        answer(page([stored('m-0', 'Brand new'), stored('m-1', 'Newest note')], 'c-9'));
+        await answer(page([stored('m-0', 'Brand new'), stored('m-1', 'Newest note')], 'c-9'));
         expect(pageOf().messages().map(m => m.id)).toEqual(['m-0', 'm-1']);
-        flush();
-    }));
+        await vi.runAllTimersAsync();
+    });
 
-    it('a server page empty but for its cursor is followed on, one read per drawn list, until rows come', fakeAsync(() => {
-        answer(page([stored('m-1', 'Newest note'), stored('m-2', 'Second note')], 'c-2'));
-        scrollToEnd();
+    it('a server page empty but for its cursor is followed on, one read per drawn list, until rows come', async () => {
+        vi.useFakeTimers();
+        await answer(page([stored('m-1', 'Newest note'), stored('m-2', 'Second note')], 'c-2'));
+        await scrollToEnd();
         expect(asked.at(-1)?.cursor).toBe('c-2');
 
         // Every hit on these pages was stored already and left out: no rows, and a cursor on.
         for (const [sent, next] of [['c-2', 'c-3'], ['c-3', 'c-4'], ['c-4', 'c-5']]) {
             const count = asked.length;
             last().next(page([], next));
-            expect(asked.length).withContext(`after the empty page of ${sent}: nothing asked before the list is drawn`).toBe(count);
-            draw();
-            expect(asked.length).withContext(`after the empty page of ${sent}: one read`).toBe(count + 1);
+            expect(asked.length, `after the empty page of ${sent}: nothing asked before the list is drawn`).toBe(count);
+            await draw();
+            expect(asked.length, `after the empty page of ${sent}: one read`).toBe(count + 1);
             expect(asked.at(-1)).toEqual({ folder: FOLDER, page: 1, cursor: next });
         }
-        expect(endLine()).withContext('an empty page is not the end').toBeNull();
+        expect(endLine(), 'an empty page is not the end').toBeNull();
 
-        answer(page([server('r-5', 'Older notice')]));
+        await answer(page([server('r-5', 'Older notice')]));
         const count = asked.length;
-        scrollToEnd();
-        expect(asked.length).withContext('no cursor: the end').toBe(count);
+        await scrollToEnd();
+        expect(asked.length, 'no cursor: the end').toBe(count);
         expect(pageOf().messages().map(m => pageOf().rowKeyOf(m))).toEqual(['id:m-1', 'id:m-2', 'ref:r-5']);
-        flush();
-    }));
+        await vi.runAllTimersAsync();
+    });
 
-    it('no page numbers once each page carries a cursor', fakeAsync(() => {
-        answer(page([stored('m-1', 'Newest note')], 'c-2'));
-        scrollToEnd();
-        answer(page([stored('m-2', 'Second note')], 'c-3'));
-        scrollToEnd();
-        answer(page([server('r-5', 'Older notice')]));
+    it('no page numbers once each page carries a cursor', async () => {
+        vi.useFakeTimers();
+        await answer(page([stored('m-1', 'Newest note')], 'c-2'));
+        await scrollToEnd();
+        await answer(page([stored('m-2', 'Second note')], 'c-3'));
+        await scrollToEnd();
+        await answer(page([server('r-5', 'Older notice')]));
 
         expect(asked.filter(a => a.cursor !== null).map(a => a.cursor)).toEqual(['c-2', 'c-3']);
-        expect(asked.every(a => a.page === 1)).withContext('page 2 is never asked').toBeTrue();
-        flush();
-    }));
+        expect(asked.every(a => a.page === 1), 'page 2 is never asked').toBe(true);
+        await vi.runAllTimersAsync();
+    });
 
-    it('a 429 keeps the cursor: Retry in N s, then Retry asks the same cursor', fakeAsync(() => {
-        answer(page([stored('m-1', 'Newest note'), stored('m-2', 'Second note')], 'c-2'));
-        scrollToEnd();
+    it('a 429 keeps the cursor: Retry in N s, then Retry asks the same cursor', async () => {
+        vi.useFakeTimers();
+        await answer(page([stored('m-1', 'Newest note'), stored('m-2', 'Second note')], 'c-2'));
+        await scrollToEnd();
         last().error(problem(429, 'rate-limited', '2'));
-        draw();
+        await draw();
 
         expect(endLine()?.textContent).toContain('Retry in 2 s');
-        expect(pageOf().messages().length).withContext('the rows shown stay').toBe(2);
-        tick(2000);
+        expect(pageOf().messages().length, 'the rows shown stay').toBe(2);
+        await vi.advanceTimersByTimeAsync(2000);
         fixture.detectChanges();
         const retry = el().querySelector<HTMLElement>('[data-test="list-end-retry"]');
-        expect(retry).withContext('Retry once the wait ends').not.toBeNull();
-        click(retry!);
-        expect(asked.at(-1)).withContext('the same cursor').toEqual({ folder: FOLDER, page: 1, cursor: 'c-2' });
-        discardPeriodicTasks();
-        flush();
-    }));
+        expect(retry, 'Retry once the wait ends').not.toBeNull();
+        await click(retry!);
+        expect(asked.at(-1), 'the same cursor').toEqual({ folder: FOLDER, page: 1, cursor: 'c-2' });
+        vi.clearAllTimers();
+        await vi.runAllTimersAsync();
+    });
 
-    it('server pages unavailable (no rows, no next cursor): Retry asks again by the cursor sent', fakeAsync(() => {
-        answer(page([stored('m-1', 'Newest note'), stored('m-2', 'Second note')], 'c-2'));
-        scrollToEnd();
-        answer(page([], null, 'unavailable'));
+    it('server pages unavailable (no rows, no next cursor): Retry asks again by the cursor sent', async () => {
+        vi.useFakeTimers();
+        await answer(page([stored('m-1', 'Newest note'), stored('m-2', 'Second note')], 'c-2'));
+        await scrollToEnd();
+        await answer(page([], null, 'unavailable'));
 
-        expect(pageOf().messages().length).withContext('the rows shown stay').toBe(2);
+        expect(pageOf().messages().length, 'the rows shown stay').toBe(2);
         const retry = el().querySelector<HTMLElement>('[data-test="list-end-retry"]');
         expect(retry?.textContent?.trim()).toBe('Retry');
-        click(retry!);
-        expect(asked.at(-1)).withContext('the same cursor').toEqual({ folder: FOLDER, page: 1, cursor: 'c-2' });
-        answer(page([server('r-5', 'Older notice')]));
+        await click(retry!);
+        expect(asked.at(-1), 'the same cursor').toEqual({ folder: FOLDER, page: 1, cursor: 'c-2' });
+        await answer(page([server('r-5', 'Older notice')]));
         expect(endLine()).toBeNull();
         expect(pageOf().messages().map(m => pageOf().rowKeyOf(m))).toEqual(['id:m-1', 'id:m-2', 'ref:r-5']);
-        flush();
-    }));
+        await vi.runAllTimersAsync();
+    });
 });

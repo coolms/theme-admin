@@ -103,12 +103,12 @@ describe('EmailMailboxPageComponent -- one pane fills the grid over the saved wi
 
     it('one pane at 300px, folders shown: the rail fills the grid, not the saved 230px', async () => {
         await render(300);
-        expect(fixture.componentInstance.onePane()).toBeTrue();
+        expect(fixture.componentInstance.onePane()).toBe(true);
         foldersControl().click();
         await settle();
 
-        expect(shown(rail())).toBeTrue();
-        expect(rail().style.width).withContext('the splitter wrote the saved width on the rail').toBe('230px');
+        expect(shown(rail())).toBe(true);
+        expect(rail().style.width, 'the splitter wrote the saved width on the rail').toBe('230px');
         expect(rail().offsetWidth).toBe(part('.mbx__body').offsetWidth);
         expect(rail().offsetWidth).toBe(300);
     });
@@ -116,17 +116,17 @@ describe('EmailMailboxPageComponent -- one pane fills the grid over the saved wi
     it('one pane at 300px, the list shown: it fills the grid, not the saved 340px', async () => {
         await render(300);
 
-        expect(shown(list())).toBeTrue();
+        expect(shown(list())).toBe(true);
         expect(list().offsetWidth).toBe(300);
     });
 
     it('one pane at 560px, wider than the saved 340px, the list shown: it carries 340px inline and still fills the grid', async () => {
-        expect(560).withContext('under the two-pane minimum: one pane').toBeLessThan(MAIL_TWO_PANES_MIN);
+        expect(560, 'under the two-pane minimum: one pane').toBeLessThan(MAIL_TWO_PANES_MIN);
         await render(560);
 
-        expect(fixture.componentInstance.onePane()).toBeTrue();
-        expect(shown(list())).toBeTrue();
-        expect(list().style.width).withContext('the splitter wrote the saved width on the list').toBe('340px');
+        expect(fixture.componentInstance.onePane()).toBe(true);
+        expect(shown(list())).toBe(true);
+        expect(list().style.width, 'the splitter wrote the saved width on the list').toBe('340px');
         expect(list().offsetWidth).toBe(560);
     });
 

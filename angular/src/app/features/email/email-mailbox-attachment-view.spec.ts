@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { Dialog } from '@angular/cdk/dialog';
 import { HttpHeaders, HttpResponse } from '@angular/common/http';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
@@ -150,8 +151,8 @@ describe('EmailMailboxPageComponent -- attachment view', () => {
         expect(viewOf('photo.jpg')).not.toBeNull();
         expect(viewOf('archive.zip')).toBeNull();
         for (const name of ['report.pdf', 'photo.jpg', 'archive.zip']) {
-            expect(chip(name).querySelector('[title="Download"]')).withContext(`Download on ${name}`).not.toBeNull();
-            expect(chip(name).querySelector('[title="Save to my files"]')).withContext(`Save on ${name}`).not.toBeNull();
+            expect(chip(name).querySelector('[title="Download"]'), `Download on ${name}`).not.toBeNull();
+            expect(chip(name).querySelector('[title="Save to my files"]'), `Save on ${name}`).not.toBeNull();
         }
         expect(viewOf('report.pdf')!.getAttribute('aria-label')).toBe('View report.pdf');
     });
@@ -162,9 +163,9 @@ describe('EmailMailboxPageComponent -- attachment view', () => {
             att(1, 'invoice.pdf', 'application/pdf', 'none'),
             att(2, 'logo.png', 'image/png', 'none'),
         ]);
-        expect(viewOf('scan')).withContext('the decision ignores the declared type').not.toBeNull();
-        expect(viewOf('invoice.pdf')).withContext('no fallback to the declared type').toBeNull();
-        expect(viewOf('logo.png')).withContext('no fallback to the declared type').toBeNull();
+        expect(viewOf('scan'), 'the decision ignores the declared type').not.toBeNull();
+        expect(viewOf('invoice.pdf'), 'no fallback to the declared type').toBeNull();
+        expect(viewOf('logo.png'), 'no fallback to the declared type').toBeNull();
     });
 
     it('without viewAs, shows View only for a declared PDF, PNG, JPEG, GIF or WebP, never SVG', () => {
@@ -179,16 +180,16 @@ describe('EmailMailboxPageComponent -- attachment view', () => {
             att(7, 'h.pdf', 'application/octet-stream'),
         ]);
         for (const name of ['a.pdf', 'b.png', 'c.jpg', 'd.gif', 'e.webp']) {
-            expect(viewOf(name)).withContext(name).not.toBeNull();
+            expect(viewOf(name), name).not.toBeNull();
         }
         for (const name of ['f.svg', 'g.html', 'h.pdf']) {
-            expect(viewOf(name)).withContext(name).toBeNull();
+            expect(viewOf(name), name).toBeNull();
         }
     });
 
     it('opens a PDF in the PDF viewer from bytes fetched with the session, never a window, labelled PDF', () => {
-        const windowOpen = spyOn(window, 'open');
-        const revoke = spyOn(URL, 'revokeObjectURL').and.callThrough();
+        const windowOpen = vi.spyOn(window, 'open').mockReturnValue(undefined as never);
+        const revoke = vi.spyOn(URL, 'revokeObjectURL');
         show([att(3, 'scan', 'application/octet-stream', 'pdf')]);
         viewOf('scan')!.click();
 
@@ -197,11 +198,11 @@ describe('EmailMailboxPageComponent -- attachment view', () => {
         expect(opened[0].component).toBe(ViewerModalComponent);
         const data = opened[0].data as ViewerModalData;
         expect(data.mimeType).toBe('application/pdf');
-        expect(data.fileUrl.startsWith('blob:')).withContext('an object URL of the fetched bytes').toBeTrue();
+        expect(data.fileUrl.startsWith('blob:'), 'an object URL of the fetched bytes').toBe(true);
         expect(data.downloadUrl).toBe(data.fileUrl);
         expect(data.title).toBe('scan (PDF)');
         expect(opened[0].config['ariaLabel']).toBe('scan (PDF)');
-        expect(opened[0].config['restoreFocus']).withContext('focus back on View').toBe(viewOf('scan'));
+        expect(opened[0].config['restoreFocus'], 'focus back on View').toBe(viewOf('scan'));
         expect(windowOpen).not.toHaveBeenCalled();
 
         opened[0].closed.next();
@@ -209,17 +210,17 @@ describe('EmailMailboxPageComponent -- attachment view', () => {
     });
 
     it('opens an image in the preview under the download\'s type, the kind in its label, the chip keeping the declared type', () => {
-        const windowOpen = spyOn(window, 'open');
+        const windowOpen = vi.spyOn(window, 'open').mockReturnValue(undefined as never);
         answer = new HttpResponse({ body: new Blob(['GIF89a']), headers: new HttpHeaders({ 'Content-Type': 'image/gif' }) });
         show([att(1, 'diagram', 'application/octet-stream', 'image')]);
-        expect(chip('diagram').querySelector('.mbx__attachment-icon')!.classList)
-            .withContext('the chip still reads the declared type').not.toContain('bi-file-earmark-image');
+        expect(chip('diagram').querySelector('.mbx__attachment-icon')!.classList, 'the chip still reads the declared type')
+            .not.toContain('bi-file-earmark-image');
         viewOf('diagram')!.click();
 
         expect(opened.length).toBe(1);
         expect(opened[0].component).toBe(AttachmentImagePreviewComponent);
         const data = opened[0].data as AttachmentImagePreviewData;
-        expect(data.url.startsWith('blob:')).toBeTrue();
+        expect(data.url.startsWith('blob:')).toBe(true);
         expect(data.kind).toBe('GIF image');
         expect(opened[0].config['ariaLabel']).toBe('diagram (GIF image)');
         expect(windowOpen).not.toHaveBeenCalled();
@@ -236,14 +237,14 @@ describe('EmailMailboxPageComponent -- attachment view', () => {
     });
 
     it('opens no PDF viewer when a viewAs pdf download is not served as application/pdf', () => {
-        const createUrl = spyOn(URL, 'createObjectURL').and.callThrough();
+        const createUrl = vi.spyOn(URL, 'createObjectURL');
         answer = new HttpResponse({ body: new Blob(['%PDF-1.7']), headers: new HttpHeaders({ 'Content-Type': 'application/octet-stream' }) });
         show([att(2, 'statement.pdf', 'application/pdf', 'pdf')]);
         viewOf('statement.pdf')!.click();
 
         expect(fetched).toEqual([{ messageId: 'm1', index: 2 }]);
-        expect(opened.length).withContext('no viewer opened').toBe(0);
-        expect(createUrl).withContext('no object URL made').not.toHaveBeenCalled();
+        expect(opened.length, 'no viewer opened').toBe(0);
+        expect(createUrl, 'no object URL made').not.toHaveBeenCalled();
         expect(errors).toEqual(['Couldn\'t show "statement.pdf" here. Download it instead.']);
     });
 });

@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { Component, signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { FIT_FALLBACK_MS, frameContentHeight, MessageFrameFit, openableUrl } from './message-frame-fit';
@@ -41,7 +42,7 @@ describe('MessageFrameComponent', () => {
 
     beforeEach(() => {
         opened = [];
-        spyOn(window, 'open').and.callFake((...args: unknown[]) => {
+        vi.spyOn(window, 'open').mockImplementation((...args: unknown[]) => {
             opened.push(args);
             return null;
         });
@@ -83,7 +84,7 @@ describe('MessageFrameComponent', () => {
         f.detectChanges();
         expect(iframe().getAttribute('src')).toBe('/admin/mail-frame.html');
         expect(MAIL_FRAME_PAGE).toBe('/admin/mail-frame.html');
-        expect(iframe().hasAttribute('srcdoc')).toBeFalse();
+        expect(iframe().hasAttribute('srcdoc')).toBe(false);
         expect(iframe().getAttribute('sandbox')).toBe('allow-same-origin allow-popups allow-popups-to-escape-sandbox');
         expect(iframe().getAttribute('sandbox')!.split(' ')).not.toContain('allow-scripts');
     });
@@ -135,7 +136,7 @@ describe('MessageFrameComponent', () => {
         img.style.display = 'block';
         doc.body.appendChild(img);
         await frames();
-        expect(frame.getBoundingClientRect().height).withContext('nothing has refitted yet').toBeCloseTo(fitted, 0);
+        expect(frame.getBoundingClientRect().height, 'nothing has refitted yet').toBeCloseTo(fitted, 0);
 
         img.dispatchEvent(new Event('error'));
         await frames();
@@ -164,7 +165,7 @@ describe('MessageFrameComponent', () => {
             img.style.display = 'block';
             doc.body.appendChild(img);
             img.dispatchEvent(new Event('error'));
-            expect(frame.getBoundingClientRect().height).withContext('not at once').toBeCloseTo(fitted, 0);
+            expect(frame.getBoundingClientRect().height, 'not at once').toBeCloseTo(fitted, 0);
             await new Promise(resolve => setTimeout(resolve, FIT_FALLBACK_MS + 60));
             expect(frame.getBoundingClientRect().height).toBeGreaterThan(fitted + 300);
         } finally {
@@ -181,7 +182,7 @@ describe('MessageFrameComponent', () => {
         expect(frame.getBoundingClientRect().height).toBeGreaterThan(600);
         expect(frame.clientHeight).toBeGreaterThanOrEqual(frameContentHeight(doc));
         expect(frame.clientHeight).toBeLessThanOrEqual(frameContentHeight(doc) + 2);
-        expect(doc.documentElement.scrollHeight).withContext('nothing to scroll inside').toBeLessThanOrEqual(frame.clientHeight);
+        expect(doc.documentElement.scrollHeight, 'nothing to scroll inside').toBeLessThanOrEqual(frame.clientHeight);
         expect(doc.getElementById('last')!.getBoundingClientRect().bottom).toBeLessThanOrEqual(frame.clientHeight);
         expect(getComputedStyle(doc.documentElement).overflowY).toBe('hidden');
     });
@@ -203,10 +204,10 @@ describe('MessageFrameComponent', () => {
                 doc.body.appendChild(block);
                 await frames();
                 await frames();
-                expect(Math.abs(frame.clientHeight - frameContentHeight(doc))).withContext('round ' + round).toBeLessThanOrEqual(2);
-                expect(doc.documentElement.scrollHeight).withContext('round ' + round).toBeLessThanOrEqual(frame.clientHeight);
+                expect(Math.abs(frame.clientHeight - frameContentHeight(doc)), 'round ' + round).toBeLessThanOrEqual(2);
+                expect(doc.documentElement.scrollHeight, 'round ' + round).toBeLessThanOrEqual(frame.clientHeight);
             }
-            expect(errors).withContext('window errors').toEqual([]);
+            expect(errors, 'window errors').toEqual([]);
         } finally {
             window.removeEventListener('error', onError, true);
         }
@@ -239,12 +240,12 @@ describe('MessageFrameComponent', () => {
         f.detectChanges();
         await frames();
         await frames();
-        expect(Math.abs(frame.getBoundingClientRect().height - wide)).withContext('back to the wide height').toBeLessThanOrEqual(2);
+        expect(Math.abs(frame.getBoundingClientRect().height - wide), 'back to the wide height').toBeLessThanOrEqual(2);
 
         f.componentInstance.html.set('<p id="short">Short.</p>');
         await written('short');
         await frames();
-        expect(frame.getBoundingClientRect().height).withContext('a short message').toBeLessThan(100);
+        expect(frame.getBoundingClientRect().height, 'a short message').toBeLessThan(100);
     });
 
     // An invented marketing letter laid out in a fixed 640 px table: a picture, a heading and a button.
@@ -264,9 +265,9 @@ describe('MessageFrameComponent', () => {
         await frames();
         const doc = frame.contentDocument!;
 
-        expect(Number(doc.documentElement.style.getPropertyValue('zoom'))).withContext('zoomed whole').toBeLessThan(1);
-        expect(doc.documentElement.scrollWidth).withContext('nothing to scroll sideways').toBeLessThanOrEqual(frame.clientWidth + 1);
-        expect(doc.querySelector('.cms-mail-wide')).withContext('no box: the layout is one piece').toBeNull();
+        expect(Number(doc.documentElement.style.getPropertyValue('zoom')), 'zoomed whole').toBeLessThan(1);
+        expect(doc.documentElement.scrollWidth, 'nothing to scroll sideways').toBeLessThanOrEqual(frame.clientWidth + 1);
+        expect(doc.querySelector('.cms-mail-wide'), 'no box: the layout is one piece').toBeNull();
         expect(frame.clientHeight).toBeGreaterThanOrEqual(frameContentHeight(doc));
     });
 
@@ -277,10 +278,10 @@ describe('MessageFrameComponent', () => {
         const doc = frame.contentDocument!;
         const box = doc.querySelector<HTMLElement>('.cms-mail-wide');
 
-        expect(box).withContext('the table is boxed').not.toBeNull();
+        expect(box, 'the table is boxed').not.toBeNull();
         expect(box!.scrollWidth).toBeGreaterThan(box!.clientWidth);
-        expect(doc.documentElement.style.getPropertyValue('zoom')).withContext('not zoomed').toBe('');
-        expect(doc.documentElement.scrollWidth).withContext('the frame itself does not scroll sideways').toBeLessThanOrEqual(frame.clientWidth + 1);
+        expect(doc.documentElement.style.getPropertyValue('zoom'), 'not zoomed').toBe('');
+        expect(doc.documentElement.scrollWidth, 'the frame itself does not scroll sideways').toBeLessThanOrEqual(frame.clientWidth + 1);
         expect(box!.closest('.cms-mail-wide-frame')!.classList).toContain('cms-mail-overflows');
     });
 
@@ -293,7 +294,7 @@ describe('MessageFrameComponent', () => {
         const table = doc.getElementById('last')!.getBoundingClientRect();
         const view = doc.documentElement.clientWidth;
 
-        expect(Math.abs(table.left - (view - table.right))).withContext('as much room left as right').toBeLessThanOrEqual(2);
+        expect(Math.abs(table.left - (view - table.right)), 'as much room left as right').toBeLessThanOrEqual(2);
     });
 
     it('fits a second message shown in the same frame again, at the same width', async () => {
@@ -306,8 +307,8 @@ describe('MessageFrameComponent', () => {
         await frames();
         const doc = frame.contentDocument!;
 
-        expect(doc.documentElement.style.getPropertyValue('zoom')).withContext('the layout\'s zoom is undone').toBe('');
-        expect(doc.querySelector('.cms-mail-wide')).withContext('the new message\'s table is boxed').not.toBeNull();
+        expect(doc.documentElement.style.getPropertyValue('zoom'), 'the layout\'s zoom is undone').toBe('');
+        expect(doc.querySelector('.cms-mail-wide'), 'the new message\'s table is boxed').not.toBeNull();
     });
 
     it('leaves a message that fits alone', async () => {
@@ -328,9 +329,9 @@ describe('MessageFrameComponent', () => {
 
         const followed = click(frame, 'web');
 
-        expect(followed).withContext('the default was prevented').toBeFalse();
+        expect(followed, 'the default was prevented').toBe(false);
         expect(opened).toEqual([['https://example.com/x?y=1', '_blank', 'noopener,noreferrer']]);
-        expect(frame.contentDocument!.location.pathname).withContext('the frame never navigates').toBe('/admin/mail-frame.html');
+        expect(frame.contentDocument!.location.pathname, 'the frame never navigates').toBe('/admin/mail-frame.html');
     });
 
     it('opens an image-map area as a link, with noopener and noreferrer', async () => {
@@ -338,9 +339,9 @@ describe('MessageFrameComponent', () => {
 
         const followed = click(frame, 'area');
 
-        expect(followed).withContext('the default was prevented').toBeFalse();
+        expect(followed, 'the default was prevented').toBe(false);
         expect(opened).toEqual([['https://example.com/area', '_blank', 'noopener,noreferrer']]);
-        expect(frame.contentDocument!.location.pathname).withContext('the frame never navigates').toBe('/admin/mail-frame.html');
+        expect(frame.contentDocument!.location.pathname, 'the frame never navigates').toBe('/admin/mail-frame.html');
     });
 
     it('opens a mailto link the same way', async () => {
@@ -352,8 +353,8 @@ describe('MessageFrameComponent', () => {
     it('does nothing for a javascript: or a data: link', async () => {
         const frame = await loaded();
 
-        expect(click(frame, 'js')).withContext('javascript: not followed').toBeFalse();
-        expect(click(frame, 'data')).withContext('data: not followed').toBeFalse();
+        expect(click(frame, 'js'), 'javascript: not followed').toBe(false);
+        expect(click(frame, 'data'), 'data: not followed').toBe(false);
 
         expect(opened).toEqual([]);
         expect((window as unknown as Record<string, unknown>)['__mailScriptRan']).toBeUndefined();

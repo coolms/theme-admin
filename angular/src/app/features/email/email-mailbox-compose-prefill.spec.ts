@@ -163,15 +163,15 @@ describe('EmailMailboxPageComponent -- the server prepares an answer or a forwar
 
                 const served = answerFor(mode);
                 expect(asked).toEqual([['m1', mode]]);
-                expect(page.composeOpen()).toBeTrue();
+                expect(page.composeOpen()).toBe(true);
                 expect(page.composeMode()).toBe(mode);
                 expect(page.composeTo).toEqual(served.to.map(r => r.address));
                 expect(page.composeCc).toEqual(served.cc.map(r => r.address));
                 expect(page.composeShowCcBcc()).toBe(served.cc.length > 0);
                 expect(page.composeSubject).toBe(served.subject);
                 expect(page.composeFromValue()).toBe('sales@example.test');
-                expect(page.composeText).withContext('nothing written for the person').toBe('');
-                expect(page.composeHtml()).withContext('the quote is not put in the editor').toBe('');
+                expect(page.composeText, 'nothing written for the person').toBe('');
+                expect(page.composeHtml(), 'the quote is not put in the editor').toBe('');
                 expect(page.recipientOptions()).toEqual(served.to.map(r => ({ value: r.address, label: `${r.name} <${r.address}>` })));
             });
         }
@@ -185,14 +185,14 @@ describe('EmailMailboxPageComponent -- the server prepares an answer or a forwar
 
             expect(page.composePrefill()?.state).toBe('loading');
             expect(page.composePreparing()).toBe('Preparing the reply…');
-            expect(page.composeFieldsShown()).toBeFalse();
-            expect(page.composeMaySend()).toBeFalse();
+            expect(page.composeFieldsShown()).toBe(false);
+            expect(page.composeMaySend()).toBe(false);
             page.sendCompose();
             expect(sent).toEqual([]);
 
             later.next(answerFor('reply'));
             expect(page.composePrefill()?.state).toBe('ready');
-            expect(page.composeMaySend()).toBeTrue();
+            expect(page.composeMaySend()).toBe(true);
         });
 
         it('says a 404 and a 422 plainly, with no Retry; another failure offers Retry, which reads again', () => {
@@ -200,7 +200,7 @@ describe('EmailMailboxPageComponent -- the server prepares an answer or a forwar
                 const page = build();
                 answer = () => throwError(() => new HttpErrorResponse({ status, error: { type: '/errors/email/prefill', detail: `Said for ${status}.` } }));
                 page.onDetailAction('forward');
-                expect(page.composeMaySend()).withContext(`no Send after ${status}`).toBeFalse();
+                expect(page.composeMaySend(), `no Send after ${status}`).toBe(false);
                 return page.composePrefill();
             };
 
@@ -264,12 +264,12 @@ describe('EmailMailboxPageComponent -- the server prepares an answer or a forwar
             page.composeRich.set(false);
             page.onDetailAction('reply');
             page.composeText = 'Yes, noon works.';
-            expect(page.composeQuoteShown()).toBeTrue();
+            expect(page.composeQuoteShown()).toBe(true);
 
             page.removeQuote();
             page.sendCompose();
 
-            expect(page.composeQuoteShown()).toBeFalse();
+            expect(page.composeQuoteShown()).toBe(false);
             expect(sent).toEqual([{ via: 'reply', id: 'm1', request: {
                 text: 'Yes, noon works.', to: ['ada@example.test'], subject: 'Re: Lunch', from: 'sales@example.test', quote: false,
             } }]);
@@ -348,14 +348,14 @@ describe('EmailMailboxPageComponent -- the server prepares an answer or a forwar
 
             page.sendCompose();
 
-            expect(page.composeQuoteRefused()).toBeTrue();
-            expect(page.composeOpen()).withContext('the composer stays, with the text').toBeTrue();
+            expect(page.composeQuoteRefused()).toBe(true);
+            expect(page.composeOpen(), 'the composer stays, with the text').toBe(true);
             expect(toasts).toEqual([]);
             sendAnswer = () => NEVER;
             page.sendWithoutQuote();
             expect(sent.map(s => [s.via, s.request.text, s.request.quote])).toEqual([['reply', 'Yes.', true], ['reply', 'Yes.', false]]);
-            expect(page.composeQuoteRefused()).toBeFalse();
-            expect(page.composeQuoteShown()).toBeFalse();
+            expect(page.composeQuoteRefused()).toBe(false);
+            expect(page.composeQuoteShown()).toBe(false);
         });
 
         it('a draft keeps Remove quote on the server: the answer opened again sends without it, naming the draft', () => {
@@ -369,8 +369,8 @@ describe('EmailMailboxPageComponent -- the server prepares an answer or a forwar
             const id = [...drafts.drafts.keys()][0];
 
             page.onDetailAction('reply');
-            expect(drafts.of('lookup').map(c => c.messageId)).withContext('found again by the message').toEqual(['m1', 'm1']);
-            expect(page.composeQuoteShown()).toBeFalse();
+            expect(drafts.of('lookup').map(c => c.messageId), 'found again by the message').toEqual(['m1', 'm1']);
+            expect(page.composeQuoteShown()).toBe(false);
             page.sendCompose();
             expect(sent.map(s => [s.request.text, s.request.quote, s.request.draftId])).toEqual([['Later.', false, id]]);
         });
@@ -391,8 +391,8 @@ describe('EmailMailboxPageComponent -- the server prepares an answer or a forwar
                 [null, false],
             ]);
             const keys = drafts.of('create').map(c => c.key);
-            expect(keys.every(k => typeof k === 'string' && k !== '')).withContext('each create sends an Idempotency-Key').toBeTrue();
-            expect(new Set(keys).size).withContext('a key of its own for each create').toBe(2);
+            expect(keys.every(k => typeof k === 'string' && k !== ''), 'each create sends an Idempotency-Key').toBe(true);
+            expect(new Set(keys).size, 'a key of its own for each create').toBe(2);
         });
 
         it('a forward draft create that answers 5xx is tried again with the same Idempotency-Key: one draft', async () => {
@@ -404,15 +404,15 @@ describe('EmailMailboxPageComponent -- the server prepares an answer or a forwar
             page.composeText = 'FYI.';
             page.closeCompose();
             expect(drafts.of('create').length).toBe(1);
-            expect(drafts.of('lookup').length).withContext('a forward is not looked up by the message').toBe(1);
+            expect(drafts.of('lookup').length, 'a forward is not looked up by the message').toBe(1);
 
             await new Promise(resolve => setTimeout(resolve, DRAFT_RETRY_FIRST_MS + 200));
 
             const creates = drafts.of('create');
-            expect(creates.length).withContext('tried again').toBe(2);
-            expect(creates[1].key).withContext('with the same key').toBe(creates[0].key);
+            expect(creates.length, 'tried again').toBe(2);
+            expect(creates[1].key, 'with the same key').toBe(creates[0].key);
             expect(creates[1].body).toEqual(creates[0].body);
-            expect(drafts.drafts.size).withContext('one draft').toBe(1);
+            expect(drafts.drafts.size, 'one draft').toBe(1);
             expect([...drafts.drafts.values()][0].answers).toEqual({ messageId: 'm1', mode: 'forward' });
         });
 
@@ -442,7 +442,7 @@ describe('EmailMailboxPageComponent -- the server prepares an answer or a forwar
             const bare = build();
             answer = mode => of(answerFor(mode, { quote: null, unreadable: 'not-on-server' }));
             bare.onDetailAction('reply');
-            expect(bare.composeUnreadable()).withContext('no sentence from the server').toBe('The original is not quoted.');
+            expect(bare.composeUnreadable(), 'no sentence from the server').toBe('The original is not quoted.');
             expect(page.composeQuoteHtml()).toBeNull();
             expect(page.composeQuoteText()).toBeNull();
         });
@@ -454,7 +454,7 @@ describe('EmailMailboxPageComponent -- the server prepares an answer or a forwar
             page.composeText = 'Hi';
             page.composeRich.set(false);
 
-            expect(page.composeMaySend()).toBeFalse();
+            expect(page.composeMaySend()).toBe(false);
             page.sendCompose();
             expect(sent).toEqual([]);
         });
@@ -527,9 +527,9 @@ describe('EmailMailboxPageComponent -- the server prepares an answer or a forwar
             expect(toggle.textContent!.trim()).toBe('•••');
             expect(toggle.getAttribute('aria-label')).toBe('Show the quoted message');
             expect(toggle.getAttribute('aria-expanded')).toBe('false');
-            expect(el.querySelector('[data-testid="compose-quote-box"]')).withContext('collapsed').toBeNull();
+            expect(el.querySelector('[data-testid="compose-quote-box"]'), 'collapsed').toBeNull();
             expect(el.querySelector('[data-testid="compose-quote"]')).toBeNull();
-            expect(toggle.nextElementSibling?.getAttribute('data-testid')).withContext('beside it').toBe('compose-remove-quote');
+            expect(toggle.nextElementSibling?.getAttribute('data-testid'), 'beside it').toBe('compose-remove-quote');
             expect(toggle.nextElementSibling?.textContent?.trim()).toBe('Remove quote');
 
             toggle.click();
@@ -539,9 +539,9 @@ describe('EmailMailboxPageComponent -- the server prepares an answer or a forwar
             expect(box).not.toBeNull();
             expect(toggle.getAttribute('aria-controls')).toBe(box.id);
             expect(box.querySelector('[data-testid="compose-quote-attribution"]')?.textContent?.trim()).toBe('On 13 Nov 2026, Ada Byron wrote:');
-            expect(getComputedStyle(box).maxHeight).withContext('about 320 px at most').toBe('320px');
-            expect(getComputedStyle(box).overflowY).withContext('scrolling inside').toBe('auto');
-            expect(quoteFrame(el).frame?.getAttribute('sandbox')).withContext('never scripts')
+            expect(getComputedStyle(box).maxHeight, 'about 320 px at most').toBe('320px');
+            expect(getComputedStyle(box).overflowY, 'scrolling inside').toBe('auto');
+            expect(quoteFrame(el).frame?.getAttribute('sandbox'), 'never scripts')
                 .toBe('allow-same-origin allow-popups allow-popups-to-escape-sandbox');
 
             toggle.click();
@@ -558,9 +558,9 @@ describe('EmailMailboxPageComponent -- the server prepares an answer or a forwar
             fixture.detectChanges();
             const from = el.querySelector<HTMLInputElement>('[data-testid="compose-from"]')!;
             expect(from.tagName).toBe('INPUT');
-            expect(from.readOnly).toBeTrue();
-            expect(from.value).withContext('the served From').toBe('sales@example.test');
-            expect(el.querySelector('select[data-testid="compose-from"]')).withContext('nothing to choose').toBeNull();
+            expect(from.readOnly).toBe(true);
+            expect(from.value, 'the served From').toBe('sales@example.test');
+            expect(el.querySelector('select[data-testid="compose-from"]'), 'nothing to choose').toBeNull();
             expect(from.labels![0].textContent).toContain('From');
         });
 
@@ -572,9 +572,9 @@ describe('EmailMailboxPageComponent -- the server prepares an answer or a forwar
 
             expect(text).not.toBeNull();
             expect(quote.frame).not.toBeNull();
-            expect(text!.compareDocumentPosition(quote.frame!) & Node.DOCUMENT_POSITION_FOLLOWING).withContext('the quote below').toBeTruthy();
+            expect(text!.compareDocumentPosition(quote.frame!) & Node.DOCUMENT_POSITION_FOLLOWING, 'the quote below').toBeTruthy();
             expect(quote.html).toBe(QUOTE_HTML);
-            expect(el.querySelector('[data-testid="compose-from"]')).withContext('no From without a confirmed alias').toBeNull();
+            expect(el.querySelector('[data-testid="compose-from"]'), 'no From without a confirmed alias').toBeNull();
             expect(el.querySelector('[data-testid="compose-send"]')).not.toBeNull();
         });
 
@@ -584,7 +584,7 @@ describe('EmailMailboxPageComponent -- the server prepares an answer or a forwar
             const quote = quoteFrame(el);
 
             expect(quote.html).toBe(QUOTE_HTML);
-            expect(quote.frame?.getAttribute('sandbox')).withContext('the mail frame page: never scripts')
+            expect(quote.frame?.getAttribute('sandbox'), 'the mail frame page: never scripts')
                 .toBe('allow-same-origin allow-popups allow-popups-to-escape-sandbox');
             expect(quote.frame?.getAttribute('src')).toBe(MAIL_FRAME_PAGE);
             const files = [...el.querySelectorAll('[data-testid="compose-forward-files"] li')].map(li => li.textContent?.replace(/\s+/g, ' ').trim());
@@ -641,8 +641,8 @@ describe('EmailMailboxPageComponent -- the server prepares an answer or a forwar
                 await new Promise(resolve => setTimeout(resolve, 25));
             }
 
-            expect(editable).withContext('the editor mounted').not.toBeNull();
-            expect(quoteDoc?.body.textContent).withContext('the control: the frame holds the quote').toContain('Lunch at noon?');
+            expect(editable, 'the editor mounted').not.toBeNull();
+            expect(quoteDoc?.body.textContent, 'the control: the frame holds the quote').toContain('Lunch at noon?');
             const editor = el.querySelector('coolms-editor')!;
             expect(editor.textContent).not.toContain('Lunch at noon?');
             expect(editor.textContent).not.toContain('Ada Byron');

@@ -94,10 +94,10 @@ describe('SectionPropertiesDialogComponent -- reading the section settings', () 
         const dialog = build();
 
         expect(asked).toBe(1);
-        expect(dialog['loadFailure']()).withContext('the failure is held for the Section tab').toBe(failure);
+        expect(dialog['loadFailure'](), 'the failure is held for the Section tab').toBe(failure);
         expect(dialog['loadFailureText']()).toBe('refused');
         expect(state(dialog)).toEqual({ loaded: false, elevate: false, failed: true });
-        expect(toasts).withContext('no toast for a failed read').toEqual([]);
+        expect(toasts, 'no toast for a failed read').toEqual([]);
     });
 
     it('leaves the Page properties part in place after a failed section read', () => {
@@ -105,7 +105,7 @@ describe('SectionPropertiesDialogComponent -- reading the section settings', () 
 
         const dialog = build();
 
-        expect(state(dialog).failed).toBeTrue();
+        expect(state(dialog).failed).toBe(true);
         expect(pageProperties(dialog)).toEqual({ offered: true, locales: ['en'], tab: 'section' });
         expect(localesAsked).toBe(1);
     });
@@ -116,9 +116,9 @@ describe('SectionPropertiesDialogComponent -- reading the section settings', () 
 
         dialog['loadSection']();
 
-        expect(asked).withContext('Retry asked the API again').toBe(2);
+        expect(asked, 'Retry asked the API again').toBe(2);
         expect(state(dialog)).toEqual({ loaded: true, elevate: false, failed: false });
-        expect(dialog['isCollection']()).toBeTrue();
+        expect(dialog['isCollection']()).toBe(true);
         expect(localesAsked).toBe(1);
         expect(toasts).toEqual([]);
     });

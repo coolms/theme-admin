@@ -1,4 +1,5 @@
-import { TestBed, fakeAsync, tick } from '@angular/core/testing';
+import { vi } from 'vitest';
+import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Store } from '@ngxs/store';
 import { NEVER, Observable, Subject, of } from 'rxjs';
@@ -92,107 +93,113 @@ describe('EmailMailboxPageComponent -- hybrid search', () => {
         page.onSearchTyped(text);
     };
 
-    it('no server search while typing; one 600 ms after typing pauses; the stored messages with it', fakeAsync(() => {
+    it('no server search while typing; one 600 ms after typing pauses; the stored messages with it', async () => {
+        vi.useFakeTimers();
         const page = build();
         for (const text of ['i', 'in', 'inv', 'invo', 'invoice']) {
             type(page, text);
-            tick(200);
+            await vi.advanceTimersByTimeAsync(200);
         }
-        expect(serverAsked).withContext('nothing per key').toEqual([]);
+        expect(serverAsked, 'nothing per key').toEqual([]);
 
-        tick(399);
-        expect(serverAsked).withContext('599 ms after the last key').toEqual([]);
+        await vi.advanceTimersByTimeAsync(399);
+        expect(serverAsked, '599 ms after the last key').toEqual([]);
 
-        tick(1);
-        expect(serverAsked).withContext('one, for the open mailbox').toEqual([{ mailboxId: 'mb1', q: 'invoice' }]);
+        await vi.advanceTimersByTimeAsync(1);
+        expect(serverAsked, 'one, for the open mailbox').toEqual([{ mailboxId: 'mb1', q: 'invoice' }]);
         expect(localAsked).toEqual(['invoice']);
 
-        tick(3000);
-        expect(serverAsked.length).withContext('one search for one pause').toBe(1);
+        await vi.advanceTimersByTimeAsync(3000);
+        expect(serverAsked.length, 'one search for one pause').toBe(1);
         page.clearSearch();
-    }));
+    });
 
-    it('Enter searches at once, and the pause it ended asks nothing more', fakeAsync(() => {
+    it('Enter searches at once, and the pause it ended asks nothing more', async () => {
+        vi.useFakeTimers();
         const page = build();
         type(page, 'report');
-        tick(100);
+        await vi.advanceTimersByTimeAsync(100);
         page.onSearchEnter();
 
-        expect(serverAsked).withContext('Enter does not wait').toEqual([{ mailboxId: 'mb1', q: 'report' }]);
+        expect(serverAsked, 'Enter does not wait').toEqual([{ mailboxId: 'mb1', q: 'report' }]);
 
-        tick(2000);
+        await vi.advanceTimersByTimeAsync(2000);
         expect(serverAsked.length).toBe(1);
         page.clearSearch();
-    }));
+    });
 
-    it('a pause on the query already shown asks nothing; Enter on it asks again', fakeAsync(() => {
+    it('a pause on the query already shown asks nothing; Enter on it asks again', async () => {
+        vi.useFakeTimers();
         const page = build();
         type(page, 'report');
-        tick(600);
+        await vi.advanceTimersByTimeAsync(600);
         type(page, 'report ');
-        tick(600);
-        expect(serverAsked.length).withContext('the same trimmed query, after a pause').toBe(1);
+        await vi.advanceTimersByTimeAsync(600);
+        expect(serverAsked.length, 'the same trimmed query, after a pause').toBe(1);
 
         page.onSearchEnter();
-        expect(serverAsked.length).withContext('Enter is asked for').toBe(2);
+        expect(serverAsked.length, 'Enter is asked for').toBe(2);
         page.clearSearch();
-    }));
+    });
 
-    it('what was typed before the first mailbox opened is kept and searched; switching mailboxes ends it', fakeAsync(() => {
+    it('what was typed before the first mailbox opened is kept and searched; switching mailboxes ends it', async () => {
+        vi.useFakeTimers();
         const page = build();
         page.selectedMailboxId.set(null);
         type(page, 'invoice');
-        tick(600);
-        expect(serverAsked).withContext('no mailbox open yet').toEqual([]);
+        await vi.advanceTimersByTimeAsync(600);
+        expect(serverAsked, 'no mailbox open yet').toEqual([]);
 
         page.selectMailbox('mb1');
 
-        expect(page.searchQuery).withContext('the first open keeps the box').toBe('invoice');
-        expect(page.searchActive()).toBeTrue();
-        expect(serverAsked).withContext('and searches the mailbox it opened').toEqual([{ mailboxId: 'mb1', q: 'invoice' }]);
+        expect(page.searchQuery, 'the first open keeps the box').toBe('invoice');
+        expect(page.searchActive()).toBe(true);
+        expect(serverAsked, 'and searches the mailbox it opened').toEqual([{ mailboxId: 'mb1', q: 'invoice' }]);
         expect(localAsked).toEqual(['invoice']);
 
         page.selectMailbox('mb1');
-        expect(page.searchQuery).withContext('the same mailbox again is no switch').toBe('invoice');
+        expect(page.searchQuery, 'the same mailbox again is no switch').toBe('invoice');
 
         page.selectMailbox('mb2');
-        expect(page.searchQuery).withContext('a switch clears the box').toBe('');
-        expect(page.searchActive()).toBeFalse();
-        tick(3000);
-        expect(serverAsked.length).withContext('nothing more asked').toBe(1);
-    }));
+        expect(page.searchQuery, 'a switch clears the box').toBe('');
+        expect(page.searchActive()).toBe(false);
+        await vi.advanceTimersByTimeAsync(3000);
+        expect(serverAsked.length, 'nothing more asked').toBe(1);
+    });
 
-    it('a pause still pending when the first mailbox opens asks nothing twice', fakeAsync(() => {
+    it('a pause still pending when the first mailbox opens asks nothing twice', async () => {
+        vi.useFakeTimers();
         const page = build();
         page.selectedMailboxId.set(null);
         type(page, 'invoice');
-        tick(100);
+        await vi.advanceTimersByTimeAsync(100);
         page.selectMailbox('mb1');
-        tick(1000);
+        await vi.advanceTimersByTimeAsync(1000);
 
         expect(serverAsked).toEqual([{ mailboxId: 'mb1', q: 'invoice' }]);
         page.clearSearch();
-    }));
+    });
 
-    it('the other mailboxes are searched only on the press, one after another', fakeAsync(() => {
+    it('the other mailboxes are searched only on the press, one after another', async () => {
+        vi.useFakeTimers();
         const page = build();
         type(page, 'report');
-        tick(600);
+        await vi.advanceTimersByTimeAsync(600);
         serverReplies.get('mb1')?.next({ q: 'report', state: 'supported', hits: [], next: null, capped: false });
-        tick(5000);
-        expect(serverAsked.map(a => a.mailboxId)).withContext('the open mailbox only, until pressed').toEqual(['mb1']);
+        await vi.advanceTimersByTimeAsync(5000);
+        expect(serverAsked.map(a => a.mailboxId), 'the open mailbox only, until pressed').toEqual(['mb1']);
 
         page.searchOtherMailboxes();
-        expect(serverAsked.map(a => a.mailboxId)).withContext('the first other mailbox').toEqual(['mb1', 'mb2']);
+        expect(serverAsked.map(a => a.mailboxId), 'the first other mailbox').toEqual(['mb1', 'mb2']);
         expect(page.otherServerSearches.sections().map(s => s.title)).toEqual(['Home', 'Old']);
 
         serverReplies.get('mb2')?.next({ q: 'report', state: 'supported', hits: [], next: null, capped: false });
-        expect(serverAsked.map(a => a.mailboxId)).withContext('the next once the first answered').toEqual(['mb1', 'mb2', 'mb3']);
-        expect(serverAsked.every(a => a.q === 'report')).toBeTrue();
+        expect(serverAsked.map(a => a.mailboxId), 'the next once the first answered').toEqual(['mb1', 'mb2', 'mb3']);
+        expect(serverAsked.every(a => a.q === 'report')).toBe(true);
 
         type(page, 'other');
-        tick(600);
-        expect(page.otherServerSearches.sections()).withContext('a new query drops them until pressed again').toEqual([]);
+        await vi.advanceTimersByTimeAsync(600);
+        expect(page.otherServerSearches.sections(), 'a new query drops them until pressed again').toEqual([]);
         page.clearSearch();
-    }));
+    });
 });

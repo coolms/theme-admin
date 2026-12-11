@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
@@ -95,7 +96,7 @@ describe('Chat -- what moves a conversation in the list', () => {
                         matchesShowWhen: (when: unknown, ctx: Record<string, unknown>) => holds(when, ctx),
                     },
                 },
-                { provide: ContextMenuService, useValue: { openFrom: jasmine.createSpy('openFrom'), menu: () => null, close: (): void => {} } },
+                { provide: ContextMenuService, useValue: { openFrom: vi.fn(), menu: () => null, close: (): void => {} } },
                 { provide: ToastService, useValue: { error: (): void => {} } },
                 ...new ChatAddressFake().providers,
                 { provide: DateTimeFormatService, useValue: new Proxy({}, { get: () => () => '' }) },
@@ -124,7 +125,7 @@ describe('Chat -- what moves a conversation in the list', () => {
         fixture = TestBed.createComponent(MessagesPageComponent);
         document.body.appendChild(el());
         fixture.detectChanges();
-        expect(order()).withContext('as listed').toEqual(['d1', 'g1', 'd2', 'n1']);
+        expect(order(), 'as listed').toEqual(['d1', 'g1', 'd2', 'n1']);
     }
 
     it('opening one leaves it where it is, one with no message too', () => {
@@ -133,7 +134,7 @@ describe('Chat -- what moves a conversation in the list', () => {
             fixture.componentInstance.select(id);
             fixture.detectChanges();
             change(id, {});
-            expect(order()).withContext(id).toEqual(['d1', 'g1', 'd2', 'n1']);
+            expect(order(), id).toEqual(['d1', 'g1', 'd2', 'n1']);
         }
     });
 
@@ -160,9 +161,9 @@ describe('Chat -- what moves a conversation in the list', () => {
     it('a message brings it to the top, received or sent', () => {
         show();
         change('d2', { lastMessageAt: '2026-11-21T09:00:00+00:00', lastMessageMine: false });
-        expect(order()).withContext('received').toEqual(['d2', 'd1', 'g1', 'n1']);
+        expect(order(), 'received').toEqual(['d2', 'd1', 'g1', 'n1']);
         change('n1', { lastMessageAt: NOW, lastMessageMine: true });
-        expect(order()).withContext('sent, its first').toEqual(['n1', 'd2', 'd1', 'g1']);
+        expect(order(), 'sent, its first').toEqual(['n1', 'd2', 'd1', 'g1']);
     });
 
     it('the quick panel: the same order, whatever order the server lists in', () => {
@@ -172,9 +173,9 @@ describe('Chat -- what moves a conversation in the list', () => {
         panel.componentInstance.conversations.set(ROWS);
         expect(listed()).toEqual(['d1', 'g1', 'd2', 'n1']);
         panel.componentInstance.conversations.set([{ ...ROWS[3], updatedAt: NOW }, { ...ROWS[2], updatedAt: NOW, viewerUnread: 0 }, ROWS[0], ROWS[1]]);
-        expect(listed()).withContext('opened, or read').toEqual(['d1', 'g1', 'd2', 'n1']);
+        expect(listed(), 'opened, or read').toEqual(['d1', 'g1', 'd2', 'n1']);
         panel.componentInstance.conversations.set([ROWS[0], ROWS[1], { ...ROWS[2], lastMessageAt: NOW }, ROWS[3]]);
-        expect(listed()).withContext('a message').toEqual(['d2', 'd1', 'g1', 'n1']);
+        expect(listed(), 'a message').toEqual(['d2', 'd1', 'g1', 'n1']);
         panel.destroy();
     });
 });

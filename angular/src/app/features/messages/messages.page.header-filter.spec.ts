@@ -1,3 +1,5 @@
+import { vi } from 'vitest';
+import type { Mock } from 'vitest';
 import { signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
@@ -73,9 +75,9 @@ describe('MessagesPageComponent -- the header and the list\'s filter', () => {
     const filterButton = (): HTMLButtonElement | null => el().querySelector<HTMLButtonElement>('[data-test="chat-filter"] button');
     /** The filter's menu as the page opens it: its choices, and what choosing one does. */
     function openFilter(): { items: { id: string; label: string; checked: boolean }[]; act: (id: string) => void } {
-        const menu = TestBed.inject(ContextMenuService) as unknown as { openFrom: jasmine.Spy };
+        const menu = TestBed.inject(ContextMenuService) as unknown as { openFrom: Mock };
         filterButton()!.click();
-        const args = menu.openFrom.calls.mostRecent().args;
+        const args = menu.openFrom.mock.lastCall!;
         return { items: args[1], act: args[2] };
     }
     const choose = (value: string): void => {
@@ -100,7 +102,7 @@ describe('MessagesPageComponent -- the header and the list\'s filter', () => {
         tree = TREE;
         phone = false;
         const media = window.matchMedia.bind(window);
-        spyOn(window, 'matchMedia').and.callFake((query: string) => (query === '(max-width: 599.98px)'
+        vi.spyOn(window, 'matchMedia').mockImplementation((query: string) => (query === '(max-width: 599.98px)'
             ? { matches: phone, addEventListener: (): void => {}, removeEventListener: (): void => {} } as unknown as MediaQueryList
             : media(query)));
         TestBed.configureTestingModule({
@@ -134,7 +136,7 @@ describe('MessagesPageComponent -- the header and the list\'s filter', () => {
                         matchesShowWhen: (when: unknown, ctx: Record<string, unknown>) => holds(when, ctx),
                     },
                 },
-                { provide: ContextMenuService, useValue: { openFrom: jasmine.createSpy('openFrom'), menu: () => null, close: (): void => {} } },
+                { provide: ContextMenuService, useValue: { openFrom: vi.fn(), menu: () => null, close: (): void => {} } },
                 { provide: ToastService, useValue: { error: (): void => {} } },
                 ...new ChatAddressFake().providers,
                 { provide: DateTimeFormatService, useValue: { row: () => '', auto: () => '', date: () => '', time: () => '', dateTime: () => '' } },
@@ -164,7 +166,7 @@ describe('MessagesPageComponent -- the header and the list\'s filter', () => {
 
     it('New chat opens the new-conversation picker; the column has no New and no Channels of its own', () => {
         render();
-        const toggled = spyOn(fixture.componentInstance, 'toggleNew');
+        const toggled = vi.spyOn(fixture.componentInstance, 'toggleNew').mockImplementation(() => undefined);
         part('cms-page-header [data-action="primary"]').click();
         expect(toggled).toHaveBeenCalledTimes(1);
         expect(part('.msg__list-head').querySelectorAll('button:not(.cms-filter-menu)').length).toBe(0);
@@ -173,7 +175,7 @@ describe('MessagesPageComponent -- the header and the list\'s filter', () => {
     it('the tree\'s other header nodes are buttons while they fit: Browse channels opens the channels list', () => {
         tree = [...TREE, CHANNELS];
         render();
-        const channels = spyOn(fixture.componentInstance, 'toggleChannels');
+        const channels = vi.spyOn(fixture.componentInstance, 'toggleChannels').mockImplementation(() => undefined);
         const browse = part('cms-page-header [data-action="other"]');
         expect(browse.textContent!.trim()).toBe('Browse channels');
         browse.click();
@@ -195,7 +197,7 @@ describe('MessagesPageComponent -- the header and the list\'s filter', () => {
         expect(name.textContent!.trim()).toBe('Conversations');
         expect(name.getAttribute('title')).toBe('Conversations');
         expect(getComputedStyle(name).textOverflow).toBe('ellipsis');
-        expect(head.contains(b)).toBeTrue();
+        expect(head.contains(b)).toBe(true);
         expect(el().querySelectorAll('[data-test="chat-filter"]').length).toBe(1);
         expect(head.getBoundingClientRect().right - b.getBoundingClientRect().right).toBeLessThanOrEqual(14);
         expect(part('.msg__search').getBoundingClientRect().top).toBeGreaterThanOrEqual(head.getBoundingClientRect().bottom);
@@ -335,13 +337,13 @@ describe('MessagesPageComponent -- the header and the list\'s filter', () => {
 
         choose('unread');
         expect(title()).toBe('Chat \u00b7 Unread');
-        expect(filterButton()!.textContent!.trim()).withContext('still an icon').toBe('');
-        expect(filterButton()!.classList).withContext('with the accent').toContain('cms-filter-menu--active');
+        expect(filterButton()!.textContent!.trim(), 'still an icon').toBe('');
+        expect(filterButton()!.classList, 'with the accent').toContain('cms-filter-menu--active');
         expect(filterButton()!.getAttribute('aria-label')).toBe('Show: Unread');
 
         fixture.componentInstance.showChannels.set(true);
         fixture.detectChanges();
-        expect(title()).withContext('the channels are not filtered').toBe('Chat');
+        expect(title(), 'the channels are not filtered').toBe('Chat');
         fixture.componentInstance.showChannels.set(false);
         choose('all');
         expect(title()).toBe('Chat');

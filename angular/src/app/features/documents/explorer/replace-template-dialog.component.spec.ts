@@ -1,3 +1,5 @@
+import { vi } from 'vitest';
+import type { Mock } from 'vitest';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
@@ -64,11 +66,11 @@ describe('ReplaceTemplateDialogComponent', () => {
     ];
 
     let http: HttpTestingController;
-    let close: jasmine.Spy;
+    let close: Mock;
     let dialogData: ReplaceTemplateDialogData;
 
     beforeEach(() => {
-        close = jasmine.createSpy('close');
+        close = vi.fn();
         dialogData = { template: template() };
 
         TestBed.configureTestingModule({

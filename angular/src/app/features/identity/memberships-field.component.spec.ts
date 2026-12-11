@@ -60,7 +60,7 @@ describe('MembershipsFieldComponent', () => {
         expect(admin).not.toBeNull();
         expect(admin!.querySelector('[data-group="admin"]')).not.toBeNull();
         expect(text(admin!.querySelector('[data-test="memberships-note"]'))).toBe('Allows elevation; elevating needs a second factor.');
-        expect(el(f).querySelector('.mbf > [data-group="admin"]')).withContext('not among the others').toBeNull();
+        expect(el(f).querySelector('.mbf > [data-group="admin"]'), 'not among the others').toBeNull();
     });
 
     it('names a group with no label by its key, and never shows developer text', () => {

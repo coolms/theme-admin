@@ -1,3 +1,5 @@
+import { vi } from 'vitest';
+import type { Mock } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { HttpClient } from '@angular/common/http';
 import { Dialog } from '@angular/cdk/dialog';
@@ -22,8 +24,8 @@ describe('VfsActionsService.whenAllowed', () => {
         return { path: '/docs/a', capabilities: state ? { 'vfs.node.chmod': state } : [] } as unknown as VfsNodeDto;
     }
 
-    function serviceWith(offer: boolean, elevatedAfter: boolean): { svc: VfsActionsService; offerFor: jasmine.Spy } {
-        const offerFor = jasmine.createSpy('offerFor').and.returnValue(of(offer));
+    function serviceWith(offer: boolean, elevatedAfter: boolean): { svc: VfsActionsService; offerFor: Mock } {
+        const offerFor = vi.fn().mockReturnValue(of(offer));
         TestBed.resetTestingModule();
         TestBed.configureTestingModule({
             providers: [
@@ -45,7 +47,7 @@ describe('VfsActionsService.whenAllowed', () => {
 
     it('runs at once an action whose node names no capability', () => {
         const { svc, offerFor } = serviceWith(false, false);
-        const act = jasmine.createSpy('act');
+        const act = vi.fn();
 
         svc.whenAllowed(plainNode, [subject('denied')], act);
 
@@ -55,7 +57,7 @@ describe('VfsActionsService.whenAllowed', () => {
 
     it('runs at once an allowed action, and one the server sent no answer for', () => {
         const { svc, offerFor } = serviceWith(false, false);
-        const act = jasmine.createSpy('act');
+        const act = vi.fn();
 
         svc.whenAllowed(chmodNode, [subject('allowed')], act);
         svc.whenAllowed(chmodNode, [subject()], act);
@@ -67,7 +69,7 @@ describe('VfsActionsService.whenAllowed', () => {
 
     it('never runs a denied action, and asks for no elevation', () => {
         const { svc, offerFor } = serviceWith(true, true);
-        const act = jasmine.createSpy('act');
+        const act = vi.fn();
 
         svc.whenAllowed(chmodNode, [subject('denied')], act);
 
@@ -77,7 +79,7 @@ describe('VfsActionsService.whenAllowed', () => {
 
     it('decides a selection by its least answer', () => {
         const { svc } = serviceWith(true, true);
-        const act = jasmine.createSpy('act');
+        const act = vi.fn();
 
         svc.whenAllowed(chmodNode, [subject('allowed'), subject('denied')], act);
 
@@ -86,7 +88,7 @@ describe('VfsActionsService.whenAllowed', () => {
 
     it('runs a locked action after the person elevates', () => {
         const { svc, offerFor } = serviceWith(true, true);
-        const act = jasmine.createSpy('act');
+        const act = vi.fn();
 
         svc.whenAllowed(chmodNode, [subject('elevate')], act);
 
@@ -96,7 +98,7 @@ describe('VfsActionsService.whenAllowed', () => {
 
     it('runs nothing when the person cancels the elevation', () => {
         const { svc, offerFor } = serviceWith(false, false);
-        const act = jasmine.createSpy('act');
+        const act = vi.fn();
 
         svc.whenAllowed(chmodNode, [subject('elevate')], act);
 
@@ -118,7 +120,7 @@ describe('VfsActionsService.whenAllowed', () => {
     for (const [name, states, outcome] of mixes) {
         it(`decides a selection by its least answer: ${name} -> ${outcome}`, () => {
             const { svc, offerFor } = serviceWith(true, true);
-            const act = jasmine.createSpy('act');
+            const act = vi.fn();
 
             svc.whenAllowed(chmodNode, states.map(s => subject(s)), act);
 
@@ -131,7 +133,7 @@ describe('VfsActionsService.whenAllowed', () => {
         // offerFor answers false without a prompt when the session is elevated (another tab did it, after
         // this listing was fetched): the answer was older than the session, not a refusal.
         const { svc } = serviceWith(false, true);
-        const act = jasmine.createSpy('act');
+        const act = vi.fn();
 
         svc.whenAllowed(chmodNode, [subject('elevate')], act);
 

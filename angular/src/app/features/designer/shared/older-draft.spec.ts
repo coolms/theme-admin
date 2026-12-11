@@ -1,3 +1,5 @@
+import { vi } from 'vitest';
+import type { Mock } from 'vitest';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Dialog } from '@angular/cdk/dialog';
 import { of, throwError } from 'rxjs';
@@ -11,10 +13,10 @@ import type { OlderDraftChoice } from './older-draft-dialog.component';
  * deploys it; Cancel changes nothing (the product owner, 2026-12-01).
  */
 describe('settleOlderDraft -- a deploy refused for an older draft', () => {
-    let designer: { discardDraft: jasmine.Spy; rebaseDraft: jasmine.Spy; deploy: jasmine.Spy; deployWorkflow: jasmine.Spy };
-    let toast: { success: jasmine.Spy; error: jasmine.Spy };
-    let reload: jasmine.Spy;
-    let deployed: jasmine.Spy;
+    let designer: { discardDraft: Mock; rebaseDraft: Mock; deploy: Mock; deployWorkflow: Mock };
+    let toast: { success: Mock; error: Mock };
+    let reload: Mock;
+    let deployed: Mock;
     let asked: unknown;
     let sent: string[];
 
@@ -22,14 +24,14 @@ describe('settleOlderDraft -- a deploy refused for an older draft', () => {
         sent = [];
         const call = <T>(name: string, answer: T) => () => { sent.push(name); return of(answer); };
         designer = {
-            discardDraft: jasmine.createSpy('discardDraft').and.callFake(call('discard', undefined)),
-            rebaseDraft: jasmine.createSpy('rebaseDraft').and.callFake(call('rebase', undefined)),
-            deploy: jasmine.createSpy('deploy').and.callFake(call('deploy', { version: 4 })),
-            deployWorkflow: jasmine.createSpy('deployWorkflow').and.callFake(call('deployWorkflow', { version: 7 })),
+            discardDraft: vi.fn().mockImplementation(call('discard', undefined)),
+            rebaseDraft: vi.fn().mockImplementation(call('rebase', undefined)),
+            deploy: vi.fn().mockImplementation(call('deploy', { version: 4 })),
+            deployWorkflow: vi.fn().mockImplementation(call('deployWorkflow', { version: 7 })),
         };
-        toast = { success: jasmine.createSpy('success'), error: jasmine.createSpy('error') };
-        reload = jasmine.createSpy('reload').and.resolveTo(undefined);
-        deployed = jasmine.createSpy('deployed');
+        toast = { success: vi.fn(), error: vi.fn() };
+        reload = vi.fn().mockResolvedValue(undefined);
+        deployed = vi.fn();
         const dialog = { open: (_c: unknown, config: { data: unknown }) => { asked = config.data; return { closed: of(choice) }; } };
         return {
             dialog: dialog as unknown as Dialog, designer: designer as unknown as DesignerService, toast: toast as unknown as ToastService,
@@ -55,7 +57,7 @@ describe('settleOlderDraft -- a deploy refused for an older draft', () => {
         expect(designer.deployWorkflow).toHaveBeenCalledWith('demo.discount_tier');
         expect(deployed).toHaveBeenCalledWith(7);
         expect(reload).toHaveBeenCalled();
-        expect(sent).withContext('based on the deployed version first, then deployed').toEqual(['rebase', 'deployWorkflow']);
+        expect(sent, 'based on the deployed version first, then deployed').toEqual(['rebase', 'deployWorkflow']);
     });
 
     it('Cancel, or the question dismissed: nothing is sent', async () => {
@@ -69,15 +71,15 @@ describe('settleOlderDraft -- a deploy refused for an older draft', () => {
 
     it('a refused discard says so and reads nothing again', async () => {
         const c = ctx('discard');
-        designer.discardDraft.and.returnValue(throwError(() => new HttpErrorResponse({ status: 403 })));
+        designer.discardDraft.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 403 })));
         await settleOlderDraft(c);
-        expect(toast.error).toHaveBeenCalledWith(jasmine.stringContaining('The draft was not discarded'));
+        expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('The draft was not discarded'));
         expect(reload).not.toHaveBeenCalled();
     });
 
     it('tells the older-draft refusal from any other conflict', () => {
-        expect(isOlderDraftRefusal(new HttpErrorResponse({ status: 409, error: { type: '/errors/definitions/older-draft' } }))).toBeTrue();
-        expect(isOlderDraftRefusal(new HttpErrorResponse({ status: 409, error: { type: '/errors/definitions/draft-conflict' } }))).toBeFalse();
-        expect(isOlderDraftRefusal(new HttpErrorResponse({ status: 422, error: { type: '/errors/definitions/older-draft' } }))).toBeFalse();
+        expect(isOlderDraftRefusal(new HttpErrorResponse({ status: 409, error: { type: '/errors/definitions/older-draft' } }))).toBe(true);
+        expect(isOlderDraftRefusal(new HttpErrorResponse({ status: 409, error: { type: '/errors/definitions/draft-conflict' } }))).toBe(false);
+        expect(isOlderDraftRefusal(new HttpErrorResponse({ status: 422, error: { type: '/errors/definitions/older-draft' } }))).toBe(false);
     });
 });

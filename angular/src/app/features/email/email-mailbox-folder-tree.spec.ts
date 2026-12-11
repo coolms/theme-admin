@@ -117,7 +117,7 @@ describe('EmailMailboxPageComponent -- the folders as the server gives them', ()
         expect(page.selectedFolderName()).toBe('Mail that came in');
         expect(page.folderNameOf('INBOX')).toBe('Mail that came in');
         const choices = (page as unknown as { moveChoices(): Array<{ folder: string; name: string }> }).moveChoices();
-        expect(choices.map(c => c.name)).withContext('Move offers the folders that open, in the tree\'s order')
+        expect(choices.map(c => c.name), 'Move offers the folders that open, in the tree\'s order')
             .toEqual(['Mango', 'Mail that came in', 'Zulu', 'Alpha']);
     });
 
@@ -130,7 +130,7 @@ describe('EmailMailboxPageComponent -- the folders as the server gives them', ()
         page.loadMailboxes();
 
         expect(page.foldersFailure()).toBe(failure);
-        expect(page.folderRows()).withContext('the flat list answered, and draws nothing').toEqual([]);
+        expect(page.folderRows(), 'the flat list answered, and draws nothing').toEqual([]);
         expect(page.selectedFolderName()).toBe('');
 
         page.retryFolders();

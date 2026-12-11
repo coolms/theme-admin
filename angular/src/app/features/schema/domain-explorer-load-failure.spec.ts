@@ -99,16 +99,16 @@ describe('DomainExplorerStateService -- a failed read of the domain, the records
 
         state.loadAll();
 
-        expect(domainAsked).withContext('the load asked the API').toBe(1);
-        expect(state.domainFailure()).withContext('the failure is held for the banner').toBe(failure);
+        expect(domainAsked, 'the load asked the API').toBe(1);
+        expect(state.domainFailure(), 'the failure is held for the banner').toBe(failure);
         expect(failures(state)).toEqual({ domain: true, records: false, types: false });
-        expect(state.loading()).toBeFalse();
-        expect(toasts).withContext('no toast for a failed load').toEqual([]);
+        expect(state.loading()).toBe(false);
+        expect(toasts, 'no toast for a failed load').toEqual([]);
 
         state.loadDomain();
 
-        expect(domainAsked).withContext('Retry asked the API again').toBe(2);
-        expect(state.domainFailure()).withContext('a load that succeeds clears the failure').toBeNull();
+        expect(domainAsked, 'Retry asked the API again').toBe(2);
+        expect(state.domainFailure(), 'a load that succeeds clears the failure').toBeNull();
         expect(state.modules().map(m => m.module)).toEqual(['content']);
         expect(toasts).toEqual([]);
     });
@@ -122,15 +122,15 @@ describe('DomainExplorerStateService -- a failed read of the domain, the records
 
         state.loadAll();
 
-        expect(typesAsked).withContext('the load asked the API').toBe(1);
-        expect(state.dynamicTypesFailure()).withContext('the failure is held for the banner').toBe(failure);
+        expect(typesAsked, 'the load asked the API').toBe(1);
+        expect(state.dynamicTypesFailure(), 'the failure is held for the banner').toBe(failure);
         expect(failures(state)).toEqual({ domain: false, records: false, types: true });
-        expect(toasts).withContext('no toast for a failed load').toEqual([]);
+        expect(toasts, 'no toast for a failed load').toEqual([]);
 
         state.loadRoot();
 
-        expect(typesAsked).withContext('Retry asked the API again').toBe(2);
-        expect(state.dynamicTypesFailure()).withContext('a load that succeeds clears the failure').toBeNull();
+        expect(typesAsked, 'Retry asked the API again').toBe(2);
+        expect(state.dynamicTypesFailure(), 'a load that succeeds clears the failure').toBeNull();
         expect(state.childrenMap().get('root')?.map(t => t.id)).toEqual(['t1']);
         expect(toasts).toEqual([]);
     });
@@ -145,18 +145,18 @@ describe('DomainExplorerStateService -- a failed read of the domain, the records
 
         state.onEntityRecordsLoadMore({ offset: 0, reset: true, sort: 'title', columnFilters: ['title=a'] });
 
-        expect(recordParams.length).withContext('the load asked the API').toBe(1);
-        expect(state.recordsFailure()).withContext('the failure is held for the banner').toBe(failure);
+        expect(recordParams.length, 'the load asked the API').toBe(1);
+        expect(state.recordsFailure(), 'the failure is held for the banner').toBe(failure);
         expect(failures(state)).toEqual({ domain: false, records: true, types: false });
-        expect(state.entityRecordsLoading()).toBeFalse();
-        expect(toasts).withContext('no toast for a failed load').toEqual([]);
+        expect(state.entityRecordsLoading()).toBe(false);
+        expect(toasts, 'no toast for a failed load').toEqual([]);
 
         state.retryEntityRecords();
 
-        expect(recordParams.length).withContext('Retry asked the API again').toBe(2);
+        expect(recordParams.length, 'Retry asked the API again').toBe(2);
         expect(recordParams[1].get('sort')).toBe('title');
         expect(recordParams[1].getAll('filter')).toEqual(['title=a']);
-        expect(state.recordsFailure()).withContext('a load that succeeds clears the failure').toBeNull();
+        expect(state.recordsFailure(), 'a load that succeeds clears the failure').toBeNull();
         expect(state.entityRecordsData()?.items.length).toBe(1);
         expect(toasts).toEqual([]);
     });

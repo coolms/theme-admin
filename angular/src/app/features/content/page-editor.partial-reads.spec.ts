@@ -1,3 +1,5 @@
+import { vi } from 'vitest';
+import type { Mock } from 'vitest';
 import { NO_ERRORS_SCHEMA, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
@@ -34,15 +36,15 @@ describe('PageEditorComponent -- reads that have not ended, or ended part-way', 
     } as unknown as PageVariantDto;
     const SEO = { panels: [{ group: 'seo', fields: [{ name: 'metaTitle' }, { name: 'metaDescription' }] }] };
 
-    let pages: { [k: string]: jasmine.Spy };
+    let pages: { [k: string]: Mock };
 
     function anEditor(body: Observable<{ content: string }>, fields: Observable<unknown>): ComponentFixture<PageEditorComponent> {
         pages = {
-            listPageTypes: jasmine.createSpy('listPageTypes').and.returnValue(of([])),
-            listVariants: jasmine.createSpy('listVariants').and.returnValue(of([VARIANT])),
-            getContent: jasmine.createSpy('getContent').and.returnValue(body),
-            saveContent: jasmine.createSpy('saveContent').and.returnValue(of({ contentHash: 'h2' })),
-            updateVariant: jasmine.createSpy('updateVariant').and.returnValue(of(VARIANT)),
+            listPageTypes: vi.fn().mockReturnValue(of([])),
+            listVariants: vi.fn().mockReturnValue(of([VARIANT])),
+            getContent: vi.fn().mockReturnValue(body),
+            saveContent: vi.fn().mockReturnValue(of({ contentHash: 'h2' })),
+            updateVariant: vi.fn().mockReturnValue(of(VARIANT)),
         };
         const collab = {
             peers: signal([]),
@@ -88,21 +90,21 @@ describe('PageEditorComponent -- reads that have not ended, or ended part-way', 
         const f = anEditor(body, of({ panels: [] }));
         const editor = f.componentInstance;
 
-        expect(editor.activeBodyReading()).withContext('the read is in flight').toBeTrue();
-        expect(editorShown(f)).withContext('nothing to type into before the body is there').toBeFalse();
+        expect(editor.activeBodyReading(), 'the read is in flight').toBe(true);
+        expect(editorShown(f), 'nothing to type into before the body is there').toBe(false);
         expect(f.nativeElement.querySelector('.page-editor__reading')).not.toBeNull();
 
         editor.onContentChange('<p>typed before the body arrived</p>');
-        expect(editor.anyDirty()).withContext('an edit to a body not read is not taken').toBeFalse();
+        expect(editor.anyDirty(), 'an edit to a body not read is not taken').toBe(false);
 
         body.next({ content: '<p>the stored body</p>' });
         body.complete();
-        expect(editor.activeBodyReading()).toBeFalse();
-        expect(editorShown(f)).withContext('the editor mounts with the body').toBeTrue();
+        expect(editor.activeBodyReading()).toBe(false);
+        expect(editorShown(f), 'the editor mounts with the body').toBe(true);
 
         editor.onTitleChange('About us');
         editor.saveAll();
-        expect(pages['saveContent']).toHaveBeenCalledWith('p1', 'en', '<p>the stored body</p>', jasmine.anything());
+        expect(pages['saveContent']).toHaveBeenCalledWith('p1', 'en', '<p>the stored body</p>', expect.anything());
     });
 
     it('a title edited before the SEO fields arrived keeps every stored SEO value, and Save writes none as empty', () => {
@@ -117,10 +119,10 @@ describe('PageEditorComponent -- reads that have not ended, or ended part-way', 
 
         editor.saveAll();
         expect(pages['updateVariant']).toHaveBeenCalledTimes(1);
-        const patch = pages['updateVariant'].calls.mostRecent().args[2] as { title: string; extras?: Record<string, unknown> };
+        const patch = pages['updateVariant'].mock.lastCall![2] as { title: string; extras?: Record<string, unknown> };
         expect(patch.title).toBe('About us');
-        expect(patch.extras ?? {}).withContext('no stored SEO value is sent as empty')
-            .not.toEqual(jasmine.objectContaining({ metaTitle: null }));
-        expect(patch.extras ?? {}).not.toEqual(jasmine.objectContaining({ metaDescription: null }));
+        expect(patch.extras ?? {}, 'no stored SEO value is sent as empty')
+            .not.toEqual(expect.objectContaining({ metaTitle: null }));
+        expect(patch.extras ?? {}).not.toEqual(expect.objectContaining({ metaDescription: null }));
     });
 });

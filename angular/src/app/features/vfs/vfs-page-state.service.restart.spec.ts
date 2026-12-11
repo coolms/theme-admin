@@ -61,7 +61,7 @@ describe('VfsPageStateService -- a page link no longer valid starts the folder a
         first('fresh');
         expect(state.error()).toBeNull();
         expect(state.nodes().map(n => n.id)).toEqual(['a', 'b']);
-        expect(state.selectedNodes().map(n => n.id)).withContext('a pick from a later page stays').toEqual(['c']);
+        expect(state.selectedNodes().map(n => n.id), 'a pick from a later page stays').toEqual(['c']);
 
         state.loadMore();
         next('fresh').flush({ member: [node('c')], hasMore: false, nextCursor: null });

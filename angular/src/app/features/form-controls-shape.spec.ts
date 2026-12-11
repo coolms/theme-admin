@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { Provider, Type } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
@@ -112,15 +113,15 @@ describe('a form\'s radios and checkboxes are drawn as the admin draws them', ()
             for (const control of controls) {
                 const type = control.type as 'radio' | 'checkbox';
                 const which = `${component.name}: ${type} ${control.name || ''}${control.checked ? ' (checked)' : ''}`;
-                expect(shapeOf(control)).withContext(which).toEqual(drawnAlone(type, control.checked));
-                expect(componentRulesReaching(control)).withContext(which).toEqual([]);
+                expect(shapeOf(control), which).toEqual(drawnAlone(type, control.checked));
+                expect(componentRulesReaching(control), which).toEqual([]);
             }
             // The text-field rule is the one that gives a field its radius: a rule of a class that only sizes a field
             // (`.inline-input`) does not stand in for it.
             for (const field of textFields) {
-                expect(componentRulesReaching(field).some(rule => rule.includes('border-radius')))
-                    .withContext(`${component.name}: the ${field.type} field takes the form's text-field rule`)
-                    .toBeTrue();
+                expect(componentRulesReaching(field).some(rule => rule.includes('border-radius')), `${component.name}: the ${field.type} field takes the form's text-field rule`)
+                    
+                    .toBe(true);
             }
         } finally {
             fixture.nativeElement.remove();
@@ -153,7 +154,7 @@ describe('a form\'s radios and checkboxes are drawn as the admin draws them', ()
             <div class="form-row"><label>Name <input type="text" /></label></div>
             <div class="form-row"><label class="check"><input type="checkbox" checked /> Enabled</label></div>
             <div class="form-row"><label class="check"><input type="checkbox" /> Enabled</label></div>`);
-        spyOn(ScheduleDetailPageComponent.prototype, 'ngOnInit');
+        vi.spyOn(ScheduleDetailPageComponent.prototype, 'ngOnInit').mockImplementation(() => undefined);
 
         expect(expectDrawnAsAlone(ScheduleDetailPageComponent)).toEqual({ controls: 2, textFields: 1 });
     });

@@ -43,13 +43,13 @@ describe('TemplateSourceDialog -- "overridden" only for a copy that differs from
     it('a copy that differs: "overridden: this VFS copy is what renders", and Revert to package', () => {
         const el = open({ origin: 'override', differsFromPackage: true });
         expect(footer(el)).toContain('overridden: this VFS copy is what renders');
-        expect(revert(el)).withContext('Revert is offered').toBeDefined();
+        expect(revert(el), 'Revert is offered').toBeDefined();
     });
 
     it('a copy byte-identical to the package: no "overridden", no Revert; it reads as the package', () => {
         const el = open({ origin: 'override', differsFromPackage: false });
         expect(footer(el)).not.toContain('overridden');
-        expect(revert(el)).withContext('no Revert for a copy that changes nothing').toBeUndefined();
+        expect(revert(el), 'no Revert for a copy that changes nothing').toBeUndefined();
         expect(footer(el)).toContain('shipped by the theme package');
     });
 

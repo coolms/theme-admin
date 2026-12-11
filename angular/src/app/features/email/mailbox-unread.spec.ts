@@ -50,8 +50,8 @@ describe('mailbox unread', () => {
 
     it('says whether a mailbox other than the open one has unread mail', () => {
         const list = [{ id: 'a' }, { id: 'b' }];
-        expect(unreadElsewhere(list, 'a', { a: 4, b: 0 })).toBeFalse();
-        expect(unreadElsewhere(list, 'a', { a: 0, b: 1 })).toBeTrue();
-        expect(unreadElsewhere(list, 'a', {})).toBeFalse();
+        expect(unreadElsewhere(list, 'a', { a: 4, b: 0 })).toBe(false);
+        expect(unreadElsewhere(list, 'a', { a: 0, b: 1 })).toBe(true);
+        expect(unreadElsewhere(list, 'a', {})).toBe(false);
     });
 });

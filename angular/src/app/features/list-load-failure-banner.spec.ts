@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Dialog } from '@angular/cdk/dialog';
@@ -206,14 +207,14 @@ describe('List pages show a failed load in the error banner', () => {
 
             r.load(page);
 
-            expect(api.asked()).withContext('the load asked the API').toBe(1);
-            expect(page.loadFailure()).withContext('the failure is held for the banner').toBe(failure);
-            expect(toasts).withContext('no toast for a failed load').toEqual([]);
+            expect(api.asked(), 'the load asked the API').toBe(1);
+            expect(page.loadFailure(), 'the failure is held for the banner').toBe(failure);
+            expect(toasts, 'no toast for a failed load').toEqual([]);
 
             r.retry(page);
 
-            expect(api.asked()).withContext('Retry asked the API again').toBe(2);
-            expect(page.loadFailure()).withContext('a load that succeeds clears the failure').toBeNull();
+            expect(api.asked(), 'Retry asked the API again').toBe(2);
+            expect(page.loadFailure(), 'a load that succeeds clears the failure').toBeNull();
             expect(toasts).toEqual([]);
         });
     }
@@ -237,14 +238,14 @@ describe('List pages show a failed load in the error banner', () => {
 
             r.load(fixture.componentInstance);
             fixture.detectChanges();
-            expect(footer()).withContext('a loaded row is counted').not.toBe('');
+            expect(footer(), 'a loaded row is counted').not.toBe('');
 
             fail = true;
             r.load(fixture.componentInstance);
             fixture.detectChanges();
 
-            expect(fixture.componentInstance.loadFailure()).withContext('the load failed').not.toBeNull();
-            expect(footer()).withContext('no count under the failure').toBe('');
+            expect(fixture.componentInstance.loadFailure(), 'the load failed').not.toBeNull();
+            expect(footer(), 'no count under the failure').toBe('');
         });
     }
 
@@ -259,13 +260,13 @@ describe('List pages show a failed load in the error banner', () => {
         );
         const page = TestBed.runInInjectionContext(() => new CalendarsListComponent());
         page.onLoadMore(FIRST);
-        expect(page.calendars().map(c => c.id)).withContext('the first page loaded').toEqual(['c1']);
+        expect(page.calendars().map(c => c.id), 'the first page loaded').toEqual(['c1']);
 
         page.onLoadMore({ ...FIRST, reset: false, offset: 1 });
 
-        expect(api.asked()).withContext('the append asked the API').toBe(2);
-        expect(page.loadFailure()).withContext('no banner for a failed append').toBeNull();
-        expect(page.calendars().map(c => c.id)).withContext('the first page is still shown').toEqual(['c1']);
+        expect(api.asked(), 'the append asked the API').toBe(2);
+        expect(page.loadFailure(), 'no banner for a failed append').toBeNull();
+        expect(page.calendars().map(c => c.id), 'the first page is still shown').toEqual(['c1']);
         expect(toasts).toEqual(['Failed to load calendars']);
     });
 });

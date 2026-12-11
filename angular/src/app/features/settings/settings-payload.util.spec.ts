@@ -82,7 +82,7 @@ describe('adoptSavedBlock', () => {
 
         const { blocks, scoped } = adoptSavedBlock(platform, saved, 'site-a');
 
-        expect(blocks[0].effective).toEqual({ ttl: 300 }, 'the platform view is untouched');
+        expect(blocks[0].effective, 'the platform view is untouched').toEqual({ ttl: 300 });
         expect(scoped).toBe(saved);
     });
 
@@ -93,7 +93,7 @@ describe('adoptSavedBlock', () => {
         const { blocks, scoped } = adoptSavedBlock(platform, saved, null);
 
         expect(blocks[0].effective).toEqual({ ttl: 120 });
-        expect(blocks[1].key).toBe('other.block', 'and leaves every other block alone');
+        expect(blocks[1].key, 'and leaves every other block alone').toBe('other.block');
         expect(scoped).toBeNull();
     });
 

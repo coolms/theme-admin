@@ -10,8 +10,8 @@ describe('item ranges', () => {
     const minskMidnightOf12th = new Date(Date.UTC(2030, 2, 11, 21, 0, 0));
 
     it('captures an all-day event by its dates, never by its local-midnight instant', () => {
-        expect(minskMidnightOf12th.toISOString().slice(0, 10))
-            .withContext('vacuous unless the instant names another day than the date')
+        expect(minskMidnightOf12th.toISOString().slice(0, 10), 'vacuous unless the instant names another day than the date')
+            
             .toBe('2030-03-11');
 
         const range = capturedRange({
@@ -54,8 +54,8 @@ describe('item ranges', () => {
         // What the formatter does with a bare date west of UTC: UTC midnight is the evening before.
         const westOfUtc = (iso: string): string =>
             new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date(iso));
-        expect(westOfUtc('2030-03-12'))
-            .withContext('vacuous unless the formatter moves the bare date')
+        expect(westOfUtc('2030-03-12'), 'vacuous unless the formatter moves the bare date')
+            
             .toBe('2030-03-11');
 
         expect(itemDayKey({ start: '2030-03-12' }, westOfUtc)).toBe('2030-03-12');
@@ -67,8 +67,8 @@ describe('item ranges', () => {
         const moscowMidnightOf6th = '2026-10-05T21:00:00+00:00';
         const inMoscow = (iso: string): string =>
             new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Moscow' }).format(new Date(iso));
-        expect(moscowMidnightOf6th.slice(0, 10))
-            .withContext('vacuous unless the first ten characters name another day')
+        expect(moscowMidnightOf6th.slice(0, 10), 'vacuous unless the first ten characters name another day')
+            
             .toBe('2026-10-05');
 
         expect(itemDayKey({ start: moscowMidnightOf6th }, inMoscow)).toBe('2026-10-06');
