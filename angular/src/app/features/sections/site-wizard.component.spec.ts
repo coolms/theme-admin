@@ -176,4 +176,33 @@ describe('SiteWizardComponent', () => {
         await settle();
         expect(page.textContent).toContain('store.example.com at /');
     });
+
+    it('says section throughout, never site: the title, every step, the placeholders and the last button', async () => {
+        setup();
+        const page = fixture.nativeElement as HTMLElement;
+        const wizard = fixture.componentInstance;
+        const seen: string[] = [];
+        // The wizard's own words; a theme's name in the theme list is data ("CoolMS Site"), not one of them.
+        const read = (): void => {
+            const ours = page.cloneNode(true) as HTMLElement;
+            ours.querySelectorAll('option[value="coolms-site"]').forEach(o => o.remove());
+            seen.push(ours.textContent ?? '');
+            ours.querySelectorAll<HTMLInputElement>('input[placeholder]').forEach(i => seen.push(i.placeholder));
+        };
+        read();
+        expect(page.textContent).toContain('New section');
+        expect(page.textContent).toContain('A section is a slug the platform knows it by and a label people read.');
+
+        wizard.slug = 'marketing';
+        wizard.label = 'Marketing';
+        wizard.host.set('shop.example.com');
+        for (let step = 1; step <= 3; step++) {
+            wizard.next();
+            await fixture.whenStable();
+            fixture.detectChanges();
+            read();
+        }
+        expect(page.textContent).toContain('Create section');
+        expect(seen.join('\n')).not.toMatch(/\bsites?\b/i);
+    });
 });
