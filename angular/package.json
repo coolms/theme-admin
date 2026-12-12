@@ -25,6 +25,7 @@
     "lint:styles": "node scripts/check-inline-styles.mjs",
     "lint:ui-text": "node scripts/check-ui-text.mjs",
     "lint:section-term": "node scripts/check-section-term.mjs",
+    "lint:dialog-shell": "node scripts/check-dialog-shell.mjs",
     "lint:specs": "node scripts/check-package-specs.mjs",
     "lint:floating": "node scripts/check-floating.mjs",
     "lint:danger": "node scripts/check-danger-actions.mjs",
