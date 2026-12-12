@@ -23,11 +23,19 @@ const conversation = (id: string, kind: string, title: string | null, updatedAt:
     id, kind, title, status: 'open', lastSeq: 3, updatedAt, lastMessageAt: null, lastMessagePreview: null, viewerUnread,
     participants: [{ ...person('u1', 'Me'), presenceStatus: 'online' }, person('u-' + id, 'Person ' + id)],
 }) as unknown as ChatConversationDto;
+/** A direct conversation whose other person's account was deleted, as the server declares it. */
+const gone = {
+    ...conversation('x1', 'direct', null, '2026-11-20T06:00:00+00:00'),
+    viewerParticipantId: 'p-u1',
+    participants: [{ ...person('u1', 'Me'), inUse: true, accountState: 'active' },
+        { participantId: 'p-gone', userId: null, displayName: null, kind: 'human', role: 'member', inUse: false, accountState: 'deleted' }],
+} as unknown as ChatConversationDto;
 const ROWS: ChatConversationDto[] = [
     conversation('d1', 'direct', null, '2026-11-20T10:00:00+00:00', 2),
     conversation('g1', 'group', 'Design team', '2026-11-20T09:00:00+00:00'),
     conversation('d2', 'direct', null, '2026-11-20T08:00:00+00:00'),
     conversation('n1', 'self_notes', null, '2026-11-20T07:00:00+00:00'),
+    gone,
 ];
 
 const node = (path: string, sortOrder: number, meta: Record<string, unknown>): NaviGraphNode => ({
@@ -53,7 +61,11 @@ const holds = (when: unknown, ctx: Record<string, unknown>): boolean => {
     return ctx[w.field] === w.value;
 };
 
-/** The composer draws a stronger edge and no ring while its text has the focus; the search field beside it draws the ring. */
+/**
+ * The composer is the bottom part of the conversation, its one line above it the input's edge: stronger while its text
+ * has the focus, and no ring; the search field beside it draws the ring. A conversation that can be read and not
+ * continued shows a line in its place, and no call.
+ */
 describe('MessagesPageComponent -- the composer\'s focus', () => {
     let fixture: ComponentFixture<MessagesPageComponent>;
     const el = (): HTMLElement => fixture.nativeElement as HTMLElement;
@@ -132,11 +144,15 @@ describe('MessagesPageComponent -- the composer\'s focus', () => {
         expect([field.offsetWidth, field.offsetHeight]).toEqual(size);
     }
 
-    async function show(): Promise<void> {
+    async function show(id = 'd1'): Promise<void> {
         fixture = TestBed.createComponent(MessagesPageComponent);
         document.body.appendChild(el());
         fixture.detectChanges();
-        fixture.componentInstance.selectedId.set('d1');
+        fixture.componentInstance.selectedId.set(id);
+        if (id !== 'd1') {
+            fixture.detectChanges();
+            return;
+        }
         fixture.detectChanges();
         for (let i = 0; i < 60 && !el().querySelector('.msg__composer-shell [contenteditable="true"]'); i++) {
             await new Promise<void>(resolve => setTimeout(resolve, 25));
@@ -160,35 +176,73 @@ describe('MessagesPageComponent -- the composer\'s focus', () => {
         expect(posted[0].slice(0, 2)).toEqual(['d1', '<p>Hello</p>']);
     });
 
-    it('typing in the composer draws a stronger edge and no ring; a button in it, and the search field, draw theirs', async () => {
+    it('typing in the composer draws its line above stronger and no ring; a button in it, and the search field, draw theirs', async () => {
         await show();
-        const shell = el().querySelector<HTMLElement>('.msg__composer-shell')!;
+        const composer = el().querySelector<HTMLElement>('.msg__composer')!;
+        const shell = composer.querySelector<HTMLElement>('.msg__composer-shell')!;
         const text = shell.querySelector<HTMLElement>('[contenteditable="true"]')!;
-        const atRest = edge(shell);
-        expect(atRest).toBe(resolved('--cms-border-input'));
+        const atRest = edge(composer);
+        expect(atRest, 'the line above it, at rest').toBe(resolved('--cms-border'));
 
         text.focus();
         expect(shell.contains(document.activeElement), 'the text has the focus').toBe(true);
-        for (let e: HTMLElement | null = text; e !== null && shell.contains(e); e = e.parentElement) {
+        for (let e: HTMLElement | null = text; e !== null && composer.contains(e); e = e.parentElement) {
             expect(outline(e), e.className).toBe('none');
         }
-        expect(getComputedStyle(shell).boxShadow).toBe('none');
-        const width = getComputedStyle(shell).borderTopWidth;
+        expect(getComputedStyle(composer).boxShadow).toBe('none');
+        const width = getComputedStyle(composer).borderTopWidth;
         await settled();
-        expect(edge(shell), 'the stronger edge').toBe(resolved('--cms-border-input-focus'));
-        expect(edge(shell)).not.toBe(atRest);
+        expect(edge(composer), 'the stronger line').toBe(resolved('--cms-border-input-focus'));
+        expect(edge(composer)).not.toBe(atRest);
         expect(width).toBe('1px');
 
         const button = shell.querySelector<HTMLButtonElement>('.msg__tool')!;
         button.focus();
         expect(document.activeElement).toBe(button);
         await settled();
-        expect(edge(shell), 'a button\'s focus leaves the edge at rest').toBe(atRest);
+        expect(edge(composer), 'a button\'s focus leaves the line at rest').toBe(atRest);
 
         const box = el().querySelector<HTMLElement>('.msg__search')!;
         box.querySelector('input')!.focus();
         expect(box.contains(document.activeElement)).toBe(true);
         expect(outline(box), 'the search field').toBe('solid');
+    });
+
+    it('the composer is the bottom of the conversation: no frame or padding around it, one line above, Send in the accent', async () => {
+        await show();
+        const composer = el().querySelector<HTMLElement>('.msg__composer')!;
+        const shell = composer.querySelector<HTMLElement>('.msg__composer-shell')!;
+        const panel = composer.parentElement!;
+        const box = getComputedStyle(shell);
+        expect([box.borderTopWidth, box.borderLeftWidth, box.borderBottomWidth, box.borderRadius], 'no frame').toEqual(['0px', '0px', '0px', '0px']);
+        const around = getComputedStyle(composer);
+        expect([around.paddingTop, around.paddingLeft, around.paddingRight, around.paddingBottom], 'no padding around it').toEqual(['0px', '0px', '0px', '0px']);
+        expect([around.borderTopWidth, around.borderLeftWidth, around.borderBottomWidth], 'one line above it').toEqual(['1px', '0px', '0px']);
+        expect(composer.getBoundingClientRect().width, 'the conversation\'s full width').toBe(panel.getBoundingClientRect().width);
+        fixture.componentInstance.composerHtml.set('<p>Hello</p>');
+        fixture.detectChanges();
+        const send = el().querySelector<HTMLButtonElement>('.msg__send')!;
+        expect(send.disabled).toBe(false);
+        const probe = document.createElement('span');
+        probe.style.backgroundColor = 'var(--cms-accent)';
+        document.body.appendChild(probe);
+        const accent = getComputedStyle(probe).backgroundColor;
+        probe.remove();
+        expect(getComputedStyle(send).backgroundColor, 'Send in the accent').toBe(accent);
+    });
+
+    it('a conversation with a deleted person: the declared line in place of the input, and no call', async () => {
+        await show('x1');
+        expect(el().querySelector('[data-test="chat-closed"]')?.textContent?.trim())
+            .toBe("This person's account no longer exists. The conversation can be read, not continued.");
+        expect(el().querySelector('.msg__composer'), 'no input').toBeNull();
+        expect(el().querySelector('[data-test="chat-call-audio"]'), 'no audio call').toBeNull();
+        expect(el().querySelector('[data-test="chat-call-video"]'), 'no video call').toBeNull();
+
+        fixture.componentInstance.selectedId.set('d1');
+        fixture.detectChanges();
+        expect(el().querySelector('[data-test="chat-closed"]'), 'a conversation that goes on').toBeNull();
+        expect(el().querySelector('[data-test="chat-call-audio"]'), 'its call').not.toBeNull();
     });
 
     it('a thread\'s reply: the same', async () => {
