@@ -35,6 +35,7 @@ const BRIDGES = [
     { bridge: 'src/document-viewer-angular-specs.vitest.ts', pkg: 'document-viewer-angular' },
     { bridge: 'src/sheet-editor-angular-specs.vitest.ts', pkg: 'sheet-editor-angular' },
     { bridge: 'src/image-editor-angular-specs.vitest.ts', pkg: 'image-editor-angular' },
+    { bridge: 'src/pdf-angular-specs.vitest.ts', pkg: 'pdf-angular' },
 ];
 
 function specsOnDisk(dir, base = dir) {

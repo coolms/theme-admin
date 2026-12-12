@@ -13,6 +13,7 @@
         "src/sheet-editor-angular-specs.vitest.ts",
         "src/document-viewer-angular-specs.vitest.ts",
         "src/image-editor-angular-specs.vitest.ts",
+        "src/pdf-angular-specs.vitest.ts",
         "src/vitest-setup.ts",
         "src/app/**/*.spec.ts",
         "src/testing/**/*.ts",
@@ -23,6 +24,7 @@
         "../../editor-angular/src/**/*.spec.ts",
         "../../sheet-editor-angular/src/**/*.spec.ts",
         "../../document-viewer-angular/src/**/*.spec.ts",
-        "../../image-editor-angular/src/**/*.spec.ts"
+        "../../image-editor-angular/src/**/*.spec.ts",
+        "../../pdf-angular/src/**/*.spec.ts"
     ]
 }
