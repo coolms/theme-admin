@@ -331,6 +331,14 @@ jobs:
           node --test scripts/check-section-term.test.mjs
           npm run lint:section-term
 
+      # Every dialog on the dialog shell: no taller than the screen, its header and buttons in place, its body the one
+      # part that scrolls. The dialogs that draw their own frame are listed in the check, and the list may only shrink.
+      - name: Every dialog is on the dialog shell
+        working-directory: sources/theme-admin/angular
+        run: |
+          node --test scripts/check-dialog-shell.test.mjs
+          npm run lint:dialog-shell
+
       # The same tripwire as the mobile app's vendored pdf.js, on the bundled pdf.js files this build ships: an
       # eval or Function( call outside the sites read and pinned by text and count fails. The tests' two cases that
       # ask the advisory database run here (the version read, and a throwaway copy claiming 4.1.392).
