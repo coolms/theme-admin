@@ -386,18 +386,19 @@ jobs:
           rc=$?
           set -e
           took=$(( $(date +%s) - start ))
+          # The builder colours its output on the runner: without the escape codes, "[ERROR]" is one word again.
+          sed 's/\x1b\[[0-9;]*[A-Za-z]//g' "$RUNNER_TEMP/build.log" > "$RUNNER_TEMP/build.txt"
           if [ "$rc" != 0 ]; then
-            # Each kind of error once with its count, then the first few in full, whatever mark the builder puts before
-            # them (a terminal gets one, this runner another); with none found, the log's end.
+            # Each kind of error once with its count, then the first few in full; with none found, the log's end.
             errors="\[ERROR\]|error TS[0-9]+"
-            if grep -qE "$errors" "$RUNNER_TEMP/build.log"; then
-              kinds="$(grep -oE "TS[0-9]{4}: [^.]*" "$RUNNER_TEMP/build.log" | sort | uniq -c | sort -rn | head -20 || true)"
-              echo "Errors by kind ($(grep -cE "$errors" "$RUNNER_TEMP/build.log") in all):"
+            if grep -qE "$errors" "$RUNNER_TEMP/build.txt"; then
+              kinds="$(grep -oE "TS[0-9]{4}: [^.]*" "$RUNNER_TEMP/build.txt" | sort | uniq -c | sort -rn | head -20 || true)"
+              echo "Errors by kind ($(grep -cE "$errors" "$RUNNER_TEMP/build.txt") in all):"
               echo "${kinds:-  (none with a TS code)}"
               echo "The first, in full:"
-              grep -E -A3 "$errors" "$RUNNER_TEMP/build.log" | head -40 || true
+              grep -E -A3 "$errors" "$RUNNER_TEMP/build.txt" | head -40 || true
             else
-              tail -40 "$RUNNER_TEMP/build.log"
+              tail -40 "$RUNNER_TEMP/build.txt"
             fi
             echo "::error::FOUND: the production build failed (exit $rc, ${took} s)"; exit 1
           fi
