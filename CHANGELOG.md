@@ -8,6 +8,27 @@ major number means here.
 
 ## Unreleased
 
+- **The calendar is built from `@coolms/calendar-client`**, the package every calendar client uses (0.1.0-alpha.7): its
+  options, formats, time zone, events and look come from there, so the web workspace's calendar reads the same. With it,
+  another person's private item reads Busy and an item with no title Untitled; an all-day item is on its days in the
+  calendar's own zone, so a person west of that zone no longer sees it a day early; a person who may only read can no
+  longer pick an item up; a holiday's name stays on one line, clear of a month cell's day number, and is said once in
+  the week; the repeat mark needs no icon font.
+- **Opening a route node to everyone asks once, with the routes it reaches**: a permissions change the server refuses
+  once because it opens a node to every signed-in person who is not its owner or in its group asks the person, naming
+  the node, the count of routes it reaches and up to five of them. A yes sends the change again with the count it was
+  asked about, so a count that moved meanwhile is asked again; a no sends nothing.
+- **A declared setting says its choices in the server's words, hides what is hidden, and lists choices from the
+  person's own data**: the generated settings form reads a key's `choiceLabels`, `hidden` (stored for its own
+  client, neither drawn nor sent) and `choicesFrom` (a route listing the values the person's data allows, fetched once
+  per open). A value the server holds stays selectable when the list no longer has it.
+- **A failed load says why, never the raw response text**: one rule for what a failure says, the server's declared
+  words or else the general phrase, in place of the twenty places that showed a transport message, a body or a status.
+- **Every spec runs on Vitest; Karma, Jasmine and Puppeteer are gone**: `npm test` runs the Vitest target in a headless
+  Chrome, the admin's own specs and each package's through `src/<package>-specs.vitest.ts`, which `npm run lint:specs`
+  keeps complete. When no test ran, the CI step prints the build's errors and says so. 128 locked development packages
+  left with Karma, glob 7 among them, and its advisory came off the list.
+
 - **The PDF viewer bundles pdf.js 6.5.1526, clearing GHSA-hq66-cqwq-w95j**: ngx-extended-pdf-viewer 32.0.2 in place of 29.0.1, whose bundled pdf.js 6.1.1164 was open to the high advisory GHSA-hq66-cqwq-w95j (CVE-2026-16633, a malicious PDF running JavaScript on open; fixed in 6.2.108). Its acceptance in `.github/bundled-advisories.txt` is removed. Only the minified renderer the new pdf.js adds is shipped, as for its viewer and worker; scripting stays pinned off and the scripting sandbox unshipped.
 - **Chat shows one pane at a time on a phone, as Mail does**: under 600px the conversation list fills the page; an open conversation fills it in the list's place, headed by a Back button that closes it and returns to the list with the focus on its row. A thread opened in it fills the page in its place until closed. Wider, the list and the conversation stand side by side as before.
 - **Chat's open conversation is in the address, at every width**: `/admin/chat/<id>`, the list alone `/admin/chat`. A conversation opened from the list alone is an entry of its own in the history; one opened in place of another replaces it, so switching does not stack the history. The browser's Back and the page's own return to the list (on a phone, the list in the conversation's place); a reload or a link opens the conversation it names, reading its one row when it is not on the list's first page. An id the person may not read opens nothing, as before, and the address becomes `/admin/chat` in place. The older `?c=<id>` links are replaced by `/admin/chat/<id>`, and `/admin/messages/<id>` redirects; notifications and the quick panel's open in Chat link the new form.
