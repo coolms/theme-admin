@@ -45,9 +45,10 @@ describe('CalendarEventsCardComponent -- the classes of the events it draws', ()
         id: 'item-1', title: 'Weekly review', start: '2026-11-09T09:00:00Z', end: '2026-11-09T10:00:00Z', allDay: false,
         color: null, type: 'event', status: 'tentative', recurrence: 'RRULE:FREQ=WEEKLY', seriesId: 'item-1',
     };
+    const SETUP = { words: { busy: 'Busy', untitled: 'Untitled' }, calendarZone: 'UTC' };
 
     it('an event carries its type, and that it repeats and is tentative', async () => {
-        const event = itemEvent(ITEM);
+        const event = itemEvent(ITEM, SETUP);
 
         const marked = await drawn([event], 'fc-ev-recurring');
 
@@ -58,7 +59,7 @@ describe('CalendarEventsCardComponent -- the classes of the events it draws', ()
     });
 
     it('a cancelled event carries that it is cancelled', async () => {
-        const event = itemEvent({ ...ITEM, status: 'cancelled', recurrence: null });
+        const event = itemEvent({ ...ITEM, status: 'cancelled', recurrence: null }, SETUP);
 
         const marked = await drawn([event], 'fc-ev-cancelled');
 
@@ -76,7 +77,7 @@ describe('CalendarEventsCardComponent -- the classes of the events it draws', ()
     });
 
     it('the control: the same event with its classes under v6\'s `classNames` is drawn without them', async () => {
-        const event = itemEvent(ITEM) as unknown as Record<string, unknown>;
+        const event = itemEvent(ITEM, SETUP) as unknown as Record<string, unknown>;
         const v6 = { ...event, className: undefined, classNames: String(event['className']).split(' ') };
 
         // The event IS drawn (by its title), and carries none of the card's classes.
@@ -87,4 +88,50 @@ describe('CalendarEventsCardComponent -- the classes of the events it draws', ()
         expect(titled.length).toBeGreaterThan(0);
         expect(host.querySelectorAll('.fc-ev-recurring, .fc-ev-type-event').length).toBe(0);
     });
+
+    it('another person’s private item is drawn as Busy, its title kept from the reader', async () => {
+        const event = itemEvent({ ...ITEM, id: 'hidden', title: null, detailsHidden: true, recurrence: null }, SETUP);
+
+        const marked = await drawn([event], 'fc-ev-type-event');
+
+        expect(marked.length).toBe(1);
+        expect(marked[0].textContent).toContain('Busy');
+    });
+
+    it('an all-day item of a calendar in Moscow is on its own day in a calendar shown in UTC; its raw instants were a day early', async () => {
+        const moscow = { ...ITEM, id: 'all-day', recurrence: null, allDay: true, start: '2026-11-06T00:00:00+03:00', end: '2026-11-07T00:00:00+03:00' };
+        const event = itemEvent(moscow, { ...SETUP, calendarZone: 'Europe/Moscow' });
+
+        await drawn([event], 'fc-ev-type-event');
+        expect(fc!.getEventById('all-day')!.startStr).toBe('2026-11-06');
+        expect(fc!.getEventById('all-day')!.endStr).toBe('2026-11-07');
+        fc!.destroy();
+
+        // The control: the same item with the instants the server writes, as the admin passed them before.
+        await drawn([{ ...event, start: moscow.start, end: moscow.end }], 'fc-ev-type-event');
+        expect(fc!.getEventById('all-day')!.startStr).toBe('2026-11-05');
+    });
+
+    it('the repeat mark needs no icon font: a mask in the text colour, with a size of its own', async () => {
+        host.classList.add('cms-calendar');
+
+        const marked = await drawn([itemEvent(ITEM, SETUP)], 'fc-ev-recurring');
+        const after = getComputedStyle(marked[0], '::after');
+
+        const mask = after.getPropertyValue('mask-image') || after.getPropertyValue('-webkit-mask-image');
+        expect(mask).toContain('data:image/svg+xml');
+        expect(after.fontFamily).not.toContain('bootstrap-icons');
+        expect(parseFloat(after.width)).toBeGreaterThan(0);
+    });
+
+    it('an item with no colour is drawn filled by the calendar colour, with no color key of its own', async () => {
+        const event = itemEvent({ ...ITEM, id: 'plain', color: null, recurrence: null }, SETUP);
+        expect('color' in event).toBe(false);
+
+        const marked = await drawn([event], 'fc-ev-type-event');
+
+        expect(marked.length).toBe(1);
+        expect(marked[0].textContent).toContain('Weekly review');
+    });
 });
+

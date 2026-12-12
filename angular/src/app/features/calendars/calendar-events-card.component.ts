@@ -550,7 +550,9 @@ export class CalendarEventsCardComponent implements OnInit, AfterViewInit, OnDes
             takeUntilDestroyed(this.destroyRef),
         ).subscribe({
             next: ({ items, holidays }) => {
-                const out: EventInput[] = items.map(item => itemEvent(item));
+                // Another person's private item reads Busy; an all-day item's days are the calendar's, read in its zone.
+                const setup = { words: { busy: 'Busy', untitled: 'Untitled' }, calendarZone: this.calendar().tz ?? 'UTC' };
+                const out: EventInput[] = items.map(item => itemEvent(item, setup));
                 for (const yearItems of holidays) {
                     for (const h of yearItems) {
                         out.push(holidayEvent(h));
