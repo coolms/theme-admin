@@ -87,6 +87,7 @@ import '../../../ui-angular/src/datagrid/datagrid-boolean-flags.spec';
 import '../../../ui-angular/src/datagrid/datagrid-row-menu.spec';
 import '../../../ui-angular/src/datagrid/column-widths.spec';
 import '../../../ui-angular/src/datagrid/datagrid-columns-share-width.spec';
+import '../../../ui-angular/src/datagrid/datagrid-measured-frame-drawn.spec';
 import '../../../ui-angular/src/datagrid/datagrid-page-rows-before-config.spec';
 import '../../../ui-angular/src/ui/bulk-action.spec';
 import '../../../ui-angular/src/ui/bulk-capabilities.spec';
