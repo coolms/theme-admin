@@ -75,7 +75,7 @@ import { NewsletterService, type NewsletterSiteDto } from './newsletter.service'
         <app-modal title="Compose campaign" [width]="720">
             <p class="hint">
                 Sent to every <strong>confirmed</strong> subscriber of the selected list. Each email
-                carries a one-click unsubscribe link automatically, and is wrapped in that site's
+                carries a one-click unsubscribe link automatically, and is wrapped in that section's
                 email layout.
             </p>
             @if (sites().length > 1) {

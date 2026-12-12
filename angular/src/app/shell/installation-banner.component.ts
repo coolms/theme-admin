@@ -28,7 +28,7 @@ interface InstallationState {
                         } @else {
                             This installation has not been marked as production:
                         }
-                        every site is kept out of search results. Mark it with
+                        every section is kept out of search results. Mark it with
                         <code>coolms:application:production on</code>.
                     </span>
                 </div>
