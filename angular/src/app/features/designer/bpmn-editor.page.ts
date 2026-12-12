@@ -9,6 +9,7 @@ import {
     OnDestroy,
     ViewChild,
     computed,
+    effect,
     inject,
     input,
     output,
@@ -40,6 +41,7 @@ import {
     ConfirmDialogService,
     KeyboardScopeService,
     LoadingComponent,
+    PageTitleService,
     StateComponent,
     ToastService,
     UnsavedChangesService,
@@ -440,7 +442,27 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
      * the canvas; Save and Deploy refuse until Reload reads it again.
      */
     readonly conflict = signal<DraftConflict | null>(null);
-    readonly title = signal<string>('Workflow editor');
+    /** The workflow's key, and the deployed version it is pinned to (null: the draft); the title reads them. */
+    private readonly titleKey = signal('');
+    private readonly titleVersion = signal<number | null>(null);
+    /** The workflow by the name people read (its catalog row's display name), the key until the row has come. */
+    private readonly workflowName = computed(() => this.catalogRow()?.displayName?.trim() || this.titleKey());
+    readonly title = computed(() => {
+        const name = this.workflowName();
+        if (name === '') return 'Workflow editor';
+        const version = this.titleVersion();
+        return version !== null ? `Workflow: ${name}, v${version} (read-only)` : `Workflow: ${name}`;
+    });
+    /**
+     * The routed page names itself in the breadcrumb by the workflow's name; in a dialog (a key given) the page under it
+     * keeps its own.
+     */
+    private readonly pageTitle = inject(PageTitleService);
+    private readonly crumbName = effect(() => {
+        if (this.key() !== null) return;
+        const name = this.workflowName();
+        if (name !== '') this.pageTitle.set(name);
+    });
     readonly lastSavedAt = signal<string | null>(null);
     /** Latest deployed version (in-session); > 0 -> the shared status bar's "Deployed vN" badge. */
     readonly latestVersion = signal<number>(0);
@@ -572,11 +594,8 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
             this.draftReadOnly.set(await this.changeNeedsElevation());
         }
         const isViewer = versionNumber !== null || this.draftReadOnly();
-        this.title.set(
-            versionNumber !== null
-                ? `Workflow: ${key}, v${versionNumber} (read-only)`
-                : `Workflow: ${key}`,
-        );
+        this.titleKey.set(key);
+        this.titleVersion.set(versionNumber);
 
         // Mount the shell. The shell creates the toolbar (Save + Deploy
         // right-aligned, undo/redo + zoom + palette + mode-toggle

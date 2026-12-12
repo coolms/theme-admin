@@ -178,7 +178,7 @@ describe('SiteRobotsCardComponent', () => {
         card.addAgent('GPTBot');
         card.added.rules.push({ kind: 'disallow', value: '  ' });
 
-        expect(card.blockers(card.robots()!)).toEqual(['Each new rule needs a path, such as / for the whole site.']);
+        expect(card.blockers(card.robots()!)).toEqual(['Each new rule needs a path, such as / for the whole section.']);
         card.added.rules[0].value = '/';
         expect(card.blockers(card.robots()!)).toEqual([]);
     });

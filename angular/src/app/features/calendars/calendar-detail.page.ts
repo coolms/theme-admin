@@ -21,7 +21,6 @@ import {
     CmsDetailFooterComponent,
     CmsPageHeaderComponent,
     ConfirmDialogService,
-    DateTimeFormatService,
     LayoutActionsService,
     PageTitleService,
     ToastService,
@@ -30,9 +29,8 @@ import {
 } from '@coolms/ui-angular';
 import { CalendarEventsCardComponent } from './calendar-events-card.component';
 import { CalendarSettingsSidePanelComponent } from './calendar-settings-side-panel.component';
-import { localDateOf, localDayKey } from './day-key.util';
+import { calendarZone, type CalendarView, dateIn, localDateOf, localDayKey, viewTitle } from '@coolms/calendar-client';
 import { MiniCalendarComponent } from './mini-calendar.component';
-import { type FcViewName, viewTitle } from './view-title.util';
 
 /**
  * -- Calendar Detail admin page, redesigned (/admin/calendars/:slug).
@@ -371,7 +369,6 @@ export class CalendarDetailPageComponent implements OnInit {
     private readonly destroyRef  = inject(DestroyRef);
     private readonly store       = inject(Store);
     private readonly config      = inject(ConfigService);
-    private readonly dtf         = inject(DateTimeFormatService);
     private readonly userPrefs = inject(UserCalendarPreferencesService);
 
     /** Backend-defined page chrome (`calendar:detail` layout config). */
@@ -435,9 +432,9 @@ export class CalendarDetailPageComponent implements OnInit {
      */
     readonly activeDate     = signal<Date | null>(null);
     readonly activeMonthLabel = signal<string>('');
-    readonly currentView    = signal<FcViewName>('dayGridMonth');
+    readonly currentView    = signal<CalendarView>('dayGridMonth');
 
-    readonly viewOptions: ReadonlyArray<{ value: FcViewName; label: string }> = [
+    readonly viewOptions: ReadonlyArray<{ value: CalendarView; label: string }> = [
         { value: 'dayGridMonth', label: 'Month' },
         { value: 'timeGridWeek', label: 'Week'  },
         { value: 'timeGridDay',  label: 'Day'   },
@@ -638,7 +635,7 @@ export class CalendarDetailPageComponent implements OnInit {
     navPrev():  void { this.eventsCard?.prev(); }
     navNext():  void { this.eventsCard?.next(); }
     navToday(): void { this.eventsCard?.today(); }
-    setView(v: FcViewName): void {
+    setView(v: CalendarView): void {
         this.currentView.set(v);
         this.eventsCard?.changeView(v);
     }
@@ -665,19 +662,20 @@ export class CalendarDetailPageComponent implements OnInit {
         end:          Date;
         currentStart: Date;
         currentEnd:   Date;
-        viewType:     FcViewName;
+        viewType:     CalendarView;
     }): void {
         // Task -- use `currentStart` (first day of the displayed
         // period), NOT `activeStart` (first cell of the rendered grid,
         // which is often the previous month's tail). See the JSDoc on
         // `viewRangeChanged` in calendar-events-card.component.ts.
         // FullCalendar 7 resolves the named timeZone itself, so `currentStart`
-        // is a TRUE INSTANT: the moment the period begins in the PERSON's
-        // zone. Read through the browser's `getMonth()` it names the previous
-        // month for any browser west of that zone, so it is projected into
-        // the profile's calendar day first, and the mini-calendar gets a
-        // local Date carrying that day.
-        const cs = localDateOf(this.dtf.dayKey(range.currentStart.toISOString()));
+        // is a TRUE INSTANT: the moment the period begins in the zone it draws
+        // in (the person's, else the calendar's, else the browser's). Read
+        // through the browser's `getMonth()` it names the previous month for
+        // any browser west of that zone, so it is read as a day in that zone
+        // first, and the mini-calendar gets a local Date carrying that day.
+        const zone = calendarZone({ tz: this.userPrefs.tz() }, { tz: this.calendar()?.tz });
+        const cs = localDateOf(dateIn(zone, range.currentStart));
 
         // Task -- sync the Month/Week/Day toggle whenever FC's view
         // changes internally (e.g. clicking a weekday header in Week
@@ -693,7 +691,7 @@ export class CalendarDetailPageComponent implements OnInit {
         // Without this, every view showed just the month + year, which
         // was useless context in Day view (the user couldn't tell
         // which day they were looking at).
-        this.activeMonthLabel.set(viewTitle(range.viewType, range.currentStart, range.currentEnd, this.dtf, this.userPrefs.language()));
+        this.activeMonthLabel.set(viewTitle(range.viewType, range.currentStart, range.currentEnd, zone, this.userPrefs.language()));
 
         // Sync the mini-cal's displayed month directly via setMonth() so
         // it always tracks the main grid. For Month view we deliberately

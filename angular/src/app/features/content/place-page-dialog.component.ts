@@ -60,7 +60,7 @@ export interface PlacePageDialogData {
 
             <div class="cms-dialog-body" style="display: flex; flex-direction: column; gap: 14px;">
                 <div class="cms-field-hint">
-                    Placing links <strong>{{ data.page.slug }}</strong> into a site surface. The page keeps
+                    Placing links <strong>{{ data.page.slug }}</strong> into a section's surface. The page keeps
                     living where it is. A link is not a copy, so edits show up everywhere it appears.
                 </div>
 
@@ -97,12 +97,12 @@ export interface PlacePageDialogData {
                     <!-- Add a placement -->
                     @if (sites().length === 0) {
                         <div class="cms-field-hint">
-                            You have no site space to place this page into.
+                            You have no section to place this page into.
                         </div>
                     } @else {
                         <div style="display: flex; gap: 8px; align-items: flex-end;">
                             <div style="flex: 1;">
-                                <label class="cms-label">Site</label>
+                                <label class="cms-label">Section</label>
                                 <select class="cms-input" [(ngModel)]="site" [disabled]="busy()">
                                     @for (s of sites(); track s.siteSlug) {
                                         <option [value]="s.siteSlug">{{ s.label }}</option>

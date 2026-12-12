@@ -41,7 +41,8 @@ export const DESIGNER_ROUTES: Routes = [
         // dmn/:key and state/:key do NOT yet, and adding it there would
         // make the config read as guarded while nothing is checked.
         canDeactivate: [unsavedChangesGuard],
-        data: { activeNav: '/designer', fullHeight: true },
+        // The breadcrumb: Home, the definitions list a workflow belongs to, then the workflow by its name.
+        data: { activeNav: '/designer', fullHeight: true, breadcrumb: { label: 'Definitions', routerLink: '/definitions' } },
     },
     /**
      * -- State Machine designer page. Authors a Symfony Workflow

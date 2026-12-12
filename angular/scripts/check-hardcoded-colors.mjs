@@ -109,7 +109,8 @@ const BASELINE = 34;
 // 9 and mailbox-settings 1 (status and refusal text), system-mail-test-pane 2,
 // vfs-files 2 and password-change 1 (alerts); bpmn-editor and navi-node-form
 // gave back 3. The kit has no text-tone classes yet, which most of them want.
-const BOOTSTRAP_BASELINE = 170;
+// 170 -> 169: one reference went with the merges after the check came into CI (counted 2026-12-12).
+const BOOTSTRAP_BASELINE = 169;
 
 /**
  * Bootstrap colour classes that are DELIBERATELY still in the markup because a
@@ -310,6 +311,61 @@ if (unbridged.length) {
     console.error('');
 } else {
     console.log(`✓ Every Bootstrap colour class in use (${bootstrapUsed.size} distinct) is bridged to a --cms-* token.`);
+}
+
+// Bootstrap's own colours on BARE elements. A rule such as `code { color: var(--bs-code-color) }` paints an element
+// that carries no class, so no class reference above counts it, and its default reaches every screen that uses the
+// element (the pink #d63384 in every <code>, the blue of every bare link). Each such variable whose Bootstrap default
+// is a colour must be re-pointed at a --cms-* token in styles.scss, or the element styled there from one for the same
+// property. There is no list of exceptions: one left at Bootstrap's default fails.
+const bootstrapCss = join(ROOT, 'node_modules', 'bootstrap', 'dist', 'css', 'bootstrap.css');
+let bsCss = null;
+try {
+    bsCss = readFileSync(bootstrapCss, 'utf8');
+} catch {
+    failed = true;
+    console.error(`\n✗ UNEVALUABLE: Bootstrap's stylesheet is not installed (${bootstrapCss}); its element colours were not checked.\n`);
+}
+if (bsCss !== null) {
+    const defaults = new Map();
+    const light = bsCss.match(/:root,\s*\[data-bs-theme=light\]\s*\{([^}]*)\}/);
+    for (const [, name, value] of (light ? light[1] : '').matchAll(/(--bs-[a-z0-9-]+)\s*:\s*([^;]+);/g)) defaults.set(name, value.trim());
+    const isColour = (v) => /^#[0-9a-f]{3,8}$/i.test(v) || /^rgba?\(/i.test(v) || /^\d+,\s*\d+,\s*\d+$/.test(v) || /^(white|black)$/i.test(v);
+
+    const painted = new Map();
+    for (const [, selector, body] of bsCss.matchAll(/([^{}@]+)\{([^{}]*)\}/g)) {
+        const bare = selector.split(',').map((s) => s.trim()).filter((s) => /^[a-z][a-z0-9]*$/.test(s));
+        if (bare.length === 0) continue;
+        for (const [, prop, value] of body.matchAll(/(?:^|;)\s*(color|background-color|background|border-color)\s*:([^;]*)/g)) {
+            for (const [, name] of value.matchAll(/var\((--bs-[a-z0-9-]+)/g)) {
+                if (!isColour(defaults.get(name) ?? '')) continue;
+                if (!painted.has(name)) painted.set(name, new Set());
+                bare.forEach((e) => painted.get(name).add(`${e} ${prop}`));
+            }
+        }
+    }
+    // Re-pointed: the variable bound to a token; or every element it paints styled in styles.scss, at the top level,
+    // with the same property taken from a --cms-* token.
+    const styledHere = (element, prop) =>
+        new RegExp(`^${element}\\s*\\{[^}]*?(?:^|[;{\\s])${prop}\\s*:\\s*var\\(--cms-`, 'm').test(kit);
+    const boundHere = (name) =>
+        new RegExp(`${name}\\s*:\\s*var\\(--cms-`).test(kit)
+        || [...painted.get(name)].every((ep) => styledHere(...ep.split(' ')));
+    const unbound = [...painted.keys()].filter((n) => !boundHere(n)).sort();
+    if (unbound.length) {
+        failed = true;
+        console.error(`\n✗ Bootstrap colours reaching the screen through a bare element: ${unbound.length}.\n`);
+        for (const n of unbound) {
+            const on = [...new Set([...painted.get(n)].map((ep) => ep.split(' ')[0]))].join(', ');
+            const how = n.endsWith('-rgb')
+                ? `Bootstrap composes it from an rgb triple, which no token is: style ${on} in styles.scss from a --cms-* token, as a is`
+                : `re-point it in the styles.scss bridge, e.g. ${n}: var(--cms-text);`;
+            console.error(`    ${n} (Bootstrap's ${defaults.get(n)}) on ${on}: ${how}`);
+        }
+        console.error('');
+    } else {
+        console.log(`✓ Bootstrap's element colours: all ${painted.size} re-pointed at --cms-* tokens.`);
+    }
 }
 
 process.exit(failed ? 1 : 0);

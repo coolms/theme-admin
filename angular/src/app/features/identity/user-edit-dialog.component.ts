@@ -40,9 +40,10 @@ interface UserEditDialogData {
             <div class="cms-dialog-header">
                 <span>
                     <i class="bi bi-{{ triggerIcon }} me-1"></i>
-                    {{ triggerLabel }}
+                    <!-- The colon follows the label directly; the name after it is spaced by the line break. -->
+                    {{ user() ? triggerLabel + ':' : triggerLabel }}
                     @if (user()) {
-                        <span class="text-muted fw-normal">: {{ user()!.fullName || user()!.identifier }}</span>
+                        <span class="text-muted fw-normal">{{ user()!.fullName || user()!.identifier }}</span>
                     }
                 </span>
                 <button class="cms-dialog-close" (click)="close()">

@@ -71,7 +71,14 @@
         "strictInputAccessModifiers": true,
         "strictTemplates": true
     },
+    // The build's program is every file under src/ but the test side: the specs, the Vitest bridges that import the
+    // packages' specs (an excluded spec still compiles when an included file imports it), the Vitest setup and the
+    // specs' helpers. With the bridges in, the production build type-checked every spec and refused for want of
+    // `expect`.
     "exclude": [
-        "src/**/*.spec.ts"
+        "src/**/*.spec.ts",
+        "src/**/*.vitest.ts",
+        "src/vitest-setup.ts",
+        "src/testing/**"
     ]
 }

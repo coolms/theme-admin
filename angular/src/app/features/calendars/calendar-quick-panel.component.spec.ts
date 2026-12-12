@@ -5,7 +5,7 @@ import { ErrorHandlerService } from '@coolms/core-angular';
 import { DrawerService, ToastService, UserCalendarPreferencesService } from '@coolms/ui-angular';
 import { of } from 'rxjs';
 
-import { type CalendarItemDto } from './calendars.types';
+import { type CalendarDto, type CalendarItemDto } from './calendars.types';
 import { CalendarsApiService } from './calendars-api.service';
 import { CalendarQuickPanelComponent } from './calendar-quick-panel.component';
 
@@ -33,8 +33,15 @@ describe('CalendarQuickPanelComponent', () => {
         ...over,
     });
 
+    /**
+     * The calendar's own zone, east of the person's: midnight there is the evening before in Tokyo, so an all-day item
+     * read in the person's zone lands a day early.
+     */
+    const CALENDAR_TZ = 'Pacific/Auckland';
+
     let fixture: ComponentFixture<CalendarQuickPanelComponent>;
     let rows: CalendarItemDto[];
+    const calendar = { id: 'cal-1', slug: 'personal-1', tz: CALENDAR_TZ } as CalendarDto;
 
     const texts = (selector: string): string[] =>
         [...(fixture.nativeElement as HTMLElement).querySelectorAll(selector)]
@@ -45,7 +52,7 @@ describe('CalendarQuickPanelComponent', () => {
         TestBed.configureTestingModule({
             imports: [CalendarQuickPanelComponent],
             providers: [
-                { provide: CalendarsApiService, useValue: { listCalendarItems: () => of(rows) } },
+                { provide: CalendarsApiService, useValue: { listCalendarItems: () => of(rows), getCalendar: () => of(calendar) } },
                 { provide: Dialog, useValue: { open: () => ({ closed: of(undefined) }) } },
                 { provide: ToastService, useValue: { error: () => undefined } },
                 { provide: ErrorHandlerService, useValue: { humanize: () => 'failed' } },
@@ -125,5 +132,37 @@ describe('CalendarQuickPanelComponent', () => {
 
         expect(texts('.day__title').length).toBe(0);
         expect(texts('.empty').length).toBe(1);
+    });
+
+    it('lists an all-day item on its day in the calendar\u2019s zone, not a day early in the person\u2019s', () => {
+        // Midnight of Tuesday 12 March in Auckland (UTC+13) is 11:00 UTC on the 11th, 20:00 on the 11th in Tokyo.
+        const midnight = '2030-03-11T11:00:00.000Z';
+        rows = [item({ id: 'a1', title: 'Away', start: midnight, end: '2030-03-12T11:00:00.000Z', allDay: true })];
+        fixture.componentInstance.onMiniDateSelect(new Date(2030, 2, 10));
+        fixture.detectChanges();
+
+        const inPersonZone = new Intl.DateTimeFormat('en-CA', { timeZone: PROFILE_TZ, day: 'numeric' }).format(new Date(midnight));
+        expect(inPersonZone, 'this case is vacuous unless the person\u2019s zone puts the midnight on another day').toBe('11');
+
+        const headings = texts('.day__title');
+        expect(headings.length).toBe(1);
+        expect(headings[0]).toContain('12');
+        expect(headings[0]).not.toContain('11');
+        expect(texts('.ev__time')).toEqual(['All day']);
+    });
+
+    it('lists an all-day item of several days on each of its days, all-day items before timed ones', () => {
+        rows = [
+            item({ id: 't1', title: 'Standup', start: '2030-03-12T00:00:00.000Z' }),
+            item({ id: 'a2', title: 'Conference', start: '2030-03-12', end: '2030-03-14', allDay: true }),
+        ];
+        fixture.componentInstance.onMiniDateSelect(new Date(2030, 2, 10));
+        fixture.detectChanges();
+
+        const headings = texts('.day__title');
+        expect(headings.length).toBe(2);
+        expect(headings[0]).toContain('12');
+        expect(headings[1]).toContain('13');
+        expect(texts('.ev__title')).toEqual(['Conference', 'Standup', 'Conference']);
     });
 });

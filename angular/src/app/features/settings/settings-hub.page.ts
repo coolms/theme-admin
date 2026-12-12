@@ -127,7 +127,7 @@ export const SETTINGS_PANE_SLOT = 'settings.pane';
                                     <button type="button" class="cms-btn cms-btn-sm"
                                             [class.cms-btn-active]="'platform' === scopeMode()"
                                             [attr.aria-pressed]="'platform' === scopeMode()"
-                                            (click)="chooseScope('platform')">Platform (every site)</button>
+                                            (click)="chooseScope('platform')">Platform (every section)</button>
                                     <button type="button" class="cms-btn cms-btn-sm"
                                             [class.cms-btn-active]="'site' === scopeMode()"
                                             [attr.aria-pressed]="'site' === scopeMode()"
@@ -135,14 +135,14 @@ export const SETTINGS_PANE_SLOT = 'settings.pane';
                                 </div>
                             } @else {
                                 <p class="cms-field-hint">
-                                    Editing the values every site uses. To set them for one site, pick that site above
+                                    Editing the values every section uses. To set them for one section, pick that section above
                                     first.
                                 </p>
                             }
                             @if ('site' === scopeMode() && activeSite()) {
                                 <p class="cms-field-hint">
-                                    Showing this site's settings. Fields it has not overridden are inherited from the
-                                    platform, and Reset drops only this site's overrides. It does not change the
+                                    Showing this section's settings. Fields it has not overridden are inherited from the
+                                    platform, and Reset drops only this section's overrides. It does not change the
                                     platform.
                                 </p>
                             }
@@ -464,10 +464,10 @@ export class SettingsHubPageComponent implements OnInit, HasUnsavedChanges {
 
         const site = this.selectedSite();
         // A site sits ON TOP of the platform row, so dropping its overrides reveals the platform's values.
-        const question = null === site ? 'Reset to defaults?' : "Drop this site's overrides?";
+        const question = null === site ? 'Reset to defaults?' : "Drop this section's overrides?";
         const detail = null === site
             ? `Drops the saved values for "${b.label}". The module's shipped defaults apply again.`
-            : `Drops what this site overrode for "${b.label}". The platform's values apply again.`;
+            : `Drops what this section overrode for "${b.label}". The platform's values apply again.`;
 
         this.confirm.confirm(question, detail).subscribe(ok => {
             if (!ok) {
@@ -484,7 +484,7 @@ export class SettingsHubPageComponent implements OnInit, HasUnsavedChanges {
                     this.reloadScoped();
                     this.rebuild();
                     this.storedRevision.update(r => r + 1);
-                    this.toast.success(null === site ? 'Settings reset to defaults.' : "This site's overrides dropped.");
+                    this.toast.success(null === site ? 'Settings reset to defaults.' : "This section's overrides dropped.");
                 },
                 error: err => this.toast.error(this.errors.humanize(err)),
             });
