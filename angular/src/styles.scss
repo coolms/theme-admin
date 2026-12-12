@@ -1971,6 +1971,19 @@ figure > figcaption {
     --bs-alert-border-color: var(--cms-info-subtle-border);
 }
 
+// The system mailbox's test pane says a sent test and a failed one this way.
+.alert-success {
+    --bs-alert-color:        var(--cms-success-text);
+    --bs-alert-bg:           var(--cms-success-subtle);
+    --bs-alert-border-color: var(--cms-success-subtle-border);
+}
+
+.alert-warning {
+    --bs-alert-color:        var(--cms-warning-text);
+    --bs-alert-bg:           var(--cms-warning-subtle);
+    --bs-alert-border-color: var(--cms-warning-subtle-border);
+}
+
 // Both uses are `<thead class="table-light">`, including the datagrid's sticky
 // header — the most-looked-at table surface in the admin, and it was sitting on
 // Bootstrap's #f8f9fa while every other muted fill followed the theme.
