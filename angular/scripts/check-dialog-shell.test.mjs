@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { dialogShellFindings, onShell, openedAsDialog } from './check-dialog-shell.mjs';
+import { dialogShellFindings, onShell, openedAsDialog, withTemplate } from './check-dialog-shell.mjs';
 
 test('a dialog is a component that injects DialogRef or DIALOG_DATA', () => {
     assert.equal(openedAsDialog('private readonly ref = inject(DialogRef);'), true);
@@ -20,6 +20,28 @@ test('the shell is app-modal, or .cms-dialog with a body', () => {
     assert.equal(onShell('<div class="cms-dialog wide"><div class="cms-dialog-body x">'), true);
     assert.equal(onShell('<div class="cms-dialog">no body</div>'), false);
     assert.equal(onShell('<div class="my-own-frame">'), false);
+});
+
+test('cms-dialog anywhere in a class value, in either quotes, or bound; the body only in a class value', () => {
+    assert.equal(onShell('<div class="wide cms-dialog"><div class="cms-dialog-body">'), true);
+    assert.equal(onShell("<div class='cms-dialog'><div class='x cms-dialog-body'>"), true);
+    assert.equal(onShell('<div [class.cms-dialog]="true"><div class="cms-dialog-body">'), true);
+    assert.equal(onShell('<div class="cms-dialog-body">'), false, 'a body is not the dialog');
+    assert.equal(onShell('<div class="cms-dialog"><!-- no cms-dialog-body here --></div>'), false, 'a comment is no body');
+    assert.equal(onShell('<div class="cms-dialogs"><div class="cms-dialog-body">'), false);
+});
+
+test('a templateUrl file is read beside the component', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'dialog-shell-url-'));
+    try {
+        const component = join(dir, 'x.component.ts');
+        writeFileSync(join(dir, 'x.component.html'), '<div class="cms-dialog"><div class="cms-dialog-body">');
+        const source = "templateUrl: './x.component.html'";
+        assert.equal(onShell(withTemplate(component, source)), true);
+        assert.equal(onShell(withTemplate(component, "templateUrl: './missing.html'")), false);
+    } finally {
+        rmSync(dir, { recursive: true, force: true });
+    }
 });
 
 test('a new dialog off the shell is found; a listed one is not; a listed one on the shell or gone is found', () => {
