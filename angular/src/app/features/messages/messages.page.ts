@@ -46,6 +46,7 @@ import { RtcMediaKind } from '../rtc/rtc.types';
 import { personInSentence, personLabel } from '../identity/person-label';
 import { eventLine } from './event-line.util';
 import { callIcon, type CallNotice, callNoticeOf, callWentWrong, callWords } from './call-notice.util';
+import { type ClosedBecause, closedBecause, closedWords } from './conversation-closed.util';
 import { compactTime, messageLayoutOf, startsRun as startsRunOf } from './message-layout.util';
 
 /** The header node id that opens the public channels list (the Chat tree's /browse-channels). */
@@ -368,14 +369,16 @@ const BROWSE_CHANNELS = 'browse-channels';
                         <!-- No margin-left:auto needed: .msg__thread-name is flex:1 1 auto
                              and already absorbs the header's slack. The inline style that
                              used to sit here computed to 0 for exactly that reason. -->
-                        <button type="button" class="msg__call-btn"
-                                (click)="startCall('audio')" [disabled]="callActive()" title="Start audio call">
-                            <i class="bi bi-telephone"></i>
-                        </button>
-                        <button type="button" class="msg__call-btn"
-                                (click)="startCall('video')" [disabled]="callActive()" title="Start video call">
-                            <i class="bi bi-camera-video"></i>
-                        </button>
+                        @if (closed() === null) {
+                            <button type="button" class="msg__call-btn" data-test="chat-call-audio"
+                                    (click)="startCall('audio')" [disabled]="callActive()" title="Start audio call">
+                                <i class="bi bi-telephone"></i>
+                            </button>
+                            <button type="button" class="msg__call-btn" data-test="chat-call-video"
+                                    (click)="startCall('video')" [disabled]="callActive()" title="Start video call">
+                                <i class="bi bi-camera-video"></i>
+                            </button>
+                        }
                         @if (isGroup()) {
                             <button type="button" class="msg__members-btn"
                                     [class.msg__members-btn--on]="showMembers()"
@@ -491,8 +494,10 @@ const BROWSE_CHANNELS = 'browse-channels';
                             <i class="bi bi-eye"></i>
                             <span>You were removed from this conversation. You can still read the history, but can't send new messages.</span>
                         </div>
+                    } @else if (closed(); as why) {
+                        <p class="msg__closed" data-test="chat-closed">{{ closedLine(why) }}</p>
                     } @else {
-                    <div class="msg__composer" #composer cdkOverlayOrigin #composerAnchor="cdkOverlayOrigin"
+                    <div class="msg__composer cms-message-input" #composer cdkOverlayOrigin #composerAnchor="cdkOverlayOrigin"
                          [style.--msg-editor-h]="composerH() + 'px'">
                         <div class="msg__composer-grip"
                              [class.msg__composer-grip--active]="resizing()"
@@ -597,7 +602,7 @@ const BROWSE_CHANNELS = 'browse-channels';
                         <!-- One unified input shell: the rich editor fills the width,
                              with an action bar (emoji · attach | Send) beneath it. Its edge
                              is stronger while the text has the focus (styles.scss). -->
-                        <div class="msg__composer-shell cms-message-input">
+                        <div class="msg__composer-shell">
                             <coolms-editor class="msg__editor"
                                            profile="comment"
                                            [content]="composerHtml()"
@@ -651,6 +656,9 @@ const BROWSE_CHANNELS = 'browse-channels';
                             }
                         }
                     </div>
+                    @if (closed(); as why) {
+                        <p class="msg__closed" data-test="chat-thread-closed">{{ closedLine(why) }}</p>
+                    } @else {
                     <div class="msg__tp-composer">
                         <textarea #tpInput class="msg__tp-input cms-message-input" rows="1" placeholder="Reply in thread…"
                                   [value]="threadReply()"
@@ -660,6 +668,7 @@ const BROWSE_CHANNELS = 'browse-channels';
                                 [disabled]="sendingThreadReply() || !threadReply().trim()"
                                 (click)="sendThreadReply()" title="Send reply"><i class="bi bi-send-fill"></i></button>
                     </div>
+                    }
                 </aside>
             }
         </div>
@@ -984,6 +993,7 @@ const BROWSE_CHANNELS = 'browse-channels';
         .msg__row--readonly { opacity: .72; }
         .msg__readonly { display: flex; align-items: center; gap: .5rem; margin: .4rem .8rem .8rem; padding: .55rem .7rem; border: 1px solid var(--cms-border, #e5e7eb); border-radius: var(--cms-radius-md, 8px); background: var(--cms-canvas, #f3f4f6); color: var(--cms-text-secondary, #525a66); font-size: .82rem; }
         .msg__readonly i { flex: 0 0 auto; }
+        .msg__closed { flex-shrink: 0; margin: 0; padding: .75rem 1.1rem; border-top: 1px solid var(--cms-border, #e5e7eb); color: var(--cms-text-secondary); font-size: .875rem; background: var(--cms-surface); }
         /* Conversation-row context menu. */
         /* 'overflow-x: hidden' is explicit: a bare 'overflow-y: auto' computes the
            x-axis to 'auto' (CSS: one non-visible axis forces the other from
@@ -1091,12 +1101,11 @@ const BROWSE_CHANNELS = 'browse-channels';
         .msg__typing-dots i:nth-child(2) { animation-delay: .15s; }
         .msg__typing-dots i:nth-child(3) { animation-delay: .3s; }
         @keyframes msg-typing-bounce { 0%, 80%, 100% { transform: translateY(0); opacity: .4; } 40% { transform: translateY(-3px); opacity: 1; } }
-        /* - Composer (rich · redesigned: one unified input shell) -
-         * The editor fills the shell width with an action bar (emoji · attach |
-         * Send) beneath it, like a modern chat composer. .msg__composer stays the
-         * relatively-positioned padding wrapper so the emoji popover anchors to it. */
-        .msg__composer { position: relative; padding: .7rem 1.1rem; border-top: 1px solid var(--cms-border, #e5e7eb); flex-shrink: 0; background: var(--cms-surface); }
-        .msg__composer-shell { display: flex; flex-direction: column; border: 1px solid var(--cms-border-input); border-radius: var(--cms-radius-card, 12px); background: var(--cms-surface); overflow: hidden; transition: border-color .15s ease, box-shadow .15s ease; }
+        /* Composer: the bottom part of the conversation panel, full width, with the one line above it as its edge.
+         * The editor fills the width with an action bar (emoji, attach | Send) beneath it. .msg__composer is the
+         * relatively-positioned wrapper the emoji popover anchors to. */
+        .msg__composer { position: relative; border-top: 1px solid var(--cms-border, #e5e7eb); flex-shrink: 0; background: var(--cms-surface); }
+        .msg__composer-shell { display: flex; flex-direction: column; background: var(--cms-surface); }
         /* The rich editor now spans the full shell width (was flex:0 0 auto -> cramped). */
         .msg__editor { display: block; width: 100%; }
         .msg__composer .cms-editor { min-height: 0; border: 0; background: transparent; }
@@ -1108,14 +1117,14 @@ const BROWSE_CHANNELS = 'browse-channels';
         .msg__composer-grip::before { content: ''; position: absolute; top: 4px; left: 50%; transform: translateX(-50%); width: 40px; height: 3px; border-radius: 2px; background: var(--cms-border, #e5e7eb); opacity: 0; transition: opacity .15s ease, background .15s ease; }
         .msg__composer-grip:hover::before, .msg__composer-grip--active::before { opacity: 1; background: var(--cms-primary); }
         /* Action bar beneath the editor, inside the shell. */
-        .msg__composer-bar { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .3rem .4rem .3rem .35rem; border-top: 1px solid var(--cms-border-light, #f0f2f5); background: var(--cms-canvas, #f3f4f6); }
+        .msg__composer-bar { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .3rem .5rem .4rem .45rem; }
         .msg__composer-tools { display: flex; align-items: center; gap: .1rem; }
         .msg__tool { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border: 0; border-radius: var(--cms-radius-md, 8px); background: transparent; color: var(--cms-text-secondary, #525a66); cursor: pointer; font-size: 1.05rem; }
         .msg__tool:hover:not(:disabled) { background: var(--cms-hover, #f3f4f6); color: var(--cms-text, #111827); }
         .msg__tool--on { background: var(--cms-selected-light); color: var(--cms-selected-text); }
         .msg__tool:disabled { opacity: .5; cursor: default; }
-        .msg__send { display: inline-flex; align-items: center; gap: .4rem; border: 0; border-radius: var(--cms-radius-md, 8px); background: var(--cms-primary, #2563eb); color: var(--cms-text-inverse); padding: .4rem .85rem; font: inherit; font-size: .85rem; font-weight: 600; cursor: pointer; }
-        .msg__send:hover:not(:disabled) { background: var(--cms-primary-hover, #1d4ed8); }
+        .msg__send { display: inline-flex; align-items: center; gap: .4rem; border: 0; border-radius: var(--cms-radius-md, 8px); background: var(--cms-accent); color: var(--cms-accent-fg); padding: .4rem .85rem; font: inherit; font-size: .85rem; font-weight: 600; cursor: pointer; }
+        .msg__send:hover:not(:disabled) { background: var(--cms-accent-hover); }
         .msg__send:disabled { background: var(--cms-text-muted); cursor: default; }
         /* Emoji picker popover (composer), in the overlay layer. */
         .msg__emoji-pop { width: 264px; max-height: 200px; overflow-y: auto; display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px; padding: 8px; background: var(--cms-surface); border: 1px solid var(--cms-border, #e5e7eb); border-radius: var(--cms-radius-lg, 10px); box-shadow: var(--cms-shadow-lg, 0 8px 24px rgba(0,0,0,.12)); }
@@ -1741,6 +1750,17 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
      * read-only banner and hides the composer.
      */
     readonly isExcluded = computed<boolean>(() => this.selected()?.viewerState === 'excluded');
+
+    /** Why the open conversation can be read and not continued, from what the server declares for it; null when it can. */
+    readonly closed = computed<ClosedBecause | null>(() => {
+        const c = this.selected();
+        return c === null ? null : closedBecause(c);
+    });
+
+    /** The line shown in place of the message input of a conversation that can be read, not continued. */
+    protected closedLine(why: ClosedBecause): string {
+        return closedWords(why, this.selected()?.kind ?? '');
+    }
 
     /** I am the group's Owner -> I can add/remove members (G2). */
     readonly iAmOwner = computed<boolean>(() => {

@@ -27,6 +27,13 @@ export interface ConversationParticipantDto {
     readonly kind: string;
     /** `owner` | `member` | ... */
     readonly role: string;
+    /**
+     * Whether this participant's account is in use: false for a disabled account, one whose address is not yet
+     * confirmed, and a participant that is no account (a deleted one has userId null).
+     */
+    readonly inUse?: boolean;
+    /** What has become of the account: `active`, `deactivated` or `deleted`; null for a participant that is no person. */
+    readonly accountState?: string | null;
 }
 
 /**
