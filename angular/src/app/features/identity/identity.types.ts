@@ -163,6 +163,11 @@ export interface GroupChoiceDto {
     admin:       boolean;
     elevation:   boolean;
     note?:       string | null;
+    /**
+     * False for a group that gives nothing (user, inbox, desk): not offered for choosing, though a person already in it
+     * keeps it until it is taken away. Absent (an older server) reads as true.
+     */
+    assignable?: boolean;
 }
 
 /** A person's groups as the user dialog edits them: every membership, the primary group among them. */
