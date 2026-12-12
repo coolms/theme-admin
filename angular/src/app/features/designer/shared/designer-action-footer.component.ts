@@ -107,6 +107,8 @@ import type { DefinitionCatalogDto } from '../../definitions/definitions.types';
             color: var(--cms-text-secondary);
         }
         .designer-action-footer__saved { color: var(--cms-text-secondary); }
+        /* Where the draft stands, read at the footer's own size and weight: a status, not a small bold tag. */
+        .designer-action-footer .badge { font-size: .8125rem; font-weight: 500; padding: .3em .65em; letter-spacing: normal; }
         .designer-action-footer__hint { color: var(--cms-accent-text); }
         .designer-action-footer__actions {
             margin-left: auto;
