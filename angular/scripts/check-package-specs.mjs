@@ -1,7 +1,7 @@
 /**
  * Every spec in an extracted package must be listed in its bridge file.
  *
- * The karma builder discovers specs under the PROJECT ROOT only, and its
+ * The test builder discovers specs under the PROJECT ROOT only, and its
  * `include` will not climb above it: an `../../ui-angular/**` glob is accepted
  * and silently matches nothing. So a package's specs reach the suite only by
  * being imported from a file that IS under the root -- `src/<pkg>-specs.spec.ts`.

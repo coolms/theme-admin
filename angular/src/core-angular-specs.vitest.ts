@@ -1,8 +1,7 @@
 /**
- * Pulls @coolms/core-angular's specs into the admin suite, run by Vitest (the `test-vitest` target; the karma
- * replacement's pilot). Named *.vitest.ts so karma, which takes every *.spec.ts, does not.
+ * Pulls @coolms/core-angular's specs into the admin suite, run by Vitest (the `test-vitest` target).
  *
- * The karma builder discovers spec files under the PROJECT ROOT only, and
+ * The test builder discovers spec files under the PROJECT ROOT only, and
  * its `include` option will not climb above it -- so when core moved to
  * packages/core-angular its 3 specs left the run SILENTLY, taking the
  * suite from 656 to 623 while still reporting SUCCESS. Importing them from
