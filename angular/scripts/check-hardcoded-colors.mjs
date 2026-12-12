@@ -315,14 +315,9 @@ if (unbridged.length) {
 
 // Bootstrap's own colours on BARE elements. A rule such as `code { color: var(--bs-code-color) }` paints an element
 // that carries no class, so no class reference above counts it, and its default reaches every screen that uses the
-// element (the pink #d63384 in every <code>). Each such variable whose Bootstrap default is a colour must be re-pointed
-// at a --cms-* token in styles.scss, or be listed below as a default still reaching the screen. The list may only
-// shrink; a variable missing from both fails.
-const ELEMENT_COLOURS_STILL_BOOTSTRAP = {
-    '--bs-link-color-rgb': 'a: the link blue; Bootstrap composes it from an rgb triple, and no --cms-* token is one',
-    '--bs-highlight-bg':   'mark: the highlight yellow',
-    '--bs-highlight-color': 'mark: the highlight text',
-};
+// element (the pink #d63384 in every <code>, the blue of every bare link). Each such variable whose Bootstrap default
+// is a colour must be re-pointed at a --cms-* token in styles.scss, or the element styled there from one for the same
+// property. There is no list of exceptions: one left at Bootstrap's default fails.
 const bootstrapCss = join(ROOT, 'node_modules', 'bootstrap', 'dist', 'css', 'bootstrap.css');
 let bsCss = null;
 try {
@@ -341,29 +336,36 @@ if (bsCss !== null) {
     for (const [, selector, body] of bsCss.matchAll(/([^{}@]+)\{([^{}]*)\}/g)) {
         const bare = selector.split(',').map((s) => s.trim()).filter((s) => /^[a-z][a-z0-9]*$/.test(s));
         if (bare.length === 0) continue;
-        for (const [, value] of body.matchAll(/(?:^|;)\s*(?:color|background-color|background|border-color)\s*:([^;]*)/g)) {
+        for (const [, prop, value] of body.matchAll(/(?:^|;)\s*(color|background-color|background|border-color)\s*:([^;]*)/g)) {
             for (const [, name] of value.matchAll(/var\((--bs-[a-z0-9-]+)/g)) {
                 if (!isColour(defaults.get(name) ?? '')) continue;
                 if (!painted.has(name)) painted.set(name, new Set());
-                bare.forEach((e) => painted.get(name).add(e));
+                bare.forEach((e) => painted.get(name).add(`${e} ${prop}`));
             }
         }
     }
-    const boundHere = (name) => new RegExp(`${name}\\s*:\\s*var\\(--cms-`).test(kit);
+    // Re-pointed: the variable bound to a token; or every element it paints styled in styles.scss, at the top level,
+    // with the same property taken from a --cms-* token.
+    const styledHere = (element, prop) =>
+        new RegExp(`^${element}\\s*\\{[^}]*?(?:^|[;{\\s])${prop}\\s*:\\s*var\\(--cms-`, 'm').test(kit);
+    const boundHere = (name) =>
+        new RegExp(`${name}\\s*:\\s*var\\(--cms-`).test(kit)
+        || [...painted.get(name)].every((ep) => styledHere(...ep.split(' ')));
     const unbound = [...painted.keys()].filter((n) => !boundHere(n)).sort();
-    const surprise = unbound.filter((n) => !(n in ELEMENT_COLOURS_STILL_BOOTSTRAP));
-    const nowBound = Object.keys(ELEMENT_COLOURS_STILL_BOOTSTRAP).filter((n) => painted.has(n) && boundHere(n));
-    if (surprise.length) {
+    if (unbound.length) {
         failed = true;
-        console.error(`\n✗ Bootstrap colours reaching the screen through a bare element: ${surprise.length}.\n`);
-        for (const n of surprise) {
-            console.error(`    ${n} (Bootstrap's ${defaults.get(n)}) on ${[...painted.get(n)].join(', ')}: re-point it in the styles.scss bridge, e.g. ${n}: var(--cms-text);`);
+        console.error(`\n✗ Bootstrap colours reaching the screen through a bare element: ${unbound.length}.\n`);
+        for (const n of unbound) {
+            const on = [...new Set([...painted.get(n)].map((ep) => ep.split(' ')[0]))].join(', ');
+            const how = n.endsWith('-rgb')
+                ? `Bootstrap composes it from an rgb triple, which no token is: style ${on} in styles.scss from a --cms-* token, as a is`
+                : `re-point it in the styles.scss bridge, e.g. ${n}: var(--cms-text);`;
+            console.error(`    ${n} (Bootstrap's ${defaults.get(n)}) on ${on}: ${how}`);
         }
         console.error('');
     } else {
-        console.log(`✓ Bootstrap's element colours: ${painted.size - unbound.length} of ${painted.size} re-pointed at --cms-* tokens; still Bootstrap's: ${unbound.join(', ') || 'none'}.`);
+        console.log(`✓ Bootstrap's element colours: all ${painted.size} re-pointed at --cms-* tokens.`);
     }
-    for (const n of nowBound) console.log(`✓ ${n} is re-pointed now: take it off ELEMENT_COLOURS_STILL_BOOTSTRAP.`);
 }
 
 process.exit(failed ? 1 : 0);
