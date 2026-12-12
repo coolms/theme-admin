@@ -175,7 +175,8 @@ jobs:
     # on one machine).
     name: Admin suite
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # The suite and the production build, about 4 minutes.
+    timeout-minutes: 15
     defaults:
       run:
         shell: bash
@@ -366,6 +367,53 @@ jobs:
           fi
           if [ "$rc" != 0 ] || [ "${failed:-0}" != 0 ]; then echo "::error::FOUND: ${failed:-?} Vitest tests failed (exit $rc)"; exit 1; fi
           echo "CLEAR: ${passed} Vitest tests, none failed"
+
+      # The production build, compiled as the served one is (ng build, production, the build target's tsconfig.json):
+      # a file the build's program takes and the suite does not fails here, not at the land. Its commands are read
+      # from package.json, so a change to the build or its prebuild reaches this step too: the prebuild without the
+      # template check (a backend tool, run by the served build), then the build with its output written here.
+      - name: Production build
+        working-directory: sources/theme-admin/angular
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
+        run: |
+          export PATH="$PWD/node_modules/.bin:$PATH"
+          prebuild="$(node -p "require('./package.json').scripts.prebuild || ''")"
+          build="$(node -p "require('./package.json').scripts.build")"
+          while IFS= read -r part; do
+            [ -n "$part" ] || continue
+            case "$part" in *check-template-backticks.mjs*) echo "skipped (a backend tool): $part"; continue ;; esac
+            echo "+ $part"
+            bash -c "$part"
+          done <<< "$(sed -E 's/ *&& */\n/g' <<< "$prebuild")"
+          case "$build" in
+            *--output-path=*) build="$(sed -E "s#--output-path=[^ ]+#--output-path=$RUNNER_TEMP/admin-build#" <<< "$build")" ;;
+            *) build="$build --output-path=$RUNNER_TEMP/admin-build" ;;
+          esac
+          echo "+ $build"
+          start=$(date +%s)
+          set +e
+          bash -c "$build" > "$RUNNER_TEMP/build.log" 2>&1
+          rc=$?
+          set -e
+          took=$(( $(date +%s) - start ))
+          # The builder colours its output on the runner: without the escape codes, "[ERROR]" is one word again.
+          sed 's/\x1b\[[0-9;]*[A-Za-z]//g' "$RUNNER_TEMP/build.log" > "$RUNNER_TEMP/build.txt"
+          if [ "$rc" != 0 ]; then
+            # Each kind of error once with its count, then the first few in full; with none found, the log's end.
+            errors="\[ERROR\]|error TS[0-9]+"
+            if grep -qE "$errors" "$RUNNER_TEMP/build.txt"; then
+              kinds="$(grep -oE "TS[0-9]{4}: [^.]*" "$RUNNER_TEMP/build.txt" | sort | uniq -c | sort -rn | head -20 || true)"
+              echo "Errors by kind ($(grep -cE "$errors" "$RUNNER_TEMP/build.txt") in all):"
+              echo "${kinds:-  (none with a TS code)}"
+              echo "The first, in full:"
+              grep -E -A3 "$errors" "$RUNNER_TEMP/build.txt" | head -40 || true
+            else
+              tail -40 "$RUNNER_TEMP/build.txt"
+            fi
+            echo "::error::FOUND: the production build failed (exit $rc, ${took} s)"; exit 1
+          fi
+          echo "CLEAR: the production build, ${took} s"
 
   # README, a LICENSE matching the manifest, and CHANGELOG (coolms/.github's basic-files.yml), pinned to a commit.
   basic-files:
