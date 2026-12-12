@@ -175,7 +175,7 @@ jobs:
     # on one machine).
     name: Admin suite
     runs-on: ubuntu-latest
-    # 10 until 2026-12-12; the production build added after the suite takes a few minutes of its own.
+    # The suite and the production build, about 4 minutes.
     timeout-minutes: 15
     defaults:
       run:
@@ -369,20 +369,31 @@ jobs:
           echo "CLEAR: ${passed} Vitest tests, none failed"
 
       # The production build, compiled as the served one is (ng build, production, the build target's tsconfig.json):
-      # a file the build's program takes and the suite does not fails here, not at the land. 2026-12-12: the spec
-      # bridges reached the build, which then type-checked every spec and refused, while every check here was green.
-      # The two generated files come from the build's own prebuild scripts; its template check is a backend tool, run
-      # by the served build.
+      # a file the build's program takes and the suite does not fails here, not at the land. Its commands are read
+      # from package.json, so a change to the build or its prebuild reaches this step too: the prebuild without the
+      # template check (a backend tool, run by the served build), then the build with its output written here.
       - name: Production build
         working-directory: sources/theme-admin/angular
         env:
           NODE_OPTIONS: --max-old-space-size=6144
         run: |
-          node scripts/assemble-console.mjs
-          node scripts/stamp-client.mjs
+          export PATH="$PWD/node_modules/.bin:$PATH"
+          prebuild="$(node -p "require('./package.json').scripts.prebuild || ''")"
+          build="$(node -p "require('./package.json').scripts.build")"
+          while IFS= read -r part; do
+            [ -n "$part" ] || continue
+            case "$part" in *check-template-backticks.mjs*) echo "skipped (a backend tool): $part"; continue ;; esac
+            echo "+ $part"
+            bash -c "$part"
+          done <<< "$(sed -E 's/ *&& */\n/g' <<< "$prebuild")"
+          case "$build" in
+            *--output-path=*) build="$(sed -E "s#--output-path=[^ ]+#--output-path=$RUNNER_TEMP/admin-build#" <<< "$build")" ;;
+            *) build="$build --output-path=$RUNNER_TEMP/admin-build" ;;
+          esac
+          echo "+ $build"
           start=$(date +%s)
           set +e
-          npx ng build --output-path="$RUNNER_TEMP/admin-build" --base-href=/admin/ > "$RUNNER_TEMP/build.log" 2>&1
+          bash -c "$build" > "$RUNNER_TEMP/build.log" 2>&1
           rc=$?
           set -e
           took=$(( $(date +%s) - start ))
