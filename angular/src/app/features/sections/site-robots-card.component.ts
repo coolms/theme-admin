@@ -74,7 +74,7 @@ const PURPOSES: Record<string, string> = {
             <div class="card__body">
                 @if (robots(); as r) {
                     @if (r.version === null) {
-                        <p class="robots__hint">This site serves the default robots.txt: every crawler may read every page.</p>
+                        <p class="robots__hint">This section serves the default robots.txt: every crawler may read every page.</p>
                     }
                     @if (mode() === 'form') {
                         @for (g of form; track $index; let gi = $index) {
@@ -178,7 +178,7 @@ const PURPOSES: Record<string, string> = {
                         <textarea id="robots-text" class="cms-input robots__text" rows="12" spellcheck="false"
                                   [(ngModel)]="draft"></textarea>
                         <p class="robots__hint">
-                            {{ '{' }}var:site.mainUrl{{ '}' }} is the site's main address on each host it is served on.
+                            {{ '{' }}var:site.mainUrl{{ '}' }} is the section's main address on each host it is served on.
                         </p>
                     }
                     @if (r.findings.length > 0) {
@@ -280,7 +280,7 @@ export class SiteRobotsCardComponent {
         }
         const said: string[] = [];
         if (this.added.rules.some((rule) => rule.value.trim() === '')) {
-            said.push('Each new rule needs a path, such as / for the whole site.');
+            said.push('Each new rule needs a path, such as / for the whole section.');
         }
         const emptied = this.form.some((group) => group.rules.some((rule) => !rule.removed && rule.kind === 'disallow'
             && rule.value.trim() === '' && (rule.readValue !== '' || rule.field !== 'disallow')));

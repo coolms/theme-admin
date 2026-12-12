@@ -31,7 +31,7 @@ import { AddSiteScriptSourceDto, SiteScriptSourceDto } from './sections.types';
             </header>
             <div class="card__body">
                 @if (sources().length === 0) {
-                    <p class="sources__empty">This site's pages load no script or style sheet from outside the site.</p>
+                    <p class="sources__empty">This section's pages load no script or style sheet from elsewhere.</p>
                 }
                 @for (s of sources(); track s.id) {
                     <div class="sources__row" data-test="script-source">
@@ -59,7 +59,7 @@ import { AddSiteScriptSourceDto, SiteScriptSourceDto } from './sections.types';
                     </button>
                 </div>
                 <p class="sources__hint">
-                    One file per entry, not a folder. Prefer a copy served from the site itself; a file from elsewhere
+                    One file per entry, not a folder. Prefer a copy served from the section itself; a file from elsewhere
                     is admitted only with its hash, so the browser refuses it if its bytes ever change.
                 </p>
                 @if (error(); as e) {
@@ -111,7 +111,7 @@ export class SiteScriptSourcesCardComponent {
             next: () => {
                 this.busy.set(false);
                 this.draft = { kind: dto.kind, url: '', integrity: '' };
-                this.toast.success('Added to the site\'s allow-list');
+                this.toast.success('Added to the section\'s allow-list');
                 this.load(this.sectionId());
             },
             error: (err: unknown) => {
@@ -125,7 +125,7 @@ export class SiteScriptSourcesCardComponent {
         this.error.set(null);
         this.confirmSvc.open({
             title:        'Remove this file from the allow-list?',
-            message:      `${source.url} will no longer be loaded by any page of this site.`,
+            message:      `${source.url} will no longer be loaded by any page of this section.`,
             confirmLabel: 'Remove',
             danger:       true,
         }).pipe(
@@ -133,7 +133,7 @@ export class SiteScriptSourcesCardComponent {
             switchMap(() => this.api.removeScriptSource(this.sectionId(), source.id)),
             takeUntilDestroyed(this.destroyRef),
         ).subscribe({
-            next:  () => { this.toast.success('Removed from the site\'s allow-list'); this.load(this.sectionId()); },
+            next:  () => { this.toast.success('Removed from the section\'s allow-list'); this.load(this.sectionId()); },
             error: (err: unknown) => this.error.set(this.errors.humanize(err)),
         });
     }

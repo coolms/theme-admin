@@ -65,7 +65,7 @@ import { LoadSections } from './section.actions';
     ],
     template: `
         @if (loading()) {
-            <app-loading label="Loading site…" />
+            <app-loading label="Loading section…" />
         } @else if (error()) {
             <cms-state kind="error" [title]="error()!" [error]="errorFailure()" />
         } @else if (site()) {
@@ -79,7 +79,7 @@ Status / role chips project into the header-meta
                   slot on the title baseline.
                 -->
                 <cms-page-header
-                    [title]="s.label || s.slug || 'Site'"
+                    [title]="s.label || s.slug || 'Section'"
                     [icon]="layout()?.icon || 'collection'"
                     [actions]="headerActions()"
                     (actionClick)="onAction($event)">
@@ -137,7 +137,7 @@ Status / role chips project into the header-meta
                             <a [routerLink]="['/routing-inspector']"
                                [queryParams]="{ host: routingInspectorHost(), path: '/' }"
                                class="cms-btn cms-btn-link cms-btn-sm">
-                                Test routing for this site
+                                Test routing for this section
                                 <i class="bi bi-box-arrow-up-right"></i>
                             </a>
                         </div>
@@ -163,7 +163,7 @@ Status / role chips project into the header-meta
                         <div class="card__body">
                             @if (s.naviTrees.length === 0) {
                                 <p class="empty">
-                                    No navigation trees for this site.
+                                    No navigation trees for this section.
                                 </p>
                                 <a routerLink="/navi" class="cms-btn cms-btn-link cms-btn-sm">
                                     <i class="bi bi-plus-lg"></i> Manage navigation
@@ -254,7 +254,7 @@ Status / role chips project into the header-meta
                                 </p>
                             } @else if (members().length === 0) {
                                 <p class="empty">
-                                    No members resolved for this site.
+                                    No members resolved for this section.
                                 </p>
                             } @else {
                                 <ul class="list">
@@ -541,7 +541,7 @@ export class SiteDetailPageComponent implements OnInit {
         ).subscribe(params => {
             const slug = params.get('slug');
             if (!slug) {
-                this.error.set('No site slug in URL');
+                this.error.set('No section slug in URL');
                 this.loading.set(false);
                 return;
             }
@@ -586,7 +586,7 @@ export class SiteDetailPageComponent implements OnInit {
             next: site => {
                 this.site.set(site);
                 this.loading.set(false);
-                this.titleSvc.set(site.label ?? `Site ${slug}`);
+                this.titleSvc.set(site.label ?? `Section ${slug}`);
             },
             error: (err: unknown) => {
                 this.loading.set(false);
@@ -670,7 +670,7 @@ export class SiteDetailPageComponent implements OnInit {
             takeUntilDestroyed(this.destroyRef),
         ).subscribe({
             next: () => {
-                this.toast.success(`Site "${s.label ?? s.slug}" deleted`);
+                this.toast.success(`Section "${s.label ?? s.slug}" deleted`);
                 this.store.dispatch(new LoadSections());
                 this.router.navigate(['/sections']);
             },

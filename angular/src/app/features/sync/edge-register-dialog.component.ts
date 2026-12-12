@@ -94,7 +94,7 @@ const ALL_TIERS = ['config', 'content', 'runtime'] as const;
             <div class="field">
                 <label class="cms-check">
                     <input type="checkbox" [(ngModel)]="restrictSections">
-                    <span>Restrict to site sections</span>
+                    <span>Restrict to sections</span>
                 </label>
                 @if (restrictSections) {
                     <div class="tiers">
@@ -109,7 +109,7 @@ const ALL_TIERS = ['config', 'content', 'runtime'] as const;
                     </div>
                     <p class="hint">Only the ticked <code>/content/&lt;slug&gt;</code> subtrees sync; shared trees (media, docs, assets) always flow. Composes with the tier scope above.</p>
                     @if (sections().length === 0) {
-                        <p class="hint warn">No sections selected. This edge receives shared trees only, no site content.</p>
+                        <p class="hint warn">No sections selected. This edge receives shared trees only, no section content.</p>
                     }
                     <p class="hint warn">A sections-scoped edge cannot take snapshots (bundles are whole-tier): bootstrap it unscoped, then re-apply.</p>
                 }

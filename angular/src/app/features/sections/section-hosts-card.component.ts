@@ -41,15 +41,15 @@ interface HostRow {
                     </p>
                 }
                 @if (rows().length === 0) {
-                    <p class="hosts__empty">This site answers under its own host only.</p>
+                    <p class="hosts__empty">This section answers under its own host only.</p>
                 }
                 @for (row of rows(); track $index) {
                     <div class="hosts__row">
                         <input class="cms-input hosts__host" type="text" [(ngModel)]="row.host"
                                [attr.aria-label]="'Host ' + ($index + 1)" placeholder="www.example.com" />
                         <select class="cms-select" [(ngModel)]="row.mode" [attr.aria-label]="'What host ' + ($index + 1) + ' does'">
-                            <option value="serve">Serves the site</option>
-                            <option value="redirect">Redirects to the site's host</option>
+                            <option value="serve">Serves the section</option>
+                            <option value="redirect">Redirects to the section's host</option>
                         </select>
                         @if (row.mode === 'redirect') {
                             <select class="cms-select" [(ngModel)]="row.status" [attr.aria-label]="'Kind of redirect for host ' + ($index + 1)">

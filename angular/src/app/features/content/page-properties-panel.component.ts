@@ -140,7 +140,7 @@ export interface PropertyCard {
                             }
                             @if (namesFiles(c.name)) {
                                 <p class="pp-card__hint">
-                                    Each file must be on the site's allow-list with this very hash, and changing them
+                                    Each file must be on the section's allow-list with this very hash, and changing them
                                     needs an elevated session.
                                 </p>
                             }

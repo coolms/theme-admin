@@ -62,7 +62,7 @@ import { SiteSectionDto } from '../sections.types';
     `],
     template: `
         @if (visible()) {
-            <span class="site-selector-root" title="Active site (X-CoolMS-Section)">
+            <span class="site-selector-root" title="Active section (X-CoolMS-Section)">
                 <i class="bi bi-globe2 site-selector-icon" aria-hidden="true"></i>
                 <!-- The selection is expressed on the OPTIONS, never as
                      [value] on the select. Angular applies a binding at the
@@ -76,8 +76,8 @@ import { SiteSectionDto } from '../sections.types';
                      inside the option's own view, after it exists. -->
                 <select class="site-selector-select cms-field"
                         (change)="onSelect($event)"
-                        aria-label="Active site">
-                    <option value="" [selected]="null === currentSlug()">No site chosen</option>
+                        aria-label="Active section">
+                    <option value="" [selected]="null === currentSlug()">No section chosen</option>
                     @for (s of sections(); track s.slug) {
                         <option [value]="s.slug ?? ''" [selected]="s.slug === currentSlug()">{{ s.label }}</option>
                     }

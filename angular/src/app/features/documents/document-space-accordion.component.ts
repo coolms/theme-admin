@@ -106,7 +106,7 @@ interface AvailableSitesResponse {
                                  "Nothing here" would read the same whether every
                                  site already has documents or the request failed. -->
                             <p class="text-secondary small mb-0">
-                                {{ error() ? 'Could not load the site list.' : 'Every site already has documents.' }}
+                                {{ error() ? 'Could not load the section list.' : 'Every section already has documents.' }}
                             </p>
                         }
                     </div>

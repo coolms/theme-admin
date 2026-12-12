@@ -74,7 +74,7 @@ import {
             <!-- A site's members are people's data: read in an elevated session only. Reached by a reload, a link
                  or the back button, or refused on a refresh after the elevation ended: Elevate, then load again. -->
             <cms-elevation-required data-test="members-elevation-required"
-                title="A site's members need an elevated session" (elevated)="reloadAll()" />
+                title="A section's members need an elevated session" (elevated)="reloadAll()" />
         } @else if (error()) {
             <cms-state kind="error" [title]="error()!" />
         } @else if (site()) {
@@ -100,7 +100,7 @@ import {
                             {{ members().length }} member{{ members().length === 1 ? '' : 's' }}
                         </span>
                         @if (!canAdminister()) {
-                            <span class="chip chip--readonly" title="You don't have admin rights on this site">
+                            <span class="chip chip--readonly" title="You don't have admin rights on this section">
                                 <i class="bi bi-eye"></i> read-only
                             </span>
                         }
@@ -137,8 +137,8 @@ import {
                                             class="cms-btn cms-btn-sm"
                                             [disabled]="busy() || isSystemSite()"
                                             [title]="isSystemSite()
-                                                ? 'The default site is managed by the system, so its ownership is fixed.'
-                                                : 'Pick a new owner for this site'"
+                                                ? 'The default section is managed by the system, so its ownership is fixed.'
+                                                : 'Pick a new owner for this section'"
                                             (click)="openTransferOwnership()">
                                         <i class="bi bi-arrow-left-right"></i> Transfer ownership
                                     </button>
@@ -149,7 +149,7 @@ import {
                         }
                         @if (canAdminister() && isSystemSite()) {
                             <p class="hint">
-                                The <code>default</code> site is system-managed.
+                                The <code>default</code> section is system-managed.
                                 Transfer is disabled to keep its root Node stable.
                             </p>
                         }
@@ -270,7 +270,7 @@ import {
                                 <p class="warn">
                                     <strong>Warning.</strong> This makes the picked
                                     user the new owner of <code>{{ s.contentRoot?.path }}</code>.
-                                    You will lose admin rights on this site unless you
+                                    You will lose admin rights on this section unless you
                                     are also in the editor group.
                                 </p>
                                 <label class="label">New owner</label>
@@ -619,7 +619,7 @@ export class SiteMembersPageComponent implements OnInit {
         ).subscribe(params => {
             const slug = params.get('slug');
             if (!slug) {
-                this.error.set('No site slug in URL');
+                this.error.set('No section slug in URL');
                 this.loading.set(false);
                 return;
             }

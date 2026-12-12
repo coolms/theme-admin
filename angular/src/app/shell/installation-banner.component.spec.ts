@@ -33,7 +33,7 @@ describe('InstallationBannerComponent', () => {
         fixture.detectChanges();
 
         expect(text()).toContain('has not been marked as production');
-        expect(text()).toContain('every site is kept out of search results');
+        expect(text()).toContain('every section is kept out of search results');
         expect(text()).toContain('coolms:application:production on');
     });
 

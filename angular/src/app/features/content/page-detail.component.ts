@@ -122,8 +122,8 @@ import { displayUrlFor } from '../media/display-urls';
                                                  the whole point of showing the
                                                  row at all. -->
                                             <span class="pd__unserved"
-                                                  title="This site does not publish in this language. The translation is kept and will be served again if the language is turned back on.">
-                                                not published on this site
+                                                  title="This section does not publish in this language. The translation is kept and will be served again if the language is turned back on.">
+                                                not published in this section
                                             </span>
                                         }
                                         @if (v.title) {

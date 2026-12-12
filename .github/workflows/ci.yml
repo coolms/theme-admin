@@ -324,6 +324,13 @@ jobs:
           node --test scripts/check-ui-text.test.mjs scripts/check-ui-text.base.test.mjs
           npm run lint:ui-text -- --base origin/develop
 
+      # One term for a section: no word a person sees in the admin calls it a "site".
+      - name: A section is never called a site
+        working-directory: sources/theme-admin/angular
+        run: |
+          node --test scripts/check-section-term.test.mjs
+          npm run lint:section-term
+
       # The same tripwire as the mobile app's vendored pdf.js, on the bundled pdf.js files this build ships: an
       # eval or Function( call outside the sites read and pinned by text and count fails. The tests' two cases that
       # ask the advisory database run here (the version read, and a throwaway copy claiming 4.1.392).
