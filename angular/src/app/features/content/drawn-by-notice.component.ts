@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
 /**
- * "Drawn by" as `/content/landing-blocks` answers it (decided 2026-10-20: which pipeline and which frame draw a page,
+ * "Drawn by" as `/content/landing-blocks` answers it (which pipeline and which frame draw a page,
  * said where an editor works on it; answered by the module that renders, from the renderer's own pieces).
  */
 export interface DrawnByDto {

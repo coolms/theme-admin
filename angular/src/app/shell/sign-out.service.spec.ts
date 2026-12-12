@@ -10,7 +10,7 @@ import { CallsEndWithTheSession } from '../features/rtc/calls-end-with-the-sessi
 import { SignOutService } from './sign-out.service';
 
 /**
- * Signing out reaches the server (2026-09-25): the plain sign-out ends this session,
+ * Signing out reaches the server: the plain sign-out ends this session,
  * `everywhere` every session of the account; a call is hung up first; and this browser
  * is signed out whatever the server answered. Until then the admin's "Sign out" only
  * dispatched Logout.

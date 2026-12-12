@@ -6,7 +6,7 @@ import { ImageMapPickerComponent } from './image-map-picker.component';
 
 /**
  * The image-map picker filters as the person types -- the same defect as the form picker's:
- * `filtered` was a computed over a plain field, so it never re-ran (the 2026-09-28 sweep).
+ * `filtered` was a computed over a plain field, so it never re-ran.
  */
 describe('ImageMapPickerComponent', () => {
     let fixture: ComponentFixture<ImageMapPickerComponent>;

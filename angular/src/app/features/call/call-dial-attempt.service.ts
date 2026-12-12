@@ -23,7 +23,7 @@ export interface CallDialAttempt {
 export type CallDialOutcome = 'attempt' | 'placed';
 
 /**
- * The dial pad's outbound attempt (A1 contract, 2026-10-21). `POST /call/originate` answers at once with `placing`
+ * The dial pad's outbound attempt. `POST /call/originate` answers at once with `placing`
  * and a `windowEndsAt`; the platform keeps trying until then and says how it ended on `calls.{agentUuid}`:
  * `call.ringing` placed it, `call.not_placed` gave up (with a `reason`).
  *

@@ -9,7 +9,7 @@ import { SETTINGS_PARAM } from './mailbox-settings-modal.service';
  *   /admin/email/mailboxes/{id}/settings           the first pane
  *   /admin/email/mailboxes/{id}/settings/{pane}    that pane
  *
- * They open in a modal over the Email page now (decided 2026-10-24): `/admin/email;mailbox={id}?settings={pane}`.
+ * They open in a modal over the Email page now: `/admin/email;mailbox={id}?settings={pane}`.
  * The old addresses still answer -- a bookmark, a link in a message, the mailbox menu's Settings -- by redirecting
  * there, with the same pane.
  */

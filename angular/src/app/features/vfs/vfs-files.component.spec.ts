@@ -25,7 +25,7 @@ import { VfsUploadService } from './vfs-upload.service';
  *
  * The stat operation `GET /vfs/files` is keyed by PATH: `NodeProvider`
  * reads only `?path=` and answers 400 "Path is required." to anything
- * else. The realtime event carries the node's UUID, and until 2026-09-14
+ * else. The realtime event carries the node's UUID, and once
  * this component asked `GET /vfs/files?id=<uuid>` -- a 400 on every
  * event, swallowed by the handler's silent error branch. Nothing else
  * refreshes a row on those two event types: the structural events reload
@@ -282,7 +282,7 @@ describe('VfsFilesComponent -- the right-click menu carries the node\'s capabili
     });
 
     // A right-click INSIDE a multi-selection acts on the whole selection, so the selection's least answer
-    // decides and the menu says how many refuse (2026-10-14). It used to take the clicked node's answer and
+    // decides and the menu says how many refuse. It used to take the clicked node's answer and
     // act on that node alone. The clicked node is ALLOWED here, so an answer read from it alone fails.
     it('takes a multi-selection\'s least answer and its refusals when the right-click is inside it', () => {
         const [a, b, c] = [nodeAt('/docs/a', 'allowed'), nodeAt('/docs/b', 'denied'), nodeAt('/docs/c', 'elevate')];

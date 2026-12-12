@@ -43,7 +43,7 @@ export function isSudoLine(line: string): boolean {
 
 /**
  * The password -- and the code, when the server asks for one -- of a `sudo` line, read into its own buffer
- * (2026-10-13, the sudo model: "the shell UI's password prompt for sudo, masked, never echoed or kept in history").
+ * (the sudo model: "the shell UI's password prompt for sudo, masked, never echoed or kept in history").
  */
 interface SudoPrompt {
     /** The `sudo` line, sent again once the session is elevated. */
@@ -360,7 +360,7 @@ export class TerminalComponent implements OnInit, OnDestroy, AfterViewInit {
             },
             error: err => {
                 const elevationRequired = err instanceof TerminalRefusedError && err.elevationRequired;
-                // The sudo model (2026-10-13): no implicit elevation in the shell. Only a line the person began
+                // The sudo model: no implicit elevation in the shell. Only a line the person began
                 // with `sudo`, refused for want of an elevated session, asks -- for the password, in the shell, as
                 // sudo does -- and is sent again once on the grant, as the person. Any other line refused so is
                 // shown, with the way to run it; a refusal for any other reason is shown and left alone.

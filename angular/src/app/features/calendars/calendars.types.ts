@@ -1,4 +1,4 @@
-// Cut from the shell's api/api.service.ts on 2026-09-21: the DTOs of the Calendar (/calendar/*) -- and Recurrence's /recurrence/preview, hosted here until a recurrence feature exists endpoints, verbatim.
+// Cut from the shell's api/api.service.ts: the DTOs of the Calendar (/calendar/*) -- and Recurrence's /recurrence/preview, hosted here until a recurrence feature exists endpoints, verbatim.
 
 // --- Calendar DTOs () --------------------------------------------------
 //

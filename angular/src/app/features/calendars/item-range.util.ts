@@ -1,7 +1,7 @@
 import { shiftDayKey } from './day-key.util';
 
 /**
- * An item's start and end as the calendar holds them (2026-10-07). An ALL-DAY item is its DATES -- "2030-03-12", no
+ * An item's start and end as the calendar holds them. An ALL-DAY item is its DATES -- "2030-03-12", no
  * zone, no clock -- and a timed one its instants. A date read through `new Date()` becomes an instant (UTC
  * midnight, or the browser's local midnight), and that instant falls on the previous day in every zone on the other
  * side of UTC, so an all-day item never goes through one.

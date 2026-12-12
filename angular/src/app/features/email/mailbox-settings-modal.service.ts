@@ -12,7 +12,7 @@ import { MailboxSettingsDialogComponent, type MailboxSettingsDialogData } from '
 export const SETTINGS_PARAM = 'settings';
 
 /**
- * A mailbox's settings as a modal over the Email page, kept in step with the URL (decided 2026-10-24):
+ * A mailbox's settings as a modal over the Email page, kept in step with the URL:
  *
  *   /email;mailbox={id}?settings={pane}   the modal open on that pane, over that mailbox's page
  *

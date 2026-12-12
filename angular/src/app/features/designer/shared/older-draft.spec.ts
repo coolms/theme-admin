@@ -10,7 +10,7 @@ import type { OlderDraftChoice } from './older-draft-dialog.component';
 
 /**
  * A deploy refused for an older draft asks, then discards the draft or keeps it on top of the deployed version and
- * deploys it; Cancel changes nothing (the product owner, 2026-12-01).
+ * deploys it; Cancel changes nothing.
  */
 describe('settleOlderDraft -- a deploy refused for an older draft', () => {
     let designer: { discardDraft: Mock; rebaseDraft: Mock; deploy: Mock; deployWorkflow: Mock };

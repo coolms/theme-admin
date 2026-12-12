@@ -3,7 +3,7 @@ import { dtmplToHtml, htmlToDtmpl } from './link-widget-transform';
 /**
  * The stored form of a link is one the DTMPL lexer reads.
  *
- * Its param values are backtick strings. Until 2026-09-25 they were written
+ * Its param values are backtick strings. Once they were written
  * double-quoted (`label="About"`), which the lexer does not read: the DTMPL
  * parser stopped at the `"` for every link written, and 2 of the 54 stored
  * page bodies could not be parsed at all.

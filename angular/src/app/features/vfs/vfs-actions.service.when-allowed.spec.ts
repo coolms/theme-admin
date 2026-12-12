@@ -106,7 +106,7 @@ describe('VfsActionsService.whenAllowed', () => {
         expect(act).not.toHaveBeenCalled();
     });
 
-    // An action on several items takes the most restrictive answer across them (2026-10-14): any denied --
+    // An action on several items takes the most restrictive answer across them: any denied --
     // it never runs; any needing elevation and none denied -- it asks first; all allowed -- it runs. The
     // deciding item first and last, so an answer read from one item for all of them fails here.
     const mixes: ReadonlyArray<[string, ReadonlyArray<string | undefined>, 'runs' | 'asks' | 'never']> = [

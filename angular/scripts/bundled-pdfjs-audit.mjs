@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The pdf.js that ngx-extended-pdf-viewer BUNDLES, audited like a dependency (2026-10-07).
+// The pdf.js that ngx-extended-pdf-viewer BUNDLES, audited like a dependency.
 //
 // npm audit sees ngx-extended-pdf-viewer, not the pdf.js inside its assets, so an advisory against that
 // pdf.js (pdfjs-dist) is invisible to it. This reads the bundled version and asks npm's advisory database

@@ -19,7 +19,7 @@ import type { MediaAssetDto } from '../features/media/media.types';
 
 /**
  * The elevation prompt opens for a person: when a write they made is refused for want of elevation
- * (decided 2026-10-20 -- above whatever they are in, and the write is sent again on a grant), or when
+ * (above whatever they are in, and the write is sent again on a grant), or when
  * they click Elevate. A request made on page load or in the background that gets a 403 never opens it.
  *
  * Measured before this change, as an administrator who had not elevated: the prompt opened on 13
@@ -210,7 +210,7 @@ describe('The Media Library shows what its list holds', () => {
     });
 
     it('shows that the page needs elevation, not nothing under a file count, when its layout is refused', () => {
-        // The report of 2026-10-08: the layout read was refused, no slot was made, 0 tiles were drawn, and the
+        // A report: the layout read was refused, no slot was made, 0 tiles were drawn, and the
         // footer said "All 25 files loaded".
         const el = open(refuseForElevation);
 

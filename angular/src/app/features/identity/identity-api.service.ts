@@ -1,4 +1,4 @@
-// Cut from the shell's api/api.service.ts on 2026-09-21: the Identity (manifest.identity.*; getSettings/getRoles through core-angular's IdentityApiClient and the identity manifest) endpoints,
+// Cut from the shell's api/api.service.ts: the Identity (manifest.identity.*; getSettings/getRoles through core-angular's IdentityApiClient and the identity manifest) endpoints,
 // verbatim, so a feature stops depending on the shell for its own module's calls.
 // Keeps HttpClient for now; the framework-free transport comes with extraction.
 import { Injectable, inject } from '@angular/core';

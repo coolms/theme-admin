@@ -6,7 +6,7 @@ import { MessagesQuickAccessComponent } from '../messages-quick-access.component
  * the Chat engine, two panes, full height -- and its tile in the top bar
  * (console@1).
  *
- * The mount is `chat`; `messages`, what it was called until 2026-09-22,
+ * The mount is `chat`; `messages`, what it was called before,
  * redirects, an open conversation's address too, so a bookmark, a link in a
  * notification and the drawer's "Open chat" all keep working.
  */

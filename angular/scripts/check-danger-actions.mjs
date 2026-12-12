@@ -1,7 +1,7 @@
 /**
  * Every action that deletes a stored object is declared danger, in the action bar and the context menu alike.
  *
- * The rule (2026-12-01): danger marks an action that deletes a stored object -- a file, a record, a definition, an
+ * The rule: danger marks an action that deletes a stored object -- a file, a record, a definition, an
  * account: what no editor's own undo brings back. It is drawn in the danger style wherever it appears, from its one
  * declaration: `danger: true` beside its id. Editing commands inside an editor (delete a row, a column, a table, a
  * paragraph) are content edits the editor undoes; they stay normal.

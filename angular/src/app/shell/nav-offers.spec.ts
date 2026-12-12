@@ -67,7 +67,7 @@ describe('navOffers', () => {
 });
 
 /**
- * A console panel follows the menu item that opens it (2026-10-13, "the header terminal button follows the navigation
+ * A console panel follows the menu item that opens it ("the header terminal button follows the navigation
  * rule"): the terminal's is the item whose target is `action.terminal`, any other panel's `action.panel:<id>`.
  */
 describe('panelAccessIn', () => {

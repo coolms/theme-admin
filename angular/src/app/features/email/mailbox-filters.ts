@@ -1,6 +1,6 @@
 /**
  * A mailbox's filters (stored as mailbox rules): the API's shapes, the vocabulary the editor offers, and the rules a
- * filter must keep -- the contract of `GET|POST|PATCH|DELETE /email/mailboxes/{mailboxId}/rules` (2026-10-24).
+ * filter must keep -- the contract of `GET|POST|PATCH|DELETE /email/mailboxes/{mailboxId}/rules`.
  *
  * A filter runs on mail that arrives in the mailbox's INBOX, after the mail server's own filters, and its actions are
  * written back to the server. The checks here are the contract's, so a person sees a mistake before the server

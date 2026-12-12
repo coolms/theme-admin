@@ -7,7 +7,7 @@ import { VFS_NODE_WATCH, type VfsNodeChange, type VfsNodeWatch } from '@coolms/u
 import { VfsLiveEventsService } from './vfs-live-events.service';
 
 /**
- * The admin's file watch for an open editor (2026-10-14: "A file that is deleted or changed elsewhere while open: the
+ * The admin's file watch for an open editor ("A file that is deleted or changed elsewhere while open: the
  * editor says so, from the VFS change event"). The VFS publishes a node's changes on its folder's channel, so the
  * watch reads the folder's id, follows its channel -- shared with the listing beside it, which keeps it when the
  * editor closes -- and passes on this file's deletes and content updates. A watch that cannot start ends quietly: the

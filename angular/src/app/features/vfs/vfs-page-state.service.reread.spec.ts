@@ -9,7 +9,7 @@ import { VfsHomeLabelService } from './vfs-home-label.service';
 import { VfsPageStateService } from './vfs-page-state.service';
 
 /**
- * The listing is read again on every elevation change, and the selection must follow it (2026-10-14): the bar and
+ * The listing is read again on every elevation change, and the selection must follow it: the bar and
  * the menus read the SELECTED node objects, so a selection still holding the objects from before the read answered
  * for the session as it was -- after an elevation ended, a still-selected node's Delete stayed unlocked until it was
  * clicked again.

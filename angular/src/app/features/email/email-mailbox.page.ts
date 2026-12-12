@@ -5577,7 +5577,7 @@ export class EmailMailboxPageComponent implements OnInit {
     }
 
     /**
-     * A mailbox's settings open in a modal over this page (decided 2026-10-24), named in the URL so a link opens
+     * A mailbox's settings open in a modal over this page, named in the URL so a link opens
      * them and Back closes them; the wizard only adds a mailbox.
      */
     openMailboxSettings(): void {

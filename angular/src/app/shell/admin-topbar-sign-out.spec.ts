@@ -11,7 +11,7 @@ import { AdminTopbarProfileComponent } from './admin-topbar-profile.component';
 import { SignOutService } from './sign-out.service';
 
 /**
- * The account menu, as rendered and clicked (2026-09-25, 2026-09-26): "Sign out"
+ * The account menu, as rendered and clicked: "Sign out"
  * ends this session, "Sign out everywhere" every session of the account -- and the
  * menu is the account's, shown to every signed-in person without asking for the
  * admin-only navi tree, which answered a non-admin 403 and left the menu empty.

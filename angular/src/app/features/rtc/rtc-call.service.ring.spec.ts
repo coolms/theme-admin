@@ -20,7 +20,7 @@ import { RtcIncomingCallNudge } from './rtc.types';
  * the realtime connection are ready, and again after every reconnect. It was subscribed on the
  * user alone, in one pipe -- a subscribe made before the connection was up, or lost with it,
  * was never made again, and one failed subscribe ended the ring for the whole session: a
- * reopened admin that never rang (the backend's call harness, its `reopen` scenario, 2026-09-28).
+ * reopened admin that never rang (the backend's call harness, its `reopen` scenario).
  */
 describe('RtcCallService -- the ring is subscribed when the user and the connection are ready', () => {
     const USER = 'user-a';

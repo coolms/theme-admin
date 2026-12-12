@@ -1,4 +1,4 @@
-// Cut from the shell's api/api.service.ts on 2026-09-21: the Scheduler (/schedules, /scheduler/handlers) endpoints,
+// Cut from the shell's api/api.service.ts: the Scheduler (/schedules, /scheduler/handlers) endpoints,
 // verbatim, so a feature stops depending on the shell for its own module's calls.
 // Keeps HttpClient for now; the framework-free transport comes with extraction.
 import { Injectable, inject } from '@angular/core';

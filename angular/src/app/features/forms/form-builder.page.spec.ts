@@ -11,7 +11,7 @@ import { FormBuilderPageComponent } from './form-builder.page';
  * colours on the root, and the active tab must read the SELECTED token: a
  * rule that read the accent directly would pass with the theme's alias in
  * place, and a rule that read the primary was the defect (a blue underline on
- * an amber page, 2026-09-21). The label keeps the text colour -- the underline
+ * an amber page). The label keeps the text colour -- the underline
  * carries the selection, as on the strip.
  */
 describe('FormBuilderPageComponent -- the tabs read the selected-item token', () => {

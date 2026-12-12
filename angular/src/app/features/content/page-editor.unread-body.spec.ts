@@ -19,7 +19,7 @@ import { DtmplContentAdapter } from './dtmpl-content-adapter';
 import { PageDto, PageVariantDto } from './page.types';
 
 /**
- * A body that could not be read is not an empty body (2026-10-15): the editor once marked a failed read as loaded
+ * A body that could not be read is not an empty body: the editor once marked a failed read as loaded
  * with '', and a title save then wrote '' over the stored body, with no If-Match because no version was ever read.
  * Every press that writes the body -- the save of a meta edit, Publish, Submit for review -- writes it only after its
  * read succeeded. The template is not rendered here: what is asked is what the editor sends.

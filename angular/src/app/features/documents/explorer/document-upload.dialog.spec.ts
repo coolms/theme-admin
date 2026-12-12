@@ -7,7 +7,7 @@ import { FormatInfoService } from './format-info.service';
 /**
  * Upload is offered only with a file AND a folder. `canSubmit` is a computed, and it read
  * the folder as a plain field: after the file was chosen it never re-ran, so emptying the
- * folder left Upload enabled (the 2026-09-28 sweep). The spec chooses a file, empties the
+ * folder left Upload enabled. The spec chooses a file, empties the
  * folder, and reads the PAGE.
  */
 describe('DocumentUploadDialog', () => {

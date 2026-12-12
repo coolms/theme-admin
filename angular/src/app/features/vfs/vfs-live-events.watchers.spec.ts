@@ -6,7 +6,7 @@ import { VfsLiveEventsService } from './vfs-live-events.service';
 
 /**
  * A folder's channel is shared by everything watching it -- the listing, and an editor open on one of its files -- so
- * it is left only when its LAST watcher goes (2026-10-14: an editor closing used to unsubscribe the folder for the
+ * it is left only when its LAST watcher goes (an editor closing used to unsubscribe the folder for the
  * listing too, which then stopped hearing of changes).
  */
 describe('VfsLiveEventsService -- a shared folder channel', () => {

@@ -1,7 +1,7 @@
 /**
  * Every floating element in the admin goes through the kit's FloatingMenus service.
  *
- * The rule (2026-11-29/30): a dropdown, menu, picker's results, emoji bar or date picker renders in the CDK overlay
+ * The rule: a dropdown, menu, picker's results, emoji bar or date picker renders in the CDK overlay
  * layer against the element that opened it, and only one is open in the whole app at a time. The one-at-a-time part
  * lives in one place, ui-angular's FloatingMenus: a floating element claims it while open, and opening another closes
  * it. A floating element that does not claim it can stay open beside another one, the bug Chat's emoji bar showed.

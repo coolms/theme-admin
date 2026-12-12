@@ -148,7 +148,7 @@ describe('TerminalService -- completion carries the shell location', () => {
         expect(answer.total).toBe(2);
     });
 
-    /** The verbs that run only through sudo for this person (2026-10-13): marked as `help` marks them. */
+    /** The verbs that run only through sudo for this person: marked as `help` marks them. */
     it('carries the sudo marks, and only for verbs it suggests', async () => {
         response = { suggestions: ['navi:delete', 'navi:seed', 'navi:tree'], sudo: ['navi:delete', 'navi:seed', 'rm'] };
 

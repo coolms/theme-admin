@@ -4,7 +4,7 @@ import { DesignerActionFooterComponent } from './designer-action-footer.componen
 import type { DefinitionCatalogDto } from '../../definitions/definitions.types';
 
 /**
- * The footer says where the draft stands as the catalog serves it (the product owner, 2026-12-01): from the version
+ * The footer says where the draft stands as the catalog serves it: from the version
  * the draft was based on, never from dates, with the deployed version and its date.
  */
 describe('DesignerActionFooterComponent -- the draft state line', () => {

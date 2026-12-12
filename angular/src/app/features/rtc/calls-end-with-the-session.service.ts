@@ -6,7 +6,7 @@ import { RtcCallService } from './rtc-call.service';
 import { RtcService } from './rtc.service';
 
 /**
- * When this browser's session ends, its calls end with it (coordinator, 2026-09-25).
+ * When this browser's session ends, its calls end with it.
  *
  * The server ends a 1:1 call by telling the OTHER party; the signed-out party's own
  * client never hears it -- its realtime connection is cut on the same message -- so it

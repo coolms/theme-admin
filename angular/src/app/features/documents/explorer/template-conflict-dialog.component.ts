@@ -252,7 +252,7 @@ export class TemplateConflictDialogComponent {
 
     protected readonly action = signal<'replace' | 'save-as'>('save-as');
     // A signal, not a plain field: the computed below reads it, and a computed re-runs only when
-    // a signal it read changes -- as a plain field it kept its first value (2026-09-28 sweep).
+    // a signal it read changes -- as a plain field it kept its first value.
     protected readonly newName = signal(this.data.suggestedName);
     protected readonly newNameTouched = signal(false);
 

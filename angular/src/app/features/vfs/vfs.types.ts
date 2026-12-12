@@ -1,4 +1,4 @@
-// Cut from the shell's api/api.service.ts on 2026-09-21: the DTOs of the VFS (/vfs/*) endpoints, verbatim.
+// Cut from the shell's api/api.service.ts: the DTOs of the VFS (/vfs/*) endpoints, verbatim.
 
 // --- VFS Node DTOs -----------------------------------------------------------
 

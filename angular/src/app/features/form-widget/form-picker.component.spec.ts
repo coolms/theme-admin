@@ -7,7 +7,7 @@ import { FormPickerComponent } from './form-picker.component';
 /**
  * The form picker filters as the person types. `filtered` is a computed, and it read the
  * filter as a plain field: a computed re-runs only when a signal it read changes, so the list
- * kept its first answer whatever was typed (the 2026-09-28 sweep). The spec types and reads
+ * kept its first answer whatever was typed. The spec types and reads
  * the PAGE.
  */
 describe('FormPickerComponent', () => {

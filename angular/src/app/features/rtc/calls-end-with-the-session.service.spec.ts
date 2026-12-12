@@ -8,7 +8,7 @@ import { RtcCallService } from './rtc-call.service';
 import { RtcService } from './rtc.service';
 
 /**
- * A browser whose session ends closes its own calls (2026-09-25): the moment the
+ * A browser whose session ends closes its own calls: the moment the
  * signed-in state goes from true to false, and only then; and before its own sign-out,
  * while the session still holds.
  */

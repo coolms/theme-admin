@@ -7,9 +7,9 @@ import { PageDto } from './page.types';
 import { VfsApiService } from '../vfs/vfs-api.service';
 
 /**
- * A page's body save names the version it read (2026-10-14): a body saved or deleted elsewhere meanwhile answers
+ * A page's body save names the version it read: a body saved or deleted elsewhere meanwhile answers
  * 412 / 404 and is neither overwritten nor made again. The service keeps each variant's version from its read, from
- * the variant's creation and from each save -- and writes no body it holds no version of (2026-10-15).
+ * the variant's creation and from each save -- and writes no body it holds no version of.
  */
 describe('PageService -- a body save names the version it read', () => {
     const PAGE = '/api/v1/content/pages';

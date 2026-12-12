@@ -34,7 +34,7 @@ class ElevationPromptDialogPort implements ElevationPromptPort {
 /**
  * Binds core's `ELEVATION_NOTICE` port: a write the person made was refused for want of elevation, and
  * they declined the prompt (or none could open). A toast says so -- "Elevation required", naming the
- * action (decided 2026-10-20) -- and offers Elevate. That write is not sent again; after elevating,
+ * action -- and offers Elevate. That write is not sent again; after elevating,
  * the person repeats it.
  */
 class ElevationNoticeToast implements ElevationNoticePort {

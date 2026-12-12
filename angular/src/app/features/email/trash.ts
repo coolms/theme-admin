@@ -142,7 +142,7 @@ export function trashRefusedText(step: 'delete' | 'restore' | 'permanent', refus
 }
 
 /**
- * Delete as decided on 2026-10-24: outside Trash it moves to Trash at once, no question, with Undo for a few
+ * Delete as decided: outside Trash it moves to Trash at once, no question, with Undo for a few
  * seconds; only a permanent delete, from Trash, asks. A refused message stays and is said why, in the page's words.
  */
 export class TrashFlow {

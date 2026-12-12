@@ -58,7 +58,7 @@ const SRC = join(ROOT, 'src');
 //              `--dynamic` / `--key` share the amber value but label a KIND,
 //              not a state, so they stay literal rather than be filed under
 //              warning for looking like it.
-//   193 -> 42   locked to what was measured (2026-10-05): the slack had let the
+//   193 -> 42   locked to what was measured: the slack had let the
 //              generated token file add 16 unseen (42 -> 58) until it was
 //              masked like styles.scss's token blocks.
 const BASELINE = 42;
@@ -93,7 +93,7 @@ const BASELINE = 42;
 // call sites moved to the kit, including the LOGIN button — the first screen in
 // the product, and it was rendering Bootstrap blue against an amber brand.
 // 188 -> 187: excluding `placeholder` values, which are prose about classes.
-// 187 -> 154: locked to what was measured (2026-10-05); the slack was 33.
+// 187 -> 154: locked to what was measured; the slack was 33.
 // 154 -> 151: three buttons moved to the kit's classes (#65), so every class in use is bridged.
 const BOOTSTRAP_BASELINE = 151;
 

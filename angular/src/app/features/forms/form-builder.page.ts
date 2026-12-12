@@ -71,7 +71,7 @@ type FieldModel = Record<string, unknown>;
  * draft**: every fields/layout change is debounced, sent to
  * `POST /forms/{id}/preview` (the server's own render builder, nothing
  * persisted) and handed to `<app-dynamic-form [draft]>`, so the author sees
- * the real rendered form before saving. Until 2026-09-11 the pane fetched the
+ * the real rendered form before saving. Once the pane fetched the
  * persisted `/forms/{id}/render` and so showed only the last save.
  */
 @Component({

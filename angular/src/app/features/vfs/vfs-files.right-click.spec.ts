@@ -21,7 +21,7 @@ import { VfsUploadService } from './vfs-upload.service';
 
 /**
  * A right-click on a row, through the rendered list: the row's item-interactions directive and this component's
- * handlers together, as a person meets them (decided 2026-10-14).
+ * handlers together, as a person meets them.
  *
  *  - A right-click on a file OUTSIDE the selection selects that file alone, and what is chosen from the menu acts
  *    on it alone.

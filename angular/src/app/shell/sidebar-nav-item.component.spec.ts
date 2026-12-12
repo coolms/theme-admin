@@ -80,7 +80,7 @@ describe('SidebarNavItemComponent route resolution', () => {
 });
 
 /**
- * A section the server answered 'elevate' for this member of admin (2026-10-12): shown with a lock, never
+ * A section the server answered 'elevate' for this member of admin: shown with a lock, never
  * hidden -- hiding it left no way in -- and a click asks for elevation, then opens it by the router (no reload).
  */
 describe('SidebarNavItemComponent, a locked section', () => {

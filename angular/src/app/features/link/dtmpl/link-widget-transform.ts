@@ -69,7 +69,7 @@ function decodeHtmlEntities(s: string): string {
 /**
  * Parse a dtmpl widget params string into a plain key/value map. Backtick
  * strings are what is written; double- and single-quoted values are still
- * read, so a body saved before 2026-09-25 opens and is re-saved in the form
+ * read, so a body saved with quotes opens and is re-saved in the form
  * the DTMPL lexer can read.
  */
 function parseParams(raw: string): Record<string, string> {

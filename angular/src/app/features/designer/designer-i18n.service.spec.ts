@@ -6,7 +6,7 @@ import { DesignerI18nService, lookupOrder } from './designer-i18n.service';
 
 /**
  * The designer's strings come from the platform's catalogues, most specific first -- the locale the PLATFORM
- * resolved, its parent, the platform's default -- and then the designer's own bundled base catalogue (2026-10-14).
+ * resolved, its parent, the platform's default -- and then the designer's own bundled base catalogue.
  *
  * The properties worth pinning are mostly the unhappy ones: a catalogue that cannot be read, a locale probe that
  * fails, an untranslated key -- each must leave the editor reading the next catalogue down, ending at the base

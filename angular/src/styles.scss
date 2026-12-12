@@ -14,7 +14,7 @@
     // the selected node. Named by MEANING so a theme can move selection off
     // the brand without touching the buttons; today it is the accent, and the
     // dark block inherits the family through the aliases. Links and progress
-    // bars are --cms-primary, by ruling (2026-09-22), and so is every
+    // bars are --cms-primary, by ruling, and so is every
     // interaction AFFORDANCE -- a drop target, a resize handle: something
     // selected is the accent, something to act on is the primary.
     // The family, by measurement (tools/selection-marks.mjs, 2026-09-22): of
@@ -156,7 +156,7 @@
     // map, and only danger had one. Same one-step-darker relationship as
     // #fee2e2 -> #fecaca, in the same Tailwind rung the rest of this scale uses.
 
-    // -- No meta tone (decided 2026-12-03) ----------------------------
+    // -- No meta tone ----------------------------
     //
     // The purple meta family (the cms-meta tokens) is gone: each colour has one meaning. Accent is action and
     // selection, green success and active, red danger and errors, the warning tint warning, grey secondary. A kind or

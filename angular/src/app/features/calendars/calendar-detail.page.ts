@@ -244,7 +244,7 @@ import { type FcViewName, viewTitle } from './view-title.util';
            back-to-Calendars lives in the topbar breadcrumb, timezone
            lives in the About-this-calendar sidebar block. No page-local
            back link, in the error state either: the breadcrumb leads
-           back (decided 2026-10-24: one shared page header). */
+           back (one shared page header). */
         .chip {
             display: inline-flex;
             align-items: center;

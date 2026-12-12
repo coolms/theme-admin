@@ -66,12 +66,12 @@ export class DynamicChatQuickAccessComponent {
 
     /**
      * Its module's item in the admin navigation, as the server answered it to this account: outside the module's
-     * group every call this tile makes is refused, so it neither shows nor asks (2026-10-06). Allowed only:
+     * group every call this tile makes is refused, so it neither shows nor asks. Allowed only:
      * the badge's polling and subscription start on this, never on a locked item.
      */
     readonly offered = navOffers(this.nav, '/api/v1/dynamic-chat/agent/conversations');
 
-    /** The same item answered 'elevate': shown with a lock, and opening it asks for elevation first (2026-10-12). */
+    /** The same item answered 'elevate': shown with a lock, and opening it asks for elevation first. */
     readonly locked = navLocked(this.nav, '/api/v1/dynamic-chat/agent/conversations');
 
     /** WS connection state as a stream (built in the injection context). */

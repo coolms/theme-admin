@@ -7,7 +7,7 @@ import { BlockEditorComponent } from './block-editor.component';
 import { type DrawnByDto, DrawnByNoticeComponent, describeDrawing } from './drawn-by-notice.component';
 
 /**
- * "Drawn by" in the page editor (decided 2026-10-20): which frame draws the page, said where an editor works on it,
+ * "Drawn by" in the page editor: which frame draws the page, said where an editor works on it,
  * and a warning when an edit would not show. The test is whether the frame DRAWS the content, not whether one is
  * named: a frame with `{content}` is a quiet line, one without is a warning.
  */

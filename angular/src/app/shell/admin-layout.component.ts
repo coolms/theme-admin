@@ -771,7 +771,7 @@ export class AdminLayoutComponent implements OnInit {
         if (url) {
             // The menu, loaded once and re-asked on every change of elevation -- one stream, so an older answer
             // never lands after a newer one. The server answers it per elevation state: a section is locked before
-            // a grant and open after it, and locked again when the elevation ends (2026-10-12).
+            // a grant and open after it, and locked again when the elevation ends.
             navFollowsElevation(this.naviGraph, this.elevation, url)
                 .pipe(
                     tap(() => this.pageLockState.menuAnswered()),

@@ -3,7 +3,7 @@ import { type ElevationService } from '@coolms/core-angular';
 import { togglePanelByRule } from './open-panel';
 
 /**
- * The panel's toggle and its keyboard shortcut, by the navigation rule (2026-10-13): nothing where the menu has no
+ * The panel's toggle and its keyboard shortcut, by the navigation rule: nothing where the menu has no
  * item that opens it, elevation first where that item is locked, at once where it is allowed.
  */
 describe('togglePanelByRule', () => {

@@ -200,7 +200,7 @@ export class AdminTopbarProfileComponent implements OnInit {
      *   sign-out            -> SignOutService: this session, then /login
      *   sign-out-everywhere -> SignOutService: every session and device, then /login
      *
-     * Both sign-outs reach the server (2026-09-25): until then "Sign out" only
+     * Both sign-outs reach the server: until then "Sign out" only
      * cleared this browser and the session stayed valid on the server.
      */
     onEntry(entry: AccountEntry, event: Event): void {

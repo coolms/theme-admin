@@ -25,7 +25,7 @@ import { CallOverlayPreferencesService } from './call-overlay-preferences.servic
  * `POST /call/originate`. The resulting call soon pops on the
  * incoming-call overlay + lands in Call history.
  *
- * The platform keeps trying until a window ends (A1, 2026-10-21): while it
+ * The platform keeps trying until a window ends: while it
  * places the call the pad shows the attempt with its elapsed time and a
  * Cancel; if it gives up, "call not placed -- retry?" with the reason. A retry
  * is a new ask, the person's own click. Calling again while one is placing
