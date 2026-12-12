@@ -18,3 +18,4 @@ import '../../../sheet-editor-angular/src/number-format.spec';
 import '../../../sheet-editor-angular/src/sheet-document-editor.spec';
 import '../../../sheet-editor-angular/src/sheet-document.model.spec';
 import '../../../sheet-editor-angular/src/sheet-editor-dialog.component.spec';
+import '../../../sheet-editor-angular/src/xlsx-in-place.spec';
