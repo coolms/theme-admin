@@ -175,7 +175,8 @@ jobs:
     # on one machine).
     name: Admin suite
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # 10 until 2026-12-12; the production build added after the suite takes a few minutes of its own.
+    timeout-minutes: 15
     defaults:
       run:
         shell: bash
@@ -366,6 +367,32 @@ jobs:
           fi
           if [ "$rc" != 0 ] || [ "${failed:-0}" != 0 ]; then echo "::error::FOUND: ${failed:-?} Vitest tests failed (exit $rc)"; exit 1; fi
           echo "CLEAR: ${passed} Vitest tests, none failed"
+
+      # The production build, compiled as the served one is (ng build, production, the build target's tsconfig.json):
+      # a file the build's program takes and the suite does not fails here, not at the land. 2026-12-12: the spec
+      # bridges reached the build, which then type-checked every spec and refused, while every check here was green.
+      # The two generated files come from the build's own prebuild scripts; its template check is a backend tool, run
+      # by the served build.
+      - name: Production build
+        working-directory: sources/theme-admin/angular
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
+        run: |
+          node scripts/assemble-console.mjs
+          node scripts/stamp-client.mjs
+          start=$(date +%s)
+          set +e
+          npx ng build --output-path="$RUNNER_TEMP/admin-build" --base-href=/admin/ > "$RUNNER_TEMP/build.log" 2>&1
+          rc=$?
+          set -e
+          took=$(( $(date +%s) - start ))
+          if [ "$rc" != 0 ]; then
+            # Each kind of error once with its count, then the first few in full.
+            grep -E "✘ \[ERROR\]" "$RUNNER_TEMP/build.log" | sed -E "s/ \[plugin .*//" | sort | uniq -c | sort -rn | head -20 || true
+            grep -E -A3 "✘ \[ERROR\]" "$RUNNER_TEMP/build.log" | head -40 || true
+            echo "::error::FOUND: the production build failed (exit $rc, ${took} s)"; exit 1
+          fi
+          echo "CLEAR: the production build, ${took} s"
 
   # README, a LICENSE matching the manifest, and CHANGELOG (coolms/.github's basic-files.yml), pinned to a commit.
   basic-files:
