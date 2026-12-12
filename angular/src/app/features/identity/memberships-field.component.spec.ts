@@ -121,6 +121,27 @@ describe('MembershipsFieldComponent', () => {
         expect(el(f).querySelector('[data-test="memberships-not-read"] button')).toBeNull();
     });
 
+    it('leaves out a group that gives nothing, but keeps it for a person who has it, ticked or not', () => {
+        const withInbox: GroupChoiceDto[] = [
+            ...groups,
+            { id: 'g-inbox', label: 'Inbox', name: 'inbox', description: null, admin: false, elevation: false, note: null, assignable: false },
+        ];
+        const choices = { getGroupChoices: () => of(withInbox) };
+
+        // Offered to no one for choosing; a group the server says nothing about is offered as before.
+        const newcomer = render({ groupIds: [], primaryGroupId: null }, choices);
+        expect(row(newcomer, 'inbox')).toBeNull();
+        expect(row(newcomer, 'users')).not.toBeNull();
+
+        // A person in it sees it, and taking it away leaves it on screen, so it can be ticked again.
+        const member = render({ groupIds: ['g-users', 'g-inbox'], primaryGroupId: 'g-users' }, choices);
+        expect(row(member, 'inbox')).not.toBeNull();
+        member.componentRef.setInput('value', { groupIds: ['g-users'], primaryGroupId: 'g-users' });
+        member.detectChanges();
+        expect(row(member, 'inbox')).not.toBeNull();
+        expect((row(member, 'inbox').querySelector('input[type="checkbox"]') as HTMLInputElement).checked).toBe(false);
+    });
+
     it('reads a bare list of ids as memberships with no primary chosen', () => {
         expect(readValue(['a', 'b'])).toEqual({ groupIds: ['a', 'b'], primaryGroupId: null });
         expect(readValue({ groupIds: ['a'], primaryGroupId: 'a' })).toEqual({ groupIds: ['a'], primaryGroupId: 'a' });
