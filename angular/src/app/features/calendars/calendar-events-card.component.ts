@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { failureWords } from '../../shared/failure-words';
 import { Dialog } from '@angular/cdk/dialog';
 import {
@@ -22,10 +23,7 @@ import { filter, forkJoin, of, throwError } from 'rxjs';
 
 import { CalendarDto, CalendarHolidayPreviewDto, CalendarItemDto, CalendarItemStatusCode, CalendarItemTypeCode, CreateCalendarItemDto, HolidayPreviewItemDto } from './calendars.types';
 import { calendarItemChangedSinceRead, CalendarItemNotReadError, CalendarsApiService } from './calendars-api.service';
-import { occurrenceSlotOf, rowVersionOf, seriesTargetOf, seriesVersionOf } from './write-versions.util';
-import { SeriesNotMovedError, seriesMove, shiftSeries, stretchSeries } from './series-shift.util';
-import { shiftRecurrence } from './recurrence-shift.util';
-import { dateOnClock, leftBehindMessage, seriesChangeLeaves } from './series-change.util';
+import { leftBehindMessage } from './series-change.util';
 import { ErrorHandlerService } from '@coolms/core-angular';
 import {
     ConfirmDialogService,
@@ -40,7 +38,6 @@ import {
     type ScopePromptResult,
 } from './recurrence-form/scope-prompt-dialog.component';
 import { CalendarLiveEventsService } from './calendar-live-events.service';
-import { capturedRange, nextDayRange } from './item-range.util';
 
 import {
     Calendar,
@@ -55,7 +52,7 @@ import timeGridPlugin from 'fullcalendar/timegrid';
 import interactionPlugin from 'fullcalendar/interaction';
 // FullCalendar 7 ships no look of its own: a theme is a plugin and a stylesheet (both stylesheets are in angular.json).
 import classicTheme from 'fullcalendar/themes/classic';
-import { calendarOptions, calendarZoneName, holidayEvent, itemEvent, type CalendarPrefs } from '@coolms/calendar-client';
+import { calendarOptions, type CalendarPrefs, calendarZoneName, capturedRange, dateOnClock, type DraggedItem, dropPlan, holidayEvent, itemEvent, nextDayRange, openTarget, rowVersionOf, seriesChangeLeaves, seriesMove, SeriesNotMovedError, seriesTargetOf, seriesVersionOf, shiftRecurrence, shiftSeries, stretchPlan, stretchSeries } from '@coolms/calendar-client';
 import type { EventResizeDoneInfo } from 'fullcalendar';
 
 /**
@@ -627,23 +624,11 @@ export class CalendarEventsCardComponent implements OnInit, AfterViewInit, OnDes
     }
 
     private onEventClick(arg: EventClickInfo): void {
-        // Skip holiday backgrounds -- they don't open the editor.
-        if (arg.event.extendedProps['kind'] === 'holiday') return;
-
-        const canonicalId = (arg.event.extendedProps['originalItemId'] as string | undefined)
-            ?? arg.event.id;
-        // When the clicked event is an occurrence of a
-        // recurring series, capture its instant so the editor can
-        // route save/delete through the override endpoints (with a
-        // scope prompt) instead of patching the canonical row.
-        // `recurrence` is intentionally null on flat occurrence
-        // projections (server strips it to prevent FE re-expansion),
-        // so we key off `seriesId` instead -- it's non-null for both
-        // base occurrences and overrides.
-        const seriesId = arg.event.extendedProps['seriesId'] as string | null | undefined;
-        const occurrenceInstant = seriesId
-            ? occurrenceSlotOf(arg.event.extendedProps, arg.event.start?.toISOString() ?? null) ?? undefined
-            : undefined;
+        // A holiday opens nothing; an occurrence of a series opens with its slot, so the editor routes a save or a
+        // delete through the occurrence (with the scope prompt) instead of the series row.
+        const target = openTarget({ id: arg.event.id, props: arg.event.extendedProps, start: arg.event.start });
+        if (target === null) return;
+        const { itemId: canonicalId, occurrenceInstant } = target;
 
         this.calendarsApi.getCalendarItem(canonicalId).pipe(
             takeUntilDestroyed(this.destroyRef),
@@ -668,12 +653,12 @@ export class CalendarEventsCardComponent implements OnInit, AfterViewInit, OnDes
      * go stale after a refetch).
      */
     private openCmenu(e: MouseEvent, event: EventApi): void {
-        const canonicalId       = (event.extendedProps['originalItemId'] as string | undefined) ?? event.id;
+        const target = openTarget({ id: event.id, props: event.extendedProps, start: event.start });
+        if (target === null) return;
+        const canonicalId       = target.itemId;
         const seriesId          = (event.extendedProps['seriesId']       as string | null | undefined) ?? null;
         const recurrence        = (event.extendedProps['recurrence']     as string | null | undefined) ?? null;
-        const occurrenceInstant = seriesId
-            ? occurrenceSlotOf(event.extendedProps, event.start?.toISOString() ?? null)
-            : null;
+        const occurrenceInstant = target.occurrenceInstant ?? null;
         const captured          = capturedRange(event);
         this.cmenu.set({
             x: e.clientX,
@@ -919,103 +904,51 @@ export class CalendarEventsCardComponent implements OnInit, AfterViewInit, OnDes
     }
 
     private onEventDrop(arg: EventDropInfo): void {
-        if (!this.canEdit() || arg.event.extendedProps['kind'] !== 'item') {
+        // A drag between the all-day strip and the timed grid flips allDay; the plan carries it, so the row lands
+        // where it was dropped on the next refetch. An occurrence of a series asks which: only this, this and the
+        // following, or all; its slot is the start before the drag, from arg.oldEvent.
+        const plan = dropPlan(draggedOf(arg), this.canEdit());
+        if (plan.kind === 'revert') {
             arg.revert();
             return;
         }
-        const canonicalId = (arg.event.extendedProps['originalItemId'] as string | undefined)
-            ?? arg.event.id;
-        const canonicalVersion = rowVersionOf(arg.event.extendedProps);
-        const seriesVersion = seriesVersionOf(arg.event.extendedProps);
-        const seriesTargetId = seriesTargetOf(arg.event.extendedProps, canonicalId);
-        const newStart = arg.event.start?.toISOString();
-        const newEnd   = arg.event.end?.toISOString() ?? null;
-        if (!newStart) {
-            arg.revert();
+        if (plan.kind === 'item') {
+            this.persistCanonicalMove(plan.itemId, { start: plan.start, end: plan.end, allDay: plan.allDay }, plan.version, arg, 'rescheduled');
             return;
         }
-        // The user can drag an event from the all-day strip into the timed
-        // grid (or back), in which case FullCalendar flips arg.event.allDay
-        // on its own. Persisting the new flag matters because the editor /
-        // itemEvent path keys off it for the picker's All-day toggle and
-        // for FC's row placement on the next refetch.
-        const newAllDay = arg.event.allDay;
-
-        // Recurring items prompt for scope ("only this" vs
-        // "all events"). The recurrenceInstant is the PRE-drag start
-        // time -- FullCalendar exposes it via arg.oldEvent. Detection
-        // keys off `seriesId` (non-null = part of a series); see
-        // `itemEvent` (@coolms/calendar-client) for why `recurrence` can't be used here.
-        const seriesId = arg.event.extendedProps['seriesId'] as string | null | undefined;
-        if (seriesId) {
-            const instant = occurrenceSlotOf(arg.oldEvent.extendedProps, arg.oldEvent.start?.toISOString() ?? null);
-            if (!instant) {
+        this.promptScope({ intent: 'edit', itemTitle: arg.event.title }).then(scope => {
+            if (scope === undefined) {
                 arg.revert();
-                return;
+            } else if (scope === 'this') {
+                this.persistOccurrenceMove(plan.targetId, plan.instant, plan.start, plan.end, plan.seriesVersion, arg);
+            } else if (scope === 'following') {
+                this.persistSeriesSplit(plan.targetId, plan.instant, plan.start, plan.end, plan.seriesVersion, arg);
+            } else {
+                this.persistSeriesMove(plan.targetId, arg, 'move');
             }
-            this.promptScope({ intent: 'edit', itemTitle: arg.event.title }).then(scope => {
-                if (scope === undefined) {
-                    arg.revert();
-                    return;
-                }
-                if (scope === 'this') {
-                    this.persistOccurrenceMove(seriesTargetId, instant, newStart, newEnd, seriesVersion, arg);
-                } else if (scope === 'following') {
-                    this.persistSeriesSplit(seriesTargetId, instant, newStart, newEnd, seriesVersion, arg);
-                } else {
-                    this.persistSeriesMove(seriesTargetId, arg, 'move');
-                }
-            });
-            return;
-        }
-
-        this.persistCanonicalMove(
-                        canonicalId, { start: newStart, end: newEnd, allDay: newAllDay }, canonicalVersion, arg, 'rescheduled',
-                    );
+        });
     }
 
     private onEventResize(arg: EventResizeDoneInfo): void {
-        if (!this.canEdit() || arg.event.extendedProps['kind'] !== 'item') {
+        // As a drag, but only the end moves.
+        const plan = stretchPlan(draggedOf(arg), this.canEdit());
+        if (plan.kind === 'revert') {
             arg.revert();
             return;
         }
-        const canonicalId = (arg.event.extendedProps['originalItemId'] as string | undefined)
-            ?? arg.event.id;
-        const canonicalVersion = rowVersionOf(arg.event.extendedProps);
-        const seriesVersion = seriesVersionOf(arg.event.extendedProps);
-        const seriesTargetId = seriesTargetOf(arg.event.extendedProps, canonicalId);
-        const newStart = arg.event.start?.toISOString();
-        const newEnd   = arg.event.end?.toISOString();
-        if (!newEnd) {
-            arg.revert();
+        if (plan.kind === 'item') {
+            this.persistCanonicalMove(plan.itemId, { end: plan.end, allDay: plan.allDay }, plan.version, arg, 'duration updated');
             return;
         }
-        // Same allDay-sync as onEventDrop -- see that handler for why.
-        const newAllDay = arg.event.allDay;
-
-        // Recurring items resize prompts for scope too.
-        const seriesId = arg.event.extendedProps['seriesId'] as string | null | undefined;
-        if (seriesId) {
-            const instant = occurrenceSlotOf(arg.oldEvent.extendedProps, arg.oldEvent.start?.toISOString() ?? null);
-            if (!instant || !newStart) {
+        this.promptScope({ intent: 'edit', itemTitle: arg.event.title }).then(scope => {
+            if (scope === undefined) {
                 arg.revert();
-                return;
+            } else if (scope === 'this') {
+                this.persistOccurrenceMove(plan.targetId, plan.instant, plan.start, plan.end, plan.seriesVersion, arg);
+            } else {
+                this.persistSeriesMove(plan.targetId, arg, 'stretch');
             }
-            this.promptScope({ intent: 'edit', itemTitle: arg.event.title }).then(scope => {
-                if (scope === undefined) {
-                    arg.revert();
-                    return;
-                }
-                if (scope === 'this') {
-                    this.persistOccurrenceMove(seriesTargetId, instant, newStart, newEnd, seriesVersion, arg);
-                } else {
-                    this.persistSeriesMove(seriesTargetId, arg, 'stretch');
-                }
-            });
-            return;
-        }
-
-        this.persistCanonicalMove(canonicalId, { end: newEnd, allDay: newAllDay }, canonicalVersion, arg, 'duration updated');
+        });
     }
 
     /**
@@ -1242,7 +1175,7 @@ export class CalendarEventsCardComponent implements OnInit, AfterViewInit, OnDes
                 // decides -- let them go with the move, or leave the series as it is.
                 return this.calendarsApi.updateCalendarItem(series.id, write, series.version).pipe(
                     catchError((err: unknown) => {
-                        const left = seriesChangeLeaves(err);
+                        const left = err instanceof HttpErrorResponse ? seriesChangeLeaves(err.status, err.error) : null;
                         if (left === null) {
                             return throwError(() => err);
                         }
@@ -1312,4 +1245,12 @@ export class CalendarEventsCardComponent implements OnInit, AfterViewInit, OnDes
             }
         });
     }
+}
+
+/** What the core reads of a drag or a stretch FullCalendar reports. */
+function draggedOf(arg: EventDropInfo | EventResizeDoneInfo): DraggedItem {
+    return {
+        id: arg.event.id, props: arg.event.extendedProps, start: arg.event.start, end: arg.event.end, allDay: arg.event.allDay,
+        oldProps: arg.oldEvent.extendedProps, oldStart: arg.oldEvent.start,
+    };
 }
