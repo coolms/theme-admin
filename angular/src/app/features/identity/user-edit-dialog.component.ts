@@ -7,6 +7,7 @@ import {
     OnInit,
     signal,
     ViewChild,
+    viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
@@ -82,19 +83,28 @@ interface UserEditDialogData {
                         [context]="isCreateMode ? 'create' : 'edit'"
                         [initialValue]="isCreateMode ? createInitialValue : editInitialValue()"
                         [submitLabel]="isCreateMode ? 'Create' : 'Save'"
-                        (submitted)="onSubmit($event)"
-                        (cancelled)="close()" />
+                        [showActions]="false"
+                        (submitted)="onSubmit($event)" />
 
                     <!-- Level two of "Legal holds": the pending deletion and the
                          holds of this one person, with cancel / place / release. Edit mode only. -->
                     @if (!isCreateMode && user(); as u) {
-                        <div class="ued-deletion">
+                        <section class="ued-deletion" aria-label="Deletion and legal holds">
                             <app-user-deletion-panel
                                 [userId]="u.id"
                                 [accountLabel]="u.fullName || u.identifier"
                                 (changed)="deletionChanged = true" />
-                        </div>
+                        </section>
                     }
+                </div>
+                <!-- Save and Cancel stay at the dialog's foot, whatever the body scrolls to; Deletion and Legal holds
+                     keep their own actions in their section. -->
+                <div class="cms-dialog-footer" data-test="user-dialog-footer">
+                    <button type="button" class="cms-btn" (click)="close()">Cancel</button>
+                    <button type="button" class="cms-btn cms-btn-primary" data-test="user-dialog-save"
+                            [disabled]="!canSave()" (click)="form()?.submit()">
+                        {{ form()?.saving() ? 'Saving…' : (isCreateMode ? 'Create' : 'Save') }}
+                    </button>
                 </div>
             }
         </div>
@@ -103,12 +113,19 @@ interface UserEditDialogData {
         :host { display: block; }
         .ued-dialog { width: 520px; max-height: 90vh; display: flex; flex-direction: column; }
         .ued-loading-user { display: flex; justify-content: center; align-items: center; padding: 60px; }
-        .ued-body { overflow-y: auto; flex: 1; padding: 20px; }
+        .ued-body { overflow-y: auto; flex: 1; min-height: 0; padding: 20px; }
         .ued-deletion { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--cms-border, #e5e7eb); }
     `],
 })
 export class UserEditDialogComponent implements OnInit {
     @ViewChild('dynamicForm') dynamicForm!: DynamicFormComponent;
+    /** The form, for the footer that saves it: none before it is drawn. */
+    protected readonly form = viewChild(DynamicFormComponent);
+    /** Save waits for a form that is drawn, valid and not already saving. */
+    protected canSave(): boolean {
+        const form = this.form();
+        return form !== undefined && form.formGroup().valid && !form.saving();
+    }
 
     private readonly dialogRef  = inject(DialogRef);
     private readonly dialogData = inject(DIALOG_DATA) as UserEditDialogData;
