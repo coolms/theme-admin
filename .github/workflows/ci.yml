@@ -374,12 +374,23 @@ jobs:
           npm run test:vitest > "$RUNNER_TEMP/vitest.log" 2>&1
           rc=$?
           set -e
-          sed 's/\x1b\[[0-9;]*[A-Za-z]//g' "$RUNNER_TEMP/vitest.log" | grep -E ' × |FAIL |Tests |Test Files ' | tail -40
-          line="$(sed 's/\x1b\[[0-9;]*[A-Za-z]//g' "$RUNNER_TEMP/vitest.log" | grep -E '^\s+Tests\s' | tail -1)"
+          # The step's shell runs with -e and pipefail: a grep that matches nothing must not end it before it says why.
+          sed 's/\x1b\[[0-9;]*[A-Za-z]//g' "$RUNNER_TEMP/vitest.log" > "$RUNNER_TEMP/vitest.txt"
+          grep -E ' × |FAIL |Tests |Test Files ' "$RUNNER_TEMP/vitest.txt" | tail -40 || true
+          line="$(grep -E '^\s+Tests\s' "$RUNNER_TEMP/vitest.txt" | tail -1 || true)"
           passed="$(grep -oE '([0-9]+) passed' <<< "$line" | grep -oE '[0-9]+' || true)"
           failed="$(grep -oE '([0-9]+) failed' <<< "$line" | grep -oE '[0-9]+' || true)"
           echo "Vitest suite: ${passed:-0} passed, ${failed:-0} failed (exit $rc)"
-          if [ -z "$passed" ] || [ "$passed" = 0 ]; then echo "::error::UNEVALUABLE: the Vitest suite ran no test"; exit 2; fi
+          if [ -z "$passed" ] || [ "$passed" = 0 ]; then
+            # No test ran, so the build failed first: its errors are the reason. Print them, or the log's end.
+            errors='✘ \[ERROR\]|error TS[0-9]+|ERROR'
+            if grep -qE "$errors" "$RUNNER_TEMP/vitest.txt"; then
+              grep -E -A4 "$errors" "$RUNNER_TEMP/vitest.txt" | head -80 || true
+            else
+              tail -60 "$RUNNER_TEMP/vitest.txt"
+            fi
+            echo "::error::UNEVALUABLE: the Vitest suite ran no test (exit $rc)"; exit 2
+          fi
           if [ "$rc" != 0 ] || [ "${failed:-0}" != 0 ]; then echo "::error::FOUND: ${failed:-?} Vitest tests failed (exit $rc)"; exit 1; fi
           echo "CLEAR: ${passed} Vitest tests, none failed"
 
