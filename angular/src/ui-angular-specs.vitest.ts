@@ -1,7 +1,7 @@
 /**
  * Pulls `@coolms/ui-angular`'s specs into the admin suite.
  *
- * The karma builder discovers spec files under the PROJECT ROOT only, and its
+ * The test builder discovers spec files under the PROJECT ROOT only, and its
  * `include` will not climb above it -- an `../../ui-angular/**` glob is
  * accepted and silently matches nothing. So when the kit moved out of
  * src/app/shared the 23 spec files it had then left the run without a word,

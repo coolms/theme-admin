@@ -1,7 +1,7 @@
 /**
  * Pulls `@coolms/editor-angular`'s specs into the admin suite.
  *
- * Karma discovers spec files under the PROJECT ROOT only, so these 4 left the
+ * The test builder discovers spec files under the PROJECT ROOT only, so these 4 left the
  * run the moment the editor became a package -- silently, and with the suite
  * still reporting SUCCESS. `npm run lint:specs` is what keeps this list honest;
  * add a spec to the package and add it here, or let the check tell you that you
