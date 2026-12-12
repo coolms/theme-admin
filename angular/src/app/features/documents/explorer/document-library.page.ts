@@ -38,6 +38,7 @@ import { NativeDocumentService } from '../word/native-document.service';
 import { DocumentAggregatorService } from './document-aggregator.service';
 import { DocumentPageStateService } from './document-page-state.service';
 import type { NodeDto } from '../../vfs/vfs.types';
+import { opensInEditor } from './document-open.helpers';
 import { filenameOf } from './vfs-location.helpers';
 import { DocumentUploadDialog, DocumentUploadDialogData } from './document-upload.dialog';
 import { isNameAlreadyTaken, UploadClashDialogComponent, type UploadClashDialogData, type UploadClashResult } from '../../vfs/dialogs/upload-clash-dialog.component';
@@ -1154,11 +1155,16 @@ export class DocumentLibraryPage implements OnInit {
      * could not be opened was that only templates ever consulted this.
      */
     /**
-     * A document of the list (a file of the folder, not a generation): shown in the viewer for its format, by its own
-     * file id, as a generated document is; a format with no viewer opens in the editor registered for it, as in the
-     * File System, and Download is said when neither has one.
+     * A document of the list (a file of the folder, not a generation): a Word document or template is edited in place
+     * in the page editor, as the File System opens it; any other is shown in the viewer for its format, by its own file
+     * id, as a generated document is; a format with no viewer opens in the editor registered for it, and Download is
+     * said when neither has one.
      */
     private openFileNode(node: NodeDto): void {
+        if (opensInEditor(node, mime => this.editorRegistry.hasEditorForMime(mime))) {
+            this.openInRegisteredEditor(node.path, 'No in-browser editor for this document. Use Download.');
+            return;
+        }
         const format = (node.extension ?? node.name.split('.').pop() ?? '').toLowerCase();
         const mime = format !== '' ? this.instances.inferMimeType({ outputFormat: format }) : null;
         if (!mime) {
