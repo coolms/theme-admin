@@ -13,6 +13,7 @@ import {
     effect,
     inject,
     signal,
+    untracked,
     viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
@@ -22,7 +23,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { Store } from '@ngxs/store';
 import { EMPTY, Subject, catchError, debounceTime, distinctUntilChanged, filter, fromEvent, interval, map, merge, switchMap } from 'rxjs';
 import { CoolmsEditorComponent } from '@coolms/editor-angular';
-import { AppConfigState, AuthState, CmsLoaderComponent, FloatingMenus, NaviGraphService, refusalWords, type NaviGraphNode } from '@coolms/core-angular';
+import { AppConfigState, AuthState, CmsLoaderComponent, FloatingMenus, NaviGraphService, refusalWords, SOMETHING_WENT_WRONG, type NaviGraphNode } from '@coolms/core-angular';
 import { CmsFilterMenuComponent, CmsPageHeaderComponent, CmsPaneSplitterComponent, ContextMenuService, type ContextMenuItem, DateTimeFormatService, DateTimePipe, DayGroup, FLOATING_BELOW_THEN_ABOVE, FLOATING_BELOW_THEN_ABOVE_END, groupByDay, PageToolbarComponent, ToastService, ToolbarAction, UserAvatarComponent, UserSearchSelectComponent } from '@coolms/ui-angular';
 import { VfsSecureImgDirective } from '../vfs/vfs-secure-img.directive';
 import { avatarUserFor, ChatAvatarUser } from './chat-avatar.util';
@@ -47,6 +48,8 @@ import { personInSentence, personLabel } from '../identity/person-label';
 import { eventLine } from './event-line.util';
 import { callIcon, type CallNotice, callNoticeOf, callWentWrong, callWords } from './call-notice.util';
 import { type ClosedBecause, closedBecause, closedWords } from './conversation-closed.util';
+import { ConversationDrafts, type FailedSend, hasWrittenText } from './conversation-drafts';
+import { failureWords } from '../../shared/failure-words';
 import { compactTime, messageLayoutOf, startsRun as startsRunOf } from './message-layout.util';
 
 /** The header node id that opens the public channels list (the Chat tree's /browse-channels). */
@@ -463,6 +466,18 @@ const BROWSE_CHANNELS = 'browse-channels';
                             @for (m of g.items; track m.id; let i = $index) {
                                 <ng-container [ngTemplateOutlet]="msgBubble" [ngTemplateOutletContext]="{ $implicit: m, inThread: false, prev: i > 0 ? g.items[i - 1] : null }" />
                             }
+                        }
+                        @for (f of failedHere(); track f.clientId) {
+                            <div class="msg__failed" data-test="chat-send-failed">
+                                <p class="msg__failed-text">{{ failedText(f) }}</p>
+                                <p class="msg__failed-why" role="alert">{{ f.words }}</p>
+                                <div class="msg__failed-actions">
+                                    <button type="button" class="cms-btn cms-btn-sm" data-test="chat-send-retry"
+                                            [disabled]="sending()" (click)="retrySend(f)">Retry</button>
+                                    <button type="button" class="cms-btn cms-btn-sm cms-btn-ghost" data-test="chat-send-dismiss"
+                                            (click)="dismissSend(f)">Dismiss</button>
+                                </div>
+                            </div>
                         }
                     </div>
 
@@ -993,6 +1008,10 @@ const BROWSE_CHANNELS = 'browse-channels';
         .msg__row--readonly { opacity: .72; }
         .msg__readonly { display: flex; align-items: center; gap: .5rem; margin: .4rem .8rem .8rem; padding: .55rem .7rem; border: 1px solid var(--cms-border, #e5e7eb); border-radius: var(--cms-radius-md, 8px); background: var(--cms-canvas, #f3f4f6); color: var(--cms-text-secondary, #525a66); font-size: .82rem; }
         .msg__readonly i { flex: 0 0 auto; }
+        .msg__failed { align-self: flex-end; max-width: 70%; margin: .4rem 1.1rem .6rem auto; padding: .5rem .7rem; border: 1px solid var(--cms-danger-subtle-border); border-radius: var(--cms-radius-md, 8px); background: var(--cms-surface); }
+        .msg__failed-text { margin: 0; font-size: .875rem; color: var(--cms-text); white-space: pre-wrap; overflow-wrap: break-word; }
+        .msg__failed-why { margin: .3rem 0 0; font-size: .8rem; color: var(--cms-danger-text); }
+        .msg__failed-actions { display: flex; gap: .4rem; margin-top: .4rem; justify-content: flex-end; }
         .msg__closed { flex-shrink: 0; margin: 0; padding: .75rem 1.1rem; border-top: 1px solid var(--cms-border, #e5e7eb); color: var(--cms-text-secondary); font-size: .875rem; background: var(--cms-surface); }
         /* Conversation-row context menu. */
         /* 'overflow-x: hidden' is explicit: a bare 'overflow-y: auto' computes the
@@ -1309,6 +1328,27 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
     /** Bumped after a successful send to force a clean editor re-mount (clears
      *  content + undo history + cursor). */
     readonly composerKey   = signal('0');
+
+    /** Each conversation's unsent draft (text, attachments, drafted mentions), kept while another one is open. */
+    private readonly drafts = new ConversationDrafts();
+    /** The conversation the composer's content belongs to. */
+    private draftOwner: string | null = null;
+    /** Messages the server did not take, each kept in its own conversation until sent again or dismissed. */
+    readonly failedSends = signal<readonly FailedSend[]>([]);
+    /** The open conversation's messages the server did not take. */
+    readonly failedHere = computed<readonly FailedSend[]>(() => {
+        const id = this.selectedId();
+        return this.failedSends().filter(f => f.conversationId === id);
+    });
+
+    /**
+     * The composer follows the open conversation, however it was opened: the one left keeps its draft, the one opened
+     * shows its own draft or an empty input.
+     */
+    private readonly draftFollowsConversation = effect(() => {
+        const id = this.selectedId();
+        untracked(() => this.moveDraft(id));
+    });
 
     // -- @-mentions ---------------------------------------------------------
     /** The `@...` autocomplete popover is showing. */
@@ -3020,9 +3060,7 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
         }
         this.selectedId.set(id);
         this.messages.set([]);
-        // Drop any composer draft so it can't leak into the newly-opened thread.
-        this.pending.set([]);
-        this.mentionDraft.set(new Map());
+        // The composer's draft moves with the conversation (draftFollowsConversation).
         this.mentionAddPrompt.set(null);
         this.closeMentionMenu();
         this.showEmoji.set(false);
@@ -3083,8 +3121,6 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
         this.closeThread();
         this.selectedId.set(null);
         this.messages.set([]);
-        this.pending.set([]);
-        this.mentionDraft.set(new Map());
         this.mentionAddPrompt.set(null);
         this.closeMentionMenu();
         this.showEmoji.set(false);
@@ -3556,20 +3592,97 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
         // The drafted @-mentions still present in the final body (server re-validates).
         const mentions = this.resolveOutgoingMentions(outBody);
         this.sending.set(true);
-        this.api.postMessage(id, outBody, this.uuid(), 'html', atts, undefined, mentions).subscribe({
+        this.post({ clientId: this.uuid(), conversationId: id, draftHtml: body, body: outBody, attachments: atts, mentions, words: '' }, true);
+    }
+
+    /**
+     * Posts a message into its own conversation, whichever one is open when the answer comes. Taken, it leaves that
+     * conversation's draft empty; refused, it stays in that conversation, beside its feed, with Retry.
+     */
+    private post(send: FailedSend, fromComposer: boolean): void {
+        this.api.postMessage(send.conversationId, send.body, send.clientId, 'html', send.attachments, undefined, send.mentions).subscribe({
             next: m => {
-                // Clear the composer + re-mount the editor empty (fresh undo / cursor).
+                if (fromComposer) {
+                    this.clearSentDraft(send);
+                }
+                this.applyMessages([m]);
+                this.sending.set(false);
+            },
+            error: (err: unknown) => {
+                if (fromComposer) {
+                    this.clearSentDraft(send);
+                }
+                const why = failureWords(err);
+                const words = why === SOMETHING_WENT_WRONG ? 'Could not send the message.' : `Could not send the message. ${why}`;
+                this.failedSends.update(list => [...list.filter(f => f.clientId !== send.clientId), { ...send, words }]);
+                this.sending.set(false);
+            },
+        });
+    }
+
+    /** Sends a refused message again, as it was, into its own conversation. */
+    retrySend(failed: FailedSend): void {
+        if (this.sending()) {
+            return;
+        }
+        this.failedSends.update(list => list.filter(f => f.clientId !== failed.clientId));
+        this.sending.set(true);
+        this.post(failed, false);
+    }
+
+    /** Lets a refused message go; its text goes back into its conversation's input when that input is empty. */
+    dismissSend(failed: FailedSend): void {
+        this.failedSends.update(list => list.filter(f => f.clientId !== failed.clientId));
+        if (this.draftOwner === failed.conversationId) {
+            if (!this.hasText(this.composerHtml()) && this.pending().length === 0) {
+                this.composerHtml.set(failed.draftHtml);
+                this.pending.set([...failed.attachments]);
+                this.composerKey.update(k => String(Number(k) + 1));
+            }
+        } else if (this.drafts.of(failed.conversationId).html === '') {
+            this.drafts.keep(failed.conversationId, { html: failed.draftHtml, pending: failed.attachments, mentions: new Map() });
+        }
+    }
+
+    /** The text of a refused message as a person reads it, or its attachments' names when it has none. */
+    protected failedText(failed: FailedSend): string {
+        const text = new DOMParser().parseFromString(failed.body, 'text/html').body.textContent?.trim() ?? '';
+        return text !== '' ? text : failed.attachments.map(a => a.filename).join(', ');
+    }
+
+    /**
+     * Empties the draft a send came from: the composer when it still belongs to that conversation and still holds what
+     * was sent, else that conversation's kept draft, when that is still the one sent. Text written since stays.
+     */
+    private clearSentDraft(send: FailedSend): void {
+        if (this.draftOwner === send.conversationId) {
+            if (this.composerHtml() === send.draftHtml) {
                 this.composerHtml.set('');
                 this.composerKey.update(k => String(Number(k) + 1));
                 this.pending.set([]);
                 this.mentionDraft.set(new Map());
                 this.mentionAddPrompt.set(null);
                 this.closeMentionMenu();
-                this.applyMessages([m]);
-                this.sending.set(false);
-            },
-            error: () => { this.error.set('Could not send the message.'); this.sending.set(false); },
-        });
+            }
+        } else {
+            this.drafts.forgetIfStill(send.conversationId, send.draftHtml);
+        }
+    }
+
+    /** The composer moves to another conversation: the one left keeps its draft, the one opened shows its own. */
+    private moveDraft(id: string | null): void {
+        if (id === this.draftOwner) {
+            return;
+        }
+        if (this.draftOwner !== null) {
+            this.drafts.keep(this.draftOwner, { html: this.composerHtml(), pending: this.pending(), mentions: this.mentionDraft() });
+        }
+        const next = this.drafts.of(id);
+        this.composerHtml.set(next.html);
+        this.pending.set([...next.pending]);
+        this.mentionDraft.set(new Map(next.mentions));
+        this.composerKey.update(k => String(Number(k) + 1));
+        this.draftOwner = id;
     }
 
     // -- Threads T2: the thread side-panel ----------------------------------
@@ -3828,6 +3941,7 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
             return;
         }
         this.uploading.set(true);
+        const owner = this.selectedId();
         let remaining = files.length;
         const done = (): void => {
             if (--remaining === 0) {
@@ -3836,7 +3950,15 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
         };
         for (const file of files) {
             this.api.uploadAttachment(file).subscribe({
-                next: att => { this.pending.update(list => [...list, att]); done(); },
+                next: att => {
+                    // The draft of the conversation it was picked in, even when another one is open now.
+                    if (owner === null || this.draftOwner === owner) {
+                        this.pending.update(list => [...list, att]);
+                    } else {
+                        this.drafts.attach(owner, att);
+                    }
+                    done();
+                },
                 error: () => { this.toast.error(`Couldn't attach "${file.name}".`); done(); },
             });
         }
@@ -4048,8 +4170,11 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
         if (!incoming.length) {
             return 0;
         }
+        // Only the open conversation's messages join its feed: an answer that comes after another one was opened
+        // belongs to the conversation it was sent in.
+        const open = this.selectedId();
         const seen = new Set(this.messages().map(m => m.id));
-        const fresh = incoming.filter(m => !seen.has(m.id));
+        const fresh = incoming.filter(m => m.conversationId === open && !seen.has(m.id));
         if (!fresh.length) {
             return 0;
         }
