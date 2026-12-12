@@ -61,14 +61,13 @@ const SRC = join(ROOT, 'src');
 //   193 -> 42   locked to what was measured: the slack had let the
 //              generated token file add 16 unseen (42 -> 58) until it was
 //              masked like styles.scss's token blocks.
-//   42 -> 34    measured 43 on 2026-12-12, two months after the lock, because
-//              CI did not run this check; it does now. Specs are no longer
-//              counted (9). Without them the code went 36 -> 34: the mail
-//              frame's own document added 3 (an e-mail's HTML is written for
-//              a white page, so the frame keeps it on white with dark text in
-//              every theme, and a frame's document does not inherit the
-//              admin's custom properties); the mailbox and messages pages
-//              gave back 5.
+//   42 -> 34    measured 43, because CI did not run this check; it does
+//              now. Specs are no longer counted (9). Without them the code
+//              went 36 -> 34: the mail frame's own document added 3 (an
+//              e-mail's HTML is written for a white page, so the frame keeps
+//              it on white with dark text in every theme, and a frame's
+//              document does not inherit the admin's custom properties); the
+//              mailbox and messages pages gave back 5.
 const BASELINE = 34;
 
 /**
@@ -103,8 +102,8 @@ const BASELINE = 34;
 // 188 -> 187: excluding `placeholder` values, which are prose about classes.
 // 187 -> 154: locked to what was measured; the slack was 33.
 // 154 -> 151: three buttons moved to the kit's classes (#65), so every class in use is bridged.
-// 151 -> 170: measured 186 on 2026-12-12, two months after the lock, because CI
-// did not run this check; it does now. Specs are no longer counted (16). The
+// 151 -> 170: measured 186, because CI did not run this check; it does now.
+// Specs are no longer counted (16). The
 // other 20 came in unseen, every one a bridged class, so themed:
 // designer-action-footer 8 (its deploy-state badges), mailbox-connection-section
 // 9 and mailbox-settings 1 (status and refusal text), system-mail-test-pane 2,
