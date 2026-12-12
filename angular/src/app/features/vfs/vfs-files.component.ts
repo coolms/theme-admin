@@ -992,7 +992,7 @@ export class VfsFilesComponent {
 
     /**
      * The owner's identifier under a home folder's label, when another home in this listing shows the same label: two
-     * people with one name stay apart (2026-10-28). `uname` is the owner's primary identifier as the server lists it,
+     * people with one name stay apart. `uname` is the owner's primary identifier as the server lists it,
      * and only someone allowed to list /home sees these folders at all. Null for every other node, and for a home
      * whose label is unique here or already is the identifier.
      */

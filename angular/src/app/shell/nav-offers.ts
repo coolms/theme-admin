@@ -11,8 +11,8 @@ import { type NaviAccess, type NaviGraphNode, naviAccessOf } from '@coolms/core-
  * realtime subscriptions, only where this is true: outside the module's group every one of those calls is refused,
  * and a tile that kept asking would fail quietly forever.
  *
- * An item the server marks `elevate` (a member of admin whose own rights refuse it until the session is elevated,
- * 2026-10-12) does NOT count here: its calls are refused until the grant, so nothing may start on it. It is
+ * An item the server marks `elevate` (a member of admin whose own rights refuse it until the session is elevated)
+ * does NOT count here: its calls are refused until the grant, so nothing may start on it. It is
  * {@link navLocked} -- shown with a lock, asking for elevation first.
  *
  * False until the navigation has loaded, so a tile appears once and never flashes in and out.
@@ -33,7 +33,7 @@ export function navLocked(nav: Signal<readonly NaviGraphNode[]>, resource: strin
 /**
  * A console panel's access, read from the menu item that opens it: the item whose target is `action.panel:<id>`, or
  * `action.terminal` for the terminal's panel (the graph's own name for it). The panel's top-bar toggle and its
- * keyboard shortcut follow the navigation rule as every item does (2026-10-13, "the header terminal button follows
+ * keyboard shortcut follow the navigation rule as every item does ("the header terminal button follows
  * the navigation rule"):
  * - 'allowed': the toggle shows and opens the panel;
  * - 'elevate': it shows with a lock and asks for elevation first;

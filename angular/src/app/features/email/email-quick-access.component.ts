@@ -49,7 +49,7 @@ export class EmailQuickAccessComponent {
      */
     readonly offered = navOffers(this.nav, '/api/v1/email/mailboxes');
 
-    /** The same item answered 'elevate': shown with a lock, and opening it asks for elevation first (2026-10-12). */
+    /** The same item answered 'elevate': shown with a lock, and opening it asks for elevation first. */
     readonly locked = navLocked(this.nav, '/api/v1/email/mailboxes');
 
     readonly label = computed(() => 'Mail' + (this.locked() ? ' \u2014 needs an elevated session' : ''));

@@ -374,7 +374,7 @@ type RailTab = string;
                             }
                             @if (activeBodyUnreadable()) {
                                 <!-- A body whose read failed is not an empty body: shown as unread, never
-                                     edited, never written over (2026-10-15). -->
+                                     edited, never written over. -->
                                 <div class="page-editor__unread" role="alert">
                                     <p>The body of this page could not be read, so it is not shown, and nothing is saved over it.</p>
                                     <button type="button" class="cms-btn cms-btn-sm" (click)="retryBody()">Read it again</button>
@@ -1248,7 +1248,7 @@ export class PageEditorComponent implements OnInit {
     /** Tracks which locales have been loaded from the API -- only those whose read SUCCEEDED (or that this editor
      *  created empty): a body is written only after it was read. */
     private readonly loadedLocales = new Set<string>();
-    /** Locales whose body read failed: shown as unread, never as an empty body, and never written (2026-10-15). */
+    /** Locales whose body read failed: shown as unread, never as an empty body, and never written. */
     readonly unreadableLocales = signal<ReadonlySet<string>>(new Set());
     readonly activeBodyUnreadable = computed(() => this.unreadableLocales().has(this.activeTab()));
     /** Locales whose body read is in flight: no editor until it lands, so no edit is made to a body not yet shown. */
@@ -1459,7 +1459,7 @@ export class PageEditorComponent implements OnInit {
     /**
      * Reads a locale's body. A failed read (a 5xx, a 403, a dropped connection) is NOT a read of an empty body: the
      * locale is marked unreadable, never loaded, so no save writes its body -- a title save once wrote '' over the
-     * stored body after exactly this (2026-10-15).
+     * stored body after exactly this.
      */
     private loadBody(locale: string): void {
         const p = this.page();

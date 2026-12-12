@@ -61,7 +61,7 @@ export class CalendarQuickAccessComponent implements OnInit {
      */
     readonly offered = navOffers(this.nav, '/api/v1/calendar');
 
-    /** The same item answered 'elevate': shown with a lock, and opening it asks for elevation first (2026-10-12). */
+    /** The same item answered 'elevate': shown with a lock, and opening it asks for elevation first. */
     readonly locked = navLocked(this.nav, '/api/v1/calendar');
 
     /** User's chosen default calendar, or `personal-{uid}` fallback. */

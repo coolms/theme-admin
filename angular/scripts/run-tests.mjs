@@ -2,7 +2,7 @@
 //
 // @angular/build's karma builder writes each run to dist/test-out/<random uuid> and removes it only on a normal
 // process exit. A run stopped by a signal (Ctrl-C, a timeout, a container stopped mid-run) left its directory, and
-// on 2026-10-24 one clone held 39,218 such files (4.2 GiB) -- under a path every IDE indexing the package reads.
+// one clone held 39,218 such files (4.2 GiB) -- under a path every IDE indexing the package reads.
 // So this runs the suite and cleans dist/test-out before the run and after it, however the run ended -- including
 // when the process that started it dies without passing a signal on (npm does, on SIGTERM); before, because a run
 // killed outright (SIGKILL, a container ending) cannot clean up after itself. A run going on at the same time in the

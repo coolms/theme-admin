@@ -61,7 +61,7 @@ export const appConfig: ApplicationConfig = {
     providers: [
         // A sign-in here is for the admin: its tokens say so, and a refresh keeps it.
         { provide: AUTH_AUDIENCE, useValue: 'admin' },
-        // An open editor's file watch: a change made elsewhere is said at once (2026-10-14).
+        // An open editor's file watch: a change made elsewhere is said at once.
         provideVfsNodeWatch(),
         // The image editor's rail mode, remembered in the person's preferences.
         provideImageEditorRailMode(),
@@ -111,7 +111,7 @@ export const appConfig: ApplicationConfig = {
         provideElevationPrompt(),
         // A refusal to store the person's preferences, shown through core's port as a toast.
         providePreferencesNotice(),
-        // A signed-out browser closes its own calls (2026-09-25): the server ends a 1:1
+        // A signed-out browser closes its own calls: the server ends a 1:1
         // call by telling the OTHER party, and this one never hears it.
         provideAppInitializer(() => inject(CallsEndWithTheSession).start()),
         // Centrifugo realtime replaces the

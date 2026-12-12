@@ -55,7 +55,7 @@ interface PaneBody {
  * One mailbox's settings, in the settings shell's object scope: the panes on the left, one at a time on the right,
  * each saved on its own. The wizard stays for adding a mailbox.
  *
- * It does not read the URL: its host does (decided 2026-10-24: an object's settings open in a modal over the
+ * It does not read the URL: its host does (an object's settings open in a modal over the
  * object's own page, `/email;mailbox={id}?settings={pane}`). The host gives the mailbox and the pane, and is told
  * when another pane is picked (`replace` when an unknown one fell back to the first), and when the mailbox was
  * deleted.

@@ -1,4 +1,4 @@
-// Cut from the shell's api/api.service.ts on 2026-09-21: the Definition (/definitions) endpoints,
+// Cut from the shell's api/api.service.ts: the Definition (/definitions) endpoints,
 // verbatim, so a feature stops depending on the shell for its own module's calls.
 // Keeps HttpClient for now; the framework-free transport comes with extraction.
 import { Injectable, inject } from '@angular/core';

@@ -78,7 +78,7 @@ export class FormPickerComponent implements OnInit {
     readonly error   = signal<string | null>(null);
     readonly all     = signal<FormDefinitionDto[]>([]);
     // A signal, not a plain field: the computed below reads it, and a computed re-runs only when
-    // a signal it read changes -- as a plain field it kept its first value (2026-09-28 sweep).
+    // a signal it read changes -- as a plain field it kept its first value.
     readonly query = signal('');
 
     readonly filtered = computed(() => {

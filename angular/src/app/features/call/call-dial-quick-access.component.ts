@@ -50,7 +50,7 @@ export class CallDialQuickAccessComponent {
      */
     readonly offered = navOffers(this.nav, '/api/v1/call/records');
 
-    /** The same item answered 'elevate': shown with a lock, and opening it asks for elevation first (2026-10-12). */
+    /** The same item answered 'elevate': shown with a lock, and opening it asks for elevation first. */
     readonly locked = navLocked(this.nav, '/api/v1/call/records');
 
     readonly label = computed(() => 'Dial a number' + (this.locked() ? ' \u2014 needs an elevated session' : ''));

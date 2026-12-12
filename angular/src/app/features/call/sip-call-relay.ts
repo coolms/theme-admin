@@ -6,7 +6,7 @@ import { HttpErrorResponse } from '@angular/common/http';
  * Asterisk's pre-dial handler puts the backend's call id on every ringing leg's INVITE (docker/asterisk,
  * [coolms-leg]); `GET /call/webphone/ice-servers?callId=` answers that call's ICE servers to its parties only,
  * for 300 s. A call that rang without an id gets no credential and NO fallback to the account-wide
- * `/rtc/ice-servers` (ruled 2026-10-02) -- so it is answered without a relay, and the overlay says so, with
+ * `/rtc/ice-servers` -- so it is answered without a relay, and the overlay says so, with
  * the reason logged: the ruling's cost made visible, not only correct.
  *
  * An existing allocation keeps working on an expired credential (measured 2026-10-02: 21 of 21 readings through

@@ -7,7 +7,7 @@ import { DrawerService } from '@coolms/ui-angular';
 import { CallDialQuickAccessComponent } from './call-dial-quick-access.component';
 
 /**
- * The top bar's dial pad follows its module's item in the navigation the server answered (2026-10-12, "the
+ * The top bar's dial pad follows its module's item in the navigation the server answered ("the
  * header controls follow the same rule"): allowed -- shown, opens; elevate -- shown with a lock, asks for elevation
  * first and opens once granted; absent -- not shown.
  */

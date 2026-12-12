@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The bundled pdf.js evaluates no strings beyond what a person has read (2026-10-07).
+// The bundled pdf.js evaluates no strings beyond what a person has read.
 //
 // The same tripwire as the mobile app's vendored pdf.js: every script of ngx-extended-pdf-viewer's assets that
 // the admin's build SHIPS (angular.json's asset entry: its glob, at every depth, minus its ignore list) is searched for
@@ -10,7 +10,7 @@
 //   - a changed text leaves its call uncovered: FOUND;
 //   - another bundled version gets no allowance: FOUND, until a person reads its sites and pins them;
 //   - the allowed files are pinned by sha256 as well: any change to their BYTES, a rebuild of the same version
-//     included, is FOUND, until a person re-quotes both sites for review and moves the pin (review of 2026-10-07:
+//     included, is FOUND, until a person re-quotes both sites for review and moves the pin (at the last review
 //     both sites PASS, these hashes kept in the record).
 // The scripting sandbox (pdf.sandbox-*.mjs) and its interpreter (wasm/quickjs-eval.*) are not shipped: scripting is
 // pinned off in the viewer (@coolms/pdf-angular), and they are what evaluates a document's JavaScript.
@@ -27,7 +27,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const CALLS = /\b(eval|Function)\s*\(/g;
 
 // The two string-to-code sites core-js compiled into pdf.js 6.1.1164's viewer and worker alike (its global-object
-// fallback, and its Node-only `require` fallback), read and passed on 2026-10-07. Kept as the shape an allowance takes:
+// fallback, and its Node-only `require` fallback), read and passed. Kept as the shape an allowance takes:
 // the tests build their sample allowance from them.
 export const CORE_JS_GLOBAL_FALLBACK = 'check("object"==typeof globalThis&&globalThis)||check("object"==typeof window&&window)'
     + '||check("object"==typeof self&&self)||check("object"==typeof global&&global)||check("object"==typeof this&&this)'
@@ -35,7 +35,7 @@ export const CORE_JS_GLOBAL_FALLBACK = 'check("object"==typeof globalThis&&globa
 export const CORE_JS_REQUIRE_FALLBACK = 'try{return Function(\'return require("\'+e+\'")\')()}catch(e){}';
 
 /**
- * Read by a person on 2026-12-06 in ngx-extended-pdf-viewer 32.0.2's assets: the six scripts the build ships
+ * Read by a person in ngx-extended-pdf-viewer 32.0.2's assets: the six scripts the build ships
  * (op-chaining-support.js, pdf.renderer-, pdf.worker- and viewer-6.5.1526.min.mjs, wasm/jbig2_nowasm_fallback.js,
  * wasm/openjpeg_nowasm_fallback.js) hold no eval( and no Function( at all; the one "new Function" in the worker is
  * `new FunctionBasedShading(`, a shading class. So nothing is allowed: any string-to-code call in a shipped script is

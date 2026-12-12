@@ -14,7 +14,7 @@ import { DesignerService } from './designer.service';
 import { DesignerI18nService } from './designer-i18n.service';
 
 /**
- * What the workflow designer shows when it cannot be changed (the product owner, 2026-12-11): when nothing could be
+ * What the workflow designer shows when it cannot be changed: when nothing could be
  * read, only the reason and the way forward, no editor; a person who may read but not change reads it, told why, and
  * is offered elevation when starting to change it; a deployed version says it is view-only and offers a new draft
  * from it, asking once when that replaces a draft; a retired workflow says so with no action; the footer and the

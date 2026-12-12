@@ -4,7 +4,7 @@ import { type ElevationChange, type NaviGraphNode } from '@coolms/core-angular';
 import { navFollowsElevation } from './nav-follows-elevation';
 
 /**
- * The locks follow elevation without a reload (2026-10-12): the menu is loaded once, then every change of elevation
+ * The locks follow elevation without a reload: the menu is loaded once, then every change of elevation
  * asks it again, past the cache. One stream, so a re-ask that comes while the first load is on its way supersedes
  * it -- the older answer never lands after the newer one.
  */

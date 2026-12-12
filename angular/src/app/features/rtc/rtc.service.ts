@@ -71,8 +71,8 @@ export class RtcService {
 
     /**
      * GET /rtc/calls/{id}/ice-servers -- the STUN/TURN configuration for this call's peer
-     * connection. The relay credentials are issued per call, to its participants only (the
-     * server, 2026-09-29); the per-account `/rtc/ice-servers` is no longer asked for a call.
+     * connection. The relay credentials are issued per call, to its participants only;
+     * the per-account `/rtc/ice-servers` is no longer asked for a call.
      */
     getCallIceServers(callId: string): Observable<RtcIceServersDto> {
         return this.http.get<RtcIceServersDto>(

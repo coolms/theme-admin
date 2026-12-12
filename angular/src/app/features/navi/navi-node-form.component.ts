@@ -14,7 +14,7 @@ export interface NaviNodeFormData {
 /**
  * Create / edit a NaviNode. The fields come from the YAML form (`navi:navi_node`) rendered by `<app-dynamic-form>`.
  *
- * A menu entry carries no template (decided 2026-10-20): where a page lives picks its frame, and what it is picks how
+ * A menu entry carries no template: where a page lives picks its frame, and what it is picks how
  * its content draws, so there is nothing for an entry to override.
  */
 @Component({

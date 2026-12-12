@@ -16,7 +16,7 @@ import { ProfileCalendarTabComponent } from './profile-calendar-tab.component';
  * `{"member":["Europe/Berlin","dd.MM.yyyy","12h","sunday","team-ops"]}`. The
  * PATCH persisted correctly -- only the echo was keyless -- and both save
  * handlers in `profile-page.component.ts` merge that echo into a cache. (The
- * Calls pane is Call's guest in the page's `profile.tab` slot since 2026-09-21
+ * Calls pane is Call's guest in the page's `profile.tab` slot
  * and saves through its own service; its echo tests moved with it to
  * features/call.)
  *

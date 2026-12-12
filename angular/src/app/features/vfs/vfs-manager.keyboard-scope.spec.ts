@@ -24,7 +24,7 @@ import { RtcMediaController } from '../rtc/rtc-media-controller';
 import { RtcSfuMediaController } from '../rtc/rtc-sfu-media-controller';
 
 /**
- * The topmost overlay owns the keyboard (2026-10-14: Del in the image editor deleted the file under it). For every
+ * The topmost overlay owns the keyboard (Del in the image editor deleted the file under it). For every
  * surface that opens over the file manager -- each editor, the viewer, every dialog, the context menu -- no file
  * manager shortcut fires while it is open, whether the key starts inside it or on the page; and they all fire again
  * once it has closed. Each dialog is opened through the CDK Dialog service with the options its call site passes

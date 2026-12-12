@@ -6,8 +6,8 @@ import { TemplateConflictDialogComponent } from './template-conflict-dialog.comp
  * The name check follows what is typed. `nameError` and `canConfirm` are computeds, and they
  * read the new name as a plain field: `canConfirm` never re-ran after its first answer, so the
  * confirm button stayed enabled for the existing name; `nameError` re-ran only when "touched"
- * first turned true, so after the first keystroke it kept that keystroke's answer (the
- * 2026-09-28 sweep). The specs type and read the PAGE.
+ * first turned true, so after the first keystroke it kept that keystroke's answer.
+ * The specs type and read the PAGE.
  */
 describe('TemplateConflictDialogComponent', () => {
     let fixture: ComponentFixture<TemplateConflictDialogComponent>;

@@ -133,8 +133,8 @@ describe('SiteWizardComponent', () => {
 
     // The review names the address as it is NOW. `addressSummary` is a computed, and it read
     // host and prefix as plain fields: it ran when the review first showed and never again, so
-    // going back and changing the host left the review naming the old one (the 2026-09-28
-    // sweep). Done as the person does it -- the inputs and the Back/Next buttons -- and read
+    // going back and changing the host left the review naming the old one.
+    // Done as the person does it -- the inputs and the Back/Next buttons -- and read
     // off the page.
     it('names the address as changed after going back from the review', async () => {
         setup();

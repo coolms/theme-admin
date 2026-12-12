@@ -8,7 +8,7 @@ import { PageTitleService } from '@coolms/ui-angular';
 import { AdminTopbarComponent } from './admin-topbar.component';
 
 /**
- * The terminal's top-bar toggle follows the navigation rule (2026-10-13, "the header terminal button follows the
+ * The terminal's top-bar toggle follows the navigation rule ("the header terminal button follows the
  * navigation rule"): hidden for an account the menu offers no terminal item, shown for one it does, and shown with a
  * lock where the item needs elevation. The click goes to the layout, which applies the rule (togglePanelByRule).
  */

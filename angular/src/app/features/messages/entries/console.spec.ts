@@ -4,7 +4,7 @@ import chatEntry from './console';
 /**
  * The rename, as routes.
  *
- * `messages` was this module's mount until 2026-09-22 and is in bookmarks, in
+ * `messages` was this module's mount before and is in bookmarks, in
  * the drawer's jump and in whatever a notification links to; a rename that
  * drops it is a rename that breaks them. The redirect is `pathMatch: 'full'`,
  * which is right here because the mount has exactly one child (the page), and

@@ -1,4 +1,4 @@
-// Cut from the shell's api/api.service.ts on 2026-09-21: the DTOs of the Section (manifest.sections.*) and Web's sites (/web/sites), managed on the same page endpoints, verbatim.
+// Cut from the shell's api/api.service.ts: the DTOs of the Section (manifest.sections.*) and Web's sites (/web/sites), managed on the same page endpoints, verbatim.
 
 // --- SiteSection DTOs --------------------------------------------------------
 

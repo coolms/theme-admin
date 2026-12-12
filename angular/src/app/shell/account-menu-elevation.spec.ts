@@ -10,7 +10,7 @@ import { ConfirmDialogService, UserCalendarPreferencesService } from '@coolms/ui
 import { AdminTopbarProfileComponent } from './admin-topbar-profile.component';
 
 /**
- * The account menu and elevation (2026-10-12): a member of admin always has "Elevate session" while the
+ * The account menu and elevation: a member of admin always has "Elevate session" while the
  * session is not elevated, and "Elevated until HH:MM" with "End elevation" while it is. Whether the account may
  * elevate is the server's answer (`mayElevate` on the elevation state), never read from membership here: an account
  * the server says may not is offered nothing.

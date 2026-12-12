@@ -52,7 +52,7 @@ import { afterElevation } from './after-elevation';
             <div #rowEl class="cms-nav-tree-item__row">
                 @if (locked()) {
                     <!-- LOCKED (the server's 'elevate'): this member of admin is let in once the session is
-                         elevated. Shown, never hidden -- hiding it left no way in (2026-10-12) -- and a
+                         elevated. Shown, never hidden -- hiding it left no way in -- and a
                          click asks for elevation first, then opens the section in place. Checked BEFORE the
                          special targets: a locked Terminal item opened its panel without asking. -->
                     <!-- Its real address, so the status bar and a new tab name where it goes; a plain click asks

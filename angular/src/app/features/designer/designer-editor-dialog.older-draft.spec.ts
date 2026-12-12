@@ -11,7 +11,7 @@ import { DesignerService } from './designer.service';
 
 /**
  * A definition whose draft is older than its deployed version opens on the deployed version, read only, and offers
- * the draft: Open draft, or a new draft from the deployed version, replacing the older one, asked first (2026-12-02, 2026-12-11). The template is not rendered:
+ * the draft: Open draft, or a new draft from the deployed version, replacing the older one, asked first. The template is not rendered:
  * what is asked is which version the dialog opens and what it sends.
  */
 describe('DesignerEditorDialogComponent -- an older draft opens on the deployed version', () => {

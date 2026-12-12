@@ -7,7 +7,7 @@ import { AppConfigState, Logout } from '@coolms/core-angular';
 import { CallsEndWithTheSession } from '../features/rtc/calls-end-with-the-session.service';
 
 /**
- * Signing out, on the server as well as in this browser (2026-09-25).
+ * Signing out, on the server as well as in this browser.
  *
  * Until then the admin's "Sign out" only dispatched `Logout`, which clears the tokens
  * in this browser and nothing else: the session, and its refresh token, stayed valid

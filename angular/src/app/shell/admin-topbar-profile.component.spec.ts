@@ -17,8 +17,8 @@ import { AdminTopbarProfileComponent } from './admin-topbar-profile.component';
  * on itself (admin-layout.component.ts) so its 40 children agree on a light
  * ink. The menu is a child of the bar, so it inherited that ink too -- and
  * `bg-white`, re-varred to `--cms-surface`, painted it white in the light
- * theme: light text on white, the entries present and unreadable. Reported
- * 2026-09-21 from the served admin.
+ * theme: light text on white, the entries present and unreadable. Seen
+ * on the served admin.
  *
  * The host below is the bar as the menu sees it: dark ink set by an ancestor,
  * with the page tokens on the root as the light theme defines them.

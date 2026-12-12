@@ -25,7 +25,7 @@ class EmailHostComponent implements OnInit {
 }
 
 /**
- * A mailbox's settings as a modal over the Email page (decided 2026-10-24): the URL is the truth -- a link opens the
+ * A mailbox's settings as a modal over the Email page: the URL is the truth -- a link opens the
  * modal on its pane, a pane pick replaces the URL so Back closes the modal, Esc / close ask when a pane is dirty, and
  * the old settings address redirects to the modal.
  */

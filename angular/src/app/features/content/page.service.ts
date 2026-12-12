@@ -52,7 +52,7 @@ interface VfsNodeWithExtras extends NodeDto {
 /**
  * A variant body this service never read (or whose read failed) is not written: without the version it was read at,
  * the save could only go over whatever is stored now, unseen -- a failed read once turned into an empty body that a
- * title save wrote over the real one (2026-10-15).
+ * title save wrote over the real one.
  */
 export class PageBodyNotReadError extends Error {
     constructor(readonly path: string) {

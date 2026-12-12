@@ -68,12 +68,12 @@ export class MessagesQuickAccessComponent {
 
     /**
      * Its module's item in the admin navigation, as the server answered it to this account: outside the module's
-     * group every call this tile makes is refused, so it neither shows nor asks (2026-10-06). Allowed only:
+     * group every call this tile makes is refused, so it neither shows nor asks. Allowed only:
      * the unread count's polling and subscriptions start on this, never on a locked item.
      */
     readonly offered = navOffers(this.nav, '/api/v1/chat/conversations');
 
-    /** The same item answered 'elevate': shown with a lock, and opening it asks for elevation first (2026-10-12). */
+    /** The same item answered 'elevate': shown with a lock, and opening it asks for elevation first. */
     readonly locked = navLocked(this.nav, '/api/v1/chat/conversations');
 
     readonly signedIn = computed<boolean>(() => !!this.store.selectSnapshot(AuthState.currentUser)?.id);

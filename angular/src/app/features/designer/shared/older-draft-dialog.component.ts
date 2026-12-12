@@ -12,8 +12,8 @@ export interface OlderDraftDialogData {
 }
 
 /**
- * The question a refused deploy asks when the draft is older than the version deployed now (the product owner,
- * 2026-12-01): keep this draft on top of the deployed version and deploy it (which replaces the newer version's
+ * The question a refused deploy asks when the draft is older than the version deployed now:
+ * keep this draft on top of the deployed version and deploy it (which replaces the newer version's
  * content), or discard the draft and go on from the deployed version. Cancel has the focus, so nothing is lost by
  * Enter; Esc, the X and the backdrop are Cancel.
  */

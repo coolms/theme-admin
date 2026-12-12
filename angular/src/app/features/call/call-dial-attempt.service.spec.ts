@@ -10,7 +10,7 @@ import { type CallLiveEvent, CallLiveEventsService } from './call-live-events.se
 import type { CallOriginateDto } from './call.types';
 
 /**
- * The outbound attempt (A1, 2026-10-21): the platform places the call within a window and says how it ended on
+ * The outbound attempt: the platform places the call within a window and says how it ended on
  * `calls.{agentUuid}`. A dial while one is placing sends nothing; a retry is a new POST; Cancel stops it.
  */
 describe('CallDialAttemptService', () => {

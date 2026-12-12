@@ -12,7 +12,7 @@ import { TerminalHistoryService } from './terminal-history.service';
 import { TerminalRefusedError, type TerminalExecuteEvent } from './terminal.types';
 
 /**
- * The sudo model in the shell (2026-10-13): a command runs with the person's own rights, and only a line they began
+ * The sudo model in the shell: a command runs with the person's own rights, and only a line they began
  * with `sudo` asks for elevation -- for the password, IN the shell, "masked, never echoed or kept in history". The
  * real component with its real xterm; the server and the elevation endpoint are scripted.
  */

@@ -9,7 +9,7 @@ import { CockpitExternalTasksPageComponent } from './cockpit-external-tasks.page
 import { CockpitService } from './cockpit.service';
 
 /**
- * Retry from the action bar and the row menu (decided 2026-12-04: no inline row actions): the page publishes the
+ * Retry from the action bar and the row menu (no inline row actions): the page publishes the
  * selected row's state so the tree's Retry shows on a failed task only, and a Retry chosen there re-opens that task,
  * confirmed, as the row's own action did. The page is built directly.
  */

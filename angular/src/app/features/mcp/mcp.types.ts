@@ -1,4 +1,4 @@
-// Cut from the shell's api/api.service.ts on 2026-09-21: the DTOs of the Mcp (/mcp/tools) endpoints, verbatim.
+// Cut from the shell's api/api.service.ts: the DTOs of the Mcp (/mcp/tools) endpoints, verbatim.
 
 /** One MCP tool + its governance gate (`GET /api/mcp/tools`, ). */
 export interface McpToolGovernanceDto {

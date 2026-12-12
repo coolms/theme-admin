@@ -279,13 +279,13 @@ export class MediaLibraryPage implements OnInit {
 
     constructor() {
         // The library's shortcuts belong to the page: none fires while the image editor, a viewer or a dialog is
-        // open over it, nor while the person types (2026-10-14).
+        // open over it, nor while the person types.
         bindKeys(event => this.onKeydown(event));
 
         // Keep footer status bar in sync with media state
         // The count says what the grid shows: nothing while the list failed, and "24 of 25" while
         // a later page has not loaded yet ("All 25 files loaded" over 24 tiles, or over none, is what it
-        // said before 2026-10-08).
+        // said before).
         effect(() => {
             const loading  = this.state.loading();
             const total    = this.state.totalItems();

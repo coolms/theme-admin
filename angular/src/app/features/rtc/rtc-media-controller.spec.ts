@@ -192,7 +192,7 @@ describe('RtcMediaController -- the signals held until the media is ready', () =
 });
 
 /**
- * The relay credentials are issued per call, to its participants only (the server, 2026-09-29):
+ * The relay credentials are issued per call, to its participants only:
  * the controller asks for the call it is starting -- not for the account -- and builds the peer
  * connection with what that call was issued.
  */

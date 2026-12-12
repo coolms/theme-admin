@@ -10,7 +10,7 @@ import { createCatalogTranslator, type Messages, type Translator } from '@coolms
  * The designer's code holds message keys only, and the package bundles its
  * base catalogue -- every key it uses, in its source language -- as the last
  * fallback of every lookup. This service puts the platform's catalogues in
- * front of it, most specific first (2026-10-14):
+ * front of it, most specific first:
  *
  *  1. the person's locale, as the platform resolved it;
  *  2. its parent (`uk-UA` -> `uk`);

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Views draw what they show (the "shows only after F5 or a keystroke" class).
 //
-// Two ways a value the template shows can stay stale, found in the 2026-09-28 sweep:
+// Two ways a value the template shows can stay stale:
 //
 //   1. An OnPush component -- declared so, or naming no strategy, which Angular 22 renders as
 //      OnPush -- writes a PLAIN field the template shows inside an asynchronous callback (a

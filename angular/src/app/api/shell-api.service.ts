@@ -6,7 +6,7 @@ import { AppConfigState, ApiManifest, IdentityApiClient, type TokenResponse, typ
 /**
  * What the SHELL owns of the API: the session and the application config.
  *
- * Until 2026-09-21 this was `ApiService`, 2,538 lines and 128 members, imported by
+ * This was once `ApiService`, 2,538 lines and 128 members, imported by
  * 33 of 47 features -- the single largest reason a feature could not leave the
  * shell. Every endpoint a module owns now lives in that module's feature
  * (`<feature>/<feature>-api.service.ts`), and this is what was left once they had

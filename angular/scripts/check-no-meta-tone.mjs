@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// No meta tone (decided 2026-12-03): each colour has one meaning, and the purple "meta" family is not one of them.
+// No meta tone: each colour has one meaning, and the purple "meta" family is not one of them.
 // FOUND on any use of --cms-meta, --cms-meta-subtle or --cms-meta-text in the code or styles under src/ (the generated
 // token file is left out: it carries what design-tokens defines until the token itself is removed there).
 //

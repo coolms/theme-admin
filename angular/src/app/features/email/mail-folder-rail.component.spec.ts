@@ -259,7 +259,7 @@ describe('MailFolderRailComponent', () => {
         afterEach(() => (fixture?.nativeElement as HTMLElement | undefined)?.remove());
 
         for (const [what, rows] of [
-            ['the product owner\'s folders', FIT_ROWS.filter(r => r.folder.folder !== DEEP)],
+            ['a real mailbox\'s folders', FIT_ROWS.filter(r => r.folder.folder !== DEEP)],
             ['with a deep sub-folder of five-digit counts', FIT_ROWS],
         ] as const) {
             it(`${what}: at the minimum, and squeezed below it, every badge and total is whole and clear, every row one line high`, async () => {
@@ -273,7 +273,7 @@ describe('MailFolderRailComponent', () => {
                 await settle();
                 expectRowsKeepTheirShape(el, oneLine, true, `at its minimum ${need}px`);
 
-                // As the product owner saw it: the column narrower than the rows need.
+                // As it was seen: the column narrower than the rows need.
                 el.style.width = '140px';
                 await settle();
                 expectRowsKeepTheirShape(el, oneLine, false, 'squeezed to 140px');
@@ -281,7 +281,7 @@ describe('MailFolderRailComponent', () => {
         }
 
         it('a long name is one line cut with an ellipsis, the full name in the tooltip and as the accessible name', async () => {
-            // The product owner's mailbox: the Important row is the widest, and the rail at what it needs.
+            // A real mailbox: the Important row is the widest, and the rail at what it needs.
             const { el, needs } = await shown(FIT_ROWS.filter(r => r.folder.folder !== DEEP));
             el.style.width = `${needs[needs.length - 1]}px`;
             await settle();
