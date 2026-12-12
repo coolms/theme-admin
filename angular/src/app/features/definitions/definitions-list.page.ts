@@ -32,6 +32,7 @@ import {
 import { DesignerService } from '../designer/designer.service';
 import { NewDefinitionDialogComponent, type NewDefinition } from './new-definition-dialog.component';
 import { decisionSurfaceOf } from './decision-surface.util';
+import { definitionTitle } from './definition-title.util';
 
 /**
  * Rows per server page. Matches the catalog endpoint's own default so
@@ -462,10 +463,10 @@ export class DefinitionsListPageComponent implements OnInit {
 
         switch (row.module) {
             case 'workflow':
-                this.openDesignerEditor('bpmn-lite', key, `Workflow: ${key}`);
+                this.openDesignerEditor('bpmn-lite', key, definitionTitle('Workflow', row));
                 return;
             case 'decision':
-                void this.openDecision(key);
+                void this.openDecision(key, row);
                 return;
             default:
                 this.toast.error(`No Designer wired for module "${row.module ?? '(unknown)'}".`);
@@ -477,7 +478,7 @@ export class DefinitionsListPageComponent implements OnInit {
      * the table editor, a requirements diagram (no table) in the diagram editor. A draft that cannot be read opens in
      * the table editor, which says why.
      */
-    private async openDecision(key: string): Promise<void> {
+    private async openDecision(key: string, row: DefinitionCatalogDto): Promise<void> {
         let surface: DesignerSurface = 'dmn-table';
         try {
             const draft = await firstValueFrom(this.designer.getDraft(key));
@@ -488,7 +489,7 @@ export class DefinitionsListPageComponent implements OnInit {
         this.openDesignerEditor(
             surface,
             key,
-            surface === 'dmn-drd' ? `Decision requirements: ${key}` : `Decision: ${key}`,
+            definitionTitle(surface === 'dmn-drd' ? 'Decision requirements' : 'Decision', row),
         );
     }
 
