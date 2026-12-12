@@ -1894,6 +1894,10 @@ figure > figcaption {
     --bs-secondary-bg:   var(--cms-surface-muted);
     --bs-tertiary-bg:    var(--cms-surface-muted);
 
+    // Every <code> on every screen took Bootstrap's pink (#d63384): its rule names the element, not a class, so no
+    // class bridge reached it. Inline code reads in the text's own colour; the monospace sets it apart.
+    --bs-code-color:     var(--cms-text);
+
     --bs-primary:   var(--cms-primary);
     --bs-secondary: var(--cms-text-secondary);
     --bs-success:   var(--cms-success);

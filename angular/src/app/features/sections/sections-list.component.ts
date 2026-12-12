@@ -36,7 +36,7 @@ import { ApplyNginxChanges } from './section.actions';
     imports: [StateComponent, DataGridComponent, CmsListPageComponent],
     template: `
         <cms-list-page #listPage
-            title="Site Sections"
+            title="Sections"
             icon="layout-text-sidebar"
             toolbarTreeSlug="navi.toolbar.section.sections"
             [toolbarContext]="toolbarContext()"

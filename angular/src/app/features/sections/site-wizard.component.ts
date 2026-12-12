@@ -11,7 +11,7 @@ import { ModalComponent } from '@coolms/ui-angular';
 import { ApplyNginxChanges, CreateSection, LoadSections } from './section.actions';
 
 /**
- * Add site -- the guided path through creating a SiteSection.
+ * New section -- the guided path through creating a SiteSection.
  *
  * Creating a site is the one operation that cannot honestly be a single field
  * set: it takes a slug, an address (host and/or path prefix, with a precedence
@@ -51,7 +51,7 @@ import { ApplyNginxChanges, CreateSection, LoadSections } from './section.action
     changeDetection: ChangeDetectionStrategy.Eager,
     imports: [ModalComponent, FormsModule],
     template: `
-        <app-modal title="Add site" [width]="620">
+        <app-modal title="New section" [width]="620">
             <ol class="wiz-steps" aria-label="Steps">
                 @for (s of stepLabels; track s; let i = $index) {
                     <li [class.is-done]="i < step()" [class.is-current]="i === step()">
@@ -62,7 +62,7 @@ import { ApplyNginxChanges, CreateSection, LoadSections } from './section.action
 
             @if (0 === step()) {
                 <p class="cms-field-hint wiz-intro">
-                    A site is a slug the platform knows it by and a label people read.
+                    A section is a slug the platform knows it by and a label people read.
                     The slug also names its content tree at <code>/content/&lt;slug&gt;</code>.
                 </p>
                 <label class="cms-label" for="wiz-slug">Slug</label>
@@ -72,12 +72,12 @@ import { ApplyNginxChanges, CreateSection, LoadSections } from './section.action
 
                 <label class="cms-label" for="wiz-label">Label</label>
                 <input id="wiz-label" class="cms-input" [(ngModel)]="label" name="label"
-                       placeholder="Marketing site" autocomplete="off">
+                       placeholder="Marketing" autocomplete="off">
             }
 
             @if (1 === step()) {
                 <p class="cms-field-hint wiz-intro">
-                    How a request finds this site. A host, a path prefix, or both.
+                    How a request finds this section. A host, a path prefix, or both;
                     an empty host matches every domain.
                 </p>
                 <label class="cms-label" for="wiz-host">Host</label>
@@ -93,15 +93,15 @@ import { ApplyNginxChanges, CreateSection, LoadSections } from './section.action
                 <input id="wiz-priority" class="cms-input cms-input-sm" type="number"
                        [(ngModel)]="priority" name="priority">
                 <p class="cms-field-hint">
-                    Higher wins when two sites could both answer. Overlap is allowed and
-                    resolved by this number; two sites claiming the <em>identical</em>
+                    Higher wins when two sections could both answer. Overlap is allowed and
+                    resolved by this number; two sections claiming the <em>identical</em>
                     host and path are refused.
                 </p>
             }
 
             @if (2 === step()) {
                 <p class="cms-field-hint wiz-intro">
-                    What renders the site. The theme set here is the section's own binding,
+                    What renders the section. The theme set here is the section's own binding,
                     which decides the theme directly rather than following whichever theme
                     is globally active.
                 </p>
@@ -141,7 +141,7 @@ import { ApplyNginxChanges, CreateSection, LoadSections } from './section.action
                     nginx is never reloaded for you. The command to run is shown when this finishes.
                 </p>
                 <p class="cms-field-hint">
-                    Not set here, because there is nowhere to set them yet: the site's locales
+                    Not set here, because there is nowhere to set them yet: the section's locales
                     (Settings, once it exists) and its public navigation (seeded per theme).
                 </p>
             }
@@ -163,7 +163,7 @@ import { ApplyNginxChanges, CreateSection, LoadSections } from './section.action
                 } @else {
                     <button type="button" class="cms-btn cms-btn-primary cms-btn-sm"
                             [disabled]="saving() || !stepValid()"
-                            (click)="create()">{{ saving() ? 'Creating…' : 'Create site' }}</button>
+                            (click)="create()">{{ saving() ? 'Creating…' : 'Create section' }}</button>
                 }
             </ng-container>
         </app-modal>
@@ -309,7 +309,7 @@ export class SiteWizardComponent {
                     // operator can retry from the Apply button.
                     error: (err: unknown) => {
                         this.saving.set(false);
-                        this.error.set(`Site created. Generating the nginx vhost failed: ${this.errors.humanize(err)}`);
+                        this.error.set(`Section created. Generating the nginx vhost failed: ${this.errors.humanize(err)}`);
                     },
                 });
             },
