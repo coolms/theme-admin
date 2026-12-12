@@ -150,25 +150,29 @@ import { ViewerModalComponent, type ViewerModalData } from '@coolms/document-vie
 
                                 <div *cdkDragPlaceholder class="vfs-drag-placeholder"></div>
 
-                                <div class="vfs-grid-icon position-relative">
-                                    @if (isImage(node)) {
-                                        <span class="vfs-thumb-wrap">
-                                            <i class="bi bi-file-earmark-image vfs-thumb-fallback"></i>
-                                            <img [vfsSecureSrc]="thumbnailUrl(node)"
-                                                 alt="{{ node.name }}"
-                                                 class="vfs-thumb-img" />
-                                        </span>
-                                    } @else {
-                                        <i class="bi {{ nodeIcon(node) }} {{ nodeIconClass(node) }}"></i>
-                                    }
-                                    @if (nodeIconBadge(node); as badge) {
-                                        <span class="vfs-type-badge" [title]="node.type"><i class="bi {{ badge }}"></i></span>
-                                    }
-                                    @if (readLock(node) !== null) {
-                                        <i class="bi bi-lock-fill vfs-read-lock" data-test="vfs-read-lock" aria-hidden="true"></i>
-                                    }
+                                <!-- The icon and its marks in one box, so the marks sit on the icon's corners whatever the tile's width. -->
+                                <div class="vfs-grid-icon">
+                                    <span class="vfs-grid-glyph">
+                                        @if (isImage(node)) {
+                                            <span class="vfs-thumb-wrap">
+                                                <i class="bi bi-file-earmark-image vfs-thumb-fallback"></i>
+                                                <img [vfsSecureSrc]="thumbnailUrl(node)"
+                                                     alt="{{ node.name }}"
+                                                     class="vfs-thumb-img" />
+                                            </span>
+                                        } @else {
+                                            <i class="bi {{ nodeIcon(node) }} {{ nodeIconClass(node) }}"></i>
+                                        }
+                                        @if (nodeIconBadge(node); as badge) {
+                                            <span class="vfs-type-badge" [title]="node.type"><i class="bi {{ badge }}"></i></span>
+                                        }
+                                        @if (readLock(node) !== null) {
+                                            <i class="bi bi-lock-fill vfs-read-lock" data-test="vfs-read-lock" aria-hidden="true"></i>
+                                        }
+                                    </span>
                                 </div>
-                                <div class="vfs-grid-name text-truncate small">{{ nodeLabel(node) }}</div>
+                                <!-- Up to two lines, broken at a hyphen where one falls, mid-word only where none does. -->
+                                <div class="vfs-grid-name small">{{ nodeLabel(node) }}</div>
                                 @if (nodeSecondaryLabel(node); as owner) {
                                     <div class="vfs-grid-owner text-truncate text-muted" style="font-size:.7rem">{{ owner }}</div>
                                 }
@@ -314,7 +318,12 @@ import { ViewerModalComponent, type ViewerModalData } from '@coolms/document-vie
         .vfs-grid-item:hover    { background: var(--cms-surface-hover); }
         .vfs-grid-item.selected { background: var(--cms-selected-light); border-color: var(--cms-selected); }
         .vfs-grid-icon          { font-size: 2rem; line-height: 1.2; color: var(--cms-text-muted); }
-        .vfs-grid-name          { max-width: 88px; margin: 4px auto 2px; }
+        .vfs-grid-glyph         { position: relative; display: inline-block; }
+        .vfs-grid-name {
+            max-width: 88px; margin: 4px auto 2px;
+            display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
+            overflow: hidden; overflow-wrap: anywhere; line-height: 1.25;
+        }
 
         /* -- List (virtual scroll) ------------------------------------------ */
 
@@ -368,13 +377,20 @@ import { ViewerModalComponent, type ViewerModalData } from '@coolms/document-vie
         .vfs-hidden-node .vfs-grid-name { font-style: italic; }
         .vfs-hidden-node .vfs-list-col--name { font-style: italic; }
 
-        .vfs-type-badge {
-            position: absolute; bottom: -2px; right: -4px;
+        /* The marks on an icon: the same small round chip on its lower corners, the link's target on the left and the
+           lock on the right, so a link that is also locked shows both. */
+        .vfs-type-badge,
+        .vfs-grid-glyph .vfs-read-lock {
+            position: absolute; bottom: 0;
+            display: inline-flex; align-items: center; justify-content: center;
+            width: 16px; height: 16px; border-radius: 50%;
             font-size: .6rem; line-height: 1;
-            color: inherit;
+            color: var(--cms-text-secondary);
             background: var(--cms-surface);
-            border-radius: 2px;
+            box-shadow: 0 0 0 1px var(--cms-border);
         }
+        .vfs-type-badge              { left: -6px; }
+        .vfs-grid-glyph .vfs-read-lock { right: -6px; }
 
         /* .vfs-icon--* color classes are defined globally in styles.scss */
 

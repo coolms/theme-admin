@@ -85,15 +85,12 @@ type FlatItem =
                      (contextmenu)="onContextMenu(item.node, $event)"
                      (click)="navigate(item.node, $event)">
 
-                    @if (item.depth > 0) {
-                        <span class="text-muted" style="font-size:.65rem; opacity:.5">└</span>
-                    }
-
+                    <!-- Depth is the indent alone; no connector character before the toggle. -->
                     @if (item.node.isContainer) {
                         <span class="vfs-tree-toggle text-muted"
                               style="width:14px; font-size:.7rem; cursor:pointer"
                               (click)="toggleExpand(item.node, $event)">
-                            {{ isExpanded(item.node) ? '▾' : '▸' }}
+                            <i class="bi" [class.bi-chevron-down]="isExpanded(item.node)" [class.bi-chevron-right]="!isExpanded(item.node)" aria-hidden="true"></i>
                         </span>
                     } @else {
                         <span style="width:14px; display:inline-block;"></span>
