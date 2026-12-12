@@ -19,7 +19,6 @@
  // only makes TypeScript type-check them; what actually puts them in the
  // RUN is the matching `src/<pkg>-specs.spec.ts` bridge, because karma
  // discovers under the project root only.
-        "../../document-viewer-angular/src/**/*.spec.ts"
     ],
     "angularCompilerOptions": {
       "extendedDiagnostics": {

@@ -11,6 +11,7 @@
         "src/dtmpl-angular-specs.vitest.ts",
         "src/editor-angular-specs.vitest.ts",
         "src/sheet-editor-angular-specs.vitest.ts",
+        "src/document-viewer-angular-specs.vitest.ts",
         "src/vitest-setup.ts",
         "src/app/**/*.spec.ts",
         "src/testing/**/*.ts",
@@ -19,6 +20,7 @@
         "../../ui-angular/src/**/*.spec.ts",
         "../../dtmpl-angular/src/**/*.spec.ts",
         "../../editor-angular/src/**/*.spec.ts",
-        "../../sheet-editor-angular/src/**/*.spec.ts"
+        "../../sheet-editor-angular/src/**/*.spec.ts",
+        "../../document-viewer-angular/src/**/*.spec.ts"
     ]
 }
