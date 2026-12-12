@@ -76,9 +76,6 @@
     // specs' helpers. With the bridges in, the production build type-checked every spec and refused for want of
     // `expect`.
     "exclude": [
-        "src/**/*.spec.ts",
-        "src/**/*.vitest.ts",
-        "src/vitest-setup.ts",
-        "src/testing/**"
+        "src/**/*.spec.ts"
     ]
 }
