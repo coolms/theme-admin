@@ -11,6 +11,7 @@ import { FLOATING_BELOW_THEN_ABOVE_END, UserAvatarComponent } from '@coolms/ui-a
 import { ElevationDisplay } from './elevation-display.service';
 import { EndElevationAction } from './end-elevation.action';
 import { SignOutService } from './sign-out.service';
+import { personLabel } from '../features/identity/person-label';
 
 /** One entry of the account menu. */
 interface AccountEntry {
@@ -47,8 +48,8 @@ interface AccountEntry {
                     (click)="toggle()">
                 <app-user-avatar [user]="topbarUser()" size="sm" />
                 <span style="font-size:.8rem; max-width:120px"
-                      class="text-truncate d-none d-md-inline">
-                    {{ userEmail() }}
+                      class="text-truncate d-none d-md-inline" data-test="topbar-user-name">
+                    {{ userName() }}
                 </span>
                 <svg width="12" height="12" fill="none" stroke="currentColor"
                      stroke-width="2.5" viewBox="0 0 24 24">
@@ -73,7 +74,10 @@ interface AccountEntry {
                      style="min-width: 180px;
                             background: var(--cms-surface); color: var(--cms-text)">
                     <div class="px-3 py-2 border-bottom">
-                        <div class="small fw-semibold text-truncate">{{ userEmail() }}</div>
+                        <div class="small fw-semibold text-truncate" data-test="account-menu-name">{{ userName() }}</div>
+                        @if (userEmail()) {
+                            <div class="small text-truncate" style="color: var(--cms-text-secondary)" data-test="account-menu-sign-in">{{ userEmail() }}</div>
+                        }
 
                         <!-- The session's STATE, beside who it belongs to. The
                              badge says the same thing in the topbar; this is
@@ -136,6 +140,8 @@ export class AdminTopbarProfileComponent implements OnInit {
     /** One floating menu open in the whole app: opening another closes this one, the focus left where it is. */
     protected readonly releaseFloating = inject(FloatingMenus).track(() => this.isOpen(), () => this.isOpen.set(false));
     userEmail  = signal('');
+    /** Who is signed in, as people read them: the name, or the neutral label; a login is never shown in its place. */
+    userName   = signal(personLabel(null));
     topbarUser = signal<{ avatarUrl?: string | null; firstName?: string | null; identifier?: string } | null>(null);
 
     readonly entries: readonly AccountEntry[] = [
@@ -186,8 +192,11 @@ export class AdminTopbarProfileComponent implements OnInit {
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe(user => {
                 const id = user?.identifier ?? user?.email ?? '';
+                // One name for the chip and the avatar's initial, so the letter is always the name's own.
+                const name = user?.fullName?.trim() || [user?.firstName, user?.lastName].filter(n => (n ?? '').trim() !== '').join(' ');
                 this.userEmail.set(id);
-                this.topbarUser.set(user ? { avatarUrl: user.avatarUrl, firstName: user.firstName, identifier: id } : null);
+                this.userName.set(personLabel(name));
+                this.topbarUser.set(user ? { avatarUrl: user.avatarUrl, firstName: name || null, identifier: id } : null);
             });
     }
 
