@@ -74,7 +74,7 @@ import { MediaGridComponent } from './media-grid.component';
                         }
                     }
                 } @else if (!state.loading() && state.assets().length === 0 && state.viewMode() !== 'details') {
-                    <app-empty-state icon="images" data-test="media-empty"
+                    <app-empty-state icon="images" placement="page" data-test="media-empty"
                                      title="No files here yet" hint="Upload files, or drop them here." />
                 } @else {
                 <app-media-grid

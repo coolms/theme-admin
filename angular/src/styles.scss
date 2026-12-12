@@ -1926,6 +1926,10 @@ a {
 }
 a:hover { --cms-link-colour: var(--cms-accent-text); }
 
+// Selected text wears the light accent and the selected text colour, the pair a selected row wears, not the
+// browser's blue.
+::selection { background-color: var(--cms-selected-light); color: var(--cms-selected-text); }
+
 // Mechanism 2: the `-rgb` compositors. Overridden class-side so each reads its
 // token directly. `!important` matches Bootstrap's own utilities, which carry it.
 .bg-success  { background-color: var(--cms-success) !important; }
