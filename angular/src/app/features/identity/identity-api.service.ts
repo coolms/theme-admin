@@ -218,10 +218,14 @@ export class IdentityApiService {
             .pipe(map(r => r['member']));
     }
 
-    /** The pending deletion of an account; a 404 means none is pending and is mapped to null. */
+    /**
+     * The pending deletion of an account, or null when none is pending. The server answers an account with no
+     * deletion pending with its state `none` (an earlier server answered 404); both are null here.
+     */
     getPendingDeletion(userId: string): Observable<AccountDeletionDto | null> {
         const url = resolvePattern(this.manifest.identity!.userDeletionUrl!, { id: userId });
-        return this.http.get<AccountDeletionDto>(url).pipe(
+        return this.http.get<AccountDeletionDto | { readonly state: 'none' }>(url).pipe(
+            map(d => d.state === 'none' ? null : d),
             catchError((e: { status?: number }) => e?.status === 404 ? of(null) : throwError(() => e)),
         );
     }

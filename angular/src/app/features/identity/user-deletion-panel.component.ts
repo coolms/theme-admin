@@ -60,30 +60,31 @@ import { personInSentence } from './person-label';
                         <i class="bi bi-arrow-counterclockwise me-1"></i>Cancel the deletion
                     </button>
                 } @else {
-                    <p class="text-muted small mb-1">No deletion is pending. Deleting the user requests one: access ends at once and the account is deleted when the grace period ends.</p>
+                    <p class="text-muted small mb-1" data-test="no-deletion">No deletion requested</p>
                 }
 
                 <h6 class="udp-heading mt-3"><i class="bi bi-shield-lock me-1"></i>Legal holds</h6>
                 @if (!loading()) {
                     @if (holds().length === 0) {
-                        <p class="text-muted small mb-1">None ever placed.</p>
+                        <p class="text-muted small mb-1" data-test="no-holds">None ever placed.</p>
+                    } @else {
+                        <ul class="udp-holds">
+                            @for (h of holds(); track h.id) {
+                                <li [class.udp-hold--released]="!h.active">
+                                    <div class="udp-hold-reason">{{ h.reason }}</div>
+                                    <div class="small text-muted">
+                                        Placed {{ dtf.dateTime(h.placedAt) }}
+                                        @if (h.active) {
+                                            <strong>standing</strong>
+                                            <button type="button" class="btn btn-link btn-sm p-0 ms-2 text-danger" (click)="release(h)">Release</button>
+                                        } @else {
+                                            released {{ dtf.dateTime(h.releasedAt) }}
+                                        }
+                                    </div>
+                                </li>
+                            }
+                        </ul>
                     }
-                    <ul class="udp-holds">
-                        @for (h of holds(); track h.id) {
-                            <li [class.udp-hold--released]="!h.active">
-                                <div class="udp-hold-reason">{{ h.reason }}</div>
-                                <div class="small text-muted">
-                                    Placed {{ dtf.dateTime(h.placedAt) }}
-                                    @if (h.active) {
-                                        <strong>standing</strong>
-                                        <button type="button" class="btn btn-link btn-sm p-0 ms-2 text-danger" (click)="release(h)">Release</button>
-                                    } @else {
-                                        released {{ dtf.dateTime(h.releasedAt) }}
-                                    }
-                                </div>
-                            </li>
-                        }
-                    </ul>
                     @if (!hasActiveHold()) {
                         <button type="button" class="cms-btn cms-btn-sm" (click)="placeHold()">
                             <i class="bi bi-shield-lock me-1"></i>Place a hold
