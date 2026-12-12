@@ -299,6 +299,13 @@ jobs:
         working-directory: sources/theme-admin/angular
         run: npm run lint:styles
 
+      # A colour comes from the theme (2026-12-12, after both counts drifted two months unseen while this ran nowhere):
+      # no more colour literals or Bootstrap colour classes than the baselines in the script, and every Bootstrap colour
+      # class in use bridged to a theme token, so a re-coloured or dark admin re-colours all of it.
+      - name: Colours come from the theme
+        working-directory: sources/theme-admin/angular
+        run: npm run lint:colors
+
       # The words a person sees use no dash as a separator (2026-11-27): an em dash, "--" or a spaced hyphen in a
       # template's text, a read attribute, a quoted string in a binding or a label-like input's default fails, unless the string is on the grandfather list, which may only shrink
       # against develop's. An en dash passes only between two values with no spaces.
