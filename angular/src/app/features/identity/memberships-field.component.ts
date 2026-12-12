@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, input, linkedSignal, signal } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ErrorHandlerService } from '@coolms/core-angular';
@@ -152,8 +152,21 @@ export class MembershipsFieldComponent implements OnInit {
     protected readonly ticked = computed(() => new Set(this.current().groupIds));
     protected readonly primary = computed(() => this.current().primaryGroupId);
 
-    protected readonly ordinary = computed(() => this.choices().filter(g => !g.admin));
-    protected readonly admins = computed(() => this.choices().filter(g => g.admin));
+    /**
+     * Every group ticked at any time while the field is open: a group not offered for choosing stays shown for a person
+     * who had it, unticked or not, so taking it away can be undone.
+     */
+    private readonly everTicked = linkedSignal<ReadonlySet<string>, ReadonlySet<string>>({
+        source: this.ticked,
+        computation: (now, previous) => new Set([...(previous?.value ?? []), ...now]),
+    });
+    /** The groups drawn: those offered for choosing, and any other the person has had while the field is open. */
+    private readonly shown = computed(() => {
+        const had = this.everTicked();
+        return this.choices().filter(g => g.assignable !== false || had.has(g.id));
+    });
+    protected readonly ordinary = computed(() => this.shown().filter(g => !g.admin));
+    protected readonly admins = computed(() => this.shown().filter(g => g.admin));
 
     /** Groups are ticked but none of them is the primary one: the server refuses that, so it is said here first. */
     protected readonly primaryMissing = computed(() => {
