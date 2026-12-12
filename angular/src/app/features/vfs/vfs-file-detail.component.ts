@@ -11,6 +11,7 @@ import { VfsActionsService } from './vfs-actions.service';
 import { VfsIconService } from './vfs-icon.service';
 import { VfsSecureImgDirective } from './vfs-secure-img.directive';
 import { DateTimePipe, VfsNodeDto } from '@coolms/ui-angular';
+import { ownerNameOf } from './vfs-owner-name';
 
 /**
  * File / directory detail panel shown in the right drawer.
@@ -75,7 +76,7 @@ import { DateTimePipe, VfsNodeDto } from '@coolms/ui-angular';
                 </div>
                 <div class="detail-row">
                     <dt>Owner</dt>
-                    <dd [title]="node().uid">{{ node().uname || node().uid }}</dd>
+                    <dd>{{ ownerName() }}</dd>
                 </div>
                 <div class="detail-row">
                     <dt>Group</dt>
@@ -199,6 +200,9 @@ export class VfsFileDetailComponent {
     protected readonly icons    = inject(VfsIconService);
 
     isImage = computed(() => !!this.node().mimeType?.startsWith('image/'));
+
+    /** The owner as a person's name, never an id (the person-label rule). */
+    ownerName = computed(() => ownerNameOf(this.node()));
 
     previewUrl = computed(() => {
         const base = this.store.selectSnapshot(AppConfigState.manifest)?.apiBase ?? '';
