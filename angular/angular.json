@@ -122,41 +122,6 @@
           },
           "defaultConfiguration": "production"
         },
-        "test": {
-          "//": [
-            "esbuild-based karma builder, NOT @angular-devkit/build-angular:karma.",
-            "That one is webpack, and webpack sets no `resolve.extensionAlias`, so it",
-            "cannot follow @coolms/document-engine's ESM-correct './x.js' specifiers",
-            "back to the .ts sources the `paths` mapping points at. Any spec whose",
-            "import graph reached the engine -- which is every DynamicFormComponent,",
-            "hence My Profile -- failed the WHOLE suite at build time and nothing ran.",
-            "This builder shares the `build` target's esbuild resolution, so `test`",
-            "and `build` now agree by construction instead of by coincidence.",
-            "",
-            "Spec discovery is PROJECT-ROOT ONLY, and the builder's `include` will not",
-            "climb above it -- an `../../core-angular/**` glob is accepted and silently",
-            "matches nothing. core's specs are therefore imported by",
-            "src/core-angular-specs.spec.ts; without it the suite drops 656 -> 623 and",
-            "still reports SUCCESS."
-          ],
-          "builder": "@angular/build:karma",
-          "options": {
-            "polyfills": [
-              "zone.js",
-              "zone.js/testing"
-            ],
-            "tsConfig": "tsconfig.spec.json",
-            "include": ["src/*-specs.spec.ts"],
-            "karmaConfig": "karma.conf.js",
-            "styles": [
-              "node_modules/bootstrap/dist/css/bootstrap.min.css",
-              "node_modules/@angular/cdk/overlay-prebuilt.css",
-              "node_modules/bootstrap-icons/font/bootstrap-icons.min.css",
-              "src/styles.scss"
-            ],
-            "scripts": []
-          }
-        },
         "test-vitest": {
           "//": [
             "The karma replacement's pilot: Angular's unit-test builder, Vitest in headless",
