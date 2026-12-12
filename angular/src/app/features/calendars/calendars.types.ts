@@ -123,6 +123,11 @@ export interface CalendarItemDto {
     readonly calendarId:      string;
     readonly type:            CalendarItemTypeCode;
     readonly title:           string;
+    /**
+     * Whether the server keeps the item's details from the caller (another person's private item): its title,
+     * description and place then come as null, and the calendar draws it as Busy.
+     */
+    readonly detailsHidden?:  boolean;
     readonly description:     string | null;
     readonly location:        string | null;
     readonly start:           string;        // ISO 8601 with TZ
