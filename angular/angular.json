@@ -169,7 +169,7 @@
             "tsConfig": "tsconfig.vitest.json",
             "runner": "vitest",
             "browsers": ["chromiumHeadless"],
-            "include": ["src/core-angular-specs.vitest.ts", "src/document-viewer-angular-specs.vitest.ts", "src/dtmpl-angular-specs.vitest.ts", "src/editor-angular-specs.vitest.ts", "src/sheet-editor-angular-specs.vitest.ts", "src/ui-angular-specs.vitest.ts", "src/app/**/*.spec.ts"],
+            "include": ["src/core-angular-specs.vitest.ts", "src/document-viewer-angular-specs.vitest.ts", "src/dtmpl-angular-specs.vitest.ts", "src/editor-angular-specs.vitest.ts", "src/image-editor-angular-specs.vitest.ts", "src/sheet-editor-angular-specs.vitest.ts", "src/ui-angular-specs.vitest.ts", "src/app/**/*.spec.ts"],
             "setupFiles": ["src/vitest-setup.ts"],
             "watch": false
           }
