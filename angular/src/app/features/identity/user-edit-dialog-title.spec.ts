@@ -14,7 +14,10 @@ import { type IdentityUserDto } from './identity.types';
  * space before the colon. Only the header is checked; the form and the panels inside are not drawn.
  */
 describe('UserEditDialogComponent -- the title', () => {
-    const USER = { id: 'u1', fullName: 'Calendar', identifier: 'calendar@example.test', groups: [] } as unknown as IdentityUserDto;
+    const USER = {
+        id: 'u1', fullName: 'Calendar', identifier: 'calendar@example.test', firstName: null, lastName: null,
+        identifiers: [], roles: [], groups: [], isActive: true,
+    } as unknown as IdentityUserDto;
 
     function header(userId: string | undefined): string {
         TestBed.resetTestingModule();
@@ -35,6 +38,11 @@ describe('UserEditDialogComponent -- the title', () => {
         const title = (fixture.nativeElement as HTMLElement).querySelector('.cms-dialog-header > span');
         return (title?.textContent ?? '').replace(/\s+/g, ' ').trim();
     }
+
+    // Passes on the code before the fix too: the dialog draws, so the case below fails only on the colon.
+    it('names the person after the label', () => {
+        expect(header('u1')).toContain('Calendar');
+    });
 
     it('puts the colon straight after the label', () => {
         expect(header('u1')).toBe('Edit User: Calendar');
