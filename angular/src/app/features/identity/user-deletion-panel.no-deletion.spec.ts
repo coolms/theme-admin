@@ -26,7 +26,7 @@ describe('UserDeletionPanelComponent -- no deletion requested', () => {
 
     let http: HttpTestingController;
 
-    function draw(deletionAnswer: unknown, status = 200): HTMLElement {
+    function draw(deletionAnswer: object, status = 200): HTMLElement {
         TestBed.resetTestingModule();
         TestBed.configureTestingModule({
             providers: [
