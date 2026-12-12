@@ -12,7 +12,7 @@ import {
 
 import { DateTimeFormatService, UserCalendarPreferencesService } from '@coolms/ui-angular';
 
-import { localDateOf } from './day-key.util';
+import { localDateOf } from '@coolms/calendar-client';
 
 interface MiniCell {
     readonly date:       Date;

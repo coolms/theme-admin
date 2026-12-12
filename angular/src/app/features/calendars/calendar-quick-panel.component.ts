@@ -13,9 +13,10 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
+import { forkJoin, of } from 'rxjs';
 import { filter } from 'rxjs/operators';
 
-import { CalendarItemDto } from './calendars.types';
+import { CalendarDto, CalendarItemDto } from './calendars.types';
 import { CalendarsApiService } from './calendars-api.service';
 import { ErrorHandlerService } from '@coolms/core-angular';
 import { DateTimeFormatService, DrawerService, ToastService, UserCalendarPreferencesService } from '@coolms/ui-angular';
@@ -24,8 +25,7 @@ import {
     CalendarEventEditorData,
     CalendarEventEditorResult,
 } from './calendar-event-editor.component';
-import { calendarDaysBetween, localDateOf, localDayKey, monthDayName, shiftDayKey, weekdayName } from './day-key.util';
-import { itemDayKey } from './item-range.util';
+import { agendaDays, calendarDaysBetween, calendarZone, localDateOf, localDayKey, monthDayName, shiftDayKey, weekdayName } from '@coolms/calendar-client';
 import { MiniCalendarComponent } from './mini-calendar.component';
 
 interface DayBucket {
@@ -273,6 +273,8 @@ export class CalendarQuickPanelComponent implements OnInit {
     readonly defaultColor  = 'var(--cms-accent, #F5A623)';
 
     readonly items   = signal<CalendarItemDto[]>([]);
+    /** The calendar the list shows: its zone places all-day items and seeds a new event. Loaded once per slug. */
+    readonly calendar = signal<CalendarDto | null>(null);
     readonly loading = signal<boolean>(true);
     readonly error   = signal<string | null>(null);
     /**
@@ -283,46 +285,23 @@ export class CalendarQuickPanelComponent implements OnInit {
     readonly selectedDate = signal<Date>(localDateOf(this.dtf.dayKey(new Date().toISOString())));
 
     /**
-     * Items grouped by the day they start on IN THE PERSON'S TIMEZONE, for
-     * LOOKAHEAD_DAYS days from the selected day. The day comes from the
-     * estate's formatter (`dayKey`), not from the browser's Date getters: an
-     * event at 01:00 in Tokyo is tomorrow's for a person whose profile says
-     * Tokyo, whichever zone their browser sits in -- and the clock printed
-     * beside it, also the profile's, has to agree with the heading above it.
+     * The agenda for LOOKAHEAD_DAYS days from the selected day, as the web calendar lists it: a timed item on the day it
+     * starts in the zone the calendar is shown in (the person's, from their profile, whichever zone the browser sits
+     * in, so the heading agrees with the clock printed beside it); an all-day item on each day it covers, read in the
+     * calendar's own zone, so a person west of it does not see it a day early. All-day items first, then by start.
      */
     readonly buckets = computed<DayBucket[]>(() => {
-        const all        = this.items();
-        const startKey   = localDayKey(this.selectedDate());
-        const horizonKey = shiftDayKey(startKey, LOOKAHEAD_DAYS);
-
-        // Keys are canonical YYYY-MM-DD, so the window test is a string
-        // compare. Items before the panel's selection are skipped (they are
-        // in the past relative to the person's current focus).
-        const map = new Map<string, CalendarItemDto[]>();
-        for (const item of all) {
-            // A start that is exactly a date (an all-day item) is listed under that date: through
-            // dayKey a bare date is an instant, and west of UTC that instant is the evening before.
-            const key = itemDayKey(item, iso => this.dtf.dayKey(iso));
-            if (key < startKey || key >= horizonKey) continue;
-            if (!map.has(key)) map.set(key, []);
-            map.get(key)!.push(item);
-        }
-
-        const out: DayBucket[] = [];
+        const calendar = this.calendar();
+        if (calendar === null) return [];
+        const zone  = calendarZone({ tz: this.userPrefs.tz() }, { tz: calendar.tz });
+        const own   = calendar.tz ?? 'UTC';
         const today = this.dtf.dayKey(new Date().toISOString());
-        for (let key = startKey; key < horizonKey; key = shiftDayKey(key, 1)) {
-            const items = map.get(key);
-            if (items && items.length > 0) {
-                items.sort((a, b) => a.start.localeCompare(b.start));
-                out.push({
-                    key,
-                    date: localDateOf(key),
-                    label: this.dayLabel(key, today),
-                    items,
-                });
-            }
-        }
-        return out;
+        return agendaDays(this.items(), localDayKey(this.selectedDate()), LOOKAHEAD_DAYS, zone, () => own).map(day => ({
+            key:   day.date,
+            date:  localDateOf(day.date),
+            label: this.dayLabel(day.date, today),
+            items: [...day.items],
+        }));
     });
 
     readonly horizonLabel = computed(() =>
@@ -357,14 +336,19 @@ export class CalendarQuickPanelComponent implements OnInit {
         const to   = this.startOfDay(selected);
         to.setDate(to.getDate() + LOOKAHEAD_DAYS + 2);
 
-        this.calendarsApi.listCalendarItems({
-            calendarSlug: slug,
-            from: from.toISOString(),
-            to:   to.toISOString(),
+        const known = this.calendar();
+        forkJoin({
+            calendar: known !== null && known.slug === slug ? of(known) : this.calendarsApi.getCalendar(slug),
+            rows: this.calendarsApi.listCalendarItems({
+                calendarSlug: slug,
+                from: from.toISOString(),
+                to:   to.toISOString(),
+            }),
         }).pipe(
             takeUntilDestroyed(this.destroyRef),
         ).subscribe({
-            next: rows => {
+            next: ({ calendar, rows }) => {
+                this.calendar.set(calendar);
                 this.items.set(rows);
                 this.loading.set(false);
             },
@@ -386,7 +370,7 @@ export class CalendarQuickPanelComponent implements OnInit {
             next: fullItem => this.openEditorModal({
                 mode: 'edit',
                 calendarId: fullItem.calendarId,
-                calendarTz: 'UTC',
+                calendarTz: this.calendar()?.tz ?? 'UTC',
                 item: fullItem,
                 canEdit: this.canEdit(),
             }),
@@ -395,29 +379,23 @@ export class CalendarQuickPanelComponent implements OnInit {
     }
 
     openNewEvent(): void {
-        // We need a calendarId -- fetch it from the slug if we don't have
-        // it cached. The simpler shortcut: every item we've loaded shares
-        // it, so reuse the first one if any. Otherwise, fall back to a
-        // GET-calendar call.
-        const first = this.items()[0];
-        if (first) {
-            this.openEditorModal({
-                mode: 'create',
-                calendarId: first.calendarId,
-                calendarTz: 'UTC',
-                defaultStart: this.selectedDate().toISOString(),
-            });
+        // The calendar comes with the list; asked for here only before the list has loaded. Its zone anchors a repeat
+        // rule chosen in the editor.
+        const open = (calendar: CalendarDto): void => this.openEditorModal({
+            mode: 'create',
+            calendarId: calendar.id ?? '',
+            calendarTz: calendar.tz ?? 'UTC',
+            defaultStart: this.selectedDate().toISOString(),
+        });
+        const known = this.calendar();
+        if (known !== null) {
+            open(known);
             return;
         }
         this.calendarsApi.getCalendar(this.personalCalendarSlug()).pipe(
             takeUntilDestroyed(this.destroyRef),
         ).subscribe({
-            next: cal => this.openEditorModal({
-                mode: 'create',
-                calendarId: cal.id ?? '',
-                calendarTz: cal.tz ?? 'UTC',
-                defaultStart: this.selectedDate().toISOString(),
-            }),
+            next: open,
             error: (err: unknown) => this.toast.error(this.errors.humanize(err)),
         });
     }
