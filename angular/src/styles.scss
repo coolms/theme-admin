@@ -1898,6 +1898,15 @@ figure > figcaption {
     // class bridge reached it. Inline code reads in the text's own colour; the monospace sets it apart.
     --bs-code-color:     var(--cms-text);
 
+    // <mark> took Bootstrap's yellow on its own dark text. It takes the light accent, the token a selected row wears,
+    // and the text keeps its colour.
+    --bs-highlight-bg:    var(--cms-selected-light);
+    --bs-highlight-color: var(--cms-text);
+
+    // Components that read the link colour by name (a .nav-link, a .btn-link) follow the same two tokens as <a> below.
+    --bs-link-color:       var(--cms-text);
+    --bs-link-hover-color: var(--cms-accent-text);
+
     --bs-primary:   var(--cms-primary);
     --bs-secondary: var(--cms-text-secondary);
     --bs-success:   var(--cms-success);
@@ -1906,6 +1915,16 @@ figure > figcaption {
     --bs-info:      var(--cms-info);
     --bs-light:     var(--cms-bg);
 }
+
+// A bare link took Bootstrap's blue: Bootstrap composes it from an rgb triple (--bs-link-color-rgb), and no --cms-*
+// token is one, so the element is styled here instead. The text colour, underlined; the dark accent on hover, not the
+// brand amber, which reads badly as text on white. The hover sets only the variable, so a link a class colours keeps
+// that colour on hover too, as it did under Bootstrap's own rule.
+a {
+    color: var(--cms-link-colour, var(--cms-text));
+    text-decoration: underline;
+}
+a:hover { --cms-link-colour: var(--cms-accent-text); }
 
 // Mechanism 2: the `-rgb` compositors. Overridden class-side so each reads its
 // token directly. `!important` matches Bootstrap's own utilities, which carry it.
