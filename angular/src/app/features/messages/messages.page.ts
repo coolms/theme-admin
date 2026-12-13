@@ -48,11 +48,11 @@ import { personLabel } from '../identity/person-label';
 import { eventLine } from './event-line.util';
 import { callIcon, type CallNotice, callNoticeOf, callWentWrong, callWords } from './call-notice.util';
 import { type ClosedBecause, closedBecause, closedWords } from './conversation-closed.util';
-import { ConversationDrafts, type FailedSend, hasWrittenText } from './conversation-drafts';
+import { ConversationDrafts, type FailedSend, hasWrittenText, TextDrafts } from './conversation-drafts';
 import { failureWords } from '../../shared/failure-words';
 import { compactTime, messageLayoutOf, startsRun as startsRunOf } from './message-layout.util';
 import {
-    createSender, createTyping, heardTyping, isImageFile, messageSent, nextLapse, sentTyping, shouldSendTyping, stoppedTyping, typingLine, typingNow, type TypingSender, type TypingState,
+    createSender, createTyping, draftKey, heardTyping, isImageFile, messageSent, nextLapse, sentTyping, shouldSendTyping, stoppedTyping, typingLine, typingNow, type TypingSender, type TypingState,
 } from '@coolms/ui-client';
 import { PastedFilesDirective } from './pasted-files.directive';
 
@@ -635,7 +635,7 @@ const BROWSE_CHANNELS = 'browse-channels';
                              is stronger while the text has the focus (styles.scss). -->
                         <div class="msg__composer-shell" (msgPastedFiles)="attachFiles($event)">
                             <coolms-editor class="msg__editor"
-                                           profile="comment"
+                                           profile="chat"
                                            [content]="composerHtml()"
                                            [mountKey]="composerKey()"
                                            (contentChange)="onComposerInput($event)" />
@@ -1317,7 +1317,7 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
     readonly loadingThreadPanel = signal(false);
     readonly threadReply        = signal('');
     /** Unsent thread replies by their thread's root message, for a thread closed or left mid-reply. */
-    private readonly threadDrafts = new Map<string, string>();
+    private readonly threadDrafts = new TextDrafts();
     readonly sendingThreadReply = signal(false);
 
     /**
@@ -3769,7 +3769,7 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
         this.keepThreadDraft();
         this.reactionPickerFor.set(null);
         this.openThreadRoot.set(root);
-        this.threadReply.set(this.threadDrafts.get(root.id) ?? '');
+        this.threadReply.set(this.threadDrafts.of(draftKey(root.conversationId, root.id)));
         this.loadThreadPanel(root.id);
     }
 
@@ -3787,12 +3787,7 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
         if (root === null) {
             return;
         }
-        const text = this.threadReply();
-        if (text.trim() === '') {
-            this.threadDrafts.delete(root.id);
-        } else {
-            this.threadDrafts.set(root.id, text);
-        }
+        this.threadDrafts.keep(draftKey(root.conversationId, root.id), this.threadReply());
     }
 
     /** A refusal about the page as a whole, shown whatever conversation is open. */
@@ -3847,9 +3842,7 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
         this.api.postMessage(conv, body, this.uuid(), 'plain', [], root.id).subscribe({
             next: reply => {
                 // The reply empties its own thread's draft, and only while it still holds what was sent.
-                if (this.threadDrafts.get(root.id) === typed) {
-                    this.threadDrafts.delete(root.id);
-                }
+                this.threadDrafts.forgetIfStill(draftKey(root.conversationId, root.id), typed);
                 if (this.openThreadRoot()?.id !== root.id) {
                     this.sendingThreadReply.set(false);
                     return;

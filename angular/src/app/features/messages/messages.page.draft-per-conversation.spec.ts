@@ -334,4 +334,10 @@ describe('MessagesPageComponent -- the draft and the send error belong to their 
         const line = parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.2;
         expect(parseFloat(style.maxHeight)).toBeCloseTo(8 * line + 20, 0);
     });
+
+    it('writes with the server\'s chat profile', () => {
+        open();
+        go('d1');
+        expect(el().querySelector('.msg__composer-shell coolms-editor')?.getAttribute('profile')).toBe('chat');
+    });
 });
