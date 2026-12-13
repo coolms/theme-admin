@@ -78,7 +78,7 @@ import { TextDrafts } from './conversation-drafts';
                                 @if (isHtml(m)) {
                                     <span class="cms-message-body" [innerHTML]="linkedHtml(m.body)"></span>
                                 } @else {
-                                    @for (run of bodyRuns(m.body); track $index) {@if (run.href) {<a [href]="run.href" target="_blank" rel="noopener noreferrer">{{ run.text }}</a>} @else {<ng-container>{{ run.text }}</ng-container>}}
+                                    @for (run of bodyRuns(m.body); track $index) {@if (run.href) {<a [href]="run.href" [attr.title]="run.title ?? null" target="_blank" rel="noopener noreferrer">{{ run.text }}</a>} @else {<ng-container>{{ run.text }}</ng-container>}}
                                 }
                                 <div class="mqp__meta">{{ m.createdAt | appDateTime:'time' }}</div>
                             </div>
