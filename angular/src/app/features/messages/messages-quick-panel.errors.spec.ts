@@ -13,10 +13,11 @@ import { MessagesService } from './messages.service';
 import type { ChatConversationDto, ChatMessageDto } from './messages.types';
 
 const person = (userId: string, displayName: string) => ({ participantId: 'p-' + userId, userId, displayName, kind: 'human', role: 'member' });
-const conversation = (id: string): ChatConversationDto => ({
+const conversation = (id: string, other = person('u-' + id, 'Person ' + id)): ChatConversationDto => ({
     id, kind: 'direct', title: null, status: 'open', lastSeq: 1, updatedAt: '2026-11-20T10:00:00+00:00', lastMessageAt: null,
-    lastMessagePreview: null, viewerUnread: 0, participants: [person('u1', 'Me'), person('u-' + id, 'Person ' + id)],
+    lastMessagePreview: null, viewerUnread: 0, viewerParticipantId: 'p-u1', participants: [person('u1', 'Me'), other],
 }) as unknown as ChatConversationDto;
+const deleted = { ...person('u-x', 'Deleted user'), accountState: 'deleted', inUse: false };
 const said = (conversationId: string, seq: number, body: string): ChatMessageDto => ({
     id: 'm-' + conversationId + '-' + seq, conversationId, seq, type: 'text', body, bodyFormat: 'plain',
     senderParticipantId: 'p-u1', clientId: null, createdAt: '2026-11-20T10:00:00+00:00',
@@ -47,7 +48,7 @@ describe('MessagesQuickPanelComponent -- a reply, its draft and its refusal belo
                 {
                     provide: MessagesService,
                     useValue: new Proxy({
-                        listConversations: () => of([conversation('d1'), conversation('d2')]),
+                        listConversations: () => of([conversation('d1'), conversation('d2'), conversation('x1', deleted)]),
                         listLatest: () => of([]),
                         postMessage: (...args: unknown[]) => { posted.push(args); return postReply(); },
                     } as Record<string, unknown>, { get: (known, name) => known[String(name)] ?? (() => NEVER) }),
@@ -121,5 +122,13 @@ describe('MessagesQuickPanelComponent -- a reply, its draft and its refusal belo
         expect(panel().threadMessages().map(m => m.conversationId), 'nothing of d1 drawn into d2').not.toContain('d1');
         go('d1');
         expect(panel().composerText(), 'the sent reply is gone from d1').toBe('');
+    });
+
+    it('says why in place of the reply box when the other person\'s account no longer exists', () => {
+        go('x1');
+        expect(el().querySelector('textarea'), 'no reply box').toBeNull();
+        expect(el().querySelector('[data-test="chat-panel-closed"]')?.textContent).toContain('no longer exists');
+        go('d1');
+        expect(el().querySelector('textarea'), 'a conversation with someone in it keeps its reply box').not.toBeNull();
     });
 });

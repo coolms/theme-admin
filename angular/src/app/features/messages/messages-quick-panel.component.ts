@@ -25,6 +25,7 @@ import { linkedMessageHtml, messageRuns } from './message-links.util';
 import { MessagesService } from './messages.service';
 import { ChatRoomNudge, MessagesLiveEventsService } from './messages-live-events.service';
 import { ChatConversationDto, ChatMessageDto } from './messages.types';
+import { type ClosedBecause, closedBecause, closedWords } from './conversation-closed.util';
 
 /**
  * Messages quick-panel -- the right-drawer content for the topbar
@@ -87,6 +88,9 @@ import { ChatConversationDto, ChatMessageDto } from './messages.types';
                 @if (threadError(); as words) {
                     <p class="mqp__err" role="alert" (click)="error.set(null)">{{ words }}</p>
                 }
+                @if (closed(); as why) {
+                <p class="mqp__closed" data-test="chat-panel-closed">{{ closedLine(why) }}</p>
+                } @else {
                 <div class="mqp__composer">
                     <textarea class="mqp__input cms-message-input" rows="1" placeholder="Reply…"
                               [value]="composerText()"
@@ -96,6 +100,7 @@ import { ChatConversationDto, ChatMessageDto } from './messages.types';
                         <i class="bi bi-send"></i>
                     </button>
                 </div>
+                }
             } @else {
                 <!-- LIST mode. -->
                 <div class="mqp__head">
@@ -192,6 +197,7 @@ import { ChatConversationDto, ChatMessageDto } from './messages.types';
         .mqp__bubble--mine .mqp__meta { color: rgba(255, 255, 255, .8); }
         .mqp__daysep { align-self: center; margin: .3rem 0 .1rem; padding: .12rem .55rem; font-size: .64rem; font-weight: 600; color: var(--cms-text-secondary, #525a66); background: var(--cms-surface); border: 1px solid var(--cms-border, #e5e7eb); border-radius: 999px; }
         .mqp__hint--older { text-align: center; padding: .3rem; }
+        .mqp__closed { flex-shrink: 0; margin: 0; padding: .6rem .2rem 0; border-top: 1px solid var(--cms-border, #e5e7eb); color: var(--cms-text-secondary); font-size: .85rem; }
         .mqp__composer { flex-shrink: 0; display: flex; align-items: flex-end; gap: .4rem; padding-top: .5rem; border-top: 1px solid var(--cms-border, #e5e7eb); }
         .mqp__input { flex: 1 1 auto; resize: none; max-height: 110px; min-height: 38px; border: 1px solid var(--cms-border-input); border-radius: var(--cms-radius-md, 8px); padding: .45rem .6rem; font: inherit; font-size: .85rem; }
         .mqp__send { flex: 0 0 auto; border: 0; background: var(--cms-primary, #2563eb); color: var(--cms-text-inverse); border-radius: var(--cms-radius-md, 8px); width: 38px; height: 38px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
@@ -540,6 +546,17 @@ export class MessagesQuickPanelComponent implements OnInit {
                 this.sending.set(false);
             },
         });
+    }
+
+    /** Why the open conversation can be read and not continued; null when a reply can be sent. */
+    protected readonly closed = computed<ClosedBecause | null>(() => {
+        const open = this.conversations().find(c => c.id === this.openId());
+        return open === undefined ? null : closedBecause(open);
+    });
+
+    /** The line shown in place of the reply box, in the page's words. */
+    protected closedLine(why: ClosedBecause): string {
+        return closedWords(why, this.conversations().find(c => c.id === this.openId())?.kind ?? '');
     }
 
     /** The open conversation's unsent reply, kept for when it is opened again. */
