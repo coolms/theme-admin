@@ -24,7 +24,7 @@ import { MediaService } from './media.service';
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [CommonModule, NgClass, FormsModule, UserSearchSelectComponent],
     template: `
-        <div style="min-width: 440px; max-width: 500px">
+        <div class="cms-dialog" style="min-width: 440px; max-width: 500px">
 
             <!-- Header -->
             <div class="cms-dialog-header">

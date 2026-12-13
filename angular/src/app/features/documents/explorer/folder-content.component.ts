@@ -1,6 +1,6 @@
 
 import { failureWords } from '../../../shared/failure-words';
-import { CmsDropzoneDirective, CmsItemInteractionsDirective, ContextMenuService, DataGridComponent, DataGridData, FileEditorRegistry, PageFooterService, type CmsDropzoneConfig, type CmsSelectionChange } from '@coolms/ui-angular';
+import { StateComponent, CmsDropzoneDirective, CmsItemInteractionsDirective, ContextMenuService, DataGridComponent, DataGridData, FileEditorRegistry, PageFooterService, type CmsDropzoneConfig, type CmsSelectionChange } from '@coolms/ui-angular';
 import { type DocumentTemplate } from '../shared/document-explorer.types';
 
 /** Whether a name holds the search's words, whatever their case; an empty search holds every name. */
@@ -58,6 +58,7 @@ const DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingm
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
+        StateComponent,
     CmsItemInteractionsDirective,
     CmsDropzoneDirective,
     DataGridComponent,
@@ -77,13 +78,8 @@ const DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingm
                     {{ folderError() }}
                 </div>
             } @else if (visibleTemplates().length === 0 && documentNodes().length === 0) {
-                <div class="cms-folder-content__empty" data-test="folder-empty">
-                    <i class="bi bi-file-earmark-text"></i>
-                    <p>{{ emptyText() }}</p>
-                    @if (state.nameSearch().trim() === '') {
-                        <p class="cms-folder-content__empty-hint">Upload a document, or create one from a template.</p>
-                    }
-                </div>
+                <cms-state kind="empty" placement="page" data-test="folder-empty" [title]="emptyText()"
+                           [description]="state.nameSearch().trim() === '' ? 'Upload a document, or create one from a template.' : ''" />
             } @else if (viewMode() === 'details') {
                 <!-- — the platform DataGrid, config at
                      /api/v1/datagrids/document:templates. Replaces a
@@ -220,19 +216,6 @@ const DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingm
         }
         .cms-folder-content__status--error {
             color: var(--cms-danger, #b91c1c);
-        }
-        .cms-folder-content__empty {
-            padding: 2rem;
-            text-align: center;
-            color: var(--cms-text-muted);
-        }
-        .cms-folder-content__empty i {
-            font-size: 2rem;
-            display: block;
-            margin-bottom: 0.5rem;
-        }
-        .cms-folder-content__empty-hint {
-            font-size: 0.85rem;
         }
         .cms-folder-content__grid {
             /* Owns the scroll now that :host is a flex column: tiles

@@ -25,7 +25,7 @@ import { MediaAssetDto } from './media.types';
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [CommonModule, FormsModule, UserSearchSelectComponent, NgClass],
     template: `
-        <div style="min-width: 440px; max-width: 500px">
+        <div class="cms-dialog" style="min-width: 440px; max-width: 500px">
 
             <!-- Header -->
             <div class="cms-dialog-header">

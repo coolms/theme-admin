@@ -33,6 +33,8 @@ import '../../../ui-angular/src/datagrid/declared-rows.source.spec';
 import '../../../ui-angular/src/dynamic-form/dynamic-form-readonly-fields.spec';
 import '../../../ui-angular/src/dynamic-form/fields/relation-field.component.spec';
 import '../../../ui-angular/src/dynamic-form/fields/select-field.component.spec';
+import '../../../ui-angular/src/dynamic-form/fields/select-lists-in-overlay.spec';
+import '../../../ui-angular/src/dynamic-form/dynamic-layout-tabs-one-height.spec';
 import '../../../ui-angular/src/ui/capability-state.spec';
 import '../../../ui-angular/src/ui/cms-page-header.component.spec';
 import '../../../ui-angular/src/ui/code-editor/code-editor.versioned-save.spec';
@@ -70,6 +72,8 @@ import '../../../ui-angular/src/ui/settings-shell/cms-settings-shell.component.s
 import '../../../ui-angular/src/ui/state/error-banner.component.spec';
 import '../../../ui-angular/src/ui/state/page-closure.spec';
 import '../../../ui-angular/src/ui/state/state.component.spec';
+import '../../../ui-angular/src/ui/state/state-fills-its-panel.spec';
+import '../../../ui-angular/src/ui/list-box/cms-list-box.component.spec';
 import '../../../ui-angular/src/ui/tab-strip.component.spec';
 import '../../../ui-angular/src/ui/title-input-host.spec';
 import '../../../ui-angular/src/ui/toast-outlet.component.spec';
