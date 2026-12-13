@@ -45,6 +45,7 @@ import '../../../ui-angular/src/ui/unsaved-changes.spec';
 import '../../../ui-angular/src/ui/dialog/input-dialog.component.spec';
 import '../../../ui-angular/src/ui/dialog/native-dialog.service.spec';
 import '../../../ui-angular/src/ui/directory-picker/cms-directory-picker.component.spec';
+import '../../../ui-angular/src/ui/dual-listbox/cms-dual-listbox.component.spec';
 import '../../../ui-angular/src/ui/dropzone/cms-dropzone.directive.spec';
 import '../../../ui-angular/src/ui/dtmpl-token-input/cms-dtmpl-token-input.component.spec';
 import '../../../ui-angular/src/ui/entity-picker/cms-entity-picker.component.spec';
