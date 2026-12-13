@@ -34,7 +34,6 @@ import { VfsApiService } from '../../vfs/vfs-api.service';
 import { downloadRefusal } from '../../vfs/download-refusal';
 import { VfsDownloadService } from '../../vfs/vfs-download.service';
 import { WordTemplateService } from '../word/word-template.service';
-import { NativeDocumentService } from '../word/native-document.service';
 import { DocumentAggregatorService } from './document-aggregator.service';
 import { DocumentPageStateService } from './document-page-state.service';
 import type { NodeDto } from '../../vfs/vfs.types';
@@ -71,6 +70,11 @@ import {
     type CmsDocumentGenerationWizardData,
     type CmsDocumentGenerationWizardResult,
 } from '../generation-wizard/cms-document-generation-wizard.component';
+import {
+    NewDocumentDialogComponent,
+    type NewDocumentDialogData,
+    type NewDocumentDialogResult,
+} from './new-document-dialog.component';
 
 /**
  * Type guard: did the HTTP error originate from the backend's
@@ -229,7 +233,6 @@ function isTemplateNameConflict(err: unknown): err is { status: 409; error: Temp
 })
 export class DocumentLibraryPage implements OnInit {
     private readonly templatesSvc = inject(WordTemplateService);
-    private readonly nativeDocuments = inject(NativeDocumentService);
     private readonly aggregator = inject(DocumentAggregatorService);
     private readonly uploads = inject(DocumentsUploadService);
     private readonly formatInfo = inject(FormatInfoService);
@@ -509,13 +512,13 @@ export class DocumentLibraryPage implements OnInit {
                 void this.runNewFolder();
                 break;
             case 'new-document':
-                void this.runNewDocument();
+                this.openNewDocument();
                 break;
             case 'upload-document':
                 this.runUploadDocuments();
                 break;
             case 'new-template':
-                void this.runNewTemplate();
+                this.openNewDocument();
                 break;
             case 'generate': {
                 const t = this.state.selectedTemplate();
@@ -1023,14 +1026,39 @@ export class DocumentLibraryPage implements OnInit {
         });
     }
 
-    private runGenerate(template: DocumentTemplate): void {
+    /**
+     * New document: one dialog for every way of creating one (format, name, Template for whoever may author one; then
+     * Blank or From a template). A blank one opens in its editor; From a template opens the generation wizard with the
+     * folder and the name typed.
+     */
+    private openNewDocument(): void {
+        const folder = this.state.currentPath().replace(/\/+$/, '');
+        const ref = this.dialog.open<NewDocumentDialogResult | null, NewDocumentDialogData>(NewDocumentDialogComponent, {
+            data: { folder, templates: this.state.templates() },
+            hasBackdrop: true,
+        });
+        ref.closed.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((result) => {
+            if (!result) {
+                return;
+            }
+            if (result.kind === 'from-template') {
+                this.runGenerate(result.template, { folder: result.folder, name: result.name });
+                return;
+            }
+            this.state.refreshRequested$.next();
+            this.toast.success(result.node.template ? 'Template created' : 'Document created', result.node.name);
+            this.openInRegisteredEditor(result.node.path, 'No editor is registered for this document format.');
+        });
+    }
+
+    private runGenerate(template: DocumentTemplate, start: { folder?: string; name?: string } = {}): void {
         // The menu Generate was chosen from closes as the wizard opens: it is never left over the wizard.
         this.contextMenu.close();
         const ref = this.dialog.open<
             CmsDocumentGenerationWizardResult | null,
             CmsDocumentGenerationWizardData
         >(CmsDocumentGenerationWizardComponent, {
-            data: { template },
+            data: { template, ...start },
             hasBackdrop: true,
             disableClose: true,
         });
@@ -1209,98 +1237,6 @@ export class DocumentLibraryPage implements OnInit {
     }
 
     /**
-     * Create an empty NATIVE template and open it in the editor.
-     *
-     * A native template has no source file to upload -- it is authored in
-     * place -- so "New Template" is a name prompt, not an upload. The slug is
-     * derived from the name because asking an operator for a slug is asking
-     * them to do the machine's job; a collision comes back as a 422 the
-     * humaniser surfaces.
-     *
-     * -- that derivation now happens SERVER-side. The local fold here
-     * was `[^a-z0-9]+`, which cannot transliterate: `Счета` folded to the
-     * empty string and the operator got "no characters a slug can be built
-     * from" for a perfectly good name.
-     *
-     * Lands in the CURRENT folder's space: `outputBasePath` is not involved,
-     * the create endpoint resolves the space's `.templates/` itself.
-     *
-     * The prompt also asks WHICH FORMAT. It did not until now, and the
-     * omission stranded a whole backend: `.dsheet` templates have been
-     * mintable, renderable and editable in the grid
-     * while the only reachable answer here was Word.
-     *
-     * The option list is the backend's, read off `/document/format-info` --
-     * every format whose provider names a native source mime, which is
-     * exactly the set that has an editor behind it. Not a hard-coded
-     * Word/Spreadsheet pair and not a second toolbar button per format:
-     * either would have to be edited again for the next native format,
-     * and a button would additionally need a NaviGraph re-seed to appear.
-     */
-    private async runNewTemplate(): Promise<void> {
-        const choices = this.formatInfo
-            .nativeAuthoringFormats()
-            .map((f) => ({ value: f.format, label: f.label }));
-
-        // One option is not a choice -- keep the plain name prompt rather than
-        // a select the operator can only agree with. NONE means the
-        // format-info payload has not arrived, failed, or came from a backend
-        // predating the flag; falling back to 'word' degrades to exactly the
-        // behaviour this action had before the choice existed, which beats
-        // blocking template creation on a metadata fetch.
-        // Which option is PRE-selected is not the registry's to decide. The
-        // list arrives in DI tag order, which today puts Spreadsheet first --
-        // so an operator who has always made Word templates by typing a name
-        // and pressing Create would silently start making spreadsheets, and
-        // the default would shift again whenever a module is added. Word is
-        // named here because it is the format this action produced before the
-        // choice existed, not because the list is hard-coded; if Word ever
-        // stops being natively authorable the dialog falls back to the first
-        // option on offer.
-        const preferred = choices.some((c) => 'word' === c.value) ? 'word' : undefined;
-
-        const result = choices.length > 1
-            ? await this.nativeDialog.inputWithSelect({
-                title: 'New Template',
-                selectLabel: 'Format',
-                choices,
-                initialChoice: preferred,
-                label: 'Template name',
-                placeholder: 'Invoice',
-                confirmLabel: 'Create',
-                required: true,
-            })
-            : await this.nativeDialog
-                .input({
-                    title: 'New Template',
-                    label: 'Template name',
-                    placeholder: 'Invoice',
-                    confirmLabel: 'Create',
-                    required: true,
-                })
-                .then((name) => (null === name
-                    ? null
-                    : { value: name, choice: choices[0]?.value ?? 'word' }));
-
-        if (null === result || '' === result.value.trim()) {
-            return;
-        }
-
-        this.templatesSvc.createNative(result.value.trim(), result.choice)
-            .pipe(takeUntilDestroyed(this.destroyRef))
-            .subscribe({
-                next: (created) => {
-                    this.state.refreshRequested$.next();
-                    this.toast.success('Template created', created.name);
-                    // Straight into the editor -- a brand-new template is empty,
-                    // so the only useful next step is writing it.
-                    this.openNativeTemplate(created);
-                },
-                error: (err: unknown) => this.toast.error(failureWords(err)),
-            });
-    }
-
-    /**
      * -- create a subfolder in the CURRENT documents folder.
      *
      * Never under `.templates`: the NaviGraph node is gated on
@@ -1334,91 +1270,6 @@ export class DocumentLibraryPage implements OnInit {
                 next: (node) => {
                     this.state.bumpFolderVersion();
                     this.toast.success('Folder created', node.title ?? node.name);
-                },
-                error: (err: unknown) => this.toast.error(failureWords(err)),
-            });
-    }
-
-    /**
-     * Create an empty NATIVE document and open it in the editor.
-     *
-     * The counterpart to {@link runNewTemplate}: same prompt-then-author flow,
-     * one folder over. A document has no source file to upload -- it is written
-     * here -- so this is a name-and-format prompt, not a file picker.
-     *
-     * Between the two entries the operator reaches all four combinations the
-     * platform supports -- Word template, Word document, Spreadsheet template,
-     * Spreadsheet document. They are grouped by template-vs-document rather
-     * than offered as one flat list of four because the two menu entries come
-     * from the NaviGraph: collapsing them into one would need a re-seed, and
-     * the axis that actually changes behaviour (a template is generated FROM,
-     * a document IS the artifact) is the one worth keeping visible.
-     *
-     * Lands in the CURRENT documents folder, which is the one visible
-     * difference from New Template: a template belongs to its space's
-     * `.templates/` and the server resolves that, while a document goes
-     * wherever the operator is standing.
-     *
-     * The TITLE goes to the server, which slugs it with national
-     * transliteration and stores the title on the Node -- the platform rule
-     * every other create path follows since [].
-     */
-    private async runNewDocument(): Promise<void> {
-        // -- the same FORMAT choice New Template offers, and for the same
-        // reason: a whole backend was stranded behind a prompt that could only
-        // answer Word. `.dsheet` documents are mintable, seeded with a
-        // parseable grid, and editable -- but until now unreachable, because
-        // this dialog asked for a name and nothing else.
-        //
-        // Read off `/document/format-info` rather than hard-coded, so the next
-        // natively-authorable format appears here without another edit; the
-        // same list, the same Word-preferred default and the same
-        // single-option degradation as runNewTemplate, because an operator
-        // should not meet two different pickers for the same decision.
-        const choices = this.formatInfo
-            .nativeAuthoringFormats()
-            .map((f) => ({ value: f.format, label: f.label }));
-        const preferred = choices.some((c) => 'word' === c.value) ? 'word' : undefined;
-
-        const result = choices.length > 1
-            ? await this.nativeDialog.inputWithSelect({
-                title: 'New Document',
-                selectLabel: 'Format',
-                choices,
-                initialChoice: preferred,
-                label: 'Document name',
-                placeholder: 'Lease agreement',
-                confirmLabel: 'Create',
-                required: true,
-            })
-            : await this.nativeDialog
-                .input({
-                    title: 'New Document',
-                    label: 'Document name',
-                    placeholder: 'Lease agreement',
-                    confirmLabel: 'Create',
-                    required: true,
-                })
-                .then((name) => (null === name ? null : { value: name, choice: choices[0]?.value }));
-
-        if (null === result || '' === result.value.trim()) {
-            return;
-        }
-
-        const folder = this.state.currentPath().replace(/\/+$/, '');
-        this.nativeDocuments
-            .create(folder, result.value.trim(), result.choice)
-            .pipe(takeUntilDestroyed(this.destroyRef))
-            .subscribe({
-                next: (created) => {
-                    this.state.refreshRequested$.next();
-                    this.toast.success('Document created', created.title);
-                    // Straight into the editor -- a brand-new document is empty,
-                    // so the only useful next step is writing it.
-                    this.openInRegisteredEditor(
-                        created.path,
-                        'No editor is registered for this document format.',
-                    );
                 },
                 error: (err: unknown) => this.toast.error(failureWords(err)),
             });

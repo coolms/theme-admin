@@ -35,6 +35,10 @@ import { AuthState, CmsLoaderComponent } from '@coolms/core-angular';
 /** Data the CDK dialog opener passes through `DIALOG_DATA`. */
 export interface CmsDocumentGenerationWizardData {
     readonly template: DocumentTemplate;
+    /** Where the output goes, when the wizard is opened from New document. */
+    readonly folder?: string;
+    /** The output's name, as typed in New document: the single document's file name. */
+    readonly name?: string;
 }
 
 /** Closed-result payload. Populated on successful submit. */
@@ -222,7 +226,9 @@ export class CmsDocumentGenerationWizardComponent implements OnInit {
     protected readonly submittedPlainVariables = computed(() =>
         onlyCallerFillable(this.plainVariables(), this.fillablePaths()),
     );
-    protected readonly outputBasePath = signal<string>('');
+    protected readonly outputBasePath = signal<string>(
+        this.dialogData.folder ? this.dialogData.folder.replace(/\/*$/, '/') : '',
+    );
     protected readonly filenamePattern = signal<string>('');
 
     /**
@@ -383,7 +389,10 @@ export class CmsDocumentGenerationWizardComponent implements OnInit {
             // extension the artifact will actually have.
             const ext = '.' + this.outputFormat();
             const hasUser = this.schemaVariables().some((v) => v.path === '@user');
-            if (this.mode() === 'filter' && hasUser) {
+            const named = this.dialogData.name?.trim() ?? '';
+            if (this.mode() === 'single' && named !== '') {
+                this.filenamePattern.set(named + ext);
+            } else if (this.mode() === 'filter' && hasUser) {
                 this.filenamePattern.set(slug + '-{var:@user.id}' + ext);
             } else {
                 this.filenamePattern.set(slug + '-{const:batchId}' + ext);
