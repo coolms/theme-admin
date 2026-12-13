@@ -24,7 +24,7 @@ export const OWN_MARKUP = {
     'features/link/link-picker-host.component.ts': 'hosts the kit picker, which has its own frame',
     'features/media/media-picker-host.component.ts': 'hosts the kit picker, which has its own frame',
     'features/email/attachment-image-preview.component.ts': 'an image shown at its own size',
-    'features/email/mailbox-settings-dialog.component.ts': 'the settings shell: its section list scrolls beside its pane, two scroll regions, an exception to the one-region rule',
+    'features/email/mailbox-settings-dialog.component.ts': 'the settings shell: a navigation column beside a pane, which may scroll on its own',
 };
 
 const OPENED_AS_DIALOG = /inject(?:<[^>]*>)?\(\s*(?:DialogRef|DIALOG_DATA)\b/;
