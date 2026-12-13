@@ -24,7 +24,7 @@ import { Store } from '@ngxs/store';
 import { EMPTY, Subject, catchError, debounceTime, distinctUntilChanged, filter, fromEvent, interval, map, merge, switchMap } from 'rxjs';
 import { CoolmsEditorComponent } from '@coolms/editor-angular';
 import { AppConfigState, AuthState, CmsLoaderComponent, FloatingMenus, NaviGraphService, refusalWords, SOMETHING_WENT_WRONG, type NaviGraphNode } from '@coolms/core-angular';
-import { CmsFilterMenuComponent, CmsPageHeaderComponent, CmsPaneSplitterComponent, ContextMenuService, type ContextMenuItem, DateTimeFormatService, DateTimePipe, DayGroup, FLOATING_BELOW_THEN_ABOVE, FLOATING_BELOW_THEN_ABOVE_END, groupByDay, PageToolbarComponent, ToastService, ToolbarAction, UserAvatarComponent, UserSearchSelectComponent } from '@coolms/ui-angular';
+import { CmsFilterMenuComponent, CmsPageHeaderComponent, CmsPaneSplitterComponent, ContextMenuService, type ContextMenuItem, DateTimeFormatService, DateTimePipe, DayGroup, FLOATING_BELOW_THEN_ABOVE, FLOATING_BELOW_THEN_ABOVE_END, groupByDay, PageToolbarComponent, ToastService, ToolbarAction, UserAvatarComponent, UserSearchSelectComponent, formatFilesPickerSize } from '@coolms/ui-angular';
 import { VfsSecureImgDirective } from '../vfs/vfs-secure-img.directive';
 import { avatarUserFor, ChatAvatarUser } from './chat-avatar.util';
 import { ChatPresenceLiveService } from './chat-presence-live.service';
@@ -52,8 +52,7 @@ import { ConversationDrafts, type FailedSend, hasWrittenText } from './conversat
 import { failureWords } from '../../shared/failure-words';
 import { compactTime, messageLayoutOf, startsRun as startsRunOf } from './message-layout.util';
 import {
-    createSender, createTyping, heardTyping, messageSent, nextLapse, sentTyping, shouldSendTyping, stoppedTyping,
-    typingLine, typingNow, type TypingSender, type TypingState,
+    createSender, createTyping, heardTyping, isImageFile, messageSent, nextLapse, sentTyping, shouldSendTyping, stoppedTyping, typingLine, typingNow, type TypingSender, type TypingState,
 } from '@coolms/ui-client';
 import { PastedFilesDirective } from './pasted-files.directive';
 
@@ -487,12 +486,24 @@ const BROWSE_CHANNELS = 'browse-channels';
                     </div>
 
                     @if (pending().length || uploading()) {
-                        <div class="msg__pending">
-                            @for (p of pending(); track p.vfsNodeId) {
-                                <span class="msg__chip">
-                                    <i class="bi" [class.bi-image]="p.kind === 'image'" [class.bi-paperclip]="p.kind !== 'image'"></i>
-                                    <span class="msg__chip-name">{{ p.filename }}</span>
-                                    <button type="button" class="msg__chip-x" title="Remove"
+                        <div class="msg__pending" data-test="chat-pending">
+                            @if (pendingImages().length) {
+                                <div class="msg__thumbs" data-test="chat-pending-images">
+                                    @for (p of pendingImages(); track p.vfsNodeId) {
+                                        <span class="msg__thumb" [attr.title]="p.filename">
+                                            <img [vfsSecureSrc]="downloadUrl(p)" [alt]="p.filename" />
+                                            <button type="button" class="msg__thumb-x" [attr.aria-label]="'Remove ' + p.filename"
+                                                    (click)="removePending(p)"><i class="bi bi-x"></i></button>
+                                        </span>
+                                    }
+                                </div>
+                            }
+                            @for (p of pendingFiles(); track p.vfsNodeId) {
+                                <span class="msg__file" data-test="chat-pending-file">
+                                    <i class="bi bi-paperclip" aria-hidden="true"></i>
+                                    <span class="msg__file-name">{{ p.filename }}</span>
+                                    <span class="msg__file-size">{{ sizeText(p.sizeBytes) }}</span>
+                                    <button type="button" class="msg__chip-x" [attr.aria-label]="'Remove ' + p.filename"
                                             (click)="removePending(p)">×</button>
                                 </span>
                             }
@@ -518,7 +529,7 @@ const BROWSE_CHANNELS = 'browse-channels';
                         <p class="msg__closed" data-test="chat-closed">{{ closedLine(why) }}</p>
                     } @else {
                     <div class="msg__composer cms-message-input" #composer cdkOverlayOrigin #composerAnchor="cdkOverlayOrigin"
-                         [style.--msg-editor-h]="composerH() + 'px'">
+                         [style.--msg-editor-h]="composerH() === null ? null : composerH() + 'px'">
                         <div class="msg__composer-grip"
                              [class.msg__composer-grip--active]="resizing()"
                              (pointerdown)="onGripDown($event)"
@@ -1134,7 +1145,13 @@ const BROWSE_CHANNELS = 'browse-channels';
         .msg__editor { display: block; width: 100%; }
         .msg__composer .cms-editor { min-height: 0; border: 0; background: transparent; }
         .msg__composer .cms-editor__mount,
-        .msg__composer .cms-editor__source { min-height: 46px; max-height: var(--msg-editor-h, 168px); padding: 10px 12px; font-size: .9rem; border: 0; }
+        .msg__composer .cms-editor__source { min-height: 46px; max-height: var(--msg-editor-h, calc(8lh + 20px)); padding: 10px 12px; font-size: .9rem; border: 0; }
+        /* The input grows with what is written to eight lines on a desktop and five on a phone, then scrolls inside (the
+         * grip still sets a ceiling of the person's own). */
+        @media (max-width: 599.98px) {
+            .msg__composer .cms-editor__mount,
+            .msg__composer .cms-editor__source { max-height: var(--msg-editor-h, calc(5lh + 20px)); }
+        }
         /* Drag handle straddling the composer's top border — raises/lowers the
          * editor's scroll ceiling (--msg-editor-h). Persisted to localStorage. */
         .msg__composer-grip { position: absolute; top: -4px; left: 0; right: 0; height: 9px; cursor: ns-resize; z-index: 6; touch-action: none; }
@@ -1178,7 +1195,17 @@ const BROWSE_CHANNELS = 'browse-channels';
         /* The leading hash in a #channel typeahead row. */
         .msg__chan-hash { flex: 0 0 auto; width: 1.4rem; text-align: center; font-weight: 700; color: var(--cms-text-muted, #4b5563); }
         /* Pending attachment chips (composer, above the input row). */
-        .msg__pending { display: flex; flex-wrap: wrap; gap: .4rem; padding: .5rem 1.1rem 0; flex-shrink: 0; background: var(--cms-surface); }
+        .msg__pending { display: flex; flex-direction: column; align-items: flex-start; gap: .4rem; padding: .5rem 1.1rem 0; flex-shrink: 0; background: var(--cms-surface); }
+        /* Images in the input: a row of thumbnails, each with its remove cross; the name is the tile's title. */
+        .msg__thumbs { display: flex; flex-wrap: wrap; gap: .4rem; }
+        .msg__thumb { position: relative; width: 56px; height: 56px; border-radius: var(--cms-radius, 6px); overflow: hidden; border: 1px solid var(--cms-border); background: var(--cms-surface-muted); }
+        .msg__thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+        .msg__thumb-x { position: absolute; top: 2px; right: 2px; display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; padding: 0; border: 0; border-radius: 999px; background: var(--cms-surface); color: var(--cms-text); box-shadow: 0 0 0 1px var(--cms-border); cursor: pointer; }
+        .msg__thumb-x:focus-visible { outline: 2px solid var(--cms-focus-ring); outline-offset: 1px; }
+        /* A file that is not an image keeps its row: name and size. */
+        .msg__file { display: inline-flex; align-items: center; gap: .4rem; max-width: 100%; padding: .2rem .35rem .2rem .55rem; border-radius: var(--cms-radius, 6px); background: var(--cms-border-light, #f0f2f5); font-size: .8125rem; }
+        .msg__file-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 18rem; }
+        .msg__file-size { color: var(--cms-text-secondary); white-space: nowrap; }
         .msg__chip { display: inline-flex; align-items: center; gap: .35rem; max-width: 220px; padding: .25rem .5rem; border: 1px solid var(--cms-border, #e5e7eb); border-radius: var(--cms-radius-bubble, 16px); background: var(--cms-bg, #f8f9fa); font-size: .8rem; }
         .msg__chip-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .msg__chip-x { border: 0; background: transparent; color: var(--cms-text-secondary, #525a66); cursor: pointer; font-size: 1rem; line-height: 1; padding: 0; }
@@ -1465,9 +1492,8 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
      */
     private readonly COMPOSER_MIN_H = 80;
     private readonly COMPOSER_MAX_H = 480;
-    readonly composerH = signal<number>(
-        this.clampComposerH(this.readStoredNumber('cms.msg.composerH', 168)),
-    );
+    /** The ceiling the person set with the grip; null until they do, when the input grows to eight lines (five on a phone). */
+    readonly composerH = signal<number | null>(this.storedComposerH());
     /** A composer resize drag is in progress (drives the grip's active style). */
     readonly resizing = signal(false);
     private resizeStartY = 0;
@@ -2480,7 +2506,10 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
 
     onGripDown(ev: PointerEvent): void {
         this.resizeStartY = ev.clientY;
-        this.resizeStartH = this.composerH();
+        // Never dragged before: the drag starts from the height the input has now.
+        this.resizeStartH = this.composerH()
+            ?? (this.composerEl()?.nativeElement.querySelector('.cms-editor__mount, .cms-editor__source') as HTMLElement | null)?.offsetHeight
+            ?? 168;
         this.resizing.set(true);
         try {
             (ev.target as HTMLElement).setPointerCapture(ev.pointerId);
@@ -2504,7 +2533,17 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
         try {
             (ev.target as HTMLElement).releasePointerCapture(ev.pointerId);
         } catch { /* capture already released */ }
-        this.storeNumber('cms.msg.composerH', this.composerH());
+        const chosen = this.composerH();
+        if (chosen !== null) {
+            this.storeNumber('cms.msg.composerH', chosen);
+        }
+    }
+
+    /** The ceiling a person chose before on this device, or null when they never dragged the grip. */
+    private storedComposerH(): number | null {
+        const none = -1;
+        const stored = this.readStoredNumber('cms.msg.composerH', none);
+        return stored === none ? null : this.clampComposerH(stored);
     }
 
     private clampComposerH(h: number): number {
@@ -4048,6 +4087,16 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
                 error: () => { this.toast.error(`Couldn't attach "${file.name}".`); done(); },
             });
         }
+    }
+
+    /** The images going with the message, drawn as thumbnails. */
+    protected readonly pendingImages = computed(() => this.pending().filter(a => isImageFile(a)));
+    /** The other files going with it, drawn as rows with their name and size. */
+    protected readonly pendingFiles = computed(() => this.pending().filter(a => !isImageFile(a)));
+
+    /** A file's size as a person reads it. */
+    protected sizeText(bytes: number): string {
+        return formatFilesPickerSize(bytes);
     }
 
     removePending(att: ChatAttachmentDto): void {

@@ -300,4 +300,38 @@ describe('MessagesPageComponent -- the draft and the send error belong to their 
         expect(uploaded).toEqual([]);
         expect(paste.defaultPrevented).toBe(false);
     });
+
+    it('shows an image going with the message as a thumbnail, its name on hover, and a file as a row with its size', () => {
+        open();
+        go('d1');
+        page().pending.set([
+            { vfsNodeId: 'f-a', filename: 'shot.png', mimeType: 'image/png', sizeBytes: 2048, kind: 'image' },
+            { vfsNodeId: 'f-b', filename: 'photo.jpg', mimeType: 'image/jpeg', sizeBytes: 4096 },
+            { vfsNodeId: 'f-c', filename: 'brief.pdf', mimeType: 'application/pdf', sizeBytes: 25000000, kind: 'file' },
+        ] as ChatAttachmentDto[]);
+        fixture.detectChanges();
+
+        const thumbs = [...el().querySelectorAll<HTMLElement>('[data-test="chat-pending-images"] .msg__thumb')];
+        expect(thumbs.map(t => t.getAttribute('title')), 'a row of thumbnails, the name on hover').toEqual(['shot.png', 'photo.jpg']);
+        expect(thumbs[0].textContent?.trim(), 'no name drawn on the tile').toBe('');
+        expect(thumbs[0].querySelector('button')?.getAttribute('aria-label')).toBe('Remove shot.png');
+        const files = [...el().querySelectorAll<HTMLElement>('[data-test="chat-pending-file"]')];
+        expect(files.length).toBe(1);
+        expect(files[0].textContent).toContain('brief.pdf');
+        expect(files[0].querySelector('.msg__file-size')?.textContent?.trim()).toBe('25 MB');
+
+        thumbs[0].querySelector<HTMLButtonElement>('button')!.click();
+        fixture.detectChanges();
+        expect(page().pending().map(a => a.filename)).toEqual(['photo.jpg', 'brief.pdf']);
+    });
+
+    it('lets the input grow to eight lines on a desktop before it scrolls inside', () => {
+        open();
+        go('d1');
+        const field = el().querySelector<HTMLElement>('.msg__composer .cms-editor__mount, .msg__composer .cms-editor__source');
+        expect(field, 'the input').not.toBeNull();
+        const style = getComputedStyle(field!);
+        const line = parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.2;
+        expect(parseFloat(style.maxHeight)).toBeCloseTo(8 * line + 20, 0);
+    });
 });
