@@ -121,11 +121,12 @@ describe('MessagesPageComponent -- links in a message', () => {
         const body = 'See https://example.com/a or write to s.taylor@example.test. <img src=x onerror=alert(1)> javascript:alert(1)';
         show(message('m1', body, 'plain'));
         expect(links()).toEqual([
-            ['https://example.com/a', 'https://example.com/a', '_blank', 'noopener noreferrer'],
+            ['https://example.com/a', 'example.com/a', '_blank', 'noopener noreferrer'],
             ['mailto:s.taylor@example.test', 's.taylor@example.test', '_blank', 'noopener noreferrer'],
         ]);
         const drawn = el().querySelector('[data-test="plain-body"]')!;
-        expect(drawn.textContent).toBe(body);
+        // Every word as written; the address reads by the links rule, without its scheme.
+        expect(drawn.textContent).toBe(body.replace('https://example.com/a', 'example.com/a'));
         expect(drawn.querySelector('img')).toBeNull();
     });
 
@@ -140,12 +141,12 @@ describe('MessagesPageComponent -- links in a message', () => {
         expect(Array.from(el().querySelectorAll('.msg__mention')).map(m => m.textContent)).toEqual(['@s.taylor@example.test', '@Smith']);
         expect(el().querySelector('.msg__chanref')?.textContent).toBe('#general');
         expect(links().map(l => l[0])).toEqual(['https://example.com/(', 'https://example.com/b']);
-        expect(el().querySelector('.msg__body')!.textContent).toBe('@s.taylor@example.test see https://example.com/(#general, anna@Smith.example and https://example.com/b');
+        expect(el().querySelector('.msg__body')!.textContent).toBe('@s.taylor@example.test see example.com/(#general, anna@Smith.example and example.com/b');
     });
 
     it('an HTML body: the same, once Angular has sanitised it', () => {
         show(message('m2', '<p>See https://example.com/a &amp; <code>https://example.com/c</code></p>', 'html'));
-        expect(links()).toEqual([['https://example.com/a', 'https://example.com/a', '_blank', 'noopener noreferrer']]);
+        expect(links()).toEqual([['https://example.com/a', 'example.com/a', '_blank', 'noopener noreferrer']]);
     });
 
     it('the quick panel: both kinds of body the same', () => {
@@ -163,7 +164,7 @@ describe('MessagesPageComponent -- links in a message', () => {
             [['https://example.com/a', '_blank', 'noopener noreferrer']], [['mailto:s.taylor@example.test', '_blank', 'noopener noreferrer']],
         ]);
         expect(bubbles[0].querySelector('img')).toBeNull();
-        expect(bubbles[0].textContent).toContain('See https://example.com/a <img src=x>');
+        expect(bubbles[0].textContent).toContain('See example.com/a <img src=x>');
         (panel.nativeElement as HTMLElement).remove();
         panel.destroy();
     });

@@ -746,7 +746,7 @@ const BROWSE_CHANNELS = 'browse-channels';
                             <span class="msg__body msg__body--html cms-message-body" [innerHTML]="renderMentions(m)"
                                   (click)="onBodyClick($event)"></span>
                         } @else {
-                            <span class="msg__body" data-test="plain-body">@for (run of bodyRuns(m.body); track $index) {@if (run.href) {<a [href]="run.href" target="_blank" rel="noopener noreferrer">{{ run.text }}</a>} @else {<ng-container>{{ run.text }}</ng-container>}}</span>
+                            <span class="msg__body" data-test="plain-body">@for (run of bodyRuns(m.body); track $index) {@if (run.href) {<a [href]="run.href" [attr.title]="run.title ?? null" target="_blank" rel="noopener noreferrer">{{ run.text }}</a>} @else {<ng-container>{{ run.text }}</ng-container>}}</span>
                         }
                     }
                     @if (m.attachments?.length) {

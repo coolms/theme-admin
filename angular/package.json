@@ -57,7 +57,7 @@
     "@coolms/calendar-client": "0.1.0-alpha.15",
     "@coolms/ddoc": "0.1.0-alpha.1",
     "@coolms/editor-client": "0.1.0-alpha.4",
-    "@coolms/ui-client": "0.1.0-alpha.6",
+    "@coolms/ui-client": "0.1.0-alpha.8",
     "@fullcalendar/angular": "^7.0.2",
     "@ngxs/store": "^22.0.0",
     "@tiptap/core": "^3.33.1",
