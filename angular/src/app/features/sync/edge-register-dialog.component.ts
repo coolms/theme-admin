@@ -1,4 +1,5 @@
 import {
+    computed,
     ChangeDetectionStrategy,
     Component,
     DestroyRef,
@@ -8,7 +9,7 @@ import {
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { FormsModule } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ModalComponent, ToastService } from '@coolms/ui-angular';
+import { ModalComponent, ToastService, CmsListBoxComponent, listMatches } from '@coolms/ui-angular';
 import { ErrorHandlerService } from '@coolms/core-angular';
 import { SectionsApiService } from '../sections/sections-api.service';
 import { SyncEdgeDto, SyncFleetService } from './sync-fleet.service';
@@ -34,7 +35,7 @@ const ALL_TIERS = ['config', 'content', 'runtime'] as const;
     selector: 'app-edge-register-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [ModalComponent, FormsModule],
+    imports: [ModalComponent, FormsModule, CmsListBoxComponent],
     template: `
         <app-modal [title]="isEdit ? 'Edit edge' : 'Register edge'" [width]="560">
             <div class="field">
@@ -97,8 +98,8 @@ const ALL_TIERS = ['config', 'content', 'runtime'] as const;
                     <span>Restrict to sections</span>
                 </label>
                 @if (restrictSections) {
-                    <div class="tiers">
-                        @for (section of allSections(); track section) {
+                    <cms-list-box class="tiers" [count]="allSections().length" [(query)]="sectionFind" label="Find a section">
+                        @for (section of shownSections(); track section) {
                             <label class="cms-check">
                                 <input type="checkbox"
                                        [ngModel]="sections().includes(section)"
@@ -106,7 +107,7 @@ const ALL_TIERS = ['config', 'content', 'runtime'] as const;
                                 <span>{{ section }}</span>
                             </label>
                         }
-                    </div>
+                    </cms-list-box>
                     <p class="hint">Only the ticked <code>/content/&lt;slug&gt;</code> subtrees sync; shared trees (media, docs, assets) always flow. Composes with the tier scope above.</p>
                     @if (sections().length === 0) {
                         <p class="hint warn">No sections selected. This edge receives shared trees only, no section content.</p>
@@ -163,6 +164,9 @@ export class EdgeRegisterDialogComponent {
     restrictSections = this.data?.edge?.scope?.sections != null;
     readonly tiers = signal<string[]>(this.data?.edge?.scope?.tiers ?? []);
     readonly sections = signal<string[]>(this.data?.edge?.scope?.sections ?? []);
+    /** What was typed in the section search; more than eight sections and it is offered. */
+    readonly sectionFind = signal('');
+    readonly shownSections = computed(() => this.allSections().filter(s => listMatches(s, this.sectionFind())));
     readonly allSections = signal<string[]>(
         // Show an already-saved (possibly stale) slug even before the live list
         // lands, so editing never silently unticks it.

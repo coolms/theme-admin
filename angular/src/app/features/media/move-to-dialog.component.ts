@@ -16,6 +16,7 @@ import { catchError, of } from 'rxjs';
 import { MediaService } from './media.service';
 import { MediaAssetDto } from './media.types';
 import { VfsApiService } from '../vfs/vfs-api.service';
+import { CmsListBoxComponent, listMatches } from '@coolms/ui-angular';
 
 interface DirItem {
     path:  string;
@@ -27,7 +28,7 @@ interface DirItem {
     selector: 'app-move-to-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [NgClass],
+    imports: [NgClass, CmsListBoxComponent],
     template: `
         <div class="cms-dialog" style="min-width: 380px; max-width: 460px">
 
@@ -47,7 +48,7 @@ interface DirItem {
                 </div>
 
                 <!-- Directory tree -->
-                <div class="move-tree">
+                <cms-list-box class="move-tree" [count]="dirs().length + 1" [(query)]="find" label="Find a folder">
 
                     <!-- Root -->
                     <div class="move-item"
@@ -57,7 +58,7 @@ interface DirItem {
                         <span>All media (root)</span>
                     </div>
 
-                    @for (dir of dirs(); track dir.path) {
+                    @for (dir of shownDirs(); track dir.path) {
                         <div class="move-item"
                              [style.padding-left.px]="12 + dir.depth * 16"
                              [class.move-item--selected]="selected() === dir.path"
@@ -71,7 +72,7 @@ interface DirItem {
                             }
                         </div>
                     }
-                </div>
+                </cms-list-box>
 
                 <!-- Selected path preview -->
                 <div class="move-preview">
@@ -122,10 +123,6 @@ interface DirItem {
             margin-bottom: 10px;
         }
         .move-tree {
-            border: 1px solid var(--cms-border);
-            border-radius: var(--cms-radius);
-            overflow: auto;
-            max-height: 280px;
             margin-bottom: 10px;
         }
         .move-item {
@@ -201,6 +198,9 @@ export class MoveToDialogComponent implements OnInit {
     readonly destroyRef = inject(DestroyRef);
 
     dirs     = signal<DirItem[]>([]);
+    /** What was typed in the folder search; more than eight folders and it is offered. */
+    find     = signal('');
+    shownDirs = computed(() => this.dirs().filter(d => listMatches(d.name, this.find())));
     selected = signal('/media');
     moving   = signal(false);
     showNew  = signal(false);

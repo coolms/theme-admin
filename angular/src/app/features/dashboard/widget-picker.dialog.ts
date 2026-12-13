@@ -1,7 +1,7 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 
-import { ModalComponent } from '@coolms/ui-angular';
+import { ModalComponent, CmsListBoxComponent, listMatches } from '@coolms/ui-angular';
 
 /** One addable card, as the dashboard page describes it. */
 export interface PickableWidget {
@@ -44,7 +44,7 @@ interface WidgetGroup {
     selector: 'app-widget-picker-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [ModalComponent],
+    imports: [ModalComponent, CmsListBoxComponent],
     template: `
         <app-modal title="Add a widget">
             @if (groups().length === 0) {
@@ -52,15 +52,19 @@ interface WidgetGroup {
                     Every widget the installed modules offer is already on the dashboard.
                 </p>
             } @else {
-                @for (group of groups(); track group.name) {
-                    <div class="picker__group">{{ group.name }}</div>
-                    @for (widget of group.widgets; track widget.id) {
-                        <button type="button" class="picker__item" (click)="pick(widget.id)">
-                            <i class="bi" [class]="widget.icon"></i>
-                            <span>{{ widget.label }}</span>
-                        </button>
+                <cms-list-box [count]="data.widgets.length" [(query)]="find" label="Find a widget">
+                    @for (group of shownGroups(); track group.name) {
+                        <div class="picker__group">{{ group.name }}</div>
+                        @for (widget of group.widgets; track widget.id) {
+                            <button type="button" class="picker__item" (click)="pick(widget.id)">
+                                <i class="bi" [class]="widget.icon"></i>
+                                <span>{{ widget.label }}</span>
+                            </button>
+                        }
+                    } @empty {
+                        <p class="picker__empty">No widget matches.</p>
                     }
-                }
+                </cms-list-box>
             }
 
             <div footer>
@@ -103,7 +107,10 @@ interface WidgetGroup {
 })
 export class WidgetPickerDialogComponent {
     private readonly dialog = inject<DialogRef<string | null>>(DialogRef);
-    private readonly data = inject<WidgetPickerData>(DIALOG_DATA);
+    protected readonly data = inject<WidgetPickerData>(DIALOG_DATA);
+
+    /** What was typed in the widget search; more than eight widgets and it is offered. */
+    protected readonly find = signal('');
 
     protected readonly groups = computed<WidgetGroup[]>(() => {
         const byName = new Map<string, PickableWidget[]>();
@@ -122,6 +129,11 @@ export class WidgetPickerDialogComponent {
         // to offer their widgets in, not an alphabetisation of it.
         return [...byName.entries()].map(([name, widgets]) => ({ name, widgets }));
     });
+
+    /** The groups with the widgets the search holds; a group with none left is not drawn. */
+    protected readonly shownGroups = computed<WidgetGroup[]>(() => this.groups()
+        .map(group => ({ ...group, widgets: group.widgets.filter(w => listMatches(w.label, this.find())) }))
+        .filter(group => group.widgets.length > 0));
 
     protected pick(id: string): void {
         this.dialog.close(id);

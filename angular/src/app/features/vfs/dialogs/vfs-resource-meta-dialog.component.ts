@@ -19,7 +19,7 @@ const HTTP_METHODS = ['GET', 'POST', 'PATCH', 'DELETE'] as const;
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [CmsLoaderComponent, FormsModule],
     template: `
-        <div style="min-width: 380px; max-width: 480px">
+        <div class="cms-dialog" style="min-width: 380px; max-width: 480px">
 
             <div class="cms-dialog-header">
                 <i class="bi bi-link-45deg" style="color: var(--cms-text-muted)"></i>
