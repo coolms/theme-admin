@@ -23,7 +23,8 @@ export const NAMES = [
 const LABEL_ATTRS = 'title|label|aria-label|heading|actionLabel|entityLabel';
 const ATTR = new RegExp(`\\b(?:${LABEL_ATTRS})\\s*=\\s*"([^"{}]{3,120})"`, 'g');
 const BOUND = new RegExp(`\\[(?:attr\\.)?(?:${LABEL_ATTRS})\\]\\s*=\\s*"'([^'"{}]{3,120})'"`, 'g');
-const PROPERTY = /\b(?:label|title|triggerLabel|heading|tooltip)\s*:\s*'([^'{}]{3,120})'/g;
+const OBJECT_LABELS = 'label|title|triggerLabel|heading|tooltip|entityLabel|actionLabel|ariaLabel';
+const PROPERTY = new RegExp(`\\b(?:${OBJECT_LABELS})\\s*:\\s*'([^'{}]{3,120})'`, 'g');
 const ELEMENT = /<(h[1-6]|button|th|legend|label|summary)\b[^>]*>([\s\S]*?)<\/\1>/g;
 const escape = text => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
