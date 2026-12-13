@@ -7,11 +7,11 @@ import {
     inject,
     signal,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Dialog } from '@angular/cdk/dialog';
 import { Store } from '@ngxs/store';
-import { filter, switchMap } from 'rxjs';
+import { filter, map, switchMap } from 'rxjs';
 import { SiteDto, SiteMemberDto, SiteSectionDto } from './sections.types';
 import { SectionsApiService } from './sections-api.service';
 import { ErrorHandlerService, ConfigService, isElevationRefusal, LayoutConfig } from '@coolms/core-angular';
@@ -26,6 +26,7 @@ import {
     StateComponent,
     ToastService,
     ToolbarAction,
+    KeepTallestDirective, TabStripComponent, type TabStripItem,
 } from '@coolms/ui-angular';
 import { SectionFormComponent } from './section-form.component';
 import { SectionHostsCardComponent } from './section-hosts-card.component';
@@ -64,8 +65,7 @@ import { modeString } from '../vfs/mode-string';
         StateComponent,
         RouterLink, LoadingComponent, CmsPageHeaderComponent, CmsDetailFooterComponent,
         SectionHostsCardComponent, SiteRobotsCardComponent, SiteScriptSourcesCardComponent, ElevationRequiredComponent,
-        DetailCardComponent,
-    ],
+        DetailCardComponent, TabStripComponent, KeepTallestDirective],
     template: `
         @if (loading()) {
             <app-loading label="Loading section…" />
@@ -107,7 +107,7 @@ Status / role chips project into the header-meta
 
                 <!-- Cards grid (scroll region) -->
                 <div class="detail-page">
-                <div class="detail-cards">
+                <div class="detail-cards" [class.detail-cards--tabbed]="!redirectSection()">
                 @if (redirectSection(); as rs) {
                     <app-detail-card title="Redirect" icon="signpost-split" data-test="section-redirect">
                         <dl class="kv">
@@ -125,6 +125,10 @@ Status / role chips project into the header-meta
                         <app-section-hosts-card [sectionId]="s.sectionId" [revision]="sectionRevision()" />
                     }
                 } @else {
+                    <app-tab-strip class="sd-tabs" [tabs]="sectionTabs" [activeId]="tab()" (selected)="openTab($event)" />
+                    <div class="sd-panels" cmsKeepTallest>
+                    <div class="sd-panel" role="tabpanel" data-tab="settings" [class.sd-panel--on]="tab() === 'settings'"
+                         [attr.inert]="tab() === 'settings' ? null : ''">
 
                     <!-- Settings -->
                     <app-detail-card title="Settings" icon="sliders">
@@ -156,6 +160,9 @@ Status / role chips project into the header-meta
                             </a>
                     </app-detail-card>
 
+                    </div>
+                    <div class="sd-panel" role="tabpanel" data-tab="address" [class.sd-panel--on]="tab() === 'address'"
+                         [attr.inert]="tab() === 'address' ? null : ''">
                     <!-- Other hosts: each serves the site or redirects to its host -->
                     @if (s.sectionId) {
                         <app-section-hosts-card [sectionId]="s.sectionId" [revision]="sectionRevision()" />
@@ -165,6 +172,9 @@ Status / role chips project into the header-meta
                         <app-site-script-sources-card [sectionId]="s.sectionId" />
                     }
 
+                    </div>
+                    <div class="sd-panel" role="tabpanel" data-tab="content" [class.sd-panel--on]="tab() === 'content'"
+                         [attr.inert]="tab() === 'content' ? null : ''">
                     <!-- NaviTrees -->
                     <app-detail-card title="Navigation Trees" icon="diagram-3" [count]="s.naviTrees.length">
                             @if (s.naviTrees.length === 0) {
@@ -229,6 +239,9 @@ Status / role chips project into the header-meta
                             }
                     </app-detail-card>
 
+                    </div>
+                    <div class="sd-panel" role="tabpanel" data-tab="members" [class.sd-panel--on]="tab() === 'members'"
+                         [attr.inert]="tab() === 'members' ? null : ''">
                     <!-- Members -->
                     <app-detail-card title="Members" icon="people" [count]="members().length">
                             @if (membersLoading()) {
@@ -280,6 +293,8 @@ Status / role chips project into the header-meta
                                 </a>
                             }
                     </app-detail-card>
+                    </div>
+                    </div>
                 }
 
                 </div>
@@ -335,6 +350,20 @@ Status / role chips project into the header-meta
             gap: 16px;
             grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
         }
+        /* A section that serves its pages: its cards in tabs, each panel a grid of cards, all in one cell so the page keeps
+           one height; the panels not shown are hidden and inert. */
+        .detail-cards--tabbed { display: block; }
+        .sd-tabs { display: block; margin-bottom: 16px; }
+        .sd-panels { display: grid; }
+        .sd-panel {
+            grid-area: 1 / 1;
+            display: grid;
+            gap: 16px;
+            grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+            align-content: start;
+            visibility: hidden;
+        }
+        .sd-panel--on { visibility: visible; }
 
 
         .kv {
@@ -395,6 +424,25 @@ export class SiteDetailPageComponent implements OnInit {
 
     private readonly route       = inject(ActivatedRoute);
     private readonly router      = inject(Router);
+
+    /** The tabs of a section that serves its pages, split as the Edit Section dialog splits its fields. */
+    protected readonly sectionTabs: TabStripItem[] = [
+        { id: 'settings', label: 'Settings', icon: 'sliders' },
+        { id: 'address', label: 'Address', icon: 'globe' },
+        { id: 'content', label: 'Content', icon: 'folder' },
+        { id: 'members', label: 'Members', icon: 'people' },
+    ];
+    private readonly queryTab = toSignal(this.route.queryParamMap.pipe(map(q => q.get('tab'))), { initialValue: null });
+    /** The tab shown: the one in the address, or Settings. */
+    protected readonly tab = computed(() => {
+        const asked = this.queryTab();
+        return this.sectionTabs.some(t => t.id === asked) ? (asked as string) : 'settings';
+    });
+
+    /** Shows a tab and puts it in the address, so the page can be linked at it. */
+    protected openTab(id: string): void {
+        void this.router.navigate([], { relativeTo: this.route, queryParams: { tab: id }, queryParamsHandling: 'merge', replaceUrl: true });
+    }
     private readonly sectionsApi = inject(SectionsApiService);
     private readonly store       = inject(Store);
     private readonly dialog      = inject(Dialog);
