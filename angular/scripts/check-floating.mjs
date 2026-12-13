@@ -40,6 +40,7 @@ const REGISTERED_ELSEWHERE = {
 /** path (relative to the packages directory) -> why its menu or listbox is not floating. */
 const INLINE = {
     'theme-admin/angular/src/app/features/document-widget/document-picker.component.ts': 'the templates listbox is the dialog body, scrolling in place',
+    'theme-admin/angular/src/app/features/documents/explorer/new-document-dialog.component.ts': 'the templates listbox is in the dialog body, in a bounded box of its own over eight',
     'ui-angular/src/ui/file-picker/cms-file-picker.component.ts': 'the files listbox is the picker body, scrolling in place',
 };
 
