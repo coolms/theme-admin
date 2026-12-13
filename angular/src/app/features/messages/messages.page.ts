@@ -21,7 +21,7 @@ import { Location, NgTemplateOutlet } from '@angular/common';
 import { CdkConnectedOverlay, CdkOverlayOrigin, type ConnectedPosition, Overlay } from '@angular/cdk/overlay';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Store } from '@ngxs/store';
-import { EMPTY, Subject, catchError, debounceTime, distinctUntilChanged, filter, fromEvent, interval, map, merge, switchMap } from 'rxjs';
+import { EMPTY, Subject, catchError, debounceTime, distinctUntilChanged, filter, firstValueFrom, fromEvent, interval, map, merge, switchMap } from 'rxjs';
 import { CoolmsEditorComponent } from '@coolms/editor-angular';
 import { AppConfigState, AuthState, CmsLoaderComponent, FloatingMenus, NaviGraphService, refusalWords, SOMETHING_WENT_WRONG, type NaviGraphNode } from '@coolms/core-angular';
 import { CmsFilterMenuComponent, CmsPageHeaderComponent, CmsPaneSplitterComponent, ContextMenuService, type ContextMenuItem, DateTimeFormatService, DateTimePipe, DayGroup, FLOATING_BELOW_THEN_ABOVE, FLOATING_BELOW_THEN_ABOVE_END, groupByDay, PageToolbarComponent, ToastService, ToolbarAction, UserAvatarComponent, UserSearchSelectComponent, formatFilesPickerSize } from '@coolms/ui-angular';
@@ -52,9 +52,10 @@ import { ConversationDrafts, type FailedSend, hasWrittenText, TextDrafts } from 
 import { failureWords } from '../../shared/failure-words';
 import { compactTime, messageLayoutOf, startsRun as startsRunOf } from './message-layout.util';
 import {
-    createSender, createTyping, draftKey, heardTyping, isImageFile, messageSent, nextLapse, sentTyping, shouldSendTyping, stoppedTyping, typingLine, typingNow, type TypingSender, type TypingState,
+    type PlaySource, createSender, createTyping, draftKey, heardTyping, isImageFile, messageSent, nextLapse, sentTyping, shouldSendTyping, stoppedTyping, typingLine, typingNow, type TypingSender, type TypingState,
 } from '@coolms/ui-client';
 import { PastedFilesDirective } from './pasted-files.directive';
+import { MediaPlayerComponent } from '@coolms/document-viewer-angular';
 
 /** The header node id that opens the public channels list (the Chat tree's /browse-channels). */
 const BROWSE_CHANNELS = 'browse-channels';
@@ -105,7 +106,7 @@ const BROWSE_CHANNELS = 'browse-channels';
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
     encapsulation: ViewEncapsulation.None,
-    imports: [UserSearchSelectComponent, CoolmsEditorComponent, VfsSecureImgDirective, UserAvatarComponent, DateTimePipe, NgTemplateOutlet, CmsPageHeaderComponent, CmsFilterMenuComponent, PageToolbarComponent, CmsPaneSplitterComponent, CmsLoaderComponent, CdkConnectedOverlay, CdkOverlayOrigin, PastedFilesDirective],
+    imports: [UserSearchSelectComponent, MediaPlayerComponent, CoolmsEditorComponent, VfsSecureImgDirective, UserAvatarComponent, DateTimePipe, NgTemplateOutlet, CmsPageHeaderComponent, CmsFilterMenuComponent, PageToolbarComponent, CmsPaneSplitterComponent, CmsLoaderComponent, CdkConnectedOverlay, CdkOverlayOrigin, PastedFilesDirective],
     template: `
         <!-- The page header: the tree's title; the status control, then the tree's header nodes -- its primary (New
              chat) filled, the others (Browse channels) under More. -->
@@ -751,7 +752,11 @@ const BROWSE_CHANNELS = 'browse-channels';
                     @if (m.attachments?.length) {
                         <div class="msg__atts">
                             @for (a of (m.attachments ?? []); track a.vfsNodeId) {
-                                @if (a.kind === 'image') {
+                                @if (playsInline(a)) {
+                                    <cms-media-player class="msg__att-media" data-test="msg-att-media"
+                                                      [ask]="attachmentAsk(a)" [name]="a.filename" [inline]="true"
+                                                      (download)="downloadAttachment(a)" />
+                                } @else if (a.kind === 'image') {
                                     <button type="button" class="msg__att-img"
                                             [title]="a.filename"
                                             (click)="downloadAttachment(a)">
@@ -1195,6 +1200,7 @@ const BROWSE_CHANNELS = 'browse-channels';
         /* The leading hash in a #channel typeahead row. */
         .msg__chan-hash { flex: 0 0 auto; width: 1.4rem; text-align: center; font-weight: 700; color: var(--cms-text-muted, #4b5563); }
         /* Pending attachment chips (composer, above the input row). */
+        .msg__att-media { display: block; width: min(320px, 100%); }
         .msg__pending { display: flex; flex-direction: column; align-items: flex-start; gap: .4rem; padding: .5rem 1.1rem 0; flex-shrink: 0; background: var(--cms-surface); }
         /* Images in the input: a row of thumbnails, each with its remove cross; the name is the tile's title. */
         .msg__thumbs { display: flex; flex-wrap: wrap; gap: .4rem; }
@@ -4094,6 +4100,31 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
 
     removePending(att: ChatAttachmentDto): void {
         this.pending.update(list => list.filter(a => a.vfsNodeId !== att.vfsNodeId));
+    }
+
+    /** The asks of the attachments drawn, one per file, so a player keeps its own while the page redraws. */
+    private readonly attachmentAsks = new Map<string, () => Promise<PlaySource>>();
+
+    /**
+     * Whether an attachment plays in the message: the server says it is shown as video or audio, and the Player module
+     * is installed (the viewer manifest has its viewer for the attachment's type). Otherwise it is a file to download.
+     */
+    protected playsInline(att: ChatAttachmentDto): boolean {
+        if (att.shownAs !== 'video' && att.shownAs !== 'audio') {
+            return false;
+        }
+        const viewers = this.store.selectSnapshot(AppConfigState.viewers)?.viewers ?? {};
+        return Object.values(viewers).some(v => v.component === 'app-media-player' && v.mimeTypes.includes(att.mimeType));
+    }
+
+    /** Asks the server for an attachment's play answer: on first play and before its URL expires. */
+    protected attachmentAsk(att: ChatAttachmentDto): () => Promise<PlaySource> {
+        let ask = this.attachmentAsks.get(att.vfsNodeId);
+        if (ask === undefined) {
+            ask = () => firstValueFrom(this.api.playAttachment(att.vfsNodeId));
+            this.attachmentAsks.set(att.vfsNodeId, ask);
+        }
+        return ask;
     }
 
     downloadUrl(att: ChatAttachmentDto): string {
