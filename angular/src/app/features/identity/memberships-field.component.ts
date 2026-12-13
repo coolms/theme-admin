@@ -5,11 +5,13 @@ import { ErrorHandlerService } from '@coolms/core-angular';
 
 import { IdentityApiService } from './identity-api.service';
 import { type GroupChoiceDto, type MembershipsValue } from './identity.types';
+import { CmsDualListboxComponent, type DualListboxLabels } from '@coolms/ui-angular';
+import type { ListboxItem } from '@coolms/ui-client';
 
 /**
  * The user dialog's Groups field (a form field of type `memberships`), the same in Add User and Edit User: every
- * group a person can be given, each with its one-line description, ticked for a membership; one ticked group is the
- * primary group. The administrators' group is drawn apart, in its own box with the server's note on it (it allows
+ * group a person can be given, each with its one-line description, in the kit's Dual Listbox (Groups, and Member of);
+ * one group the person is in is the primary group, chosen below the lists. The administrators' group is drawn apart, in its own box with the server's note on it (it allows
  * elevation, and elevating needs a second factor). The value is `{ groupIds, primaryGroupId }`: every membership, the
  * primary group among them. A list of ids (the earlier value) is read as memberships with no primary chosen.
  */
@@ -30,10 +32,10 @@ import { type GroupChoiceDto, type MembershipsValue } from './identity.types';
                 }
             </div>
         } @else {
-            <div class="mbf" role="group">
-                @for (g of ordinary(); track g.id) {
-                    <ng-container *ngTemplateOutlet="row; context: { $implicit: g }" />
-                }
+            <div class="mbf" role="group" aria-label="Groups">
+                <cms-dual-listbox data-test="memberships-lists"
+                                  [items]="listItems()" [chosen]="chosenOrdinary()" [labels]="listLabels"
+                                  (chosenChange)="onChosen($event)" />
                 @if (admins().length > 0) {
                     <div class="mbf__admin" data-test="memberships-admin">
                         @for (g of admins(); track g.id) {
@@ -41,15 +43,26 @@ import { type GroupChoiceDto, type MembershipsValue } from './identity.types';
                         }
                     </div>
                 }
+                @if (tickedGroups().length > 0) {
+                    <label class="mbf__primary-pick">
+                        <span class="mbf__primary-label">Primary group</span>
+                        <select class="cms-select form-select form-select-sm" data-test="memberships-primary"
+                                [disabled]="disabled()" (change)="choosePrimary($any($event.target).value)">
+                            <option value="" disabled [selected]="!primaryChosen()">Choose one</option>
+                            @for (g of tickedGroups(); track g.id) {
+                                <option [value]="g.id" [selected]="primary() === g.id">{{ nameOf(g) }}</option>
+                            }
+                        </select>
+                    </label>
+                }
                 @if (primaryMissing()) {
                     <div class="mbf__missing" data-test="memberships-primary-missing">
                         <i class="bi bi-exclamation-circle"></i>
-                        <span>Choose which of the ticked groups is the primary one.</span>
+                        <span>Choose which of the chosen groups is the primary one.</span>
                     </div>
                 }
             </div>
         }
-
         <ng-template #row let-g>
             <div class="mbf__row" [class.mbf__row--on]="ticked().has(g.id)" [attr.data-group]="g.name">
                 <label class="mbf__pick">
@@ -66,20 +79,10 @@ import { type GroupChoiceDto, type MembershipsValue } from './identity.types';
                         @if (g.note) { <span class="mbf__note" data-test="memberships-note">{{ g.note }}</span> }
                     </span>
                 </label>
-                @if (ticked().has(g.id)) {
-                    <label class="mbf__primary">
-                        <input type="radio"
-                               [name]="radioName"
-                               [checked]="primary() === g.id"
-                               [disabled]="disabled()"
-                               (change)="choosePrimary(g.id)" />
-                        Primary
-                    </label>
-                }
             </div>
         </ng-template>
     `,
-    imports: [NgTemplateOutlet],
+    imports: [NgTemplateOutlet, CmsDualListboxComponent],
     styles: [`
         .mbf { display: flex; flex-direction: column; gap: 2px; }
         .mbf__row {
@@ -99,16 +102,9 @@ import { type GroupChoiceDto, type MembershipsValue } from './identity.types';
         .mbf__key { font-family: var(--cms-font-mono, monospace); font-size: .75rem; color: var(--cms-text-secondary); }
         .mbf__desc { font-size: .75rem; color: var(--cms-text-secondary); }
         .mbf__note { font-size: .75rem; color: var(--cms-warning-text, var(--cms-text-secondary)); margin-top: 2px; }
-        .mbf__primary {
-            display: flex;
-            align-items: center;
-            gap: 4px;
-            flex: none;
-            font-size: .75rem;
-            color: var(--cms-text-secondary);
-            cursor: pointer;
-            white-space: nowrap;
-        }
+        .mbf__primary-pick { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+        .mbf__primary-label { font-size: .8125rem; color: var(--cms-text); white-space: nowrap; }
+        .mbf__primary-pick select { max-width: 320px; }
         .mbf__admin {
             margin-top: 8px;
             padding: 4px;
@@ -135,9 +131,6 @@ export class MembershipsFieldComponent implements OnInit {
     private readonly errors = inject(ErrorHandlerService);
     private readonly destroyRef = inject(DestroyRef);
 
-    /** One radio group per field on the page. */
-    protected readonly radioName = `mbf-primary-${++MembershipsFieldComponent.count}`;
-    private static count = 0;
 
     /** Whether the server sends the address the groups are read from. */
     protected readonly canRead = this.identityApi.hasGroupChoices;
@@ -167,6 +160,35 @@ export class MembershipsFieldComponent implements OnInit {
     });
     protected readonly ordinary = computed(() => this.shown().filter(g => !g.admin));
     protected readonly admins = computed(() => this.shown().filter(g => g.admin));
+    /** The ordinary groups as the two lists show them; while the field is disabled nothing moves. */
+    protected readonly listItems = computed<ListboxItem[]>(() => this.ordinary().map(g => ({
+        id: g.id,
+        label: this.nameOf(g),
+        description: g.description ?? null,
+        fixed: this.disabled(),
+    })));
+    /** The ordinary groups the person is in. */
+    protected readonly chosenOrdinary = computed(() => {
+        const ordinary = new Set(this.ordinary().map(g => g.id));
+        return this.current().groupIds.filter(id => ordinary.has(id));
+    });
+    /** Every group the person is in, ordinary and administrators', for the primary group's choice. */
+    protected readonly tickedGroups = computed(() => {
+        const ids = this.ticked();
+        return this.shown().filter(g => ids.has(g.id));
+    });
+    protected readonly primaryChosen = computed(() => {
+        const v = this.current();
+        return v.primaryGroupId !== null && v.groupIds.includes(v.primaryGroupId);
+    });
+    protected readonly listLabels: Partial<DualListboxLabels> = {
+        available: 'Groups',
+        chosen: 'Member of',
+        searchAvailable: 'Find a group',
+        searchChosen: 'Find a membership',
+        emptyAvailable: 'Every group is chosen',
+        emptyChosen: 'Not a member of any group',
+    };
 
     /** Groups are ticked but none of them is the primary one: the server refuses that, so it is said here first. */
     protected readonly primaryMissing = computed(() => {
@@ -207,6 +229,22 @@ export class MembershipsFieldComponent implements OnInit {
         // The first group ticked for a person with none is their primary group: there is nothing else it could be.
         if (on && ids.length === 1) primary = id;
         this.valueChange()({ groupIds: ids, primaryGroupId: primary } satisfies MembershipsValue);
+    }
+
+    /** The ordinary memberships after a move; the administrators' group stays as it is. */
+    protected onChosen(ordinary: string[]): void {
+        const v = this.current();
+        const adminIds = new Set(this.admins().map(g => g.id));
+        const ids = [...ordinary, ...v.groupIds.filter(id => adminIds.has(id))];
+        let primary = v.primaryGroupId !== null && ids.includes(v.primaryGroupId) ? v.primaryGroupId : null;
+        // The first group given to a person with none is their primary group: there is nothing else it could be.
+        if (v.groupIds.length === 0 && ids.length === 1) primary = ids[0];
+        this.valueChange()({ groupIds: ids, primaryGroupId: primary } satisfies MembershipsValue);
+    }
+
+    /** A group as a person reads it: its label, or its key when it has none. */
+    protected nameOf(g: GroupChoiceDto): string {
+        return g.label ?? g.name;
     }
 
     protected choosePrimary(id: string): void {

@@ -7,7 +7,7 @@ import { type GroupChoiceDto, type MembershipsValue } from './identity.types';
 
 /**
  * The user dialog's Groups field: every group a person can be given with its description, a primary group among the
- * ticked ones, the administrators' group apart with the server's note. It is built against invented groups.
+ * groups the person is in, the administrators' group apart with the server's note. It is built against invented groups.
  */
 describe('MembershipsFieldComponent', () => {
     const groups: GroupChoiceDto[] = [
@@ -47,63 +47,84 @@ describe('MembershipsFieldComponent', () => {
     }
 
     const el = (f: ComponentFixture<MembershipsFieldComponent>) => f.nativeElement as HTMLElement;
-    const row = (f: ComponentFixture<MembershipsFieldComponent>, name: string) =>
-        el(f).querySelector(`[data-group="${name}"]`) as HTMLElement;
     const text = (n: Element | null) => (n?.textContent ?? '').replace(/\s+/g, ' ').trim();
+
+    const side = (f: ComponentFixture<MembershipsFieldComponent>, which: 'available' | 'chosen'): HTMLElement =>
+        el(f).querySelector(`[data-side="${which}"] [role="listbox"]`)!;
+    const options = (f: ComponentFixture<MembershipsFieldComponent>, which: 'available' | 'chosen'): string[] =>
+        [...side(f, which).querySelectorAll('[role="option"] .cms-dual-listbox__label')].map(n => n.textContent!.trim());
+    const option = (f: ComponentFixture<MembershipsFieldComponent>, which: 'available' | 'chosen', label: string): HTMLElement =>
+        [...side(f, which).querySelectorAll<HTMLElement>('[role="option"]')].find(n => n.querySelector('.cms-dual-listbox__label')!.textContent!.trim() === label)!;
+    const move = (f: ComponentFixture<MembershipsFieldComponent>, which: 'add' | 'remove'): void => {
+        el(f).querySelector<HTMLButtonElement>(`[data-move="${which}"]`)!.click();
+        f.detectChanges();
+    };
+    const primarySelect = (f: ComponentFixture<MembershipsFieldComponent>): HTMLSelectElement | null =>
+        el(f).querySelector('[data-test="memberships-primary"]');
 
     it('lists each group with its one-line description, and the administrators\' group apart with its note', () => {
         const f = render({ groupIds: [], primaryGroupId: null });
 
-        expect(text(row(f, 'content'))).toContain('Content');
-        expect(text(row(f, 'content'))).toContain('Writes and publishes pages.');
+        expect(options(f, 'available')).toEqual(['Users', 'Content', 'raw_group']);
+        expect(option(f, 'available', 'Content').textContent).toContain('Writes and publishes pages.');
         const admin = el(f).querySelector('[data-test="memberships-admin"]');
         expect(admin).not.toBeNull();
-        expect(admin!.querySelector('[data-group="admin"]')).not.toBeNull();
+        expect(admin!.querySelector('[data-group="admin"] input[type="checkbox"]')).not.toBeNull();
         expect(text(admin!.querySelector('[data-test="memberships-note"]'))).toBe('Allows elevation; elevating needs a second factor.');
-        expect(el(f).querySelector('.mbf > [data-group="admin"]'), 'not among the others').toBeNull();
+        expect(options(f, 'available'), 'not among the others').not.toContain('Administrators');
     });
 
     it('names a group with no label by its key, and never shows developer text', () => {
         const f = render({ groupIds: [], primaryGroupId: null });
 
-        expect(text(row(f, 'raw_group'))).toBe('raw_group');
+        expect(options(f, 'available')).toContain('raw_group');
         expect(text(el(f))).not.toContain('not yet supported');
     });
 
-    it('makes the first group ticked for a person with none their primary group', () => {
+    it('makes the first group given to a person with none their primary group', () => {
         const f = render({ groupIds: [], primaryGroupId: null });
-        const box = row(f, 'content').querySelector('input[type="checkbox"]') as HTMLInputElement;
-        box.checked = true;
-        box.dispatchEvent(new Event('change'));
+        option(f, 'available', 'Content').click();
+        f.detectChanges();
+        move(f, 'add');
 
         expect(emitted).toEqual([{ groupIds: ['g-content'], primaryGroupId: 'g-content' }]);
     });
 
-    it('offers Primary on the ticked groups only, and says so when none of them is primary', () => {
+    it('offers the groups the person is in as the primary group, and says so when none of them is', () => {
         const f = render({ groupIds: ['g-users', 'g-content'], primaryGroupId: 'g-users' });
 
-        expect(row(f, 'users').querySelector('input[type="radio"]')).not.toBeNull();
-        expect(row(f, 'raw_group').querySelector('input[type="radio"]')).toBeNull();
+        expect(options(f, 'chosen')).toEqual(['Users', 'Content']);
+        expect([...primarySelect(f)!.options].filter(o => !o.disabled).map(o => o.textContent!.trim())).toEqual(['Users', 'Content']);
+        expect(primarySelect(f)!.value).toBe('g-users');
         expect(el(f).querySelector('[data-test="memberships-primary-missing"]')).toBeNull();
 
-        const box = row(f, 'users').querySelector('input[type="checkbox"]') as HTMLInputElement;
-        box.checked = false;
-        box.dispatchEvent(new Event('change'));
+        option(f, 'chosen', 'Users').click();
+        f.detectChanges();
+        move(f, 'remove');
         expect(emitted).toEqual([{ groupIds: ['g-content'], primaryGroupId: null }]);
 
         f.componentRef.setInput('value', emitted[0]);
         f.detectChanges();
         expect(text(el(f).querySelector('[data-test="memberships-primary-missing"]')))
-            .toBe('Choose which of the ticked groups is the primary one.');
+            .toBe('Choose which of the chosen groups is the primary one.');
     });
 
-    it('changes the primary group to the one chosen', () => {
-        const f = render({ groupIds: ['g-users', 'g-content'], primaryGroupId: 'g-users' });
-        const radio = row(f, 'content').querySelector('input[type="radio"]') as HTMLInputElement;
-        radio.checked = true;
-        radio.dispatchEvent(new Event('change'));
+    it('changes the primary group to the one chosen, the administrators\' group among them when the person is in it', () => {
+        const f = render({ groupIds: ['g-users', 'g-content', 'g-admin'], primaryGroupId: 'g-users' });
+        expect([...primarySelect(f)!.options].map(o => o.value)).toContain('g-admin');
+        primarySelect(f)!.value = 'g-content';
+        primarySelect(f)!.dispatchEvent(new Event('change'));
 
-        expect(emitted).toEqual([{ groupIds: ['g-users', 'g-content'], primaryGroupId: 'g-content' }]);
+        expect(emitted).toEqual([{ groupIds: ['g-users', 'g-content', 'g-admin'], primaryGroupId: 'g-content' }]);
+    });
+
+    it('keeps the administrators\' group when the lists move', () => {
+        const f = render({ groupIds: ['g-users', 'g-admin'], primaryGroupId: 'g-admin' });
+        option(f, 'available', 'Content').click();
+        f.detectChanges();
+        move(f, 'add');
+
+        expect(emitted).toEqual([{ groupIds: ['g-users', 'g-content', 'g-admin'], primaryGroupId: 'g-admin' }]);
     });
 
     it('says the groups could not be read, with Retry, when the read fails', () => {
@@ -130,16 +151,15 @@ describe('MembershipsFieldComponent', () => {
 
         // Offered to no one for choosing; a group the server says nothing about is offered as before.
         const newcomer = render({ groupIds: [], primaryGroupId: null }, choices);
-        expect(row(newcomer, 'inbox')).toBeNull();
-        expect(row(newcomer, 'users')).not.toBeNull();
+        expect(options(newcomer, 'available')).not.toContain('Inbox');
+        expect(options(newcomer, 'available')).toContain('Users');
 
-        // A person in it sees it, and taking it away leaves it on screen, so it can be ticked again.
+        // A person in it sees it, and taking it away leaves it on screen, so it can be given again.
         const member = render({ groupIds: ['g-users', 'g-inbox'], primaryGroupId: 'g-users' }, choices);
-        expect(row(member, 'inbox')).not.toBeNull();
+        expect(options(member, 'chosen')).toContain('Inbox');
         member.componentRef.setInput('value', { groupIds: ['g-users'], primaryGroupId: 'g-users' });
         member.detectChanges();
-        expect(row(member, 'inbox')).not.toBeNull();
-        expect((row(member, 'inbox').querySelector('input[type="checkbox"]') as HTMLInputElement).checked).toBe(false);
+        expect(options(member, 'available')).toContain('Inbox');
     });
 
     it('reads a bare list of ids as memberships with no primary chosen', () => {

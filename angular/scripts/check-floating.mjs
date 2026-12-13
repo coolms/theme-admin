@@ -41,6 +41,7 @@ const REGISTERED_ELSEWHERE = {
 const INLINE = {
     'theme-admin/angular/src/app/features/document-widget/document-picker.component.ts': 'the templates listbox is the dialog body, scrolling in place',
     'theme-admin/angular/src/app/features/documents/explorer/new-document-dialog.component.ts': 'the templates listbox is in the dialog body, in a bounded box of its own over eight',
+    'ui-angular/src/ui/dual-listbox/cms-dual-listbox.component.ts': 'its two listboxes are in the layout, each a fixed-height box of its own that scrolls',
     'ui-angular/src/ui/file-picker/cms-file-picker.component.ts': 'the files listbox is the picker body, scrolling in place',
 };
 
