@@ -197,7 +197,7 @@ type InsertMode = 'widget' | 'plain';
                             <button type="button"
                                     class="cms-btn cms-btn-sm media-picker-create-btn"
                                     (click)="openCreateCollectionForm()">
-                                <i class="bi bi-folder-plus me-1"></i> New Collection
+                                <i class="bi bi-folder-plus me-1"></i> New collection
                             </button>
                         }
 
@@ -534,7 +534,7 @@ type InsertMode = 'widget' | 'plain';
             flex-direction: column;
             gap: 8px;
         }
-        /* "+ New Collection" trigger button (Gallery mode). */
+        /* "+ New collection" trigger button (Gallery mode). */
         .media-picker-create-btn {
             align-self: flex-start;
         }
@@ -923,7 +923,7 @@ export class MediaPickerComponent implements OnDestroy {
      */
     enableInsertModeToggle = input<boolean>(true);
     /**
-     * Show a "+ New Collection" button + inline create form in the Library
+     * Show a "+ New collection" button + inline create form in the Library
      * tab. Defaults to false; the host enables it in Gallery mode so the
      * user can create a new collection without leaving the picker.
      */

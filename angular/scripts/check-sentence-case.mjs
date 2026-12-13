@@ -15,13 +15,16 @@ const APP = join(ROOT, 'src', 'app');
 
 /** Words and phrases that are names: written as they are wherever they stand. */
 export const NAMES = [
-    'CoolMS', 'Workspace', 'Centrifugo', 'File System', 'Google Fonts', 'Google', 'Microsoft', 'Word', 'Excel', 'Office',
-    'LiveKit', 'Asterisk', 'WebDAV', 'OAuth', 'Gmail', 'Markdown', 'Twig', 'Bootstrap', 'Away', 'Cc', 'Bcc',
-    'Dynamic Chat',
+    'CoolMS', 'Workspace', 'Centrifugo', 'File System', 'Google Fonts', 'Google', 'Microsoft', 'Word', 'Excel',
+    'Office', 'LiveKit', 'Asterisk', 'WebDAV', 'OAuth', 'Gmail', 'Markdown', 'Twig', 'Bootstrap', 'Twitter', 'Away',
+    'Cc', 'Bcc', 'Dynamic Chat',
 ];
 
-const ATTR = /\b(?:title|label|aria-label|heading|actionLabel|entityLabel)\s*=\s*"([^"{}]{3,120})"/g;
-const TEXT = /<(h[1-6]|button|th|legend|label|summary)\b[^>]*>\s*([^<{}]{3,120}?)\s*<\/\1>/g;
+const LABEL_ATTRS = 'title|label|aria-label|heading|actionLabel|entityLabel';
+const ATTR = new RegExp(`\\b(?:${LABEL_ATTRS})\\s*=\\s*"([^"{}]{3,120})"`, 'g');
+const BOUND = new RegExp(`\\[(?:attr\\.)?(?:${LABEL_ATTRS})\\]\\s*=\\s*"'([^'"{}]{3,120})'"`, 'g');
+const ELEMENT = /<(h[1-6]|button|th|legend|label|summary)\b[^>]*>([\s\S]*?)<\/\1>/g;
+const escape = text => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /**
  * Whether a label is written in Title Case: in any of its parts (split at a colon or an arrow, brackets dropped),
@@ -29,8 +32,9 @@ const TEXT = /<(h[1-6]|button|th|legend|label|summary)\b[^>]*>\s*([^<{}]{3,120}?
  */
 export function titleCased(label) {
     let text = label.replace(/\([^)]*\)/g, ' ');
+    // A name stands as a word that is never flagged, so the words around it keep their places.
     for (const name of NAMES) {
-        text = text.split(name).join(' ');
+        text = text.replace(new RegExp(`(?<![A-Za-z])${escape(name)}(?![A-Za-z])`, 'g'), ' X ');
     }
     for (const part of text.split(/[:→]|\.\s/)) {
         const words = part.match(/[A-Za-z][A-Za-z'-]*/g) ?? [];
@@ -44,19 +48,30 @@ export function titleCased(label) {
 /** The labels a source holds that are written in Title Case: [line, label]. */
 export function labelFindings(source) {
     const found = [];
-    source.split('\n').forEach((line, i) => {
-        for (const re of [ATTR, TEXT]) {
-            re.lastIndex = 0;
-            let m;
-            while ((m = re.exec(line)) !== null) {
-                const label = (m[2] ?? m[1]).trim();
-                if (/^[A-Z]/.test(label) && titleCased(label)) {
-                    found.push([i + 1, label]);
-                }
-            }
+    const lineOf = index => source.slice(0, index).split('\n').length;
+    const take = (label, index) => {
+        const text = label.replace(/\s+/g, ' ').trim();
+        if (/^[A-Z]/.test(text) && titleCased(text)) {
+            found.push([lineOf(index), text]);
         }
-    });
-    return found;
+    };
+    for (const re of [ATTR, BOUND]) {
+        re.lastIndex = 0;
+        let m;
+        while ((m = re.exec(source)) !== null) {
+            take(m[1], m.index);
+        }
+    }
+    ELEMENT.lastIndex = 0;
+    let m;
+    while ((m = ELEMENT.exec(source)) !== null) {
+        // The text before the closing tag, child elements aside; a bound or interpolated text is not a written label.
+        const inner = m[2].replace(/<[^>]*>/g, '\n').split('\n').map(t => t.trim()).filter(t => t !== '').pop() ?? '';
+        if (inner !== '' && !/[{}@]/.test(inner) && inner.length <= 120) {
+            take(inner, m.index + m[0].lastIndexOf(inner));
+        }
+    }
+    return found.sort((a, b) => a[0] - b[0]);
 }
 
 /** A component's source with its templateUrl file beside it, when it has one. */
@@ -94,7 +109,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
         }
     }
     if (found.length > 0) {
-        console.log(`FOUND -- ${found.length} label(s) in Title Case; write them in sentence case (a name keeps its capitals):`);
+        const say = 'write them in sentence case (a name keeps its capitals)';
+        console.log(`FOUND -- ${found.length} label(s) in Title Case; ${say}:`);
         console.log(found.join('\n'));
         process.exit(1);
     }

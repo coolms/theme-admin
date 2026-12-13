@@ -12,6 +12,11 @@ test('a label in Title Case is found', () => {
     assert.equal(titleCased('Navigation Trees'), true);
     assert.equal(titleCased('Upload Template'), true);
     assert.equal(titleCased('Handler / Payload'), true);
+    // The word after a name is read, and a name inside a longer word is not taken for the name.
+    assert.equal(titleCased('Workspace Settings'), true);
+    assert.equal(titleCased('CoolMS Users'), true);
+    assert.equal(titleCased('Google Fonts Library'), true);
+    assert.equal(titleCased('Reset Words'), true);
 });
 
 test('sentence case, names, acronyms, bracketed keys and a new part are not', () => {
@@ -32,6 +37,18 @@ test('it reads the attributes and the element text a person sees, on their lines
         '<input placeholder="Ada Lovelace" />',
     ].join('\n');
     assert.deepEqual(labelFindings(source), [[1, 'Content Root'], [2, 'New Calendar']]);
+});
+
+test('it reads a button\'s text after an icon, on its own line, and a bound literal', () => {
+    const source = [
+        '<button type="button"><i class="bi bi-plus"></i> New Page</button>',
+        '<button type="button">',
+        '    Save Changes',
+        '</button>',
+        '<button [title]="\'Content Root\'"></button>',
+        '<button>{{ label }}</button>',
+    ].join('\n');
+    assert.deepEqual(labelFindings(source), [[1, 'New Page'], [3, 'Save Changes'], [5, 'Content Root']]);
 });
 
 test('a template file is read beside its component', () => {
