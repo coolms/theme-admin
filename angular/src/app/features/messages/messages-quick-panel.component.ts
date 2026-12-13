@@ -26,6 +26,8 @@ import { MessagesService } from './messages.service';
 import { ChatRoomNudge, MessagesLiveEventsService } from './messages-live-events.service';
 import { ChatConversationDto, ChatMessageDto } from './messages.types';
 import { type ClosedBecause, closedBecause, closedWords } from './conversation-closed.util';
+import { draftKey } from '@coolms/ui-client';
+import { TextDrafts } from './conversation-drafts';
 
 /**
  * Messages quick-panel -- the right-drawer content for the topbar
@@ -244,7 +246,7 @@ export class MessagesQuickPanelComponent implements OnInit {
     readonly threadLoading  = signal(false);
     readonly composerText   = signal('');
     /** Unsent replies of the conversations left, by conversation. */
-    private readonly drafts = new Map<string, string>();
+    private readonly drafts = new TextDrafts();
     /** The conversation a refusal belongs to; null for one about the list. */
     private readonly errorOwner = signal<string | null>(null);
     /** The open conversation's refusal, never another's. */
@@ -462,7 +464,7 @@ export class MessagesQuickPanelComponent implements OnInit {
         this.keepDraft();
         this.openId.set(conversationId);
         this.threadMessages.set([]);
-        this.composerText.set(this.drafts.get(conversationId) ?? '');
+        this.composerText.set(this.drafts.of(draftKey(conversationId)));
         this.lastSeq = 0;
         this.hasMoreOlder.set(false);
         this.loadingOlder.set(false);
@@ -537,8 +539,8 @@ export class MessagesQuickPanelComponent implements OnInit {
                         this.composerText.set('');
                     }
                     this.scrollSoon();
-                } else if (this.drafts.get(id) === typed) {
-                    this.drafts.delete(id);
+                } else {
+                    this.drafts.forgetIfStill(draftKey(id), typed);
                 }
             },
             error: () => {
@@ -565,12 +567,7 @@ export class MessagesQuickPanelComponent implements OnInit {
         if (id === null) {
             return;
         }
-        const text = this.composerText();
-        if (text.trim() === '') {
-            this.drafts.delete(id);
-        } else {
-            this.drafts.set(id, text);
-        }
+        this.drafts.keep(draftKey(id), this.composerText());
     }
 
     /** A refusal of something done in one conversation: shown only while it is open. */

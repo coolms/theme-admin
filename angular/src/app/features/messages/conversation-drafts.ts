@@ -1,3 +1,4 @@
+import { changeDraft, createDrafts, draftKey, draftOf, forgetDraftIfStill, keepDraft, type DraftRules, type DraftsState } from '@coolms/ui-client';
 import type { ChatAttachmentDto, MentionRef } from './messages.types';
 
 /** A conversation's unsent draft: its text (the editor's HTML), its attachments and its drafted @-mentions. */
@@ -27,34 +28,55 @@ export function hasWrittenText(html: string): boolean {
     return html.replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').trim() !== '';
 }
 
-/** Each conversation's unsent draft, kept while another conversation is open. */
+/** The rule a composer draft is kept by: nothing written and no file is nothing to keep. */
+const COMPOSER_RULES: DraftRules<ComposerDraft> = {
+    empty: EMPTY_DRAFT,
+    isEmpty: draft => !hasWrittenText(draft.html) && draft.pending.length === 0,
+};
+
+/** Each conversation's unsent draft, kept while another conversation is open (@coolms/ui-client's drafts core). */
 export class ConversationDrafts {
-    private readonly byConversation = new Map<string, ComposerDraft>();
+    private state: DraftsState<ComposerDraft> = createDrafts();
 
     /** Keeps a conversation's draft; one with no text and no attachment is forgotten. */
     keep(id: string, draft: ComposerDraft): void {
-        if (hasWrittenText(draft.html) || draft.pending.length > 0) {
-            this.byConversation.set(id, draft);
-        } else {
-            this.byConversation.delete(id);
-        }
+        this.state = keepDraft(this.state, draftKey(id), draft, COMPOSER_RULES);
     }
 
     /** The draft kept for a conversation, or an empty one. */
     of(id: string | null): ComposerDraft {
-        return (id === null ? undefined : this.byConversation.get(id)) ?? EMPTY_DRAFT;
+        return draftOf(this.state, id === null ? null : draftKey(id), COMPOSER_RULES);
     }
 
     /** Forgets a conversation's kept draft when it is still the one given (it was sent); a later one stays. */
     forgetIfStill(id: string, html: string): void {
-        if (this.byConversation.get(id)?.html === html) {
-            this.byConversation.delete(id);
-        }
+        this.state = forgetDraftIfStill(this.state, draftKey(id), kept => kept.html === html);
     }
 
     /** Adds an attachment to a conversation's kept draft: an upload that finished after its conversation was left. */
     attach(id: string, attachment: ChatAttachmentDto): void {
-        const draft = this.of(id);
-        this.keep(id, { ...draft, pending: [...draft.pending, attachment] });
+        this.state = changeDraft(this.state, draftKey(id), draft => ({ ...draft, pending: [...draft.pending, attachment] }), COMPOSER_RULES);
+    }
+}
+
+const TEXT_RULES: DraftRules<string> = { empty: '', isEmpty: text => text.trim() === '' };
+
+/** Plain-text reply drafts by composer key (a thread's, the quick panel's), on the same drafts core. */
+export class TextDrafts {
+    private state: DraftsState<string> = createDrafts();
+
+    /** Keeps a composer's text; text with nothing in it is forgotten. */
+    keep(key: string, text: string): void {
+        this.state = keepDraft(this.state, key, text, TEXT_RULES);
+    }
+
+    /** The text kept for a composer, or none. */
+    of(key: string): string {
+        return draftOf(this.state, key, TEXT_RULES);
+    }
+
+    /** Forgets a composer's text after a send, only while it is still what was sent. */
+    forgetIfStill(key: string, sent: string): void {
+        this.state = forgetDraftIfStill(this.state, key, kept => kept === sent);
     }
 }
