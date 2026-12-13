@@ -58,6 +58,11 @@ export default tseslint.config(
     {
         ignores: ['src/**/*.spec.ts'],
     },
+    // The Vitest run's own files are test code too, in tsconfig.vitest.json and not the admin's tsconfig: the
+    // package spec bridges, the setup, and the shared test helpers.
+    {
+        ignores: ['src/*-specs.vitest.ts', 'src/vitest-setup.ts', 'src/testing/**'],
+    },
 
     // Hook the TS parser at the admin tsconfig so type-checked rules can
     // resolve types. The base config's recommendedTypeChecked rules
