@@ -101,7 +101,7 @@ export type ToolbarContext =
                 <!-- Page header: fixed title + global primary actions -->
                 <cms-page-header
                     explorer-header
-                    title="Media Library"
+                    title="Media library"
                     icon="images"
                     [actions]="headerActions()"
                     (actionClick)="onToolbarAction($event)" />

@@ -78,7 +78,7 @@ describe('SiteDetailPageComponent -- cards and values', () => {
     it('draws every card, the child cards included, on the card component, each framed', () => {
         open({});
         expect(titles()).toEqual(expect.arrayContaining([
-            'Settings', 'Other hosts', 'robots.txt', 'External scripts and styles', 'Navigation Trees', 'Content Root', 'Members',
+            'Settings', 'Other hosts', 'robots.txt', 'External scripts and styles', 'Navigation trees', 'Content root', 'Members',
         ]));
         for (const card of Array.from(root().querySelectorAll<HTMLElement>('app-detail-card .card'))) {
             expect(getComputedStyle(card).borderTopStyle, 'framed').toBe('solid');

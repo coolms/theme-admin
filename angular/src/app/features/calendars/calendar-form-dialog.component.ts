@@ -26,7 +26,7 @@ import { LazySelectComponent, ModalComponent } from '@coolms/ui-angular';
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [ModalComponent, FormsModule, LazySelectComponent],
     template: `
-        <app-modal title="New Calendar">
+        <app-modal title="New calendar">
             <div class="form-row">
                 <label>Slug
                     <input #slugInput type="text"

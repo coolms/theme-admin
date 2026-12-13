@@ -47,7 +47,7 @@ import { CmsListPageComponent, DataGridComponent, type DataGridData } from '@coo
     imports: [CmsListPageComponent, DataGridComponent],
     template: `
         <cms-list-page #listPage
-            title="MCP Tools"
+            title="MCP tools"
             icon="robot"
             subtitle="Every tool exposed to external AI agents via POST /api/mcp/rpc, with the authorization gate on each"
             toolbarTreeSlug="navi.toolbar.mcp.tools"

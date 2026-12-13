@@ -71,7 +71,7 @@ export interface DocumentUploadDialogData {
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [CmsLoaderComponent, FormsModule, ModalComponent],
     template: `
-        <app-modal title="Upload Template">
+        <app-modal title="Upload template">
             <div class="cms-document-upload">
                 @if (uploading()) {
                     <div class="cms-document-upload__progress">

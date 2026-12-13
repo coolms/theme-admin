@@ -80,7 +80,7 @@ interface CockpitExternalTaskRow {
     imports: [CmsListPageComponent, DataGridComponent],
     template: `
         <cms-list-page #listPage
-            title="External Tasks"
+            title="External tasks"
             icon="cpu"
             subtitle="Camunda-style external worker tasks"
             toolbarTreeSlug="navi.toolbar.cockpit.external-tasks"

@@ -347,6 +347,13 @@ jobs:
           node --test scripts/check-detail-cards.test.mjs
           npm run lint:detail-cards
 
+      # A label a person reads is in sentence case: its first word capitalised, the rest not, names and acronyms aside.
+      - name: Every label is in sentence case
+        working-directory: sources/theme-admin/angular
+        run: |
+          node --test scripts/check-sentence-case.test.mjs
+          npm run lint:sentence-case
+
       # The same tripwire as the mobile app's vendored pdf.js, on the bundled pdf.js files this build ships: an
       # eval or Function( call outside the sites read and pinned by text and count fails. The tests' two cases that
       # ask the advisory database run here (the version read, and a throwaway copy claiming 4.1.392).

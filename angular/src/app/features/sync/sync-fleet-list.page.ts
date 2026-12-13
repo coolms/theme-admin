@@ -39,7 +39,7 @@ import { EdgeRegisterDialogComponent } from './edge-register-dialog.component';
     imports: [DateTimePipe, CmsListPageComponent],
     template: `
         <cms-list-page
-            title="Sync Fleet"
+            title="Sync fleet"
             icon="diagram-3"
             subtitle="Edge nodes replicating from this controller — health, cursor, principal, scope"
             [actions]="headerActions()"

@@ -88,7 +88,7 @@ type TabIndex = 0 | 1 | 2;
                             </div>
 
                             <div>
-                                <label class="cms-label" for="so-form-type">Form Type</label>
+                                <label class="cms-label" for="so-form-type">Form type</label>
                                 <select id="so-form-type" class="cms-input" formControlName="formType">
                                     <option value="">Default (auto-detected)</option>
                                     @for (ft of formTypes(); track ft.value) {
@@ -108,7 +108,7 @@ type TabIndex = 0 | 1 | 2;
                             </div>
 
                             <div>
-                                <label class="cms-label" for="so-help-text">Help Text</label>
+                                <label class="cms-label" for="so-help-text">Help text</label>
                                 <input id="so-help-text" class="cms-input" type="text"
                                        formControlName="helpText"
                                        placeholder="Displayed below the field in forms" />
@@ -134,7 +134,7 @@ type TabIndex = 0 | 1 | 2;
                                                    formControlName="step" />
                                         </div>
                                         <div>
-                                            <label class="cms-label" for="so-precision">Decimal Places</label>
+                                            <label class="cms-label" for="so-precision">Decimal places</label>
                                             <input id="so-precision" class="cms-input" type="number"
                                                    formControlName="precision" />
                                         </div>
@@ -203,7 +203,7 @@ type TabIndex = 0 | 1 | 2;
                         <div class="fdf-fields">
 
                             <div>
-                                <label class="cms-label" for="so-sort-order">Sort Order</label>
+                                <label class="cms-label" for="so-sort-order">Sort order</label>
                                 <input id="so-sort-order" class="cms-input" type="number"
                                        formControlName="sortOrder"
                                        placeholder="e.g. 10" />
