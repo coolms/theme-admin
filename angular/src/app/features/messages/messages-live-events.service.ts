@@ -101,6 +101,13 @@ export interface ChatInboxNudge {
     readonly conversationId: string;
 }
 
+/** Someone typing in one of my conversations, told on my own channel: what the conversation list shows. */
+export interface ChatInboxTyping {
+    readonly type: 'typing';
+    readonly conversationId: string;
+    readonly participantId: string;
+}
+
 /**
  * Internal Messages realtime -- subscribes to a conversation's
  * `chat.room.{conversationId}` Centrifugo channel and emits each `message.posted`
@@ -140,7 +147,7 @@ export class MessagesLiveEventsService {
      * whenever a new message lands in any of my conversations. Gated server-side
      * to SELF by `ChatUserChannelPolicyVoter`.
      */
-    watchUser(userId: string): Observable<ChatInboxNudge> {
+    watchUser(userId: string): Observable<ChatInboxNudge | ChatInboxTyping> {
         const channel = `chat.user.${userId}`;
         return this.channels.gate(channel, this.observeChannel(channel, raw => this.tryParseInbox(raw)));
     }
@@ -250,13 +257,16 @@ export class MessagesLiveEventsService {
     }
 
     /** Parse a per-user `inbox.activity` nudge; else null. */
-    private tryParseInbox(raw: unknown): ChatInboxNudge | null {
+    private tryParseInbox(raw: unknown): ChatInboxNudge | ChatInboxTyping | null {
         if (typeof raw !== 'object' || raw === null) {
             return null;
         }
         const obj = raw as Record<string, unknown>;
         if (obj['type'] === 'inbox.activity' && typeof obj['conversationId'] === 'string') {
             return { type: 'inbox.activity', conversationId: obj['conversationId'] };
+        }
+        if (obj['type'] === 'typing' && typeof obj['conversationId'] === 'string' && typeof obj['participantId'] === 'string') {
+            return { type: 'typing', conversationId: obj['conversationId'], participantId: obj['participantId'] };
         }
         return null;
     }

@@ -21,7 +21,7 @@ import { Location, NgTemplateOutlet } from '@angular/common';
 import { CdkConnectedOverlay, CdkOverlayOrigin, type ConnectedPosition, Overlay } from '@angular/cdk/overlay';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Store } from '@ngxs/store';
-import { EMPTY, Subject, catchError, debounceTime, distinctUntilChanged, filter, firstValueFrom, fromEvent, interval, map, merge, switchMap } from 'rxjs';
+import { EMPTY, Subject, catchError, debounceTime, distinctUntilChanged, filter, firstValueFrom, fromEvent, interval, map, merge, share, switchMap } from 'rxjs';
 import { CoolmsEditorComponent } from '@coolms/editor-angular';
 import { AppConfigState, AuthState, CmsLoaderComponent, FloatingMenus, NaviGraphService, refusalWords, SOMETHING_WENT_WRONG, type NaviGraphNode } from '@coolms/core-angular';
 import { CmsFilterMenuComponent, CmsPageHeaderComponent, CmsPaneSplitterComponent, ContextMenuService, type ContextMenuItem, DateTimeFormatService, DateTimePipe, DayGroup, FLOATING_BELOW_THEN_ABOVE, FLOATING_BELOW_THEN_ABOVE_END, groupByDay, PageToolbarComponent, ToastService, ToolbarAction, UserAvatarComponent, UserSearchSelectComponent, formatFilesPickerSize } from '@coolms/ui-angular';
@@ -40,7 +40,7 @@ import { linkedMessageHtml, messageRuns } from './message-links.util';
 import { chatCommands, CONVERSATION_PARAM } from './chat-address';
 import { ChatLastOpenedService } from './chat-last-opened.service';
 import { MentionDirectoryUser, MessagesService } from './messages.service';
-import { ChatRoomNudge, MessagesLiveEventsService } from './messages-live-events.service';
+import { ChatRoomNudge, MessagesLiveEventsService, type ChatInboxNudge, type ChatInboxTyping } from './messages-live-events.service';
 import { ChatAttachmentDto, ChatChannelDto, ChatConversationDto, ChatMessageDto, ConversationParticipantDto, MentionCandidate, MentionRef, ReactionRef } from './messages.types';
 import { RtcCallService } from '../rtc/rtc-call.service';
 import { RtcMediaKind } from '../rtc/rtc.types';
@@ -316,6 +316,8 @@ const BROWSE_CHANNELS = 'browse-channels';
                                         <span class="msg__row-bottom">
                                             @if (callOf(c, 'lastMessageNotice'); as call) {
                                                 <span class="msg__row-preview"><i class="bi {{ iconOf(call) }} msg__call-icon" [class.msg__call-icon--wrong]="wentWrong(call)" aria-hidden="true"></i> {{ callWordsOf(call) }}</span>
+                                            } @else if (rowTyping(c); as typingLine) {
+                                                <span class="msg__row-preview msg__row-preview--typing" data-test="row-typing">{{ typingLine }}</span>
                                             } @else {
                                                 <span class="msg__row-preview">{{ rowPreview(c) }}</span>
                                             }
@@ -943,6 +945,7 @@ const BROWSE_CHANNELS = 'browse-channels';
         .msg__row-preview { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .78rem; color: var(--cms-text-secondary, #525a66); }
         /* Unread conversation: strengthen the name + preview so it pops in the list. */
         .msg__row--unread .msg__row-name { font-weight: 700; }
+        .msg__row-preview--typing { color: var(--cms-text-secondary); font-style: italic; }
         .msg__row--unread .msg__row-preview { color: var(--cms-text, #111827); font-weight: 500; }
         /* Muted conversation: dim the row + a small bell-slash marker. */
         .msg__row--muted { opacity: .62; }
@@ -1589,6 +1592,64 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
     /** The time the typing line was last read: moved on when the next one shown lapses. */
     private readonly typingAt = signal(Date.now());
     private typingTimer: ReturnType<typeof setTimeout> | null = null;
+    /** Who is typing in each conversation, by conversation, as the list was told on the person's own channel. */
+    private readonly listTyping = signal<ReadonlyMap<string, TypingState>>(new Map());
+    /** When the list's typing lines were last read; read again as the next one lapses. */
+    private readonly listTypingAt = signal(Date.now());
+    private listTypingTimer: ReturnType<typeof setTimeout> | null = null;
+
+    /** The typing line of a conversation's row, or null while no one is typing in it. */
+    protected rowTyping(c: ChatConversationDto): string | null {
+        const state = this.listTyping().get(c.id);
+        if (state === undefined) {
+            return null;
+        }
+        const ids = typingNow(state, this.listTypingAt(), this.myParticipantIdIn(c));
+        if (ids.length === 0) {
+            return null;
+        }
+        return typingLine(ids.map(id => (c.participants ?? []).find(p => p.participantId === id)?.displayName ?? null));
+    }
+
+    /** Someone is typing in one of the person's conversations: its row says so for a while. */
+    private onListTyping(nudge: ChatInboxTyping): void {
+        const now = Date.now();
+        const next = new Map(this.listTyping());
+        next.set(nudge.conversationId, heardTyping(next.get(nudge.conversationId) ?? createTyping(), nudge.participantId, now));
+        this.listTyping.set(next);
+        this.readListTypingAgain(now);
+    }
+
+    /** A message arrived in a conversation: its row shows the message, not who was typing. */
+    private listTypingEnds(conversationId: string): void {
+        if (!this.listTyping().has(conversationId)) {
+            return;
+        }
+        const next = new Map(this.listTyping());
+        next.delete(conversationId);
+        this.listTyping.set(next);
+    }
+
+    /** Reads the rows' typing lines now, and again when the next one lapses. */
+    private readListTypingAgain(now: number): void {
+        this.listTypingAt.set(now);
+        if (this.listTypingTimer) {
+            clearTimeout(this.listTypingTimer);
+            this.listTypingTimer = null;
+        }
+        const lapses = [...this.listTyping().values()]
+            .map(state => nextLapse(state, now, null))
+            .filter((lapse): lapse is number => lapse !== null);
+        if (lapses.length > 0) {
+            this.listTypingTimer = setTimeout(() => this.readListTypingAgain(Date.now()), Math.min(...lapses));
+        }
+    }
+
+    /** The person's own participant id in a conversation, from its row. */
+    private myParticipantIdIn(c: ChatConversationDto): string | null {
+        const me = this.meId;
+        return (c.participants ?? []).find(p => p.userId === me)?.participantId ?? null;
+    }
     /** When one's own typing was last sent. */
     private typingSender: TypingSender = createSender();
     /** Who is typing in the open conversation, in a line; null when no one is. */
@@ -1941,12 +2002,18 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
         // messages coalesces into one list refetch. Degrades silently.
         const me = this.meId;
         if (me) {
-            this.live.watchUser(me)
-                .pipe(debounceTime(400), takeUntilDestroyed(this.destroyRef))
+            const told = this.live.watchUser(me).pipe(share());
+            // Activity reloads the list (a burst coalesced); a message in a conversation ends its typing line.
+            told.pipe(filter((n): n is ChatInboxNudge => n.type === 'inbox.activity'), takeUntilDestroyed(this.destroyRef))
+                .subscribe({ next: n => this.listTypingEnds(n.conversationId), error: () => { /* covered below */ } });
+            told.pipe(filter(n => n.type === 'inbox.activity'), debounceTime(400), takeUntilDestroyed(this.destroyRef))
                 .subscribe({
                     next: () => this.reloadList(),
                     error: () => { /* realtime down — list (re)load + reconcile poll cover it */ },
                 });
+            // Typing in a conversation, for its row: never a reload.
+            told.pipe(filter((n): n is ChatInboxTyping => n.type === 'typing'), takeUntilDestroyed(this.destroyRef))
+                .subscribe({ next: n => this.onListTyping(n), error: () => { /* realtime down: no line */ } });
         }
 
         // Online presence FALLBACK. The live answer arrives pushed
