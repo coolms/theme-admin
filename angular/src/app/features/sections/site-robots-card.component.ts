@@ -6,6 +6,7 @@ import { Store } from '@ngxs/store';
 import { AppConfigState, ErrorHandlerService } from '@coolms/core-angular';
 import { ToastService } from '@coolms/ui-angular';
 import { changesOf, formChanged, formOf, type RobotsFormGroup, type RobotsNewGroup } from './site-robots-form';
+import { DetailCardComponent } from '../../shared/detail-card.component';
 
 /** A crawler the editor picks from, as the server lists them. */
 export interface RobotsCrawler {
@@ -50,14 +51,12 @@ const PURPOSES: Record<string, string> = {
 @Component({
     selector: 'app-site-robots-card',
     standalone: true,
-    imports: [FormsModule],
+    imports: [FormsModule, DetailCardComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
-        <section class="card">
-            <header class="card__head">
-                <h2 class="card__title"><i class="bi bi-robot"></i> robots.txt</h2>
+        <app-detail-card title="robots.txt" icon="robot">
                 @if (robots()) {
-                    <div class="robots__modes" role="group" aria-label="Edit as">
+                    <div card-actions class="robots__modes" role="group" aria-label="Edit as">
                         <button type="button" class="cms-btn cms-btn-sm" [class.cms-btn-primary]="mode() === 'form'"
                                 [class.cms-btn-secondary]="mode() !== 'form'" [attr.aria-pressed]="mode() === 'form'"
                                 [disabled]="mode() !== 'form' && changed(robots()!)"
@@ -70,8 +69,6 @@ const PURPOSES: Record<string, string> = {
                                 (click)="mode.set('text')">Text</button>
                     </div>
                 }
-            </header>
-            <div class="card__body">
                 @if (robots(); as r) {
                     @if (r.version === null) {
                         <p class="robots__hint">This section serves the default robots.txt: every crawler may read every page.</p>
@@ -211,11 +208,9 @@ const PURPOSES: Record<string, string> = {
                 } @else if (error(); as e) {
                     <p class="robots__error" role="alert">{{ e }}</p>
                 }
-            </div>
-        </section>
+        </app-detail-card>
     `,
     styles: [`
-        .card__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
         .robots__modes { display: flex; gap: 4px; }
         .robots__label { display: block; font-weight: 600; margin-bottom: 4px; }
         .robots__text { width: 100%; font-family: var(--cms-font-mono, monospace); font-size: .85rem; }

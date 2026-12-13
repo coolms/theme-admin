@@ -113,6 +113,10 @@ export interface SiteNaviTreeRefDto {
 
 /** VFS Node descriptor for the `/content/{slug}` site root. */
 export interface SiteContentRootRefDto {
+    /** The owner's name, as a person label; null when the person has none. */
+    readonly ownerName?:       string | null;
+    /** The editor group's name. */
+    readonly editorGroupName?: string | null;
     readonly nodeId:        string;
     readonly path:          string;
     readonly ownerId:       string | null;
@@ -140,6 +144,8 @@ export interface SiteMembershipDto {
  * `GET /api/v1/web/sites` (list) or `GET /api/v1/web/sites/{slug}`.
  */
 export interface SiteDto {
+    /** The stack's name a person reads: "Server-rendered pages". */
+    readonly feStackLabel?: string | null;
     readonly sectionId:             string | null;
     readonly slug:                  string | null;
     readonly label:                 string | null;

@@ -5,6 +5,7 @@ import { ErrorHandlerService } from '@coolms/core-angular';
 import { ToastService } from '@coolms/ui-angular';
 import { SectionsApiService } from './sections-api.service';
 import { SectionHostDto, SiteSectionDto } from './sections.types';
+import { DetailCardComponent } from '../../shared/detail-card.component';
 
 /** One row being edited: the status is kept as text for its select, and read back as a number on save. */
 interface HostRow {
@@ -25,15 +26,10 @@ interface HostRow {
 @Component({
     selector: 'app-section-hosts-card',
     standalone: true,
-    imports: [FormsModule],
+    imports: [FormsModule, DetailCardComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
-        <section class="card">
-            <header class="card__head">
-                <h2 class="card__title"><i class="bi bi-globe2"></i> Other hosts</h2>
-                <span class="card__count">{{ rows().length }}</span>
-            </header>
-            <div class="card__body">
+        <app-detail-card title="Other hosts" icon="globe2" [count]="rows().length">
                 @if (redirect(); as r) {
                     <p class="hosts__redirect">
                         This section is a redirect: every request goes to <strong>{{ r.target }}</strong>
@@ -84,8 +80,7 @@ interface HostRow {
                         Save hosts
                     </button>
                 </div>
-            </div>
-        </section>
+        </app-detail-card>
     `,
     styles: [`
         .hosts__row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }

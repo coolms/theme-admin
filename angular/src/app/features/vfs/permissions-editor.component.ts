@@ -1,6 +1,7 @@
 import { Component, EventEmitter, Input, OnChanges, Output, SimpleChanges, ChangeDetectionStrategy } from '@angular/core';
 
 import { FormsModule } from '@angular/forms';
+import { modeString } from './mode-string';
 
 interface PermBit {
     label: string;
@@ -156,12 +157,6 @@ export class PermissionsEditorComponent implements OnChanges {
     }
 
     get modeString(): string {
-        const p = ['---', '--x', '-w-', '-wx', 'r--', 'r-x', 'rw-', 'rwx'];
-        const m = this.modeInt;
-        let group  = p[(m >> 3) & 7];
-        let others = p[m & 7];
-        if (m & 0o2000) group  = group.slice(0, 2)  + ((m & 0o010) ? 's' : 'S');
-        if (m & 0o1000) others = others.slice(0, 2) + ((m & 0o001) ? 't' : 'T');
-        return p[(m >> 6) & 7] + group + others;
+        return modeString(this.modeInt);
     }
 }
