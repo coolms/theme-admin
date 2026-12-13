@@ -1,22 +1,15 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, inject, input, model, output, viewChild } from '@angular/core';
-import { HttpErrorResponse, HttpEventType } from '@angular/common/http';
+import { HttpEventType } from '@angular/common/http';
 import { Store } from '@ngxs/store';
-import { Observable, catchError, map, throwError, type Subscription } from 'rxjs';
-import { AuthState } from '@coolms/core-angular';
+import { type Subscription } from 'rxjs';
 import {
     CmsFilesPickerService,
-    FilesPickerDenied,
-    FilesPickerFailure,
-    FilesPickerRestart,
     VfsTreeService,
     type FilesPickerChoice,
-    type FilesPickerEntry,
     type FilesPickerOptions,
-    type FilesPickerPage,
-    type FilesPickerSpace,
 } from '@coolms/ui-angular';
 import { EmailService } from './email.service';
-import { isPageLinkInvalid } from '../vfs/page-link-invalid';
+import { FilesPickerSource } from '../vfs/files-picker-source';
 import {
     MAX_ATTACHMENT_BYTES,
     attachmentCost,
@@ -173,8 +166,11 @@ export class ComposeAttachmentsComponent {
     private readonly running = new Map<string, Subscription>();
     /** Chips taken out while their Drive batch was still attaching: their ids are removed when the answer comes. */
     private readonly removedInFlight = new Set<string>();
-    /** Why a listed file cannot be chosen, by node id, from the listing that showed it. */
-    private readonly reasons = new Map<string, string>();
+    /** The person's folders for the Files picker, and why a listed file cannot be chosen here. */
+    private readonly files = new FilesPickerSource(this.vfs, this.store, (n) =>
+        n.permissions && !n.permissions.read ? 'You may not read this file.'
+        : n.size > MAX_ATTACHMENT_BYTES ? TOO_LARGE
+        : null);
 
     readonly used = computed(() => messageBytes(this.attachments(), this.bodyBytes()));
     readonly over = computed(() => {
@@ -260,9 +256,9 @@ export class ComposeAttachmentsComponent {
         const limit = this.limitBytes();
         const options: FilesPickerOptions = {
             title: 'Attach from files',
-            spaces: this.spaces(),
-            list: (space, path, cursor) => this.list(space, path, cursor),
-            disabledReason: (entry) => this.reasons.get(entry.id) ?? null,
+            spaces: this.files.spaces(),
+            list: (space, path, cursor) => this.files.list(space, path, cursor),
+            disabledReason: (entry) => this.files.disabledReason(entry),
             budget: limit === null ? null : {
                 usedBytes: this.used(),
                 limitBytes: limit,
@@ -339,49 +335,6 @@ export class ComposeAttachmentsComponent {
             this.email.removeAttachment(this.mailboxId(), a.id).subscribe({ error: () => undefined });
         }
         this.changed.emit();
-    }
-
-    /** The person's own files first, then everything they may read. */
-    private spaces(): FilesPickerSpace[] {
-        const uid = this.store.selectSnapshot(AuthState.currentUser)?.id;
-        const all: FilesPickerSpace = { id: 'all', name: 'All files' };
-
-        return uid ? [{ id: 'home', name: 'My files' }, all] : [all];
-    }
-
-    private rootOf(space: string): string {
-        const uid = this.store.selectSnapshot(AuthState.currentUser)?.id;
-
-        return space === 'home' && uid ? '/home/' + uid : '';
-    }
-
-    private list(space: string, path: string, cursor?: string): Observable<FilesPickerPage> {
-        const full = (this.rootOf(space) + (path === '' ? '' : '/' + path)) || '/';
-
-        return this.vfs.listChildren(full, { limit: 100, cursor }).pipe(
-            map((page): FilesPickerPage => {
-                const entries = page.member.map((n): FilesPickerEntry => {
-                    const folder = n.isContainer;
-                    if (!folder) {
-                        const reason = n.permissions && !n.permissions.read ? 'You may not read this file.'
-                            : n.size > MAX_ATTACHMENT_BYTES ? TOO_LARGE
-                            : null;
-                        if (reason) this.reasons.set(n.id, reason);
-                        else this.reasons.delete(n.id);
-                    }
-
-                    return { id: n.id, name: n.name, label: n.title, kind: folder ? 'folder' : 'file', size: n.size, mimeType: n.mimeType };
-                });
-                // Folders first, each group in the server's order.
-                const sorted = [...entries.filter((e) => e.kind === 'folder'), ...entries.filter((e) => e.kind === 'file')];
-
-                return { entries: sorted, next: page.hasMore ? page.nextCursor : null };
-            }),
-            // A next page whose link is no longer valid: the picker reads the folder again from its first page, once.
-            catchError((e: unknown) => throwError(() => (isPageLinkInvalid(e) ? new FilesPickerRestart()
-                : e instanceof HttpErrorResponse && (e.status === 403 || e.status === 404) ? new FilesPickerDenied()
-                : new FilesPickerFailure('The folder could not be read.')))),
-        );
     }
 
     private patch(key: string, change: Partial<ComposeAttachment>): void {

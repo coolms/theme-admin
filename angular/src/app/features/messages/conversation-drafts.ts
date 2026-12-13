@@ -1,10 +1,13 @@
 import { changeDraft, createDrafts, draftKey, draftOf, forgetDraftIfStill, keepDraft, type DraftRules, type DraftsState } from '@coolms/ui-client';
 import type { ChatAttachmentDto, MentionRef } from './messages.types';
+import type { ChosenFile } from './chat-files';
 
-/** A conversation's unsent draft: its text (the editor's HTML), its attachments and its drafted @-mentions. */
+/** A conversation's unsent draft: its text (the editor's HTML), its attachments, its files chosen from Files and its
+ * drafted @-mentions. */
 export interface ComposerDraft {
     readonly html: string;
     readonly pending: readonly ChatAttachmentDto[];
+    readonly files: readonly ChosenFile[];
     readonly mentions: ReadonlyMap<string, string>;
 }
 
@@ -16,22 +19,25 @@ export interface FailedSend {
     readonly draftHtml: string;
     readonly body: string;
     readonly attachments: readonly ChatAttachmentDto[];
+    readonly files: readonly ChosenFile[];
     readonly mentions: readonly MentionRef[];
     /** What the person reads beside it. */
     readonly words: string;
+    /** Whether sending it again as it was could be taken: not when the server refused its files. */
+    readonly retryable?: boolean;
 }
 
-export const EMPTY_DRAFT: ComposerDraft = { html: '', pending: [], mentions: new Map() };
+export const EMPTY_DRAFT: ComposerDraft = { html: '', pending: [], files: [], mentions: new Map() };
 
 /** Whether HTML holds any text a person wrote (tags and non-breaking spaces aside). */
 export function hasWrittenText(html: string): boolean {
     return html.replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').trim() !== '';
 }
 
-/** The rule a composer draft is kept by: nothing written and no file is nothing to keep. */
+/** The rule a composer draft is kept by: nothing written, no attachment and no file from Files is nothing to keep. */
 const COMPOSER_RULES: DraftRules<ComposerDraft> = {
     empty: EMPTY_DRAFT,
-    isEmpty: draft => !hasWrittenText(draft.html) && draft.pending.length === 0,
+    isEmpty: draft => !hasWrittenText(draft.html) && draft.pending.length === 0 && draft.files.length === 0,
 };
 
 /** Each conversation's unsent draft, kept while another conversation is open (@coolms/ui-client's drafts core). */

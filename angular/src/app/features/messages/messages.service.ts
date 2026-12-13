@@ -308,6 +308,7 @@ export class MessagesService {
         attachments: readonly ChatAttachmentDto[] = [],
         threadRootId?: string,
         mentions: readonly MentionRef[] = [],
+        files: readonly { readonly path: string }[] = [],
     ): Observable<ChatMessageDto> {
         return this.http.post<ChatMessageDto>(
             `${this.apiBase}/chat/messages`,
@@ -319,6 +320,8 @@ export class MessagesService {
                 conversationId, body, clientId, bodyFormat, attachments,
                 ...(threadRootId ? { threadRootId } : {}),
                 ...(mentions.length ? { mentions } : {}),
+                // Files chosen from Files, by path: the server copies each into the message, or refuses the send.
+                ...(files.length ? { files: files.map(f => ({ path: f.path })) } : {}),
             },
         );
     }
