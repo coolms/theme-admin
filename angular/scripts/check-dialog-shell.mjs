@@ -24,11 +24,7 @@ export const OWN_MARKUP = {
     'features/link/link-picker-host.component.ts': 'hosts the kit picker, which has its own frame',
     'features/media/media-picker-host.component.ts': 'hosts the kit picker, which has its own frame',
     'features/email/attachment-image-preview.component.ts': 'an image shown at its own size',
-    'features/media/collection-permissions.component.ts': 'to move onto the shell',
-    'features/media/media-permissions.component.ts': 'to move onto the shell',
-    'features/documents/explorer/template-conflict-dialog.component.ts': 'to move onto the shell',
-    'features/vfs/dialogs/vfs-resource-meta-dialog.component.ts': 'to move onto the shell',
-    'features/email/mailbox-settings-dialog.component.ts': 'to move onto the shell',
+    'features/email/mailbox-settings-dialog.component.ts': 'the settings shell (list and panes), a frame of its own',
 };
 
 const OPENED_AS_DIALOG = /inject(?:<[^>]*>)?\(\s*(?:DialogRef|DIALOG_DATA)\b/;

@@ -63,12 +63,12 @@ export interface TemplateConflictDialogResult {
     imports: [FormsModule],
     template: `
         <div class="cms-dialog cms-template-conflict-dialog">
-            <header class="cms-template-conflict-dialog__header">
+            <header class="cms-dialog-header cms-template-conflict-dialog__header">
                 <i class="bi bi-exclamation-triangle-fill cms-template-conflict-dialog__icon"></i>
                 <h3 class="cms-template-conflict-dialog__title">Template name already exists</h3>
             </header>
 
-            <div class="cms-template-conflict-dialog__body">
+            <div class="cms-dialog-body cms-template-conflict-dialog__body">
                 <p class="cms-template-conflict-dialog__intro">
                     A template named <strong>{{ data.existing.name }}</strong> already exists in
                     <code>{{ data.folderPath }}</code>. Choose how you'd like to proceed:
@@ -117,7 +117,7 @@ export interface TemplateConflictDialogResult {
                 </ol>
             </div>
 
-            <footer class="cms-template-conflict-dialog__footer">
+            <footer class="cms-dialog-footer cms-template-conflict-dialog__footer">
                 <button type="button" class="cms-btn" (click)="onCancel()">
                     Cancel
                 </button>
