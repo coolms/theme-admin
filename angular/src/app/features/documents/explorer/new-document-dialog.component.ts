@@ -85,7 +85,7 @@ const LONG_LIST = 8;
                 </div>
 
                 @if (offer()!.template) {
-                    <div class="form-check form-switch nd-field">
+                    <div class="form-check form-switch nd-switch">
                         <input class="form-check-input" type="checkbox" role="switch" id="nd-template"
                                data-test="new-document-template" [checked]="template()" (change)="template.set($any($event.target).checked)" />
                         <label class="form-check-label" for="nd-template">Template</label>
@@ -144,6 +144,8 @@ const LONG_LIST = 8;
     `,
     styles: [`
         .nd-field { margin: 0 0 var(--cms-space-4, 16px); border: 0; padding: 0; }
+        /* Only a margin: the switch keeps the room on its left that Bootstrap gives it. */
+        .nd-switch { margin-bottom: var(--cms-space-4, 16px); }
         .nd-formats { display: flex; gap: var(--cms-space-2, 8px); flex-wrap: wrap; }
         .nd-format {
             display: inline-flex; align-items: center; gap: var(--cms-space-2, 8px); cursor: pointer;
