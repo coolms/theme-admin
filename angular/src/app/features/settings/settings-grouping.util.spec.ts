@@ -89,11 +89,12 @@ describe('settings grouping', () => {
 
  it('reads a slug back as words when the module did not name itself', () => {
  // Otherwise the heading is a slug shouting: DYNAMIC-CHAT.
-        expect(deslugify('dynamic-chat')).toBe('Dynamic Chat');
-        expect(deslugify('dynamic_entity')).toBe('Dynamic Entity');
+        // In sentence case: a slug cannot say which of its words is a name; a module that has one declares its label.
+        expect(deslugify('dynamic-chat')).toBe('Dynamic chat');
+        expect(deslugify('dynamic_entity')).toBe('Dynamic entity');
 
         const [group] = groupBlocks([block({ module: 'dynamic_chat' })]);
-        expect(group.label).toBe('Dynamic Chat');
+        expect(group.label).toBe('Dynamic chat');
         expect(group.icon).toBe('puzzle');
     });
 

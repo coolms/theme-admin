@@ -108,7 +108,7 @@ export const OPERATOR_LABELS: Readonly<Record<FilterOperator, string>> = {
 /** The actions the editor offers. `addLabel` is held back: the server refuses it until its IMAP library can. */
 export const FILTER_ACTIONS: readonly { readonly type: FilterActionType; readonly label: string }[] = [
     { type: 'move', label: 'Move to folder' },
-    { type: 'trash', label: 'Move to Trash' },
+    { type: 'trash', label: 'Move to trash' },
     { type: 'markRead', label: 'Mark as read' },
     { type: 'flag', label: 'Flag' },
 ];

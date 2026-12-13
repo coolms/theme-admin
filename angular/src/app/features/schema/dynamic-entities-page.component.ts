@@ -48,11 +48,11 @@ export class DynamicEntitiesPageComponent implements OnInit {
     readonly headerActions = computed((): ToolbarAction[] => {
         if (this.state.viewMode() === 'records') {
             return [
-                { id: 'new-record', icon: 'plus-lg', label: 'New Record', primary: true },
+                { id: 'new-record', icon: 'plus-lg', label: 'New record', primary: true },
             ];
         }
         return [
-            { id: 'new-type', icon: 'plus-lg', label: 'New Type', primary: true },
+            { id: 'new-type', icon: 'plus-lg', label: 'New type', primary: true },
         ];
     });
 

@@ -269,7 +269,7 @@ export class DocumentFoldersTreeComponent implements OnInit {
             { title: 'Shared', path: '/docs' },
         ];
         if (u?.id) {
-            list.push({ title: 'My Documents', path: `/home/${u.id}/docs` });
+            list.push({ title: 'My documents', path: `/home/${u.id}/docs` });
         }
         return list;
     });

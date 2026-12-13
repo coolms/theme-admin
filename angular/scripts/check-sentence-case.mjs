@@ -17,12 +17,13 @@ const APP = join(ROOT, 'src', 'app');
 export const NAMES = [
     'CoolMS', 'Workspace', 'Centrifugo', 'File System', 'Google Fonts', 'Google', 'Microsoft', 'Word', 'Excel',
     'Office', 'LiveKit', 'Asterisk', 'WebDAV', 'OAuth', 'Gmail', 'Markdown', 'Twig', 'Bootstrap', 'Twitter', 'Away',
-    'Cc', 'Bcc', 'Dynamic Chat',
-];
+    'Cc', 'Bcc', 'Dynamic Chat', 'Gregorian', 'Julian', 'Easter',
+].sort((a, b) => b.length - a.length);
 
 const LABEL_ATTRS = 'title|label|aria-label|heading|actionLabel|entityLabel';
 const ATTR = new RegExp(`\\b(?:${LABEL_ATTRS})\\s*=\\s*"([^"{}]{3,120})"`, 'g');
 const BOUND = new RegExp(`\\[(?:attr\\.)?(?:${LABEL_ATTRS})\\]\\s*=\\s*"'([^'"{}]{3,120})'"`, 'g');
+const PROPERTY = /\b(?:label|title|triggerLabel|heading|tooltip)\s*:\s*'([^'{}]{3,120})'/g;
 const ELEMENT = /<(h[1-6]|button|th|legend|label|summary)\b[^>]*>([\s\S]*?)<\/\1>/g;
 const escape = text => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -55,7 +56,7 @@ export function labelFindings(source) {
             found.push([lineOf(index), text]);
         }
     };
-    for (const re of [ATTR, BOUND]) {
+    for (const re of [ATTR, BOUND, PROPERTY]) {
         re.lastIndex = 0;
         let m;
         while ((m = re.exec(source)) !== null) {

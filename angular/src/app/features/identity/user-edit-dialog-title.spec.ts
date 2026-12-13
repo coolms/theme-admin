@@ -45,10 +45,10 @@ describe('UserEditDialogComponent -- the title', () => {
     });
 
     it('puts the colon straight after the label', () => {
-        expect(header('u1')).toBe('Edit User: Calendar');
+        expect(header('u1')).toBe('Edit user: Calendar');
     });
 
     it('has no colon while there is no person (Add User)', () => {
-        expect(header(undefined)).toBe('New User');
+        expect(header(undefined)).toBe('New user');
     });
 });

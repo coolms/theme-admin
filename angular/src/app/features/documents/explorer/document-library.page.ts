@@ -1247,7 +1247,7 @@ export class DocumentLibraryPage implements OnInit {
      */
     private async runNewFolder(targetPath?: string): Promise<void> {
         const title = await this.nativeDialog.input({
-            title: 'New Folder',
+            title: 'New folder',
             label: 'Folder name',
             placeholder: 'Invoices',
             confirmLabel: 'Create',
