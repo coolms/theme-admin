@@ -1,7 +1,7 @@
 // A card on a detail page is the shared card component, app-detail-card, which holds the card's look once.
 //
 // WHAT IT READS: every component of the admin (specs left out) whose template draws the card's parts by class name
-// (class="card__head", "card__title" or "card__body").
+// (class="card__head", "card__title" or "card__body"), its templateUrl and styleUrl(s) files read beside it.
 // FOUND, always: a file that draws those parts but does not style them itself. A component's styles reach only its own
 // template, so a card drawn by repeating another component's class names is unframed: a bare heading and a count on a
 // line of its own (the section page's Other hosts, robots.txt and External scripts and styles cards, 2026-12-13).
@@ -10,7 +10,7 @@
 // EXIT: 0 CLEAR; 1 FOUND, each file named.
 
 import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { dirname, join, relative, sep } from 'node:path';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -41,6 +41,26 @@ export function cardUse(source) {
     return { draws: DRAWS.test(source), styles: STYLES.test(source) };
 }
 
+/** A component's source with the template and style files it names (templateUrl, styleUrl, styleUrls) read beside it. */
+export function withFiles(path, source) {
+    const names = [];
+    const template = /templateUrl:\s*['"]([^'"]+)['"]/.exec(source);
+    if (template) names.push(template[1]);
+    const style = /styleUrl:\s*['"]([^'"]+)['"]/.exec(source);
+    if (style) names.push(style[1]);
+    const styles = /styleUrls:\s*\[([^\]]*)\]/.exec(source);
+    if (styles) for (const m of styles[1].matchAll(/['"]([^'"]+)['"]/g)) names.push(m[1]);
+    let all = source;
+    for (const name of names) {
+        try {
+            all += '\n' + readFileSync(resolve(dirname(path), name), 'utf8');
+        } catch {
+            // A file it names that is not there adds nothing.
+        }
+    }
+    return all;
+}
+
 function* sources(dir) {
     for (const name of readdirSync(dir)) {
         const path = join(dir, name);
@@ -55,7 +75,7 @@ export function cardFindings(app = APP, handDrawn = HAND_DRAWN) {
     for (const path of sources(app)) {
         const key = relative(app, path).split(sep).join('/');
         if (key === COMPONENT) continue;
-        const { draws, styles } = cardUse(readFileSync(path, 'utf8'));
+        const { draws, styles } = cardUse(withFiles(path, readFileSync(path, 'utf8')));
         if (!draws) continue;
         drawing.add(key);
         if (!styles) {
