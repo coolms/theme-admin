@@ -386,7 +386,9 @@ describe('RtcCallService -- a call.signal is applied only when it is the peer\'s
             const settled = (): boolean => server.idle
                 && connections.size === 2
                 && [...connections.values()].every(pc => pc.signalingState === 'stable' && pc.remoteDescription !== null);
-            const until = Date.now() + 4000;
+            // Settled as soon as both sides are: the wait only bounds a stuck negotiation. Real peer connections on a
+            // loaded machine can take seconds (a CI run once took 17 s), so the bound is generous and costs a fast run nothing.
+            const until = Date.now() + 20000;
             while (Date.now() < until && !settled()) {
                 await sleep(25);
             }
@@ -498,7 +500,7 @@ describe('RtcCallService -- a call.signal is applied only when it is the peer\'s
                 expect(mine.localDescription?.type, 'the side the server named polite is the one that answered').toBe('answer');
                 expect(theirs.localDescription?.type, 'the impolite side kept its offer').toBe('offer');
                 expect(sdpErrors, 'no description was applied in the wrong state').toEqual([]);
-            }, 10000);
+            }, 30000);
         }
 
         // A candidate that reaches a connection before the peer's description must be kept
@@ -514,7 +516,7 @@ describe('RtcCallService -- a call.signal is applied only when it is the peer\'s
                 expect(candidateErrors, 'a candidate refused (for arriving before the description, or at all)').toEqual([]);
                 expectEachAppliedTheCandidatesOfTheDescriptionItHolds();
                 expect(sdpErrors, 'no description was applied in the wrong state').toEqual([]);
-            }, 10000);
+            }, 30000);
         }
 
         // Under glare the polite side rolls its offer back and answers, and the answer's candidates
@@ -542,7 +544,7 @@ describe('RtcCallService -- a call.signal is applied only when it is the peer\'s
                 expectEachAppliedTheCandidatesOfTheDescriptionItHolds();
                 expect(candidateErrors, 'a candidate refused').toEqual([]);
                 expect(sdpErrors, 'no description was applied in the wrong state').toEqual([]);
-            }, 10000);
+            }, 30000);
         }
 
         // The orchestrator reads the call before it starts the media, and the caller's offer
@@ -569,7 +571,7 @@ describe('RtcCallService -- a call.signal is applied only when it is the peer\'s
                 .toBe((sent.get(USER_A) ?? []).length);
             expect(candidateErrors, 'a candidate refused').toEqual([]);
             expect(sdpErrors, 'no description was applied in the wrong state').toEqual([]);
-        }, 10000);
+        }, 30000);
     });
 });
 
