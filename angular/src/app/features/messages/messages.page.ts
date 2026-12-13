@@ -55,6 +55,7 @@ import {
     createSender, createTyping, heardTyping, messageSent, nextLapse, sentTyping, shouldSendTyping, stoppedTyping,
     typingLine, typingNow, type TypingSender, type TypingState,
 } from '@coolms/ui-client';
+import { PastedFilesDirective } from './pasted-files.directive';
 
 /** The header node id that opens the public channels list (the Chat tree's /browse-channels). */
 const BROWSE_CHANNELS = 'browse-channels';
@@ -105,7 +106,7 @@ const BROWSE_CHANNELS = 'browse-channels';
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
     encapsulation: ViewEncapsulation.None,
-    imports: [UserSearchSelectComponent, CoolmsEditorComponent, VfsSecureImgDirective, UserAvatarComponent, DateTimePipe, NgTemplateOutlet, CmsPageHeaderComponent, CmsFilterMenuComponent, PageToolbarComponent, CmsPaneSplitterComponent, CmsLoaderComponent, CdkConnectedOverlay, CdkOverlayOrigin],
+    imports: [UserSearchSelectComponent, CoolmsEditorComponent, VfsSecureImgDirective, UserAvatarComponent, DateTimePipe, NgTemplateOutlet, CmsPageHeaderComponent, CmsFilterMenuComponent, PageToolbarComponent, CmsPaneSplitterComponent, CmsLoaderComponent, CdkConnectedOverlay, CdkOverlayOrigin, PastedFilesDirective],
     template: `
         <!-- The page header: the tree's title; the status control, then the tree's header nodes -- its primary (New
              chat) filled, the others (Browse channels) under More. -->
@@ -621,7 +622,7 @@ const BROWSE_CHANNELS = 'browse-channels';
                         <!-- One unified input shell: the rich editor fills the width,
                              with an action bar (emoji · attach | Send) beneath it. Its edge
                              is stronger while the text has the focus (styles.scss). -->
-                        <div class="msg__composer-shell">
+                        <div class="msg__composer-shell" (msgPastedFiles)="attachFiles($event)">
                             <coolms-editor class="msg__editor"
                                            profile="comment"
                                            [content]="composerHtml()"
@@ -4014,7 +4015,15 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
         const input = ev.target as HTMLInputElement;
         const files = Array.from(input.files ?? []);
         input.value = ''; // reset so re-picking the same file fires `change` again
-        if (!files.length) {
+        this.attachFiles(files);
+    }
+
+    /**
+     * Files picked or pasted into the message: each uploaded, then put into the draft of the conversation it came to,
+     * even when another one is open by the time it is up.
+     */
+    attachFiles(files: readonly File[]): void {
+        if (!files.length || this.selectedId() === null) {
             return;
         }
         this.uploading.set(true);

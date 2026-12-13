@@ -58,6 +58,8 @@ const holds = (when: unknown, ctx: Record<string, unknown>): boolean => {
 let postReply: () => Observable<ChatMessageDto> = () => NEVER;
 let addReply: () => Observable<ChatConversationDto> = () => NEVER;
 let uploadReply: Observable<ChatAttachmentDto> = NEVER;
+/** The files the page sent to the upload. */
+const uploaded: File[] = [];
 
 const sentIn = (conversationId: string, seq: number): ChatMessageDto => ({
     id: 'm-' + conversationId + '-' + seq, conversationId, seq, type: 'text', body: '<p>Hello</p>', bodyFormat: 'html',
@@ -76,6 +78,7 @@ describe('MessagesPageComponent -- the draft and the send error belong to their 
 
     beforeEach(() => {
         posted.length = 0;
+        uploaded.length = 0;
         postReply = () => NEVER;
         addReply = () => NEVER;
         uploadReply = NEVER;
@@ -91,7 +94,7 @@ describe('MessagesPageComponent -- the draft and the send error belong to their 
                         listChannels: () => of([]),
                         fetchOnline: () => of({}),
                         postMessage: (...args: unknown[]) => { posted.push(args); return postReply(); },
-                        uploadAttachment: () => uploadReply,
+                        uploadAttachment: (file: File) => { uploaded.push(file); return uploadReply; },
                         addParticipants: () => addReply(),
                     } as Record<string, unknown>, { get: (known, name) => known[String(name)] ?? (() => NEVER) }),
                 },
@@ -263,5 +266,38 @@ describe('MessagesPageComponent -- the draft and the send error belong to their 
         go('g1');
         fixture.detectChanges();
         expect(words(), 'back where it happened').toBe(said);
+    });
+
+    it('attaches an image pasted into the message through the same upload, into that conversation\'s draft', () => {
+        uploadReply = of({ vfsNodeId: 'f-shot', filename: 'image.png', kind: 'image' } as unknown as ChatAttachmentDto);
+        open();
+        go('d1');
+        const shot = new File(['png'], 'image.png', { type: 'image/png' });
+        const clipboard = new DataTransfer();
+        clipboard.items.add(shot);
+        const paste = new ClipboardEvent('paste', { clipboardData: clipboard, bubbles: true, cancelable: true });
+        // Pasted where a person pastes: inside the editor, which must never get it.
+        const editor = el().querySelector('.msg__composer-shell coolms-editor') ?? el().querySelector('.msg__composer-shell')!;
+        let reachedEditor = false;
+        editor.addEventListener('paste', () => { reachedEditor = true; });
+        editor.dispatchEvent(paste);
+        fixture.detectChanges();
+
+        expect(uploaded.map(f => f.name), 'sent to the upload').toEqual(['image.png']);
+        expect(paste.defaultPrevented, 'the paste is taken over').toBe(true);
+        expect(reachedEditor, 'the editor never sees it').toBe(false);
+        expect(page().pending().map(a => a.filename)).toEqual(['image.png']);
+    });
+
+    it('leaves a paste of text to the editor', () => {
+        open();
+        go('d1');
+        const clipboard = new DataTransfer();
+        clipboard.setData('text/plain', 'Hello');
+        const paste = new ClipboardEvent('paste', { clipboardData: clipboard, bubbles: true, cancelable: true });
+        el().querySelector('.msg__composer-shell')!.dispatchEvent(paste);
+
+        expect(uploaded).toEqual([]);
+        expect(paste.defaultPrevented).toBe(false);
     });
 });
