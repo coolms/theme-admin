@@ -28,7 +28,9 @@ describe('SiteDetailPageComponent -- cards and values', () => {
 
     let fixture: ComponentFixture<SiteDetailPageComponent>;
 
-    function open(section: Partial<SiteSectionDto>): void {
+    const navigated: unknown[][] = [];
+
+    function open(section: Partial<SiteSectionDto>, query: Record<string, string> = {}): void {
         const api = {
             getSite: () => of(site),
             getSection: () => of({ sectionId: 's1', slug: 'acme', label: 'Acme', isActive: true, hosts: [], ...section }),
@@ -45,11 +47,14 @@ describe('SiteDetailPageComponent -- cards and values', () => {
                 { provide: SectionsApiService, useValue: api },
                 { provide: ConfigService, useValue: { layout: () => of(null) } },
                 { provide: ErrorHandlerService, useValue: { humanize: (e: HttpErrorResponse) => e.message } },
-                { provide: ActivatedRoute, useValue: { paramMap: of(params), snapshot: { paramMap: params } } },
+                {
+                    provide: ActivatedRoute,
+                    useValue: { paramMap: of(params), queryParamMap: of(convertToParamMap(query)), snapshot: { paramMap: params } },
+                },
                 {
                     provide: Router,
                     useValue: {
-                        navigate: () => Promise.resolve(true), events: NEVER,
+                        navigate: (...args: unknown[]) => { navigated.push(args); return Promise.resolve(true); }, events: NEVER,
                         createUrlTree: () => ({}), serializeUrl: () => '/',
                     },
                 },
@@ -99,5 +104,29 @@ describe('SiteDetailPageComponent -- cards and values', () => {
         open({ redirectTarget: 'https://www.acme.test', redirectStatus: 301, redirectKeepPath: true });
         expect(titles().sort()).toEqual(['Other hosts', 'Redirect']);
         expect(text('[data-test="section-redirect"]')).toContain('https://www.acme.test');
+    });
+
+    it('shows a site section\'s cards in four tabs, Settings first, the others hidden and inert', () => {
+        open({});
+        const tabs = Array.from(root().querySelectorAll('app-tab-strip [role="tab"]')).map(t => (t.textContent ?? '').trim());
+        expect(tabs).toEqual(['Settings', 'Address', 'Content', 'Members']);
+        const panel = (id: string): HTMLElement => root().querySelector(`.sd-panel[data-tab="${id}"]`)!;
+        expect(panel('settings').classList).toContain('sd-panel--on');
+        expect(panel('address').classList).not.toContain('sd-panel--on');
+        expect(panel('address').hasAttribute('inert')).toBe(true);
+        expect(panel('content').textContent).toMatch(/content root/i);
+    });
+
+    it('opens the tab the address names, and puts a tab chosen into the address', () => {
+        open({}, { tab: 'address' });
+        expect(root().querySelector('.sd-panel[data-tab="address"]')!.classList).toContain('sd-panel--on');
+        const members = Array.from(root().querySelectorAll<HTMLElement>('app-tab-strip [role="tab"]')).find(t => t.textContent?.includes('Members'))!;
+        members.click();
+        expect(navigated.at(-1)?.[1]).toMatchObject({ queryParams: { tab: 'members' } });
+    });
+
+    it('a redirect section has no tabs', () => {
+        open({ redirectTarget: 'https://www.acme.test', redirectStatus: 301, redirectKeepPath: true });
+        expect(root().querySelector('app-tab-strip')).toBeNull();
     });
 });
