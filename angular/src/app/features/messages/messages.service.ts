@@ -1,4 +1,5 @@
 import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
+import type { PlaySource } from '@coolms/ui-client';
 import { Injectable, inject } from '@angular/core';
 import { Store } from '@ngxs/store';
 import { Observable, catchError, map, of } from 'rxjs';
@@ -524,6 +525,14 @@ export class MessagesService {
      * token, so callers fetch through HttpClient ({@link fetchAttachment} or the
      * `[vfsSecureSrc]` directive) and hand the browser an object URL.
      */
+    /**
+     * How an attachment may be shown, and for a video or an audio one a URL that plays it for this sign-in, signed by
+     * the server for a while: asked when it is played and again before that URL expires.
+     */
+    playAttachment(vfsNodeId: string): Observable<PlaySource> {
+        return this.http.get<PlaySource>(`${this.apiBase}/chat/attachments/${encodeURIComponent(vfsNodeId)}/play`);
+    }
+
     downloadUrl(vfsNodeId: string): string {
         return `${this.apiBase}/chat/attachments/${vfsNodeId}`;
     }

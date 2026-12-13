@@ -146,6 +146,8 @@ export interface ChatAttachmentDto {
     readonly sizeBytes: number;
     /** `image` (render inline thumbnail) | `file` (render a download chip). Read-only. */
     readonly kind?: 'image' | 'file';
+    /** How the server says it may be shown: played inline as `video` or `audio`, or handed over as a `file`. */
+    readonly shownAs?: 'video' | 'audio' | 'file';
 }
 
 /** One message in a thread (generic Chat shape). */
