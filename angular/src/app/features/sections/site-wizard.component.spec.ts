@@ -11,7 +11,7 @@ import { SiteWizardComponent } from './site-wizard.component';
 import { SectionState } from './section.state';
 import { ApplyNginxChanges, CreateSection } from './section.actions';
 import { SectionsApiService } from './sections-api.service';
-import { ErrorHandlerService, UserPreferencesService } from '@coolms/core-angular';
+import { ErrorHandlerService, UserPreferencesService, AppConfigState } from '@coolms/core-angular';
 
 describe('SiteWizardComponent', () => {
     let fixture: ComponentFixture<SiteWizardComponent>;
@@ -41,7 +41,7 @@ describe('SiteWizardComponent', () => {
         TestBed.configureTestingModule({
             imports: [SiteWizardComponent],
             providers: [
-                provideStore([SectionState]),
+                provideStore([SectionState, AppConfigState]),
                 provideHttpClient(),
                 provideHttpClientTesting(),
                 { provide: SectionsApiService, useValue: apiStub },
@@ -59,9 +59,27 @@ describe('SiteWizardComponent', () => {
         http.expectOne('/api/v1/options/theme.themes').flush({
             member: [{ value: 'coolms-site', label: 'CoolMS Site' }],
         });
+        // The stacks come from the section form itself, in the server's words.
+        http.expectOne(r => r.url === '/api/v1/forms/section%3Asite_section/render' && r.params.get('context') === 'create').flush({
+            items: [{ alias: 'feStack', dataSource: { options: [
+                { value: 'ssr', label: 'Server-rendered pages' },
+                { value: 'spa', label: 'Single-page app' },
+            ] } }],
+        });
     }
 
     afterEach(() => http.verify());
+
+    it('offers the stacks in the section form\'s own words, and names the chosen one on review', () => {
+        setup();
+        const wizard = fixture.componentInstance;
+        expect(wizard.stacks()).toEqual([
+            { value: 'ssr', label: 'Server-rendered pages' },
+            { value: 'spa', label: 'Single-page app' },
+        ]);
+        wizard.feStack = 'spa';
+        expect((wizard as unknown as { stackLabel(): string }).stackLabel()).toBe('Single-page app');
+    });
 
     it('will not leave step 1 without a slug and a label', () => {
         setup();
