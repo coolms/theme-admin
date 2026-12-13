@@ -6,7 +6,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { labelFindings, titleCased, withTemplate } from './check-sentence-case.mjs';
+import { labelFindings, NAMES, titleCased, withTemplate } from './check-sentence-case.mjs';
 
 test('a label in Title Case is found', () => {
     assert.equal(titleCased('Navigation Trees'), true);
@@ -52,8 +52,16 @@ test('it reads a button\'s text after an icon, on its own line, and a bound lite
 });
 
 test('it reads the labels of TypeScript objects, and a name long or short, wherever it stands in the list', () => {
-    const source = "const a = { id: 'new', label: 'New Folder' };\nconst b = { title: 'Browse Google Fonts', tooltip: 'Gregorian Easter' };";
-    assert.deepEqual(labelFindings(source), [[1, 'New Folder']]);
+    const source = [
+        "const a = { id: 'new', label: 'New Folder' };",
+        "const b = { title: 'Browse Google Fonts', tooltip: 'Gregorian Easter' };",
+        "const c = { entityLabel: 'Site Section', actionLabel: 'Save changes' };",
+    ].join('\n');
+    assert.deepEqual(labelFindings(source), [[1, 'New Folder'], [3, 'Site Section']]);
+});
+
+test('the names are held longest first, so a long name is taken before a short one inside it', () => {
+    assert.deepEqual(NAMES, [...NAMES].sort((a, b) => b.length - a.length));
 });
 
 test('a template file is read beside its component', () => {
