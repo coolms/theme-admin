@@ -44,13 +44,17 @@ import { ChatRoomNudge, MessagesLiveEventsService } from './messages-live-events
 import { ChatAttachmentDto, ChatChannelDto, ChatConversationDto, ChatMessageDto, ConversationParticipantDto, MentionCandidate, MentionRef, ReactionRef } from './messages.types';
 import { RtcCallService } from '../rtc/rtc-call.service';
 import { RtcMediaKind } from '../rtc/rtc.types';
-import { personInSentence, personLabel } from '../identity/person-label';
+import { personLabel } from '../identity/person-label';
 import { eventLine } from './event-line.util';
 import { callIcon, type CallNotice, callNoticeOf, callWentWrong, callWords } from './call-notice.util';
 import { type ClosedBecause, closedBecause, closedWords } from './conversation-closed.util';
 import { ConversationDrafts, type FailedSend, hasWrittenText } from './conversation-drafts';
 import { failureWords } from '../../shared/failure-words';
 import { compactTime, messageLayoutOf, startsRun as startsRunOf } from './message-layout.util';
+import {
+    createSender, createTyping, heardTyping, messageSent, nextLapse, sentTyping, shouldSendTyping, stoppedTyping,
+    typingLine, typingNow, type TypingSender, type TypingState,
+} from '@coolms/ui-client';
 
 /** The header node id that opens the public channels list (the Chat tree's /browse-channels). */
 const BROWSE_CHANNELS = 'browse-channels';
@@ -497,10 +501,10 @@ const BROWSE_CHANNELS = 'browse-channels';
                         </div>
                     }
 
-                    @if (typingName()) {
-                        <div class="msg__typing">
+                    @if (typingText(); as line) {
+                        <div class="msg__typing" data-test="chat-typing">
                             <span class="msg__typing-dots"><i></i><i></i><i></i></span>
-                            {{ typingName() }} is typing…
+                            {{ line }}
                         </div>
                     }
 
@@ -1547,11 +1551,19 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
      */
     private readonly roomCatchUp$ = new Subject<void>();
 
-    /** "X is typing..." indicator: the other participant's name, or null. */
-    readonly typingName = signal<string | null>(null);
+    /** Whom the open conversation heard typing, and when (the shared typing core). */
+    private readonly typing = signal<TypingState>(createTyping());
+    /** The time the typing line was last read: moved on when the next one shown lapses. */
+    private readonly typingAt = signal(Date.now());
     private typingTimer: ReturnType<typeof setTimeout> | null = null;
-    /** Throttle outgoing typing signals to at most one per 3s while composing. */
-    private lastTypingSentAt = 0;
+    /** When one's own typing was last sent. */
+    private typingSender: TypingSender = createSender();
+    /** Who is typing in the open conversation, in a line; null when no one is. */
+    readonly typingText = computed<string | null>(() => {
+        const participants = this.selected()?.participants ?? [];
+        const ids = typingNow(this.typing(), this.typingAt(), this.myParticipantId());
+        return typingLine(ids.map(id => participants.find(p => p.participantId === id)?.displayName ?? null));
+    });
 
     /**
      * Optimistic per-conversation read cursor: `convId -> seq we've
@@ -2016,12 +2028,22 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
         if (participantId === this.myParticipantId()) {
             return;
         }
-        const p = (this.selected()?.participants ?? []).find(x => x.participantId === participantId);
-        this.typingName.set(personInSentence(p?.displayName));
+        const now = Date.now();
+        this.typing.set(heardTyping(this.typing(), participantId, now));
+        this.readTypingAgain(now);
+    }
+
+    /** Reads the typing line now, and again when the next one shown lapses. */
+    private readTypingAgain(now: number): void {
+        this.typingAt.set(now);
         if (this.typingTimer) {
             clearTimeout(this.typingTimer);
+            this.typingTimer = null;
         }
-        this.typingTimer = setTimeout(() => this.typingName.set(null), 4000);
+        const lapse = nextLapse(this.typing(), now, this.myParticipantId());
+        if (lapse !== null) {
+            this.typingTimer = setTimeout(() => this.readTypingAgain(Date.now()), lapse);
+        }
     }
 
     /**
@@ -3150,9 +3172,9 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
         }, { injector: this.injector });
     }
 
-    /** Clear the "X is typing..." indicator + its idle timer. */
+    /** Forgets who was typing (another conversation opened, or this one left) and its timer. */
     private clearTyping(): void {
-        this.typingName.set(null);
+        this.typing.set(createTyping());
         if (this.typingTimer) {
             clearTimeout(this.typingTimer);
             this.typingTimer = null;
@@ -3584,10 +3606,10 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
             return;
         }
         const now = Date.now();
-        if (now - this.lastTypingSentAt < 3000) {
+        if (!shouldSendTyping(this.typingSender, now)) {
             return;
         }
-        this.lastTypingSentAt = now;
+        this.typingSender = sentTyping(this.typingSender, now);
         this.api.sendTyping(id).subscribe({ error: () => { /* ephemeral — ignore */ } });
     }
 
@@ -3606,6 +3628,7 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
         // The drafted @-mentions still present in the final body (server re-validates).
         const mentions = this.resolveOutgoingMentions(outBody);
         this.sending.set(true);
+        this.typingSender = messageSent(this.typingSender);
         this.post({ clientId: this.uuid(), conversationId: id, draftHtml: body, body: outBody, attachments: atts, mentions, words: '' }, true);
     }
 
@@ -4234,6 +4257,17 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
         }
         const merged = [...this.messages(), ...fresh].sort((a, b) => a.seq - b.seq);
         this.messages.set(merged);
+        // Whoever wrote one of these is no longer typing it.
+        let typing = this.typing();
+        for (const m of fresh) {
+            if (m.senderParticipantId) {
+                typing = stoppedTyping(typing, m.senderParticipantId);
+            }
+        }
+        if (typing !== this.typing()) {
+            this.typing.set(typing);
+            this.readTypingAgain(Date.now());
+        }
         this.lastSeq = merged.reduce((max, m) => Math.max(max, m.seq), this.lastSeq);
         return fresh.length;
     }
