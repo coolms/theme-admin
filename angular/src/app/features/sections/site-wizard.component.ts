@@ -6,7 +6,7 @@ import { HttpClient } from '@angular/common/http';
 import { DialogRef } from '@angular/cdk/dialog';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Store } from '@ngxs/store';
-import { ErrorHandlerService } from '@coolms/core-angular';
+import { AppConfigState, ErrorHandlerService } from '@coolms/core-angular';
 import { ModalComponent } from '@coolms/ui-angular';
 import { ApplyNginxChanges, CreateSection, LoadSections } from './section.actions';
 
@@ -107,7 +107,7 @@ import { ApplyNginxChanges, CreateSection, LoadSections } from './section.action
                 </p>
                 <label class="cms-label" for="wiz-stack">Front-end stack</label>
                 <select id="wiz-stack" class="cms-select cms-input" [(ngModel)]="feStack" name="feStack">
-                    @for (o of stacks; track o.value) {
+                    @for (o of stacks(); track o.value) {
                         <option [value]="o.value">{{ o.label }}</option>
                     }
                 </select>
@@ -130,7 +130,7 @@ import { ApplyNginxChanges, CreateSection, LoadSections } from './section.action
                     <dt>Label</dt><dd>{{ label || '—' }}</dd>
                     <dt>Address</dt><dd>{{ addressSummary() }}</dd>
                     <dt>Priority</dt><dd>{{ priority }}</dd>
-                    <dt>Stack</dt><dd>{{ feStack }}</dd>
+                    <dt>Stack</dt><dd>{{ stackLabel() }}</dd>
                     <dt>Theme</dt><dd>{{ themeSlug || 'the active theme' }}</dd>
                 </dl>
                 <label class="wiz-check">
@@ -198,14 +198,17 @@ import { ApplyNginxChanges, CreateSection, LoadSections } from './section.action
 export class SiteWizardComponent {
     readonly stepLabels = ['Identity', 'Address', 'Look', 'Review'];
 
-    /** Every value `FeStackType` accepts; an unknown one is a 400 from the API. */
-    readonly stacks = [
-        { value: 'ssr', label: 'SSR: server-rendered from a theme' },
-        { value: 'spa', label: 'SPA: a single-page app' },
-        { value: 'inertia', label: 'Inertia' },
-        { value: 'hybrid', label: 'Hybrid' },
-        { value: 'api', label: 'API only: no public pages' },
-    ];
+    /**
+     * The stacks a section may have, in the server's words: the section form's own feStack options, so this list and
+     * the Edit Section dialog's cannot disagree. Until they arrive, or if they cannot be read, the value stands for
+     * itself.
+     */
+    readonly stacks = signal<{ value: string; label: string }[]>([{ value: 'ssr', label: 'ssr' }]);
+
+    /** The chosen stack by its name, for the review step. */
+    protected stackLabel(): string {
+        return this.stacks().find(s => s.value === this.feStack)?.label ?? this.feStack;
+    }
 
     slug = '';
     label = '';
@@ -236,6 +239,17 @@ export class SiteWizardComponent {
     });
 
     constructor() {
+        // The section form's own stack options: the server's labels for FeStackType.
+        const formId = this.store.selectSnapshot(AppConfigState.manifest)?.sections?.formId ?? 'section:site_section';
+        this.http.get<{ items?: { alias: string; dataSource?: { options?: { value: unknown; label: string }[] } }[] }>(
+            `/api/v1/forms/${encodeURIComponent(formId)}/render`, { params: { context: 'create' } },
+        ).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+            next: form => {
+                const options = form.items?.find(i => i.alias === 'feStack')?.dataSource?.options ?? [];
+                if (options.length > 0) this.stacks.set(options.map(o => ({ value: String(o.value), label: o.label })));
+            },
+            error: () => { /* the value stands for itself */ },
+        });
         // The same option source the section form's theme select reads, so the
         // two lists cannot disagree about what is installed.
         this.http.get<{ member?: { value: string; label: string }[] }>('/api/v1/options/theme.themes')
