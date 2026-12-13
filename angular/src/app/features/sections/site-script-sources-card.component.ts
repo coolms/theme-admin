@@ -6,6 +6,7 @@ import { ErrorHandlerService } from '@coolms/core-angular';
 import { ConfirmDialogService, ToastService } from '@coolms/ui-angular';
 import { SectionsApiService } from './sections-api.service';
 import { AddSiteScriptSourceDto, SiteScriptSourceDto } from './sections.types';
+import { DetailCardComponent } from '../../shared/detail-card.component';
 
 /**
  * A site's allow-list of external scripts and style sheets: the only files from outside the site its pages may load,
@@ -21,15 +22,10 @@ import { AddSiteScriptSourceDto, SiteScriptSourceDto } from './sections.types';
 @Component({
     selector: 'app-site-script-sources-card',
     standalone: true,
-    imports: [FormsModule],
+    imports: [FormsModule, DetailCardComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
-        <section class="card">
-            <header class="card__head">
-                <h2 class="card__title"><i class="bi bi-shield-check"></i> External scripts and styles</h2>
-                <span class="card__count">{{ sources().length }}</span>
-            </header>
-            <div class="card__body">
+        <app-detail-card title="External scripts and styles" icon="shield-check" [count]="sources().length">
                 @if (sources().length === 0) {
                     <p class="sources__empty">This section's pages load no script or style sheet from elsewhere.</p>
                 }
@@ -65,8 +61,7 @@ import { AddSiteScriptSourceDto, SiteScriptSourceDto } from './sections.types';
                 @if (error(); as e) {
                     <p class="sources__error" role="alert">{{ e }}</p>
                 }
-            </div>
-        </section>
+        </app-detail-card>
     `,
     styles: [`
         .sources__row { display: flex; gap: 8px; align-items: center; margin-bottom: 6px; }

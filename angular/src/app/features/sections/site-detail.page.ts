@@ -12,7 +12,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Dialog } from '@angular/cdk/dialog';
 import { Store } from '@ngxs/store';
 import { filter, switchMap } from 'rxjs';
-import { SiteDto, SiteMemberDto } from './sections.types';
+import { SiteDto, SiteMemberDto, SiteSectionDto } from './sections.types';
 import { SectionsApiService } from './sections-api.service';
 import { ErrorHandlerService, ConfigService, isElevationRefusal, LayoutConfig } from '@coolms/core-angular';
 import {
@@ -32,6 +32,8 @@ import { SectionHostsCardComponent } from './section-hosts-card.component';
 import { SiteRobotsCardComponent } from './site-robots-card.component';
 import { SiteScriptSourcesCardComponent } from './site-script-sources-card.component';
 import { LoadSections } from './section.actions';
+import { DetailCardComponent } from '../../shared/detail-card.component';
+import { modeString } from '../vfs/mode-string';
 
 /**
  * Layer 3d.1 -- Site Detail admin page.
@@ -62,6 +64,7 @@ import { LoadSections } from './section.actions';
         StateComponent,
         RouterLink, LoadingComponent, CmsPageHeaderComponent, CmsDetailFooterComponent,
         SectionHostsCardComponent, SiteRobotsCardComponent, SiteScriptSourcesCardComponent, ElevationRequiredComponent,
+        DetailCardComponent,
     ],
     template: `
         @if (loading()) {
@@ -105,15 +108,26 @@ Status / role chips project into the header-meta
                 <!-- Cards grid (scroll region) -->
                 <div class="detail-page">
                 <div class="detail-cards">
+                @if (redirectSection(); as rs) {
+                    <app-detail-card title="Redirect" icon="signpost-split" data-test="section-redirect">
+                        <dl class="kv">
+                            <dt>Goes to</dt>
+                            <dd><span class="mono">{{ rs.redirectTarget }}</span></dd>
+                            <dt>Kind</dt>
+                            <dd>{{ rs.redirectStatus === 302 ? 'Temporary (302)' : 'Permanent (301)' }}</dd>
+                            <dt>The rest of the address</dt>
+                            <dd>{{ rs.redirectKeepPath ? 'Kept' : 'Dropped' }}</dd>
+                            <dt>Host</dt>
+                            <dd>{{ s.host ?? noneText }}</dd>
+                        </dl>
+                    </app-detail-card>
+                    @if (s.sectionId) {
+                        <app-section-hosts-card [sectionId]="s.sectionId" [revision]="sectionRevision()" />
+                    }
+                } @else {
 
                     <!-- Settings -->
-                    <section class="card">
-                        <header class="card__head">
-                            <h2 class="card__title">
-                                <i class="bi bi-sliders"></i> Settings
-                            </h2>
-                        </header>
-                        <div class="card__body">
+                    <app-detail-card title="Settings" icon="sliders">
                             <dl class="kv">
                                 <dt>Host</dt>
                                 <dd>{{ s.host ?? noneText }}</dd>
@@ -126,7 +140,7 @@ Status / role chips project into the header-meta
                                 <dt>Default locale</dt>
                                 <dd>{{ s.defaultLocale ?? noneText }}</dd>
                                 <dt>FE stack</dt>
-                                <dd>{{ s.feStack ?? noneText }}</dd>
+                                <dd data-test="section-fe-stack">{{ s.feStackLabel ?? s.feStack ?? noneText }}</dd>
                             </dl>
                             <!--
                                 Layer 3d.2 deep-link into the Routing Inspector
@@ -140,8 +154,7 @@ Status / role chips project into the header-meta
                                 Test routing for this section
                                 <i class="bi bi-box-arrow-up-right"></i>
                             </a>
-                        </div>
-                    </section>
+                    </app-detail-card>
 
                     <!-- Other hosts: each serves the site or redirects to its host -->
                     @if (s.sectionId) {
@@ -153,14 +166,7 @@ Status / role chips project into the header-meta
                     }
 
                     <!-- NaviTrees -->
-                    <section class="card">
-                        <header class="card__head">
-                            <h2 class="card__title">
-                                <i class="bi bi-diagram-3"></i> Navigation Trees
-                            </h2>
-                            <span class="card__count">{{ s.naviTrees.length }}</span>
-                        </header>
-                        <div class="card__body">
+                    <app-detail-card title="Navigation Trees" icon="diagram-3" [count]="s.naviTrees.length">
                             @if (s.naviTrees.length === 0) {
                                 <p class="empty">
                                     No navigation trees for this section.
@@ -184,17 +190,10 @@ Status / role chips project into the header-meta
                                     }
                                 </ul>
                             }
-                        </div>
-                    </section>
+                    </app-detail-card>
 
                     <!-- Content Root -->
-                    <section class="card">
-                        <header class="card__head">
-                            <h2 class="card__title">
-                                <i class="bi bi-folder"></i> Content Root
-                            </h2>
-                        </header>
-                        <div class="card__body">
+                    <app-detail-card title="Content Root" icon="folder">
                             @if (s.contentRoot; as cr) {
                                 <dl class="kv">
                                     <dt>Path</dt>
@@ -203,21 +202,19 @@ Status / role chips project into the header-meta
                                     </dd>
                                     <dt>Owner</dt>
                                     <dd>
-                                        <span class="mono mono--muted"
-                                              [title]="cr.ownerId ?? noneText">
-                                            {{ shortenId(cr.ownerId) }}
+                                        <span data-test="content-root-owner" [title]="cr.ownerId ?? noneText">
+                                            {{ cr.ownerName ?? (cr.ownerId ? noNameText : noneText) }}
                                         </span>
                                     </dd>
                                     <dt>Editor group</dt>
                                     <dd>
-                                        <span class="mono mono--muted"
-                                              [title]="cr.editorGroupId ?? noneText">
-                                            {{ shortenId(cr.editorGroupId) }}
+                                        <span data-test="content-root-group" [title]="cr.editorGroupId ?? noneText">
+                                            {{ cr.editorGroupName ?? (cr.editorGroupId ? noNameText : noneText) }}
                                         </span>
                                     </dd>
                                     <dt>Mode</dt>
                                     <dd>
-                                        <span class="mono">{{ formatMode(cr.modeInt) }}</span>
+                                        <span class="mono" data-test="content-root-mode" [title]="formatMode(cr.modeInt)">{{ modeString(cr.modeInt) }}</span>
                                     </dd>
                                 </dl>
                                 <a [routerLink]="['/vfs']"
@@ -230,18 +227,10 @@ Status / role chips project into the header-meta
                                     Content root not minted yet.
                                 </p>
                             }
-                        </div>
-                    </section>
+                    </app-detail-card>
 
                     <!-- Members -->
-                    <section class="card">
-                        <header class="card__head">
-                            <h2 class="card__title">
-                                <i class="bi bi-people"></i> Members
-                            </h2>
-                            <span class="card__count">{{ members().length }}</span>
-                        </header>
-                        <div class="card__body">
+                    <app-detail-card title="Members" icon="people" [count]="members().length">
                             @if (membersLoading()) {
                                 <p class="empty">Loading members...</p>
                             } @else if (membersElevation()) {
@@ -290,8 +279,8 @@ Status / role chips project into the header-meta
                                     <i class="bi bi-box-arrow-up-right"></i>
                                 </a>
                             }
-                        </div>
-                    </section>
+                    </app-detail-card>
+                }
 
                 </div>
             </div>
@@ -347,40 +336,6 @@ Status / role chips project into the header-meta
             grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
         }
 
-        .card {
-            background: var(--cms-surface, #fff);
-            border: 1px solid var(--cms-border, #e5e7eb);
-            border-radius: var(--cms-radius-md, 8px);
-            display: flex;
-            flex-direction: column;
-            overflow: hidden;
-        }
-        .card__head {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 8px;
-            padding: 12px 16px;
-            border-bottom: 1px solid var(--cms-border, #e5e7eb);
-            background: var(--cms-surface-muted);
-        }
-        .card__title {
-            margin: 0;
-            font-size: .9rem;
-            font-weight: 600;
-            color: var(--cms-text, #111827);
-            display: flex;
-            align-items: center;
-            gap: 6px;
-        }
-        .card__count {
-            font-size: .8rem;
-            color: var(--cms-text-muted, #4b5563);
-            background: var(--cms-surface-muted);
-            border-radius: var(--cms-radius-lg, 10px);
-            padding: 1px 8px;
-        }
-        .card__body { padding: 12px 16px; }
 
         .kv {
             margin: 0;
@@ -456,6 +411,15 @@ export class SiteDetailPageComponent implements OnInit {
     readonly site           = signal<SiteDto | null>(null);
     /** Raised after the section's form saved, so the other-hosts card reads the section again. */
     readonly sectionRevision = signal(0);
+
+    /** The section read beside the site record, which carries no redirect: set when the section is a redirect one. */
+    protected readonly redirectSection = signal<SiteSectionDto | null>(null);
+
+    /** A mode as File System shows it. */
+    protected readonly modeString = modeString;
+
+    /** A person or group with an id but no name. */
+    protected readonly noNameText = 'No name';
     readonly loading        = signal(true);
     readonly error          = signal<string | null>(null);
     /** The failure the message describes; the banner shows a refusal for want of elevation as the Elevate state. */
@@ -586,6 +550,7 @@ export class SiteDetailPageComponent implements OnInit {
             next: site => {
                 this.site.set(site);
                 this.loading.set(false);
+                this.readRedirect(site.sectionId ?? null);
                 this.titleSvc.set(site.label ?? `Section ${slug}`);
             },
             error: (err: unknown) => {
@@ -593,6 +558,16 @@ export class SiteDetailPageComponent implements OnInit {
                 this.error.set(this.errors.humanize(err));
                 this.errorFailure.set(err);
             },
+        });
+    }
+
+    /** Whether the section is a redirect section: the section, not the site record, says so. */
+    private readRedirect(sectionId: string | null): void {
+        this.redirectSection.set(null);
+        if (!sectionId) return;
+        this.sectionsApi.getSection(sectionId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+            next: section => this.redirectSection.set(section.redirectTarget ? section : null),
+            error: () => this.redirectSection.set(null),
         });
     }
 
