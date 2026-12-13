@@ -153,6 +153,15 @@ describe('NewDocumentDialogComponent', () => {
         expect(fixture.nativeElement.querySelectorAll('[role="option"]').length).toBe(1);
     });
 
+    it('draws the Template switch inside the dialog, not cut off at its edge', () => {
+        open({ formats: ['word'], template: true });
+        document.body.appendChild(fixture.nativeElement);
+        const input = el('[data-test="new-document-template"]') as HTMLInputElement;
+        const body = (fixture.nativeElement as HTMLElement).querySelector('.cms-dialog-body') as HTMLElement;
+        expect(input.getBoundingClientRect().left, 'the switch starts inside the body')
+            .toBeGreaterThanOrEqual(body.getBoundingClientRect().left);
+    });
+
     it('From a template cannot be chosen when the format has none', () => {
         open({ formats: ['word'], template: false });
         type('Lease');
