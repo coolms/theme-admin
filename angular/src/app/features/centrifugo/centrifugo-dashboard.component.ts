@@ -76,7 +76,7 @@ import { CentrifugoPublishDialogComponent } from './centrifugo-publish-dialog.co
                     </button>
                 </header>
                 @if (infoLoading() && !info()) {
-                    <div class="cms-centrifugo__placeholder">Loading…</div>
+                    <cms-state kind="loading" title="Loading…" />
                 } @else if (infoError() !== null) {
                     <cms-state kind="error" title="Node info could not be loaded" [error]="infoError()"
                                actionLabel="Retry" (acted)="loadInfo()" />
@@ -100,7 +100,7 @@ import { CentrifugoPublishDialogComponent } from './centrifugo-publish-dialog.co
                     <h2>Namespaces</h2>
                 </header>
                 @if (namespacesLoading() && !namespaces()) {
-                    <div class="cms-centrifugo__placeholder">Loading…</div>
+                    <cms-state kind="loading" title="Loading…" />
                 } @else if (namespacesError() !== null) {
                     <cms-state kind="error" title="Namespaces could not be loaded" [error]="namespacesError()"
                                actionLabel="Retry" (acted)="loadNamespaces()" />
@@ -141,7 +141,7 @@ import { CentrifugoPublishDialogComponent } from './centrifugo-publish-dialog.co
                 </div>
 
                 @if (channelsLoading() && !channels()) {
-                    <div class="cms-centrifugo__placeholder">Loading…</div>
+                    <cms-state kind="loading" title="Loading…" />
                 } @else if (channelsError() !== null) {
                     <cms-state kind="error" title="Active channels could not be loaded" [error]="channelsError()"
                                actionLabel="Retry" (acted)="reloadChannels()" />
@@ -207,7 +207,7 @@ import { CentrifugoPublishDialogComponent } from './centrifugo-publish-dialog.co
             font-size: .8rem;
             color: var(--cms-text-secondary);
         }
-        .cms-centrifugo__placeholder, .cms-centrifugo__empty {
+        .cms-centrifugo__empty {
             color: var(--cms-text-secondary);
             text-align: center;
             padding: 1rem;
