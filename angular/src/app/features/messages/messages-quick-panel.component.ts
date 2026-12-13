@@ -84,6 +84,9 @@ import { ChatConversationDto, ChatMessageDto } from './messages.types';
                     }
                 </div>
 
+                @if (threadError(); as words) {
+                    <p class="mqp__err" role="alert" (click)="error.set(null)">{{ words }}</p>
+                }
                 <div class="mqp__composer">
                     <textarea class="mqp__input cms-message-input" rows="1" placeholder="Reply…"
                               [value]="composerText()"
@@ -112,8 +115,8 @@ import { ChatConversationDto, ChatMessageDto } from './messages.types';
                     </div>
                 }
 
-                @if (error()) {
-                    <p class="mqp__err" (click)="error.set(null)">{{ error() }}</p>
+                @if (listError(); as words) {
+                    <p class="mqp__err" (click)="error.set(null)">{{ words }}</p>
                 }
 
                 @if (loading()) {
@@ -234,6 +237,17 @@ export class MessagesQuickPanelComponent implements OnInit {
     readonly threadMessages = signal<ChatMessageDto[]>([]);
     readonly threadLoading  = signal(false);
     readonly composerText   = signal('');
+    /** Unsent replies of the conversations left, by conversation. */
+    private readonly drafts = new Map<string, string>();
+    /** The conversation a refusal belongs to; null for one about the list. */
+    private readonly errorOwner = signal<string | null>(null);
+    /** The open conversation's refusal, never another's. */
+    protected readonly threadError = computed(() => {
+        const owner = this.errorOwner();
+        return owner !== null && owner === this.openId() ? this.error() : null;
+    });
+    /** The list's own refusal. */
+    protected readonly listError = computed(() => (this.errorOwner() === null ? this.error() : null));
     readonly sending        = signal(false);
 
     /** Thread bucketed into per-day groups for the date separators. */
@@ -433,15 +447,16 @@ export class MessagesQuickPanelComponent implements OnInit {
                 }
                 this.open(conv.id);
             },
-            error: (err: unknown) => this.error.set(refusalWords(err)),
+            error: (err: unknown) => this.fail(refusalWords(err)),
         });
     }
 
     /** Open a thread INLINE in the drawer -- load + mark read + subscribe live. */
     open(conversationId: string): void {
+        this.keepDraft();
         this.openId.set(conversationId);
         this.threadMessages.set([]);
-        this.composerText.set('');
+        this.composerText.set(this.drafts.get(conversationId) ?? '');
         this.lastSeq = 0;
         this.hasMoreOlder.set(false);
         this.loadingOlder.set(false);
@@ -455,6 +470,8 @@ export class MessagesQuickPanelComponent implements OnInit {
 
     /** Leave the thread back to the list; refresh the list so badges reflect the read. */
     back(): void {
+        this.keepDraft();
+        this.composerText.set('');
         this.openId.set(null);
         this.threadMessages.set([]);
         this.load();
@@ -498,23 +515,57 @@ export class MessagesQuickPanelComponent implements OnInit {
 
     sendReply(): void {
         const id = this.openId();
-        const body = this.composerText().trim();
+        const typed = this.composerText();
+        const body = typed.trim();
         if (!id || body === '' || this.sending()) {
             return;
         }
         this.sending.set(true);
         this.api.postMessage(id, body, this.uuid(), 'plain').subscribe({
             next: msg => {
-                this.applyMessages([msg]);
-                this.composerText.set('');
                 this.sending.set(false);
-                this.scrollSoon();
+                // The sent text leaves its own conversation's reply, and only while that still holds it.
+                if (this.openId() === id) {
+                    this.applyMessages([msg]);
+                    if (this.composerText() === typed) {
+                        this.composerText.set('');
+                    }
+                    this.scrollSoon();
+                } else if (this.drafts.get(id) === typed) {
+                    this.drafts.delete(id);
+                }
             },
             error: () => {
-                this.error.set('Could not send your reply.');
+                this.failIn(id, 'Could not send your reply.');
                 this.sending.set(false);
             },
         });
+    }
+
+    /** The open conversation's unsent reply, kept for when it is opened again. */
+    private keepDraft(): void {
+        const id = this.openId();
+        if (id === null) {
+            return;
+        }
+        const text = this.composerText();
+        if (text.trim() === '') {
+            this.drafts.delete(id);
+        } else {
+            this.drafts.set(id, text);
+        }
+    }
+
+    /** A refusal of something done in one conversation: shown only while it is open. */
+    private failIn(conversationId: string, words: string): void {
+        this.errorOwner.set(conversationId);
+        this.error.set(words);
+    }
+
+    /** A refusal about the list, shown on the list. */
+    private fail(words: string): void {
+        this.errorOwner.set(null);
+        this.error.set(words);
     }
 
     private loadThread(): void {
@@ -532,7 +583,7 @@ export class MessagesQuickPanelComponent implements OnInit {
                 this.hasMoreOlder.set(list.length >= this.PAGE);
                 this.scrollSoon();
             },
-            error: () => { this.error.set('Could not load the conversation.'); this.threadLoading.set(false); },
+            error: () => { this.failIn(id, 'Could not load the conversation.'); this.threadLoading.set(false); },
         });
     }
 
@@ -586,7 +637,8 @@ export class MessagesQuickPanelComponent implements OnInit {
     }
 
     /** Merge messages into the thread (dedupe by id, sort by seq), advancing `lastSeq`. */
-    private applyMessages(incoming: ChatMessageDto[]): void {
+    private applyMessages(arrived: ChatMessageDto[]): void {
+        const incoming = arrived.filter(m => m.conversationId === this.openId());
         if (incoming.length === 0) {
             return;
         }
@@ -661,7 +713,7 @@ export class MessagesQuickPanelComponent implements OnInit {
                 this.loading.set(false);
                 this.refreshPresence();
             },
-            error: () => { this.error.set('Could not load your conversations.'); this.loading.set(false); },
+            error: () => { this.fail('Could not load your conversations.'); this.loading.set(false); },
         });
     }
 

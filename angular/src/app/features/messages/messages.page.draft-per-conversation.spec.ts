@@ -56,6 +56,7 @@ const holds = (when: unknown, ctx: Record<string, unknown>): boolean => {
 
 /** What the next send is answered with, and what the next upload is. */
 let postReply: () => Observable<ChatMessageDto> = () => NEVER;
+let addReply: () => Observable<ChatConversationDto> = () => NEVER;
 let uploadReply: Observable<ChatAttachmentDto> = NEVER;
 
 const sentIn = (conversationId: string, seq: number): ChatMessageDto => ({
@@ -76,6 +77,7 @@ describe('MessagesPageComponent -- the draft and the send error belong to their 
     beforeEach(() => {
         posted.length = 0;
         postReply = () => NEVER;
+        addReply = () => NEVER;
         uploadReply = NEVER;
         TestBed.configureTestingModule({
             imports: [MessagesPageComponent],
@@ -90,6 +92,7 @@ describe('MessagesPageComponent -- the draft and the send error belong to their 
                         fetchOnline: () => of({}),
                         postMessage: (...args: unknown[]) => { posted.push(args); return postReply(); },
                         uploadAttachment: () => uploadReply,
+                        addParticipants: () => addReply(),
                     } as Record<string, unknown>, { get: (known, name) => known[String(name)] ?? (() => NEVER) }),
                 },
                 { provide: MessagesLiveEventsService, useValue: { watchRoom: () => NEVER, watchUser: () => NEVER, isConnected: signal(false) } },
@@ -208,5 +211,57 @@ describe('MessagesPageComponent -- the draft and the send error belong to their 
         expect(page().pending(), 'not in the open conversation').toEqual([]);
         go('d1');
         expect(page().pending().map(p => p.filename)).toEqual(['brief.pdf']);
+    });
+
+    it('closes the thread panel when another conversation opens, and keeps its reply for that thread', () => {
+        const root = sentIn('d1', 2);
+        open();
+        go('d1');
+        page().openThread(root);
+        page().threadReply.set('about the brief');
+        go('d2');
+        expect(page().openThreadRoot(), 'd1\'s thread does not stay open over d2').toBeNull();
+        expect(page().threadReply(), 'nor its reply').toBe('');
+        go('d1');
+        page().openThread(root);
+        expect(page().threadReply(), 'the reply is back with its thread').toBe('about the brief');
+    });
+
+    it('shows a thread reply refused after another conversation was opened only in its own conversation', () => {
+        const answer = new Subject<ChatMessageDto>();
+        postReply = () => answer;
+        const root = sentIn('d1', 2);
+        open();
+        go('d1');
+        page().openThread(root);
+        page().threadReply.set('about the brief');
+        page().sendThreadReply();
+        expect(posted[0][0], 'into its own thread\'s conversation').toBe('d1');
+        go('d2');
+        answer.error(new HttpErrorResponse({ status: 503 }));
+        fixture.detectChanges();
+        expect(el().querySelector('.msg__err'), 'not in d2').toBeNull();
+        go('d1');
+        fixture.detectChanges();
+        expect(el().querySelector('.msg__err')?.textContent).toContain('Could not post the reply.');
+        page().openThread(root);
+        expect(page().threadReply(), 'the refused reply is kept').toBe('about the brief');
+    });
+
+    it('keeps a refusal of something done in one conversation in that conversation', () => {
+        addReply = () => throwError(() => new HttpErrorResponse({ status: 403 }));
+        open();
+        go('g1');
+        page().onMemberPicked('u9');
+        fixture.detectChanges();
+        const words = (): string => el().querySelector('.msg__err')?.textContent?.trim() ?? '';
+        const said = words();
+        expect(said, 'the refusal is shown where it happened').not.toBe('');
+        go('d1');
+        fixture.detectChanges();
+        expect(el().querySelector('.msg__err'), 'not in another conversation').toBeNull();
+        go('g1');
+        fixture.detectChanges();
+        expect(words(), 'back where it happened').toBe(said);
     });
 });

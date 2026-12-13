@@ -347,8 +347,8 @@ const BROWSE_CHANNELS = 'browse-channels';
             <cms-pane-splitter storageKey="cms.msg.listW" [minWidth]="220" [maxWidth]="480" />
 
             <section class="msg__thread">
-                @if (error()) {
-                    <p class="msg__err" (click)="error.set(null)">{{ error() }}</p>
+                @if (errorShown(); as words) {
+                    <p class="msg__err" (click)="error.set(null)">{{ words }}</p>
                 }
 
                 @if (!selectedId()) {
@@ -1244,6 +1244,14 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
     readonly loadingList   = signal(false);
     readonly loadingThread = signal(false);
     readonly error         = signal<string | null>(null);
+    /** The conversation a refusal belongs to; null for one about the page as a whole. */
+    private readonly errorOwner = signal<string | null>(null);
+    /** The refusal to show: the page's own, or one of the open conversation, never another conversation's. */
+    protected readonly errorShown = computed(() => {
+        const words = this.error();
+        const owner = this.errorOwner();
+        return words !== null && (owner === null || owner === this.selectedId()) ? words : null;
+    });
 
     /**
      * Inbox paging. The list used to be the WHOLE inbox on every load --
@@ -1276,6 +1284,8 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
     readonly threadMessages     = signal<ChatMessageDto[]>([]);
     readonly loadingThreadPanel = signal(false);
     readonly threadReply        = signal('');
+    /** Unsent thread replies by their thread's root message, for a thread closed or left mid-reply. */
+    private readonly threadDrafts = new Map<string, string>();
     readonly sendingThreadReply = signal(false);
 
     /**
@@ -2339,7 +2349,7 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
             // Refetch so my new status flows back onto my participant rows (and
             // re-derives consistently); the optimistic set already shows it.
             next: () => this.reloadList(),
-            error: () => this.error.set('Could not update your status.'),
+            error: () => this.fail('Could not update your status.'),
         });
     }
 
@@ -2787,7 +2797,7 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
         }
         this.api.addParticipants(id, [prompt.userId], this.shareHistoryOnAdd()).subscribe({
             next: conv => this.applyConversation(conv),
-            error: (err: unknown) => this.error.set(refusalWords(err)),
+            error: (err: unknown) => this.failIn(id, refusalWords(err)),
         });
     }
 
@@ -2894,7 +2904,7 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
                 this.applyPreselect();
                 this.syncMyStatus();
             },
-            error: () => { this.error.set('Could not load your conversations.'); this.loadingList.set(false); },
+            error: () => { this.fail('Could not load your conversations.'); this.loadingList.set(false); },
         });
     }
 
@@ -3058,6 +3068,10 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
         if (this.selectedId() === id) {
             return;
         }
+        // The thread panel is the conversation left's: it closes, its reply kept as that thread's draft.
+        if (this.openThreadRoot() !== null) {
+            this.closeThread();
+        }
         this.selectedId.set(id);
         this.messages.set([]);
         // The composer's draft moves with the conversation (draftFollowsConversation).
@@ -3215,7 +3229,7 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
             },
             error: (err: unknown) => {
                 this.starting.set(false);
-                this.error.set(refusalWords(err));
+                this.fail(refusalWords(err));
             },
         });
     }
@@ -3243,7 +3257,7 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
             },
             error: () => {
                 this.starting.set(false);
-                this.error.set('Could not create the channel.');
+                this.fail('Could not create the channel.');
             },
         });
     }
@@ -3271,7 +3285,7 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
             },
             error: () => {
                 this.starting.set(false);
-                this.error.set('Could not open your notes.');
+                this.fail('Could not open your notes.');
             },
         });
     }
@@ -3308,7 +3322,7 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
             error: () => {
                 this.channels.set([]);
                 this.loadingChannels.set(false);
-                this.error.set('Could not load channels.');
+                this.fail('Could not load channels.');
             },
         });
     }
@@ -3326,7 +3340,7 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
                 this.select(conv.id);
                 this.reloadList();
             },
-            error: () => this.error.set('Could not join the channel.'),
+            error: () => this.fail('Could not join the channel.'),
         });
     }
 
@@ -3398,7 +3412,7 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
         this.api.addParticipants(id, [userId], this.shareHistoryOnAdd()).subscribe({
             next: conv => this.applyConversation(conv),
             error: (err: unknown) => {
-                this.error.set(refusalWords(err));
+                this.failIn(id, refusalWords(err));
             },
         });
     }
@@ -3412,7 +3426,7 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
         this.api.removeParticipant(id, userId).subscribe({
             next: () => this.api.getConversation(id).subscribe({ next: conv => this.applyConversation(conv) }),
             error: (err: unknown) => {
-                this.error.set(refusalWords(err));
+                this.failIn(id, refusalWords(err));
             },
         });
     }
@@ -3432,7 +3446,7 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
                 this.conversations.set(this.conversations().filter(c => c.id !== id));
             },
             error: (err: unknown) => {
-                this.error.set(refusalWords(err));
+                this.failIn(id, refusalWords(err));
             },
         });
     }
@@ -3515,7 +3529,7 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
         req.subscribe({
             error: () => {
                 this.patchMuted(conv.id, !nextMuted); // revert
-                this.error.set('Could not update the mute setting.');
+                this.fail('Could not update the mute setting.');
             },
         });
     }
@@ -3547,7 +3561,7 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
                 this.conversations.set(this.conversations().filter(c => c.id !== conv.id));
             },
             error: (err: unknown) => {
-                this.error.set(refusalWords(err));
+                this.fail(refusalWords(err));
             },
         });
     }
@@ -3689,16 +3703,45 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
 
     /** Open the thread panel scoped to a (top-level) message + load its replies. */
     openThread(root: ChatMessageDto): void {
+        this.keepThreadDraft();
         this.reactionPickerFor.set(null);
         this.openThreadRoot.set(root);
-        this.threadReply.set('');
+        this.threadReply.set(this.threadDrafts.get(root.id) ?? '');
         this.loadThreadPanel(root.id);
     }
 
     closeThread(): void {
+        this.keepThreadDraft();
         this.reactionPickerFor.set(null);
         this.openThreadRoot.set(null);
+        this.threadReply.set('');
         this.threadMessages.set([]);
+    }
+
+    /** The open thread's unsent reply, kept for when that thread is opened again. */
+    private keepThreadDraft(): void {
+        const root = this.openThreadRoot();
+        if (root === null) {
+            return;
+        }
+        const text = this.threadReply();
+        if (text.trim() === '') {
+            this.threadDrafts.delete(root.id);
+        } else {
+            this.threadDrafts.set(root.id, text);
+        }
+    }
+
+    /** A refusal about the page as a whole, shown whatever conversation is open. */
+    private fail(words: string): void {
+        this.errorOwner.set(null);
+        this.error.set(words);
+    }
+
+    /** A refusal of something done in one conversation: shown only while that one is open. */
+    private failIn(conversationId: string | null, words: string): void {
+        this.errorOwner.set(conversationId);
+        this.error.set(words);
     }
 
     private loadThreadPanel(rootId: string): void {
@@ -3729,9 +3772,10 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
     }
 
     sendThreadReply(): void {
-        const conv = this.selectedId();
         const root = this.openThreadRoot();
-        const body = this.threadReply().trim();
+        const conv = root?.conversationId ?? null;
+        const typed = this.threadReply();
+        const body = typed.trim();
         if (!conv || !root || '' === body || this.sendingThreadReply()) {
             return;
         }
@@ -3739,7 +3783,17 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
         // Thread replies are plain text (the panel composer is a simple textarea).
         this.api.postMessage(conv, body, this.uuid(), 'plain', [], root.id).subscribe({
             next: reply => {
-                this.threadReply.set('');
+                // The reply empties its own thread's draft, and only while it still holds what was sent.
+                if (this.threadDrafts.get(root.id) === typed) {
+                    this.threadDrafts.delete(root.id);
+                }
+                if (this.openThreadRoot()?.id !== root.id) {
+                    this.sendingThreadReply.set(false);
+                    return;
+                }
+                if (this.threadReply() === typed) {
+                    this.threadReply.set('');
+                }
                 // Append to the open panel (dedupe by id, keep seq order).
                 this.threadMessages.update(list =>
                     list.some(m => m.id === reply.id) ? list : [...list, reply].sort((a, b) => a.seq - b.seq),
@@ -3750,7 +3804,7 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
                 this.bumpRootReplyCount(root.id);
                 this.sendingThreadReply.set(false);
             },
-            error: () => { this.error.set('Could not post the reply.'); this.sendingThreadReply.set(false); },
+            error: () => { this.failIn(conv, 'Could not post the reply.'); this.sendingThreadReply.set(false); },
         });
     }
 
@@ -3804,7 +3858,7 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
             error: () => {
                 // Revert the optimistic flip on failure.
                 this.messages.update(list => list.map(x => (x.id === m.id ? { ...x, pinnedAt: m.pinnedAt ?? null } : x)));
-                this.error.set('Could not update the pin.');
+                this.failIn(convId, 'Could not update the pin.');
             },
         });
     }
@@ -3874,7 +3928,7 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
         this.api.reactToMessage(m.id, emoji).subscribe({
             error: () => {
                 this.patchReactions(m.id, current); // revert to the pre-toggle set
-                this.error.set('Could not update the reaction.');
+                this.failIn(m.conversationId, 'Could not update the reaction.');
             },
         });
     }
@@ -4082,7 +4136,7 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
                 this.loadingThread.set(false);
                 this.hasMoreOlder.set(list.length >= this.PAGE);
             },
-            error: () => { this.error.set('Could not load this conversation.'); this.loadingThread.set(false); },
+            error: () => { this.failIn(id, 'Could not load this conversation.'); this.loadingThread.set(false); },
         });
     }
 
