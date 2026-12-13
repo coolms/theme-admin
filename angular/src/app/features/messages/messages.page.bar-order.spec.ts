@@ -116,6 +116,7 @@ describe('MessagesPageComponent -- a message\'s actions', () => {
     it('Reply, React, Pin, in that order in the document', () => {
         show(message('m1', 'Hello', 'plain'));
         const bar = Array.from(el().querySelectorAll<HTMLButtonElement>('.msg__line button.msg__threadreply')).map(b => b.title);
-        expect(bar).toEqual(['Reply in thread', 'Add reaction', 'Pin message']);
+        // More actions last: Quote and the rest a message offers sit behind it.
+        expect(bar).toEqual(['Reply in thread', 'Add reaction', 'Pin message', 'More actions']);
     });
 });

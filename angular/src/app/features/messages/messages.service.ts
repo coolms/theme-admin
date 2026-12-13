@@ -309,6 +309,7 @@ export class MessagesService {
         threadRootId?: string,
         mentions: readonly MentionRef[] = [],
         files: readonly { readonly path: string }[] = [],
+        quote: { readonly messageId: string; readonly text: string | null } | null = null,
     ): Observable<ChatMessageDto> {
         return this.http.post<ChatMessageDto>(
             `${this.apiBase}/chat/messages`,
@@ -322,6 +323,8 @@ export class MessagesService {
                 ...(mentions.length ? { mentions } : {}),
                 // Files chosen from Files, by path: the server copies each into the message, or refuses the send.
                 ...(files.length ? { files: files.map(f => ({ path: f.path })) } : {}),
+                // A quote names the message; a quote of words a reader selected names them too.
+                ...(quote ? { quotedMessageId: quote.messageId, ...(quote.text ? { quotedText: quote.text } : {}) } : {}),
             },
         );
     }

@@ -196,6 +196,23 @@ export interface ChatMessageDto {
      * when no one has reacted.
      */
     readonly reactions?: readonly ReactionRef[];
+    /** The message this one quotes, as this reader may see it; null when it quotes none or the reader cannot. */
+    readonly quote?: ChatMessageQuoteDto | null;
+}
+
+/**
+ * A quote on a message: the quoted message's start, the words a selection quoted (null for the whole message), and
+ * whether the original changed so it no longer holds them (`edited`) or was deleted. `deleted` is what older answers
+ * say instead of `state`.
+ */
+export interface ChatMessageQuoteDto {
+    readonly messageId: string;
+    readonly senderParticipantId?: string | null;
+    readonly createdAt?: string | null;
+    readonly excerpt?: string | null;
+    readonly deleted?: boolean | null;
+    readonly text?: string | null;
+    readonly state?: 'ok' | 'edited' | 'deleted' | null;
 }
 
 /** One `@`-mention: a referenced user + the display label snapshotted into the body. */

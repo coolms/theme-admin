@@ -116,7 +116,7 @@ describe('MessagesPageComponent -- the bar\'s names', () => {
         fixture.componentInstance.messages.set(messages);
         fixture.detectChanges();
     }
-    const NAMES = ['Reply in thread', 'Add reaction', 'Pin message'];
+    const NAMES = ['Reply in thread', 'Add reaction', 'Pin message', 'More actions'];
     function bar(paneWidth: number): HTMLButtonElement[] {
         const pane = el().querySelector<HTMLElement>('.msg__scroll')!;
         pane.style.flex = 'none';
