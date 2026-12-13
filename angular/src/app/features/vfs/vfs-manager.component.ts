@@ -1,3 +1,4 @@
+import { HttpClient } from '@angular/common/http';
 import {
     ChangeDetectionStrategy,
     Component,
@@ -28,6 +29,7 @@ import {
     PageToolbarComponent,
     ToolbarAction,
     VfsViewMode,
+    ToastService,
 } from '@coolms/ui-angular';
 import { ConsoleSettingsService } from '../settings/console-settings.service';
 import { VfsPageStateService } from './vfs-page-state.service';
@@ -111,6 +113,8 @@ import { VfsPageStateService } from './vfs-page-state.service';
 })
 export class VfsManagerComponent implements OnInit, OnDestroy {
     private readonly store          = inject(Store);
+    private readonly http           = inject(HttpClient);
+    private readonly toast          = inject(ToastService);
     private readonly route          = inject(ActivatedRoute);
     private readonly naviGraph      = inject(NaviGraphService);
     private readonly prefs          = inject(UserPreferencesService);
@@ -384,6 +388,35 @@ export class VfsManagerComponent implements OnInit, OnDestroy {
         // explicit teardown if scoped state is ever moved to a global store.
     }
 
+    /**
+     * Opens the folder of the file with this id and selects it, read with the person's token. A file that is not there
+     * and one they may not open get the same answer, and the page opens where it would have.
+     */
+    private openById(nodeId: string, otherwise: string): void {
+        const base = this.store.selectSnapshot(AppConfigState.manifest)?.apiBase ?? '/api/v1';
+        this.http.get<{ name?: unknown; path?: unknown; folderPath?: unknown }>(`${base}/vfs/nodes/${encodeURIComponent(nodeId)}/card`).subscribe({
+            next: card => {
+                // The card says the folder and the name; a card that says only the path is read from it.
+                const path = typeof card?.path === 'string' ? card.path : '';
+                const cut = path.lastIndexOf('/');
+                const folder = typeof card?.folderPath === 'string' && card.folderPath !== '' ? card.folderPath
+                    : cut > 0 ? path.slice(0, cut) : cut === 0 ? '/' : '';
+                const name = typeof card?.name === 'string' && card.name !== '' ? card.name : cut >= 0 ? path.slice(cut + 1) : '';
+                if (folder === '' || name === '') {
+                    this.notThere(otherwise);
+                    return;
+                }
+                this.state.revealInDirectory(folder, name);
+            },
+            error: () => this.notThere(otherwise),
+        });
+    }
+
+    private notThere(otherwise: string): void {
+        this.toast.error('This file is not there, or you may not open it.');
+        this.state.navigateTo(otherwise);
+    }
+
     ngOnInit(): void {
         // A `?path=` query param (e.g. the Site detail "Browse files" deep-link)
         // wins over the restored last path -- open the explorer at that folder.
@@ -396,7 +429,11 @@ export class VfsManagerComponent implements OnInit, OnDestroy {
         // file -- a notification announcing a generated document -- splits it
         // into folder + name rather than passing the file path itself.
         const select = this.route.snapshot.queryParamMap.get('select');
-        if (select !== null && select !== '') {
+        // `?node=` names a file by its id (a shared file link leads here): its card says where it is.
+        const nodeId = this.route.snapshot.queryParamMap.get('node');
+        if (nodeId !== null && nodeId !== '') {
+            this.openById(nodeId, startPath);
+        } else if (select !== null && select !== '') {
             this.state.revealInDirectory(startPath, select);
         } else {
             this.state.navigateTo(startPath);
