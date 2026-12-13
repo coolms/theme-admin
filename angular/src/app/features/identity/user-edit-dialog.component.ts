@@ -140,7 +140,7 @@ export class UserEditDialogComponent implements OnInit {
     readonly isCreateMode = !this.dialogData.userId;
 
     readonly triggerIcon  = this.dialogData.triggerIcon  ?? (this.isCreateMode ? 'person-plus-fill' : 'person-fill');
-    readonly triggerLabel = this.dialogData.triggerLabel ?? (this.isCreateMode ? 'New User'         : 'Edit User');
+    readonly triggerLabel = this.dialogData.triggerLabel ?? (this.isCreateMode ? 'New user'         : 'Edit user');
 
     readonly user        = signal<IdentityUserDto | null>(null);
     readonly loadingUser = signal(true);

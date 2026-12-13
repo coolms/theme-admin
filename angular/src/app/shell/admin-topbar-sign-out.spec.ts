@@ -85,7 +85,7 @@ describe('AdminTopbarProfileComponent -- the account menu', () => {
     it('shows a signed-in person without the admin role their profile and both sign-outs', () => {
         const titles = open().map(e => e.textContent?.trim());
 
-        expect(titles).toEqual(['My Profile', 'Sign out', 'Sign out everywhere']);
+        expect(titles).toEqual(['My profile', 'Sign out', 'Sign out everywhere']);
     });
 
     it('"Sign out" asks for this session only', () => {
@@ -98,11 +98,11 @@ describe('AdminTopbarProfileComponent -- the account menu', () => {
         expect(asked).toEqual([{ everywhere: true }]);
     });
 
-    it('"My Profile" opens the profile page', () => {
+    it('"My profile" opens the profile page', () => {
         const navigated: unknown[][] = [];
         vi.spyOn(TestBed.inject(Router), 'navigate').mockImplementation((c: readonly unknown[]) => (navigated.push([...c]), Promise.resolve(true)));
 
-        click('My Profile');
+        click('My profile');
 
         expect(navigated).toEqual([['/profile']]);
         expect(asked).toEqual([]);

@@ -145,7 +145,7 @@ export class AdminTopbarProfileComponent implements OnInit {
     topbarUser = signal<{ avatarUrl?: string | null; firstName?: string | null; identifier?: string } | null>(null);
 
     readonly entries: readonly AccountEntry[] = [
-        { id: 'profile', label: 'My Profile', icon: 'person-fill' },
+        { id: 'profile', label: 'My profile', icon: 'person-fill' },
         { id: 'sign-out', label: 'Sign out', icon: 'box-arrow-right' },
         { id: 'sign-out-everywhere', label: 'Sign out everywhere', icon: 'shield-lock' },
     ];

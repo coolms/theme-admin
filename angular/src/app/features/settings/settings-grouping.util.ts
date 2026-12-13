@@ -32,11 +32,9 @@ export interface ModuleGroup {
  * fallback for one that did not.
  */
 export function deslugify(slug: string): string {
-    return slug
-        .split(/[-_]+/)
-        .filter(Boolean)
-        .map(word => word.charAt(0).toUpperCase() + word.slice(1))
-        .join(' ');
+    // In sentence case, as every label: "dynamic_entity" reads "Dynamic entity".
+    const words = slug.split(/[-_]+/).filter(Boolean).map(word => word.toLowerCase());
+    return words.length === 0 ? '' : [words[0].charAt(0).toUpperCase() + words[0].slice(1), ...words.slice(1)].join(' ');
 }
 
 /** Has this block been saved, i.e. is it overriding the shipped defaults? */

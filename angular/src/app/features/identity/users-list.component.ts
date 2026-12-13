@@ -190,7 +190,7 @@ export class UsersListComponent implements OnInit {
         this.dialog.open(UserEditDialogComponent, {
             data: {
                 triggerIcon:  'person-plus-fill',
-                triggerLabel: 'New User',
+                triggerLabel: 'New user',
             },
         }).closed.pipe(filter(Boolean), takeUntilDestroyed(this.destroyRef))
             .subscribe(() => this.grid.reload());
@@ -201,7 +201,7 @@ export class UsersListComponent implements OnInit {
             data: {
                 userId:       user.id,
                 triggerIcon:  'pencil-fill',
-                triggerLabel: 'Edit User',
+                triggerLabel: 'Edit user',
             },
         }).closed.pipe(filter(Boolean), takeUntilDestroyed(this.destroyRef))
             .subscribe(() => this.grid.reload());

@@ -16,13 +16,13 @@ export default consoleEntry({
         {
             path:      'dynamic-entities',
             component: () => import('../dynamic-entities-page.component').then(m => m.DynamicEntitiesPageComponent),
-            nav:       { activeNav: '/dynamic-entities', breadcrumb: { label: 'Dynamic Entities', routerLink: '/dynamic-entities' } },
+            nav:       { activeNav: '/dynamic-entities', breadcrumb: { label: 'Dynamic entities', routerLink: '/dynamic-entities' } },
         },
         { path: 'dynamic-records', redirectTo: 'dynamic-entities' },
         {
             path:      'dynamic-records/:typeAlias',
             component: () => import('@coolms/ui-angular').then(m => m.DynamicRecordPageComponent),
-            nav:       { activeNav: '/system/entities', breadcrumb: { label: 'Dynamic Records', routerLink: '/system/entities' } },
+            nav:       { activeNav: '/system/entities', breadcrumb: { label: 'Dynamic records', routerLink: '/system/entities' } },
         },
     ],
     bindings: [{ name: 'DynamicEntitiesPage', component: DynamicEntitiesPageComponent }],

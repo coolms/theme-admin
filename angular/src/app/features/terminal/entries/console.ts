@@ -15,7 +15,7 @@ export default consoleEntry({
     panels: [{
         id:        'terminal',
         dock:      'bottom',
-        toggle:    { label: 'Toggle Terminal (Ctrl+`)', text: '>_', key: '`' },
+        toggle:    { label: 'Toggle terminal (Ctrl+`)', text: '>_', key: '`' },
         component: TerminalPanelComponent,
     }],
 });

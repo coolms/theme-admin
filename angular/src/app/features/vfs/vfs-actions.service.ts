@@ -90,7 +90,7 @@ export class VfsActionsService {
         const isDestructive  = actionKey === 'VfsRename' || actionKey === 'VfsDelete';
         if (isDestructive && target?.isSystem) {
             void this.nativeDialog.confirm({
-                title:        'System Node',
+                title:        'System node',
                 message:      `"${target.name}" is a system node and cannot be modified or deleted.`,
                 confirmLabel: 'OK',
                 cancelLabel:  '',
@@ -155,7 +155,7 @@ export class VfsActionsService {
 
     async newFolder(): Promise<void> {
         const name = await this.nativeDialog.input({
-            title:        'New Folder',
+            title:        'New folder',
             label:        'Folder name',
             placeholder:  'e.g. my-folder',
             confirmLabel: 'Create',
@@ -240,7 +240,7 @@ export class VfsActionsService {
         }
 
         const result = await this.nativeDialog.inputWithSelect({
-            title:       'New File',
+            title:       'New file',
             selectLabel: 'Type',
             choices: [
                 { value: '', label: 'Empty file' },
@@ -327,7 +327,7 @@ export class VfsActionsService {
     /** The original New File: a blank node at a path the operator spells out. */
     private async createEmptyFile(typed?: string): Promise<void> {
         const name = typed ?? await this.nativeDialog.input({
-            title:        'New File',
+            title:        'New file',
             label:        'File name',
             placeholder:  'e.g. readme.md',
             confirmLabel: 'Create',

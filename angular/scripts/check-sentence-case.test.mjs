@@ -51,6 +51,11 @@ test('it reads a button\'s text after an icon, on its own line, and a bound lite
     assert.deepEqual(labelFindings(source), [[1, 'New Page'], [3, 'Save Changes'], [5, 'Content Root']]);
 });
 
+test('it reads the labels of TypeScript objects, and a name long or short, wherever it stands in the list', () => {
+    const source = "const a = { id: 'new', label: 'New Folder' };\nconst b = { title: 'Browse Google Fonts', tooltip: 'Gregorian Easter' };";
+    assert.deepEqual(labelFindings(source), [[1, 'New Folder']]);
+});
+
 test('a template file is read beside its component', () => {
     const dir = mkdtempSync(join(tmpdir(), 'sentence-case-'));
     try {

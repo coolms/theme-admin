@@ -220,7 +220,7 @@ export class SessionsListComponent implements OnInit {
             data: {
                 userId:       s.person.id,
                 triggerIcon:  'pencil-fill',
-                triggerLabel: 'Edit User',
+                triggerLabel: 'Edit user',
             },
         });
     }
