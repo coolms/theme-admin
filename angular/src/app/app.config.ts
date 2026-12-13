@@ -15,7 +15,7 @@ import { MembershipsFieldComponent } from './features/identity/memberships-field
 import { provideVfsNodeWatch } from './features/vfs/vfs-node-watch.provider';
 import { provideImageEditorRailMode } from './features/image-editor/image-editor-rail-mode.provider';
 import { provideImageEditorSideWidth } from './features/image-editor/image-editor-side-width.provider';
-import { SHEET_DOCUMENT_MIME, SheetEditorDialogComponent } from '@coolms/sheet-editor-angular';
+import { SHEET_DOCUMENT_MIME, SheetEditorDialogComponent, XLSX_MIME, XLTX_MIME } from '@coolms/sheet-editor-angular';
 import { provideDtmplEditors } from '@coolms/dtmpl-angular';
 import { routes } from './app.routes';
 import { CONSOLE_ENTRIES } from './console.registry';
@@ -54,6 +54,10 @@ FileEditorRegistry.register('application/xml',  { component: CodeEditorComponent
 // every lookup and the Documents library would show "No editor is registered
 // for this template format".
 FileEditorRegistry.register(SHEET_DOCUMENT_MIME, { component: SheetEditorDialogComponent });
+// An Office spreadsheet and its template open in the same grid, read and saved in place through the document xlsx
+// endpoints.
+FileEditorRegistry.register(XLSX_MIME, { component: SheetEditorDialogComponent });
+FileEditorRegistry.register(XLTX_MIME, { component: SheetEditorDialogComponent });
 
 
 
