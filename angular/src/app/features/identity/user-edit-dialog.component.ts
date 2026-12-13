@@ -111,7 +111,8 @@ interface UserEditDialogData {
     `,
     styles: [`
         :host { display: block; }
-        .ued-dialog { width: 520px; max-height: 90vh; display: flex; flex-direction: column; }
+        /* Wide enough for the Groups field's two lists side by side; never wider than the screen. */
+        .ued-dialog { width: min(760px, calc(100vw - 32px)); max-height: 90vh; display: flex; flex-direction: column; }
         .ued-loading-user { display: flex; justify-content: center; align-items: center; padding: 60px; }
         .ued-body { overflow-y: auto; flex: 1; min-height: 0; padding: 20px; }
         .ued-deletion { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--cms-border, #e5e7eb); }
