@@ -65,7 +65,7 @@ import { DomainExplorerStateService } from './domain-explorer-state.service';
                                         (contextmenu)="st.openEntityCtxMenu($event, entity)">
                                         @if (entity.isAggregate) {
                                             <i class="bi bi-box de-entity-item__icon de-entity-item__icon--aggregate"
-                                               title="Aggregate Root"></i>
+                                               title="Aggregate root"></i>
                                         } @else if (entity.isEmbeddable) {
                                             <i class="bi bi-braces de-entity-item__icon de-entity-item__icon--embeddable"
                                                title="Embeddable"></i>
@@ -75,7 +75,7 @@ import { DomainExplorerStateService } from './domain-explorer-state.service';
                                         <span class="de-entity-item__name">{{ entity.label || entity.shortName }}</span>
                                         @if (entity.isDynamic) {
                                             <i class="bi bi-lightning-fill de-entity-item__dynamic"
-                                               title="Dynamic Entity"></i>
+                                               title="Dynamic entity"></i>
                                         }
                                     </li>
                                 }

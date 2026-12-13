@@ -40,7 +40,7 @@ import type { ImageMapDto } from './image-map.types';
     imports: [CmsListPageComponent, DataGridComponent],
     template: `
         <cms-list-page #listPage
-            title="Image Maps"
+            title="Image maps"
             icon="map"
             toolbarTreeSlug="navi.toolbar.imagemap.list"
             [toolbarContext]="toolbarContext()"

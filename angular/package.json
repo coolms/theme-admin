@@ -27,6 +27,7 @@
     "lint:section-term": "node scripts/check-section-term.mjs",
     "lint:dialog-shell": "node scripts/check-dialog-shell.mjs",
     "lint:detail-cards": "node scripts/check-detail-cards.mjs",
+    "lint:sentence-case": "node scripts/check-sentence-case.mjs",
     "lint:specs": "node scripts/check-package-specs.mjs",
     "lint:floating": "node scripts/check-floating.mjs",
     "lint:danger": "node scripts/check-danger-actions.mjs",

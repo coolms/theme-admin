@@ -176,7 +176,7 @@ Status / role chips project into the header-meta
                     <div class="sd-panel" role="tabpanel" data-tab="content" [class.sd-panel--on]="tab() === 'content'"
                          [attr.inert]="tab() === 'content' ? null : ''">
                     <!-- NaviTrees -->
-                    <app-detail-card title="Navigation Trees" icon="diagram-3" [count]="s.naviTrees.length">
+                    <app-detail-card title="Navigation trees" icon="diagram-3" [count]="s.naviTrees.length">
                             @if (s.naviTrees.length === 0) {
                                 <p class="empty">
                                     No navigation trees for this section.
@@ -203,7 +203,7 @@ Status / role chips project into the header-meta
                     </app-detail-card>
 
                     <!-- Content Root -->
-                    <app-detail-card title="Content Root" icon="folder">
+                    <app-detail-card title="Content root" icon="folder">
                             @if (s.contentRoot; as cr) {
                                 <dl class="kv">
                                     <dt>Path</dt>

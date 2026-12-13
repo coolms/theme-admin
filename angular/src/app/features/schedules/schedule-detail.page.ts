@@ -185,7 +185,7 @@ import { RecurrenceFormComponent } from '../calendars/recurrence-form/recurrence
 
                 <!-- Handler / Payload -->
                 <section class="card">
-                    <header class="card__head"><h2 class="card__title">Handler / Payload</h2></header>
+                    <header class="card__head"><h2 class="card__title">Handler / payload</h2></header>
                     <div class="card__body">
                         <label class="block">Handler FQCN
                             <input type="text" [(ngModel)]="formHandler" />

@@ -23,7 +23,7 @@ import { RoutingInspectorStateService } from './routing-inspector-state.service'
             <section class="card">
                 <header class="card__head">
                     <h3 class="card__title">
-                        <i class="bi bi-list-ol"></i> Resolution Steps
+                        <i class="bi bi-list-ol"></i> Resolution steps
                     </h3>
                     <span class="card__count">{{ t.steps.length }}</span>
                 </header>
@@ -73,7 +73,7 @@ import { RoutingInspectorStateService } from './routing-inspector-state.service'
                 <section class="card">
                     <header class="card__head">
                         <h3 class="card__title">
-                            <i class="bi bi-bullseye"></i> Render Target
+                            <i class="bi bi-bullseye"></i> Render target
                         </h3>
                         <span class="chip chip--kind">{{ tgt.kind }}</span>
                     </header>

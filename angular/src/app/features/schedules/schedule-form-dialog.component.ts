@@ -36,7 +36,7 @@ import {
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [ModalComponent, FormsModule, LazySelectComponent],
     template: `
-        <app-modal title="New Schedule">
+        <app-modal title="New schedule">
             <div class="fields">
                 <div>
                     <label class="cms-label">Slug</label>

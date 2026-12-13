@@ -34,7 +34,7 @@ import { NaviTreeFormComponent } from './navi-tree-form.component';
     imports: [StateComponent, DataGridComponent, CmsListPageComponent],
     template: `
         <cms-list-page #listPage
-            title="Navigation Trees"
+            title="Navigation trees"
             icon="diagram-3"
             toolbarTreeSlug="navi.toolbar.navi.trees"
             [toolbarContext]="toolbarContext()"

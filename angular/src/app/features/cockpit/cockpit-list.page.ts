@@ -76,7 +76,7 @@ interface CockpitRow {
     imports: [CmsListPageComponent, DataGridComponent],
     template: `
         <cms-list-page #listPage
-            title="Process Cockpit"
+            title="Process cockpit"
             icon="speedometer2"
             subtitle="Running and finished workflow process instances"
             toolbarTreeSlug="navi.toolbar.cockpit.instances"

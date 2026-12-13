@@ -112,21 +112,21 @@ import type { EventResizeDoneInfo } from 'fullcalendar';
                     <button type="button" class="cmenu__item"
                             (click)="onCmenuSetStatus('confirmed')">
                         <i class="bi bi-check-circle"></i>
-                        <span>Mark as Confirmed</span>
+                        <span>Mark as confirmed</span>
                     </button>
                 }
                 @if (menu.status !== 'tentative') {
                     <button type="button" class="cmenu__item"
                             (click)="onCmenuSetStatus('tentative')">
                         <i class="bi bi-question-circle"></i>
-                        <span>Mark as Tentative</span>
+                        <span>Mark as tentative</span>
                     </button>
                 }
                 @if (menu.status !== 'cancelled') {
                     <button type="button" class="cmenu__item"
                             (click)="onCmenuSetStatus('cancelled')">
                         <i class="bi bi-slash-circle"></i>
-                        <span>Mark as Cancelled</span>
+                        <span>Mark as cancelled</span>
                     </button>
                 }
 

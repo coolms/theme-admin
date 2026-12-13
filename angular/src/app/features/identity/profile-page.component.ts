@@ -197,7 +197,7 @@ type Tab = 'personal' | string;
     template: `
         <!-- The settings layout: the sections the server lists, the profile card at the head of their list, one
              section's pane at a time. -->
-        <cms-settings-shell icon="person-circle" title="My Profile" listLabel="Profile sections"
+        <cms-settings-shell icon="person-circle" title="My profile" listLabel="Profile sections"
                             splitterKey="cms.profile.listW"
                             [sections]="shellSections()" [selectedId]="activeTab()" (picked)="activeTab.set($event)">
                 <!-- The card once the profile has been read: none while it loads, and none when the read failed. -->

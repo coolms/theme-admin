@@ -88,7 +88,7 @@ type SortDir = 'asc' | 'desc';
                 <nav class="cms-instances-zone__folders" aria-label="Folders">
                     <button type="button"
                             class="cms-folder-chip"
-                            title="Open Templates"
+                            title="Open templates"
                             (click)="onOpenTemplates()">
                         <i class="bi bi-folder-fill cms-folder-chip__icon"></i>
                         <span class="cms-folder-chip__name">Templates</span>
