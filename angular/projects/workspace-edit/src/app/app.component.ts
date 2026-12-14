@@ -1,33 +1,48 @@
-import { ChangeDetectionStrategy, Component, Injector, OnInit, afterNextRender, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Injector, OnInit, afterNextRender, inject, signal, viewChild } from '@angular/core';
 import {
+    changed,
     closeEditor,
     resolveClose,
     resolveLeave,
     save,
     saveAndClose,
     saveAs,
+    saved,
+    saveFailed,
     switchMode,
     type EditorShellState,
+    type Session,
     type ShellAnswer,
 } from '@coolms/ui-client';
 import { EditorBarComponent, type BarCommand } from './bar/editor-bar.component';
 import { tellFrame } from './bar/frame-messages';
-import { NO_PAGE_EDITORS } from './open/file-facts';
+import { isTextKind, TextEditorComponent } from './editors/text-editor.component';
+import { readText, saveText } from './editors/text-io';
+import type { PageEditors } from './open/file-facts';
 import { openPage, type PageOpening } from './open/open-page';
 import { pageSession, type FetchLike } from './session/page-api';
 
 /** Where the page is served under, and where Close goes when nothing better is known. */
 const BASE = '/workspace/';
 
+/** The editors this page has: text-like kinds in the text editor. */
+export const PAGE_EDITORS: PageEditors = {
+    editorFor: (mimeType) => (isTextKind(mimeType) ? 'text' : null),
+    viewerFor: () => null,
+};
+
+/** Why the text editor offers no Save as: a new file is made only where nothing can be overwritten. */
+export const TEXT_SAVE_AS_REASON = 'This file can only be saved in place here.';
+
 /**
- * The editors page: opens the file its address names as Workspace's signed-in person, draws the bar (and, as editors
- * are added, the editor), tells the frame's host it is ready once the bar with its close is drawn, and closes back to
- * where the person came from.
+ * The editors page: opens the file its address names as Workspace's signed-in person, draws the bar and the file's
+ * editor, saves over the version it opened, tells the frame's host it is ready once the bar with its close is drawn,
+ * and closes back to where the person came from.
  */
 @Component({
     selector: 'we-root',
     standalone: true,
-    imports: [EditorBarComponent],
+    imports: [EditorBarComponent, TextEditorComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
         @switch (opening()?.kind) {
@@ -41,10 +56,18 @@ const BASE = '/workspace/';
                 </main>
             }
             @case ('opened') {
-                <we-editor-bar [state]="state()!" (command)="run($event)" />
+                <we-editor-bar [state]="state()!" [saveAsReason]="saveAsReason" (command)="run($event)" />
+                @if (state()!.problem; as problem) {
+                    <p class="we-problem" role="alert" data-test="we-problem">{{ problem.sentence }}</p>
+                }
                 <main class="we-page">
                     @if (state()!.mode === 'refused') {
                         <p data-test="we-refused" role="alert">{{ state()!.reason }}</p>
+                    } @else if (loadRefusal(); as said) {
+                        <p data-test="we-refused" role="alert">{{ said }}</p>
+                    } @else if (text() !== null && state()!.editor === 'text') {
+                        <we-text-editor [content]="text()!" [readOnly]="state()!.mode !== 'edit'" [mimeType]="mimeType()"
+                                        (changed)="onChanged()" />
                     }
                 </main>
             }
@@ -52,38 +75,61 @@ const BASE = '/workspace/';
     `,
     styles: [`
         :host { display: flex; flex-direction: column; height: 100%; }
-        .we-page { flex: 1; padding: 16px; overflow: auto; }
+        .we-page { flex: 1; overflow: auto; }
+        .we-page > p { padding: 16px; }
+        .we-problem { margin: 0; padding: 8px 12px; color: var(--cms-danger); border-bottom: 1px solid var(--cms-border); }
     `],
 })
 export class AppComponent implements OnInit {
     protected readonly base = BASE;
+    protected readonly saveAsReason = TEXT_SAVE_AS_REASON;
     protected readonly opening = signal<PageOpening | null>(null);
     protected readonly state = signal<EditorShellState | null>(null);
+    protected readonly text = signal<string | null>(null);
+    protected readonly mimeType = signal('text/plain');
+    protected readonly loadRefusal = signal<string | null>(null);
+    private readonly editor = viewChild(TextEditorComponent);
     private readonly injector = inject(Injector);
+    private readonly fetchFn = window.fetch.bind(window) as unknown as FetchLike;
+    private session: Session | null = null;
 
     async ngOnInit(): Promise<void> {
-        const fetchFn = window.fetch.bind(window) as unknown as FetchLike;
+        this.session = pageSession(this.fetchFn, location.origin);
         const opening = await openPage({
             href: location.href,
             origin: location.origin,
             base: BASE,
             editorPath: new URL(document.baseURI).pathname,
-            fetch: fetchFn,
-            session: pageSession(fetchFn, location.origin),
-            editors: NO_PAGE_EDITORS,
+            fetch: this.fetchFn,
+            session: this.session,
+            editors: PAGE_EDITORS,
         });
         this.opening.set(opening);
         if (opening.kind !== 'opened') return;
         this.state.set(opening.state);
+        this.mimeType.set(opening.mimeType);
         // Ready once the bar with its close is drawn: from then on the page alone closes the frame.
         afterNextRender(() => {
             tellFrame(window, { type: 'coolms.editor.ready', path: opening.address.path });
         }, { injector: this.injector });
+        if (opening.state.editor === 'text') {
+            const read = await readText(this.session, this.fetchFn, location.origin, opening.address.path);
+            if (read.kind === 'refused') {
+                this.loadRefusal.set(read.sentence ?? 'The file could not be read.');
+                return;
+            }
+            this.text.set(read.content);
+        }
     }
 
     protected sentenceOf(): string {
         const o = this.opening();
         return o !== null && o.kind !== 'opened' ? o.sentence : '';
+    }
+
+    protected onChanged(): void {
+        const s = this.state();
+        if (s !== null) this.state.set(changed(s));
     }
 
     protected run(command: BarCommand): void {
@@ -98,17 +144,51 @@ export class AppComponent implements OnInit {
         }
     }
 
-    /** The shell's answer carried out; a question asked here waits for the editors (none are unsaved yet). */
+    /** The shell's answer carried out. */
     private apply([next, answer]: [EditorShellState, ShellAnswer], asked: 'close' | 'leave' = 'close'): void {
         this.state.set(next);
-        if (answer.kind === 'ask') {
-            const discard = window.confirm('Discard the changes?');
-            const [after, then] = asked === 'close' ? resolveClose(next, discard ? 'discard' : 'cancel') : resolveLeave(next, discard ? 'discard' : 'cancel');
-            this.state.set(after);
-            if (then.kind === 'close') this.finish(then.saved);
+        switch (answer.kind) {
+            case 'save': void this.saveNow(answer.version); return;
+            case 'close': this.finish(answer.saved); return;
+            case 'ask': {
+                const discard = window.confirm('Discard the changes?');
+                const choice = discard ? 'discard' : 'cancel';
+                const [after, then] = asked === 'close' ? resolveClose(next, choice) : resolveLeave(next, choice);
+                this.state.set(after);
+                if (then.kind === 'close') this.finish(then.saved);
+                if (then.kind === 'revert') this.revert();
+                return;
+            }
+            default: return;
+        }
+    }
+
+    /** Saves the editor's text over the version opened; the shell takes the new version, or the failure. */
+    private async saveNow(version: string): Promise<void> {
+        const o = this.opening();
+        const editor = this.editor();
+        if (this.session === null || o === null || o.kind !== 'opened' || !editor) return;
+        const written = editor.text();
+        const result = await saveText(this.session, this.fetchFn, location.origin, o.address.path, written, version);
+        const s = this.state();
+        if (s === null) return;
+        if (result.kind === 'failed') {
+            this.state.set(saveFailed(s, result.status, result.sentence));
             return;
         }
-        if (answer.kind === 'close') this.finish(answer.saved);
+        const [after, then] = saved(s, result.version);
+        this.state.set(after);
+        // A later discard goes back to what was saved, not to what was first opened.
+        this.text.set(written);
+        tellFrame(window, { type: 'coolms.editor.saved', path: o.address.path });
+        if (then.kind === 'close') this.finish(true);
+    }
+
+    /** The changes discarded: the editor is drawn again at the text it opened. */
+    private revert(): void {
+        const t = this.text();
+        this.text.set(null);
+        queueMicrotask(() => this.text.set(t));
     }
 
     /** Closed: the frame's host is told and closes it; a page opened directly returns to where the person came from. */
