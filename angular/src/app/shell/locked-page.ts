@@ -14,6 +14,20 @@ export function routeOfNavItem(node: NaviGraphNode): string {
     return node.path.replace(/^\/admin/, '') || '/';
 }
 
+/** How elevating works, said under every locked page. */
+export const ELEVATE_HOW = 'Your password is asked once, and the session stays elevated for a limited time.';
+
+/**
+ * What a locked page says under its heading: why it is locked, in the sentence its menu item declares
+ * (`meta.elevationReasonText`, the server's words: "People's data needs an elevated session."), then how elevating
+ * works; a page that declares no reason asks to elevate to work here, as before.
+ */
+export function lockedPageHint(node: NaviGraphNode): string {
+    const why = node.meta['elevationReasonText'];
+    const sentence = typeof why === 'string' && why.trim() !== '' ? why.trim() : 'Elevate this session to work here.';
+    return `${sentence} ${ELEVATE_HOW}`;
+}
+
 /** A heading or an action (sign-out, the terminal, a panel, a new tab) is no page. */
 function leadsToPage(node: NaviGraphNode): boolean {
     const t = node.meta['target'];

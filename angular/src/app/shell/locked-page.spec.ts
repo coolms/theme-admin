@@ -1,6 +1,6 @@
 import { signal, type WritableSignal } from '@angular/core';
 import { type NaviAccess, type NaviGraphMeta, type NaviGraphNode } from '@coolms/core-angular';
-import { lockOfPage, navItemOfPage, PageLock, pageAccess, routeOfNavItem } from './locked-page';
+import { ELEVATE_HOW, lockedPageHint, lockOfPage, navItemOfPage, PageLock, pageAccess, routeOfNavItem } from './locked-page';
 
 function item(route: string, access: NaviAccess = 'allowed', children: NaviGraphNode[] = [], meta: NaviGraphMeta = {}):
     NaviGraphNode {
@@ -155,3 +155,17 @@ describe('locked page', () => {
         expect(pageAccess(lock, true)).toBe('banner');
     });
 });
+
+/** A locked page says why in one sentence, the one its menu item declares (people's data), then how elevating works. */
+describe("a locked page's reason", () => {
+    it('says the sentence its menu item declares, then how elevating works', () => {
+        const users = item('/identity/users', 'elevate', [], { elevationReasonText: "People's data needs an elevated session." });
+        expect(lockedPageHint(users)).toBe(`People's data needs an elevated session. ${ELEVATE_HOW}`);
+    });
+
+    it('a page that declares no reason asks to elevate to work here, as before', () => {
+        expect(lockedPageHint(item('/backups', 'elevate'))).toBe(`Elevate this session to work here. ${ELEVATE_HOW}`);
+        expect(lockedPageHint(item('/backups', 'elevate', [], { elevationReasonText: '  ' }))).toBe(`Elevate this session to work here. ${ELEVATE_HOW}`);
+    });
+});
+
