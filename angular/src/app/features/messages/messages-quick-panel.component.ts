@@ -353,7 +353,8 @@ export class MessagesQuickPanelComponent implements OnInit {
         //    re-fetch the whole inbox on a timer.
         const me = this.meId;
         merge(
-            me ? this.live.watchUser(me).pipe(debounceTime(400), catchError(() => EMPTY)) : EMPTY,
+            // Activity only: typing told on the same channel never reloads the list.
+            me ? this.live.watchUser(me).pipe(filter(nudge => nudge.type === 'inbox.activity'), debounceTime(400), catchError(() => EMPTY)) : EMPTY,
             timer(this.LIST_POLL_MS, this.LIST_POLL_MS).pipe(filter(() => !this.live.isConnected())),
         )
             .pipe(takeUntilDestroyed(this.destroyRef))
