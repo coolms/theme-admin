@@ -406,6 +406,8 @@ export class DocumentPageStateService {
      * POST per file against `currentPath()`).
      */
     readonly uploadFilesRequested$ = new Subject<File[]>();
+    /** An empty folder's offer to create a document in it: the page opens New document. */
+    readonly newDocumentRequested$ = new Subject<void>();
 
     /**
      * E6 -- folder-tree "Upload here" right-click action. Carries the

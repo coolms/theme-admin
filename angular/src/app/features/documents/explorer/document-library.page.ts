@@ -75,6 +75,11 @@ import {
     type NewDocumentDialogData,
     type NewDocumentDialogResult,
 } from './new-document-dialog.component';
+import {
+    CreateFileDialogComponent,
+    type CreateFileDialogData,
+    type CreateFileDialogResult,
+} from '../../create-file/create-file-dialog.component';
 
 /**
  * Type guard: did the HTTP error originate from the backend's
@@ -477,6 +482,9 @@ export class DocumentLibraryPage implements OnInit {
         this.state.fileOpenRequested$
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe((node) => this.openFileNode(node));
+
+        // An empty folder offers New document.
+        this.state.newDocumentRequested$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.openNewDocument());
 
         // E6 -- empty-area drop on folder-content: direct upload (no dialog).
         this.state.uploadFilesRequested$
@@ -1027,12 +1035,33 @@ export class DocumentLibraryPage implements OnInit {
     }
 
     /**
-     * New document: one dialog for every way of creating one (format, name, Template for whoever may author one; then
-     * Blank or From a template). A blank one opens in its editor; From a template opens the generation wizard with the
-     * folder and the name typed.
+     * New document: a document of a kind the server offers in this folder (its format, its name with the extension
+     * shown beside it, its options such as Template), opened in its editor once made. "From a template..." hands over
+     * to the template start, whose generation wizard takes the folder and the name.
      */
     private openNewDocument(): void {
         const folder = this.state.currentPath().replace(/\/+$/, '');
+        const ref = this.dialog.open<CreateFileDialogResult | null, CreateFileDialogData>(CreateFileDialogComponent, {
+            data: { folder, documentsOnly: true, title: 'New document', fromTemplate: this.state.templates().length > 0 },
+            hasBackdrop: true,
+        });
+        ref.closed.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((result) => {
+            if (!result) {
+                return;
+            }
+            if (result.kind === 'from-template') {
+                this.openFromTemplate(folder);
+                return;
+            }
+            this.state.refreshRequested$.next();
+            const template = /\.(dotx|xltx|potx)$/i.test(result.file.name);
+            this.toast.success(template ? 'Template created' : 'Document created', result.file.name);
+            this.openInRegisteredEditor(result.file.path, 'No editor is registered for this document format.');
+        });
+    }
+
+    /** The template start: a template of the format, then the generation wizard with the folder and the name typed. */
+    private openFromTemplate(folder: string): void {
         const ref = this.dialog.open<NewDocumentDialogResult | null, NewDocumentDialogData>(NewDocumentDialogComponent, {
             data: { folder, templates: this.state.templates() },
             hasBackdrop: true,

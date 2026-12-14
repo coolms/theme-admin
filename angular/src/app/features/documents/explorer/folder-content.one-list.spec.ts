@@ -35,6 +35,7 @@ describe('FolderContentComponent -- documents and templates in one list', () => 
         nameSearch: ReturnType<typeof signal<string>>;
         templates: ReturnType<typeof signal<unknown[]>>;
         fileOpenRequested$: Subject<NodeDto>;
+        newDocumentRequested$: Subject<void>;
         [k: string]: unknown;
     };
 
@@ -87,6 +88,7 @@ describe('FolderContentComponent -- documents and templates in one list', () => 
             selectTemplate: () => undefined,
             dispatchAction: () => undefined,
             fileOpenRequested$: new Subject<NodeDto>(),
+            newDocumentRequested$: new Subject<void>(),
         };
     });
 
@@ -131,16 +133,23 @@ describe('FolderContentComponent -- documents and templates in one list', () => 
         state.nameSearch.set('nothing like it');
         f.detectChanges();
         expect(text(f)).toContain('Nothing in this folder matches the search.');
-        expect(text(f), 'no invitation to upload under a search').not.toContain('Upload a document');
+        expect(text(f), 'no invitation to create under a search').not.toContain('Create a document here');
+        expect((f.nativeElement as HTMLElement).querySelector('[data-test="state-action"]'), 'no New document under a search').toBeNull();
     });
 
-    it('an empty list says what was asked for, and how to fill it; it names no Templates folder', () => {
+    it('an empty list says what was asked for and offers to create a document; it names no Templates folder', () => {
         state.kindFilter.set('documents');
         answers['/docs/hr'] = [];
+        const asked: number[] = [];
+        state.newDocumentRequested$.subscribe(() => asked.push(1));
         const f = opened();
         expect(text(f)).toContain('No documents in this folder.');
-        expect(text(f)).toContain('Upload a document, or create one from a template.');
+        expect(text(f)).toContain('Create a document here, or upload one.');
         expect(text(f)).not.toMatch(/open Templates|Templates folder/i);
+        const action = (f.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('[data-test="state-action"]')!;
+        expect(action.textContent!.trim()).toBe('New document');
+        action.click();
+        expect(asked).toEqual([1]);
     });
 
     it('a double-clicked document goes to the page to open, as the File System opens a file', () => {
