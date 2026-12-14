@@ -3,7 +3,7 @@
  * src/ alone. One import per spec file; a new spec of the page is added here.
  */
 import '../projects/workspace-edit/src/app/session/browser-session.spec';
-import '../projects/workspace-edit/src/app/bar/editor-bar.component.spec';
+import '../projects/workspace-edit/src/app/bar/frame-messages.spec';
 import '../projects/workspace-edit/src/app/theme/theme-follower.spec';
 import '../projects/workspace-edit/src/app/session/page-api.spec';
 import '../projects/workspace-edit/src/app/open/file-facts.spec';

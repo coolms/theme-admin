@@ -14,7 +14,7 @@ import {
     type Session,
     type ShellAnswer,
 } from '@coolms/ui-client';
-import { EditorBarComponent, type BarCommand } from './bar/editor-bar.component';
+import { CmsEditorBarComponent, type EditorBarCommand } from '@coolms/ui-angular';
 import { tellFrame } from './bar/frame-messages';
 import { isTextKind, TextEditorComponent } from './editors/text-editor.component';
 import { readText, saveText } from './editors/text-io';
@@ -42,7 +42,7 @@ export const TEXT_SAVE_AS_REASON = 'This file can only be saved in place here.';
 @Component({
     selector: 'we-root',
     standalone: true,
-    imports: [EditorBarComponent, TextEditorComponent],
+    imports: [CmsEditorBarComponent, TextEditorComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
         @switch (opening()?.kind) {
@@ -56,7 +56,7 @@ export const TEXT_SAVE_AS_REASON = 'This file can only be saved in place here.';
                 </main>
             }
             @case ('opened') {
-                <we-editor-bar [state]="state()!" [saveAsReason]="saveAsReason" (command)="run($event)" />
+                <cms-editor-bar [state]="state()!" [saveAsReason]="saveAsReason" (pressed)="run($event)" />
                 @if (state()!.problem; as problem) {
                     <p class="we-problem" role="alert" data-test="we-problem">{{ problem.sentence }}</p>
                 }
@@ -132,7 +132,7 @@ export class AppComponent implements OnInit {
         if (s !== null) this.state.set(changed(s));
     }
 
-    protected run(command: BarCommand): void {
+    protected run(command: EditorBarCommand): void {
         const s = this.state();
         if (s === null) return;
         if (typeof command === 'object') return this.apply(switchMode(s, command.mode), 'leave');
