@@ -57,6 +57,8 @@ export type BarCommand = 'save' | 'save-and-close' | 'save-as' | 'close' | { rea
 })
 export class EditorBarComponent {
     readonly state = input.required<EditorShellState>();
+    /** Why Save as cannot run with this editor, or null when it can. */
+    readonly saveAsReason = input<string | null>(null);
     readonly command = output<BarCommand>();
 
     /** Why Save cannot run now (the split button's reason), or null. */
@@ -64,7 +66,7 @@ export class EditorBarComponent {
     /** Save and close shares Save's reason; Save as runs wherever the file is read, but not while a save runs. */
     protected readonly saveItems = computed((): SplitButtonItem[] => [
         { id: 'save-close', label: 'Save and close', disabledReason: this.blocked() },
-        { id: 'save-as', label: 'Save as...', disabledReason: this.state().saving ? 'Saving...' : null },
+        { id: 'save-as', label: 'Save as...', disabledReason: this.state().saving ? 'Saving...' : this.saveAsReason() },
     ]);
 
     protected onChosen(id: string): void {
