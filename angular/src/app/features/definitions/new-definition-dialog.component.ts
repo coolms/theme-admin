@@ -17,10 +17,12 @@ export interface DefinitionKind {
     readonly keyPattern: RegExp | null;
 }
 
-/** What the dialog answers: the kind chosen and the new definition's key. */
+/** What the dialog answers: the kind chosen, the new definition's key and, for a workflow, its name if given. */
 export interface NewDefinition {
     readonly kind: DefinitionKind;
     readonly key: string;
+    /** The new workflow's name, as lists and its editor show it; only a workflow is offered one. */
+    readonly name?: string;
 }
 
 /** The kinds of an answer that are well formed; a pattern written `/.../` or bare. */
@@ -83,6 +85,12 @@ export function kindsOf(answer: unknown): DefinitionKind[] {
                     <input id="nd-key" class="cms-input w-100" [value]="key()" (input)="key.set($any($event.target).value)"
                            placeholder="e.g. invoice.approval" autocomplete="off" data-test="new-key" />
                     @if (keyProblem(); as p) { <div class="cms-field-hint nd__problem" data-test="key-problem">{{ p }}</div> }
+                    @if (namesIt()) {
+                        <label class="cms-label" for="nd-name">Name</label>
+                        <input id="nd-name" class="cms-input w-100" [value]="name()" (input)="name.set($any($event.target).value)"
+                               maxlength="255" placeholder="e.g. Invoice approval" autocomplete="off" data-test="new-name" />
+                        <div class="cms-field-hint">How lists and the designer show it. Left blank, the key is shown.</div>
+                    }
                 }
                 @if (!loading() && failure() === null && mayElevate()) {
                     <div class="nd__elevate" data-test="kinds-elevate">
@@ -124,6 +132,9 @@ export class NewDefinitionDialogComponent implements OnInit {
     protected readonly kinds = signal<readonly DefinitionKind[]>([]);
     protected readonly chosen = signal<DefinitionKind | null>(null);
     protected readonly key = signal('');
+    protected readonly name = signal('');
+    /** Whether the chosen kind takes a name here: a workflow does; the other kinds are named by their key for now. */
+    protected readonly namesIt = computed(() => this.chosen()?.kind === 'workflow');
 
     /** Why the key cannot be used, in a sentence; null while it can (or is still empty). */
     protected readonly keyProblem = computed(() => {
@@ -174,6 +185,7 @@ export class NewDefinitionDialogComponent implements OnInit {
     protected create(): void {
         const kind = this.chosen();
         if (kind === null || !this.ready()) return;
-        this.ref.close({ kind, key: this.key().trim() });
+        const name = this.namesIt() ? this.name().trim() : '';
+        this.ref.close({ kind, key: this.key().trim(), ...(name !== '' ? { name } : {}) });
     }
 }

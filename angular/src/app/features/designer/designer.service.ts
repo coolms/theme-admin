@@ -190,10 +190,12 @@ export class DesignerService {
         key: string,
         body: string,
         version: DraftVersion,
+        name?: string,
     ): Observable<WorkflowDraftPayload> {
+        // A name is read only by the save that makes the workflow; sent with no other.
         return this.http.put<WorkflowDraftPayload>(
             this.workflowDraftUrl(key),
-            { body },
+            name !== undefined && name !== '' ? { body, name } : { body },
             { headers: draftPrecondition(version) },
         );
     }

@@ -39,6 +39,8 @@ export interface DesignerEditorDialogExplicitData {
     readonly key: string;
     /** Optional title shown in the modal header; defaults to the key. */
     readonly title?: string;
+    /** A new workflow's name, from New: the editor shows it until the workflow is saved, and that save sends it. */
+    readonly name?: string;
     /**
      * Read-only viewer version for `bpmn-lite` (`v{N}`); null / undefined
      * = editor mode (the editable draft). Ignored by other surfaces.
@@ -185,6 +187,7 @@ export type DesignerEditorDialogData =
                                 <app-bpmn-editor-page
                                     [key]="key"
                                     [version]="pinned()"
+                                    [newName]="newName"
                                     [embedded]="true"
                                     (viewReadOnly)="viewerVersion.set($event)"
                                     (editDraft)="openEditable()"
@@ -346,6 +349,8 @@ export class DesignerEditorDialogComponent {
     /** Read-only viewer version for bpmn-lite; null = editor mode. */
     readonly version: number | null;
     readonly title: string;
+    /** A new workflow's name, from New; null when the dialog opens one that exists. */
+    readonly newName: string | null;
     /** Set when a `{ node }` payload could not be mapped onto a surface. */
     readonly resolveError: string | null;
 
@@ -356,6 +361,7 @@ export class DesignerEditorDialogComponent {
             // here today, so derive that surface from the node's path; a
             // `v{N}.bpmn.json` body file opens read-only (version set).
             const key = workflowKeyFromNode(raw.node);
+            this.newName = null;
             if (key === null) {
                 this.surface = null;
                 this.key = '';
@@ -380,6 +386,7 @@ export class DesignerEditorDialogComponent {
             this.key = raw.key;
             this.version = raw.version ?? null;
             this.title = raw.title ?? raw.key;
+            this.newName = raw.name ?? null;
             this.resolveError = null;
         }
 
