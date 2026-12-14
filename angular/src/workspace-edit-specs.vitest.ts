@@ -1,0 +1,5 @@
+/**
+ * Pulls the editors page's specs (projects/workspace-edit) into the admin's test target, which reads specs from
+ * src/ alone. One import per spec file; a new spec of the page is added here.
+ */
+import '../projects/workspace-edit/src/app/session/browser-session.spec';
