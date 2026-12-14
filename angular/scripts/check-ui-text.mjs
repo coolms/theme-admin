@@ -111,8 +111,9 @@ export function inputDefaults(code) {
 }
 
 /** What breaks the rule in one string: the reasons, empty when none. */
-export function breaks(text) {
+export function breaks(said) {
     const out = [];
+    const text = decodeEscapes(said);
     if (/^\s*[—–-]\s*$/.test(text)) return out;
     if (text.includes('—')) out.push('an em dash');
     // A "--" glued to a word on both sides, or opening a name (xn--, --cms-space-4, cms-badge--success), names a
@@ -126,6 +127,14 @@ export function breaks(text) {
         }
     }
     return out;
+}
+
+/** A dash written as a code escape is the dash a person sees (`' \u2014 needs'` in a title is an em dash). An
+ * escaped backslash before it (`\\u2014`) shows a backslash and the letters, so it is not read as one. */
+export function decodeEscapes(text) {
+    return text
+        .replace(/(?<!\\)\\u(?:2014|\{2014\})/g, '—')
+        .replace(/(?<!\\)\\u(?:2013|\{2013\})/g, '–');
 }
 
 /** A dash written as an HTML entity is the dash a person sees (`&mdash;` in a dialog title is an em dash). */
@@ -210,8 +219,9 @@ export function codeStrings(code) {
 }
 
 /** In code a "--" is a dash only between words (spaced); `'--cms-space-4'` and `'--force'` name things. */
-export function codeBreaks(text) {
+export function codeBreaks(said) {
     const out = [];
+    const text = decodeEscapes(said);
     if (/^\s*[—–-]\s*$/.test(text)) return out;
     // Markup whose words are only a dash (`<li>&ndash;</li>`) is an empty mark too.
     if (/^\s*[—–-]\s*$/.test(decodeEntities(text).replace(/<[^>]*>/g, ''))) return out;
