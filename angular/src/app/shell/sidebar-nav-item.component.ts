@@ -365,7 +365,7 @@ export class SidebarNavItemComponent {
 
     /** A locked section's tooltip. */
     lockedTitle(): string {
-        return this.node().title + ' \u2014 needs an elevated session';
+        return this.node().title + ': needs an elevated session';
     }
 
     isSpecialTarget(): boolean {
