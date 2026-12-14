@@ -59,6 +59,11 @@ export const routes: Routes = [
             // A module's own settings, `/admin/{module}/settings[/{key}]`, AHEAD of the modules' mounts so no
             // module's catch-all child can claim `settings`. The route chooses the scope (module), never the setting.
             MODULE_SETTINGS_ROUTE,
+            // A file in the editor registered for its kind, by its path: `edit?path=<file>&return=<admin path>`.
+            {
+                path: 'edit',
+                loadComponent: () => import('./features/edit/edit.page').then(m => m.EditPage),
+            },
             // The modules' mounts, from their console entries (console@1): one
             // child per mount, lazy, activated by the manifest. Everything
             // above this line is the shell's own or not yet moved.
