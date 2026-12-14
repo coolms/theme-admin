@@ -79,7 +79,9 @@ const DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingm
                 </div>
             } @else if (visibleTemplates().length === 0 && documentNodes().length === 0) {
                 <cms-state kind="empty" placement="page" data-test="folder-empty" [title]="emptyText()"
-                           [description]="state.nameSearch().trim() === '' ? 'Upload a document, or create one from a template.' : ''" />
+                           [description]="state.nameSearch().trim() === '' ? 'Create a document here, or upload one.' : ''"
+                           [actionLabel]="state.nameSearch().trim() === '' ? 'New document' : ''"
+                           (acted)="state.newDocumentRequested$.next()" />
             } @else if (viewMode() === 'details') {
                 <!-- — the platform DataGrid, config at
                      /api/v1/datagrids/document:templates. Replaces a
