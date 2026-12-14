@@ -15,11 +15,17 @@ test('an em dash, "--" and a spaced hyphen break the rule', () => {
 });
 
 test('a dash written as a code escape is the dash a person sees, in code and in templates', () => {
-    assert.deepEqual(codeBreaks(String.raw` — needs an elevated session`), ['an em dash']);
+    assert.deepEqual(codeBreaks(String.raw`Users \u2014 needs an elevated session`), ['an em dash']);
     assert.deepEqual(codeBreaks(String.raw`Mail \u{2014} locked`), ['an em dash']);
-    assert.deepEqual(breaks(String.raw`Chat — needs an elevated session`), ['an em dash']);
-    assert.deepEqual(breaks(String.raw`9 – 17`), ['an en dash not between two values']);
-    assert.deepEqual(codeBreaks(String.raw`Chat: needs an elevated session`), []);
+    assert.deepEqual(breaks(String.raw`Users \u2014 needs an elevated session`), ['an em dash']);
+    assert.deepEqual(breaks(String.raw`9 \u2013 17`), ['an en dash not between two values']);
+    assert.deepEqual(codeBreaks(String.raw`Users: needs an elevated session`), []);
+});
+
+test('an escaped backslash, an upper-case U and a control character are not dashes', () => {
+    assert.deepEqual(codeBreaks(String.raw`a \\u2014 b`), []);
+    assert.deepEqual(codeBreaks(String.raw`a \U2014 b`), []);
+    assert.deepEqual(codeBreaks(String.raw`a \x97 b`), []);
 });
 
 test('an en dash passes only between two values with no spaces', () => {

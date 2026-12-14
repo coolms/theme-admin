@@ -129,11 +129,12 @@ export function breaks(said) {
     return out;
 }
 
-/** A dash written as a code escape is the dash a person sees (`' — needs'` in a title is an em dash). */
+/** A dash written as a code escape is the dash a person sees (`' \u2014 needs'` in a title is an em dash). An
+ * escaped backslash before it (`\\u2014`) shows a backslash and the letters, so it is not read as one. */
 export function decodeEscapes(text) {
     return text
-        .replace(/\\u2014|\\u\{2014\}|\\x97/gi, '—')
-        .replace(/\\u2013|\\u\{2013\}|\\x96/gi, '–');
+        .replace(/(?<!\\)\\u(?:2014|\{2014\})/g, '—')
+        .replace(/(?<!\\)\\u(?:2013|\{2013\})/g, '–');
 }
 
 /** A dash written as an HTML entity is the dash a person sees (`&mdash;` in a dialog title is an em dash). */
