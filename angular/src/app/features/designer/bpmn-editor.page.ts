@@ -61,6 +61,7 @@ import { DesignerI18nService } from './designer-i18n.service';
 import { PendingEdit } from './shared/pending-edit';
 import { ElevationService, UserPreferencesService } from '@coolms/core-angular';
 import { rememberPanelWidth } from './panel-width';
+import { panToKeepInView } from './keep-in-view';
 
 /**
  * FE -- BPMN-Lite designer page mounted at
@@ -767,8 +768,23 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
             rememberPanelWidth(sidebar, this.prefs, 'designer.bpmn.properties', this.destroyRef);
             this.offSelectionAutoToggle =
                 this.bpmnEditor.selection.onChange((target) => {
+                    const opening = sidebar.isCollapsed && target !== null;
                     sidebar.setCollapsed(target === null);
+                    // An open panel leaves the canvas as it is: a shape selected now is kept in sight at once. One
+                    // that opens the panel is kept in sight when the canvas has narrowed (below).
+                    if (!opening && target?.kind === 'element') this.keepInView(target.id);
                 });
+            // The panel narrows the canvas from the right, on opening and on a resize: once the canvas has its new
+            // width, the selected shape is moved back into sight if it is past the edge.
+            const canvas = this.shellEditor.canvasGroup.ownerSVGElement;
+            if (canvas !== null && typeof ResizeObserver !== 'undefined') {
+                const observer = new ResizeObserver(() => {
+                    const target = this.bpmnEditor?.selection.target ?? null;
+                    if (target?.kind === 'element') this.keepInView(target.id);
+                });
+                observer.observe(canvas);
+                this.destroyRef.onDestroy(() => observer.disconnect());
+            }
         }
 
         // Connect mode is constructed lazily on first toggle (saves
@@ -1304,6 +1320,22 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
      * (`getBoundingClientRect()` returning 0x0). Called from the
      * `onFit` shell callback + once after `loadDraft`/`loadBody`.
      */
+    /**
+     * Pan across just enough that the element stays inside the canvas as it is laid out now (read after the
+     * properties panel has opened and narrowed it). Nothing moves when it is in view already.
+     */
+    private keepInView(id: string): void {
+        if (this.bpmnEditor === undefined || this.shellEditor === undefined) return;
+        const element = this.bpmnEditor.findElement(id);
+        const svg = this.shellEditor.canvasGroup.ownerSVGElement;
+        if (element === null || svg === null) return;
+        const { panX, zoom } = this.shellEditor.viewport.state;
+        const left = element.position.x * zoom + panX;
+        const right = (element.position.x + element.size.width) * zoom + panX;
+        const dx = panToKeepInView(left, right, svg.getBoundingClientRect().width);
+        if (dx !== 0) this.shellEditor.viewport.panBy(dx, 0);
+    }
+
     private fitToContent(): void {
         if (this.bpmnEditor === undefined) return;
         if (this.shellEditor === undefined) return;
