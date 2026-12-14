@@ -6,17 +6,19 @@ import { DIALOG_DATA, Dialog } from '@angular/cdk/dialog';
 import { Router } from '@angular/router';
 import { Store } from '@ngxs/store';
 import { EDITOR_HOST, FileEditorRegistry, HostedSaveRefused, type EditorHost } from '@coolms/ui-angular';
-import { EditPage, HOSTED_EDITORS } from './edit.page';
+import { EditPage, HOSTED_EDITORS, REDRAWN_ON_MODE } from './edit.page';
 
 /** Stands in for a hosted editor: holds the host it was given and the save it registers. */
 @Component({ standalone: true, template: '<div data-test="fake-editor"></div>' })
 class FakeHostedEditor {
     static last: FakeHostedEditor | null = null;
+    static drawn = 0;
     readonly host = inject(EDITOR_HOST);
     readonly data = inject(DIALOG_DATA) as { node: { path: string } };
     readonly save = vi.fn(async (_version: string): Promise<string> => 'h2');
     constructor() {
         FakeHostedEditor.last = this;
+        FakeHostedEditor.drawn++;
         this.host.register({ save: (v) => this.save(v), text: () => 'text' });
     }
 }
@@ -27,6 +29,7 @@ class FakeHostedEditor {
  * refusal is said under the bar, read only follows the mode, and Close removes the editor before returning.
  */
 describe('the admin edit address draws a hosted editor', () => {
+    const redrawn = new Set<unknown>();
     let http: HttpTestingController;
     let router: { navigateByUrl: ReturnType<typeof vi.fn> };
     let dialog: { open: ReturnType<typeof vi.fn> };
@@ -34,6 +37,8 @@ describe('the admin edit address draws a hosted editor', () => {
 
     beforeEach(() => {
         FakeHostedEditor.last = null;
+        FakeHostedEditor.drawn = 0;
+        redrawn.clear();
         router = { navigateByUrl: vi.fn(async () => true) };
         dialog = { open: vi.fn() };
         TestBed.configureTestingModule({
@@ -46,6 +51,7 @@ describe('the admin edit address draws a hosted editor', () => {
                 { provide: Store, useValue: { selectSnapshot: () => ({ apiBase: '/api/v1' }) } },
                 { provide: FileEditorRegistry, useValue: { resolve: () => ({ component: FakeHostedEditor }), openFor: vi.fn() } },
                 { provide: HOSTED_EDITORS, useValue: new Set([FakeHostedEditor]) },
+                { provide: REDRAWN_ON_MODE, useValue: redrawn },
             ],
         });
         http = TestBed.inject(HttpTestingController);
@@ -128,5 +134,29 @@ describe('the admin edit address draws a hosted editor', () => {
         f.detectChanges();
         expect(q(f, 'fake-editor')).toBeNull();
         expect(router.navigateByUrl).toHaveBeenCalledWith('/vfs?path=%2Fnotes');
+    });
+
+    const pressMode = (f: ComponentFixture<EditPage>, mode: 'read' | 'edit'): void => {
+        (q(f, `cms-editor-bar-${mode}`) as HTMLButtonElement).click();
+        f.detectChanges();
+    };
+
+    it('an editor that switches in place is not drawn again when the mode changes', async () => {
+        const f = await open();
+        pressMode(f, 'read');
+        expect(host().readOnly()).toBe(true);
+        expect(FakeHostedEditor.drawn).toBe(1);
+    });
+
+    it('an editor that takes its mode when drawn is drawn again in the new mode, with nothing unsaved', async () => {
+        redrawn.add(FakeHostedEditor);
+        const f = await open();
+        expect(FakeHostedEditor.drawn).toBe(1);
+        pressMode(f, 'read');
+        expect(FakeHostedEditor.drawn).toBe(2);
+        expect(FakeHostedEditor.last!.host.readOnly()).toBe(true);
+        pressMode(f, 'edit');
+        expect(FakeHostedEditor.drawn).toBe(3);
+        expect(FakeHostedEditor.last!.host.readOnly()).toBe(false);
     });
 });

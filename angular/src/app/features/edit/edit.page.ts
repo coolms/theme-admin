@@ -62,6 +62,15 @@ export const HOSTED_EDITORS = new InjectionToken<ReadonlySet<Type<unknown>>>('HO
     factory: () => new Set<Type<unknown>>([CodeEditorComponent, DtmplEditorDialogComponent, SheetEditorDialogComponent]),
 });
 
+/**
+ * The hosted editors that take their mode when they are drawn and cannot switch it afterwards: the page draws them
+ * again when the mode changes. The shell only changes the mode with nothing unsaved, so drawing again loses nothing.
+ */
+export const REDRAWN_ON_MODE = new InjectionToken<ReadonlySet<Type<unknown>>>('REDRAWN_ON_MODE', {
+    providedIn: 'root',
+    factory: () => new Set<Type<unknown>>(),
+});
+
 /** Why Save as is not offered yet in the page. */
 export const SAVE_AS_REASON = 'This file can only be saved in place here.';
 
@@ -116,6 +125,9 @@ export class EditPage implements OnInit {
     private readonly registry = inject(FileEditorRegistry);
     private readonly injector = inject(Injector);
     private readonly hostedEditors = inject(HOSTED_EDITORS);
+    private readonly redrawnOnMode = inject(REDRAWN_ON_MODE);
+    /** The mode the editor was last drawn in. */
+    private drawnMode: string | null = null;
     private ref: DialogRef<unknown, unknown> | null = null;
     private left = false;
     private back = '/dashboard';
@@ -211,6 +223,7 @@ export class EditPage implements OnInit {
     /** The editor drawn (again) in the page, at the file as stored. */
     private draw(): void {
         if (this.node === null || this.component === null) return;
+        this.drawnMode = this.state()?.mode ?? null;
         this.hosted = null;
         this.body().clear();
         this.body().createComponent(this.component, {
@@ -239,6 +252,7 @@ export class EditPage implements OnInit {
     /** The shell's answer carried out. */
     private apply([next, answer]: [EditorShellState, ShellAnswer], asked: 'close' | 'leave' = 'close'): void {
         this.state.set(next);
+        this.followMode();
         switch (answer.kind) {
             case 'save': void this.saveNow(answer.version); return;
             case 'close': this.finish(); return;
@@ -248,10 +262,19 @@ export class EditPage implements OnInit {
                 this.state.set(after);
                 if (then.kind === 'close') this.finish();
                 if (then.kind === 'revert') this.draw();
+                else this.followMode();
                 return;
             }
             default: return;
         }
+    }
+
+    /** An editor that cannot switch its mode in place is drawn again in the new one, once nothing is unsaved. */
+    private followMode(): void {
+        const s = this.state();
+        if (s === null || this.component === null || !this.redrawnOnMode.has(this.component)) return;
+        if (s.mode === this.drawnMode || s.dirty) return;
+        this.draw();
     }
 
     /** The editor saves over the version the shell holds; the shell takes the new version, or the refusal. */
@@ -268,6 +291,7 @@ export class EditPage implements OnInit {
             if (s === null) return;
             const [after, then] = saved(s, written);
             this.state.set(after);
+            this.followMode();
             if (then.kind === 'close') this.finish();
         } catch (err: unknown) {
             const s = this.state();
