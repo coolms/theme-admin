@@ -16,6 +16,8 @@
         "src/pdf-angular-specs.vitest.ts",
         "src/vitest-setup.ts",
         "src/app/**/*.spec.ts",
+        "src/workspace-edit-specs.vitest.ts",
+        "projects/workspace-edit/src/**/*.spec.ts",
         "src/testing/**/*.ts",
         "src/**/*.d.ts",
         "../../core-angular/src/**/*.spec.ts",

@@ -134,7 +134,7 @@
             "tsConfig": "tsconfig.vitest.json",
             "runner": "vitest",
             "browsers": ["chromiumHeadless"],
-            "include": ["src/core-angular-specs.vitest.ts", "src/document-viewer-angular-specs.vitest.ts", "src/dtmpl-angular-specs.vitest.ts", "src/editor-angular-specs.vitest.ts", "src/image-editor-angular-specs.vitest.ts", "src/pdf-angular-specs.vitest.ts", "src/sheet-editor-angular-specs.vitest.ts", "src/ui-angular-specs.vitest.ts", "src/app/**/*.spec.ts"],
+            "include": ["src/core-angular-specs.vitest.ts", "src/document-viewer-angular-specs.vitest.ts", "src/dtmpl-angular-specs.vitest.ts", "src/editor-angular-specs.vitest.ts", "src/image-editor-angular-specs.vitest.ts", "src/pdf-angular-specs.vitest.ts", "src/sheet-editor-angular-specs.vitest.ts", "src/ui-angular-specs.vitest.ts", "src/app/**/*.spec.ts", "src/workspace-edit-specs.vitest.ts"],
             "setupFiles": ["src/vitest-setup.ts"],
             "watch": false
           }
@@ -156,12 +156,10 @@
         }
       }
     },
+    // The editors page Workspace frames: served at /workspace/edit/ on Workspace's origin, signed in with Workspace's
+    // session, in Workspace's look. A second application of this repository, so it builds and lands with the admin
+    // on the same kit versions. Its specs run in the admin's test target through src/workspace-edit-specs.vitest.ts.
     "workspace-edit": {
-      "//": [
-        "The editors page Workspace frames: served at /workspace/edit/ on Workspace's origin, signed in with Workspace's",
-        "session, in Workspace's look. A second application of this repository so it builds and lands with the admin,",
-        "on the same kit versions."
-      ],
       "projectType": "application",
       "root": "projects/workspace-edit",
       "sourceRoot": "projects/workspace-edit/src",

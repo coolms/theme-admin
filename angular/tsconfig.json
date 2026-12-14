@@ -79,6 +79,7 @@
         "src/**/*.spec.ts",
         "src/**/*.vitest.ts",
         "src/vitest-setup.ts",
-        "src/testing/**"
+        "src/testing/**",
+        "projects/**/*.spec.ts"
     ]
 }
