@@ -14,7 +14,6 @@ import {
     DeleteNodeDialogComponent,
     DeleteNodeDialogData,
     DeleteNodeDialogResult,
-    FileEditorRegistry,
     NativeDialogService,
     VfsFileKind,
     VfsNodeDto,
@@ -25,6 +24,7 @@ import { VfsChmodDialogComponent, ChmodPayload } from './dialogs/vfs-chmod-dialo
 import { VfsChownDialogComponent, ChownPayload } from './dialogs/vfs-chown-dialog.component';
 import { VfsResourceMetaDialogComponent } from './dialogs/vfs-resource-meta-dialog.component';
 import { validateFilename } from './validators/filename.validator';
+import { EditAddress } from '../edit/edit-address';
 
 @Injectable()
 export class VfsActionsService {
@@ -34,7 +34,7 @@ export class VfsActionsService {
     private readonly errors         = inject(ErrorHandlerService);
     private readonly nativeDialog   = inject(NativeDialogService);
     private readonly dialog         = inject(Dialog);
-    private readonly editorRegistry = inject(FileEditorRegistry);
+    private readonly editAddress = inject(EditAddress);
     private readonly clipboard      = inject(VfsClipboardService);
     private readonly elevation      = inject(ElevationService);
 
@@ -117,7 +117,7 @@ export class VfsActionsService {
                 if (target.type === 'resource') {
                     this.dialog.open(VfsResourceMetaDialogComponent, { data: { node: target } });
                 } else {
-                    this.editorRegistry.openFor(target);
+                    this.editAddress.openFromFiles(target);
                 }
                 break;
             case 'VfsOpenEditor':
@@ -126,7 +126,7 @@ export class VfsActionsService {
                     // Resources still use the dedicated meta dialog regardless of registry
                     this.dialog.open(VfsResourceMetaDialogComponent, { data: { node: target } });
                 } else {
-                    this.editorRegistry.openFor(target);
+                    this.editAddress.openFromFiles(target);
                 }
                 break;
             case 'VfsOpenAsFolder': {
@@ -300,7 +300,7 @@ export class VfsActionsService {
      * A brand-new document is empty, so the only useful next step is writing
      * it -- the same reasoning the Documents explorer applies after its own
      * create. The NODE is re-fetched rather than assembled from the create
-     * response: `FileEditorRegistry.openFor()` takes a `VfsNodeDto` and keys on
+     * response: the edit address takes a `VfsNodeDto` and keys on
      * its mime and permissions, and a hand-built stand-in would be a second
      * source of truth for both.
      *
@@ -317,7 +317,7 @@ export class VfsActionsService {
                 { params: { path } },
             ));
             if (node.permissions?.read) {
-                this.editorRegistry.openFor(node);
+                this.editAddress.openFromFiles(node);
             }
         } catch {
             // Created and listed; opening is a convenience, not the outcome.

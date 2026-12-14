@@ -44,6 +44,7 @@ import {
     type CoolmsImageEditorHostResult,
 } from '@coolms/image-editor-angular';
 import { ViewerModalComponent, type ViewerModalData } from '@coolms/document-viewer-angular';
+import { EditAddress } from '../edit/edit-address';
 
 @Component({
     selector: 'app-vfs-files',
@@ -484,6 +485,7 @@ export class VfsFilesComponent {
     private readonly drawer          = inject(DrawerService);
     private readonly dialog          = inject(Dialog);
     private readonly editorRegistry  = inject(FileEditorRegistry);
+    private readonly editAddress     = inject(EditAddress);
     private readonly toast           = inject(ToastService);
     protected readonly uploadService = inject(VfsUploadService);
     private readonly clipboard       = inject(VfsClipboardService);
@@ -894,7 +896,7 @@ export class VfsFilesComponent {
         }
 
         // 5. Registered editor -> open it
-        if (this.editorRegistry.openFor(node)) {
+        if (this.editAddress.openFromFiles(node)) {
             return;
         }
 
