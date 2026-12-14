@@ -23,7 +23,7 @@ import { navFollowsElevation } from './nav-follows-elevation';
 import { togglePanelByRule } from './open-panel';
 import { panelAccessIn } from './nav-offers';
 import { afterElevation } from './after-elevation';
-import { PageLock, routeOfNavItem } from './locked-page';
+import { lockedPageHint, PageLock, routeOfNavItem } from './locked-page';
 import { PageReload } from './page-reload';
 import { ShellPageClosure } from './shell-page-closure';
 
@@ -418,7 +418,8 @@ import { ShellPageClosure } from './shell-page-closure';
                     <!-- ONE outlet for the page and the notice: the notice coming or going never remounts the page. -->
                     @if (pageAccess() === 'gate') {
                         <cms-elevation-required data-test="page-elevation-required"
-                            [title]="pageLock()!.title + ': needs an elevated session'" />
+                            [title]="pageLock()!.title + ': needs an elevated session'"
+                            [hint]="lockHint(pageLock()!)" />
                     } @else {
                         <!-- Only while the page's content stays visible: a page closed in place offers its own Elevate. -->
                         @if (pageAccess() === 'banner' && !pageClosure.closed()) {
@@ -551,6 +552,8 @@ export class AdminLayoutComponent implements OnInit {
 
     /** The menu item that locks the page in the main area for this session, or null. */
     readonly pageLock = this.pageLockState.lock;
+    /** Why the page is locked, as its menu item declares, then how elevating works. */
+    protected readonly lockHint = lockedPageHint;
 
     /** What the main area shows: the page, the Elevate state in its place, or the page under an Elevate notice. */
     readonly pageAccess = this.pageLockState.access;
