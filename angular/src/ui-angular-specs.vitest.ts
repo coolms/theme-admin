@@ -101,3 +101,4 @@ import '../../../ui-angular/src/ui/row-menu-source.spec';
 import '../../../ui-angular/src/ui/selection-cardinality.spec';
 import '../../../ui-angular/src/ui/disabled-reason.directive.spec';
 import '../../../ui-angular/src/ui/code-editor/code-editor.copy-name.spec';
+import '../../../ui-angular/src/ui/explorer-accordion/space-title.spec';
