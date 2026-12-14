@@ -76,6 +76,42 @@ describe('NewDefinitionDialogComponent -- a new definition of a kind the server 
         expect(closed).toEqual(expect.objectContaining({ key: 'invoice.approval', kind: expect.objectContaining({ kind: 'decision' }) }));
     });
 
+    it('a workflow is offered a name, and answers with it trimmed; a blank one is left out', () => {
+        const f = opened();
+        http.expectOne('/api/v1/definitions/kinds').flush(KINDS);
+        f.detectChanges();
+        const type = (test: string, value: string) => {
+            const input = el(f).querySelector<HTMLInputElement>(`[data-test="${test}"]`)!;
+            input.value = value;
+            input.dispatchEvent(new Event('input'));
+            f.detectChanges();
+        };
+        type('new-key', 'expense_approval');
+        type('new-name', '  Expense approval  ');
+        el(f).querySelector<HTMLButtonElement>('[data-test="new-create"]')!.click();
+        expect(closed).toEqual(expect.objectContaining({ key: 'expense_approval', name: 'Expense approval' }));
+
+        type('new-name', '   ');
+        el(f).querySelector<HTMLButtonElement>('[data-test="new-create"]')!.click();
+        expect(closed).not.toHaveProperty('name');
+    });
+
+    it('the other kinds are offered no name and answer without one', () => {
+        const f = opened();
+        http.expectOne('/api/v1/definitions/kinds').flush(KINDS);
+        f.detectChanges();
+        expect(el(f).querySelector('[data-test="new-name"]')).not.toBeNull();
+        el(f).querySelector<HTMLInputElement>('[data-kind="decision"]')!.click();
+        f.detectChanges();
+        expect(el(f).querySelector('[data-test="new-name"]')).toBeNull();
+        const key = el(f).querySelector<HTMLInputElement>('[data-test="new-key"]')!;
+        key.value = 'invoice.approval';
+        key.dispatchEvent(new Event('input'));
+        f.detectChanges();
+        el(f).querySelector<HTMLButtonElement>('[data-test="new-create"]')!.click();
+        expect(closed).not.toHaveProperty('name');
+    });
+
     it('says so when there is no kind this person may create', () => {
         const f = opened();
         http.expectOne('/api/v1/definitions/kinds').flush([]);
