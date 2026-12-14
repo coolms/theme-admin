@@ -19,6 +19,7 @@ import { IdentityApiService } from '../identity/identity-api.service';
 import { ErrorHandlerService } from '@coolms/core-angular';
 import {
     ConfirmDialogService,
+    CmsAutoGrowDirective,
     DateTimeRangePickerComponent,
     ModalComponent,
     ToastService,
@@ -123,7 +124,7 @@ const STATUSES: ReadonlyArray<{ value: CalendarItemStatusCode; label: string }> 
     selector: 'app-calendar-event-editor',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [ModalComponent, FormsModule, DateTimeRangePickerComponent],
+    imports: [ModalComponent, FormsModule, DateTimeRangePickerComponent, CmsAutoGrowDirective],
     template: `
         <app-modal [title]="title" [width]="540">
             <div class="form">
@@ -160,8 +161,8 @@ const STATUSES: ReadonlyArray<{ value: CalendarItemStatusCode; label: string }> 
                 </label>
 
                 <label class="field">Description
-                    <textarea rows="3" [(ngModel)]="description" [disabled]="!editable"
-                              placeholder="(optional)"></textarea>
+                    <textarea cmsAutoGrow [cmsAutoGrowMax]="8" [(ngModel)]="description" [disabled]="!editable"
+                              placeholder="(optional)" data-test="event-description"></textarea>
                 </label>
 
                 <div class="field-row">
@@ -227,7 +228,7 @@ const STATUSES: ReadonlyArray<{ value: CalendarItemStatusCode; label: string }> 
 
             <ng-container footer>
                 @if (mode === 'edit' && editable) {
-                    <button type="button" class="cms-btn cms-btn-danger footer__delete"
+                    <button type="button" class="cms-btn cms-btn-link footer__delete" data-test="event-delete"
                             [disabled]="saving() || deleting()"
                             (click)="onDelete()">
                         <i class="bi bi-trash"></i>
@@ -287,10 +288,11 @@ const STATUSES: ReadonlyArray<{ value: CalendarItemStatusCode; label: string }> 
         .error { color: var(--cms-danger, #b91c1c); font-size: .85rem; margin: 0; }
 
         /* Footer slot is "display: flex; justify-content: flex-end; gap: 8px"
-           (see styles.scss .cms-dialog-footer). Pushing the Delete button
-           hard-left with margin-right: auto leaves Cancel + Save at the
-           right edge — Gmail-style destructive-action placement. */
-        .footer__delete { margin-right: auto; }
+           (see styles.scss .cms-dialog-footer). Delete is a text button pushed
+           hard left, away from Save, which stays the one primary action; it asks
+           to confirm before anything goes. */
+        .footer__delete { margin-right: auto; color: var(--cms-danger-text, var(--cms-danger)); }
+        .footer__delete:hover:not(:disabled) { color: var(--cms-danger); }
     `],
 })
 export class CalendarEventEditorComponent {
