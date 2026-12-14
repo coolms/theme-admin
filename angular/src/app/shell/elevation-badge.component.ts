@@ -43,8 +43,12 @@ import { EndElevationAction } from './end-elevation.action';
     styles: [`
         :host         { display: contents; }
         .eb-sep       { width: 1px; height: 20px; margin: 0 2px; background: var(--cms-border-light); display: inline-block; vertical-align: middle; }
-        .eb-badge     { cursor: pointer; border: 0; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
-        .eb-badge i   { font-size: .85em; }
+        /* A chip on the bar, as the account chip beside it is: the bar's own words on a faint pill with the
+           bar's edge, so it reads at a glance in any frame (a pale page pill with grey words read weakly there). */
+        .eb-badge     { cursor: pointer; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+                        background: rgba(255, 255, 255, .08); border: 1px solid var(--cms-chrome-edge); color: var(--cms-sidebar-text);
+                        font-size: .78rem; font-weight: 600; padding: 4px 10px; border-radius: 20px; }
+        .eb-badge i   { font-size: .9em; }
         /* Appearing is the event worth noticing. Expiry needs no animation of
            its own: the badge VANISHES, which the eye catches without help --
            and an interval kept only to restyle a final minute would put back
