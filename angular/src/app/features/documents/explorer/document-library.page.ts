@@ -28,6 +28,7 @@ import {
 import { HttpClient } from '@angular/common/http';
 import { Store } from '@ngxs/store';
 import { AppConfigState } from '@coolms/core-angular';
+import { EditAddress } from '../../edit/edit-address';
 import { capabilityContext, CmsPageHeaderComponent, ConfirmDialogService, ContextMenuService, EscCoordinatorService, ExplorerLayoutComponent, ExplorerViewMode, ExplorerViewSwitcherComponent, FileEditorRegistry, NativeDialogService, PageFooterService, PageToolbarComponent, ToastService, ToolbarAction, type VfsNodeDto } from '@coolms/ui-angular';
 import { type DocumentTemplate } from '../shared/document-explorer.types';
 import { VfsApiService } from '../../vfs/vfs-api.service';
@@ -250,6 +251,7 @@ export class DocumentLibraryPage implements OnInit {
     private readonly http = inject(HttpClient);
     private readonly store = inject(Store);
     private readonly editorRegistry = inject(FileEditorRegistry);
+    private readonly editAddress = inject(EditAddress);
     private readonly nativeDialog = inject(NativeDialogService);
     // -- VFS mkdir + binary upload for the Documents view.
     private readonly vfsApi = inject(VfsApiService);
@@ -1255,7 +1257,7 @@ export class DocumentLibraryPage implements OnInit {
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe({
                 next: (node) => {
-                    if (!this.editorRegistry.openFor(node)) {
+                    if (!this.editAddress.openFromHere(node)) {
                         // Registry miss is a real answer, not a placeholder:
                         // this format simply has no editor installed.
                         this.toast.info(missMessage);
