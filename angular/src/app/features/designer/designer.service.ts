@@ -359,6 +359,15 @@ export class DesignerService {
     listForms(): Observable<HydraCollection<WorkflowFormKey>> {
         return this.http.get<HydraCollection<WorkflowFormKey>>(`${this.apiBase}/workflow/forms`);
     }
+
+    /**
+     * The decision tables a service task may call, for the properties panel's decision-table picker (the XRefs scope
+     * `'workflow.decisions'`): each deployed table's key and name, from the list kept for whoever authors workflows
+     * (`/api/v1/workflow/decisions`).
+     */
+    listDecisions(): Observable<HydraCollection<WorkflowDecisionKey>> {
+        return this.http.get<HydraCollection<WorkflowDecisionKey>>(`${this.apiBase}/workflow/decisions`);
+    }
 }
 
 /**
@@ -388,6 +397,17 @@ export interface WorkflowHandlerEntry {
 export interface WorkflowFormKey {
     readonly key: string;
     readonly label: string;
+}
+
+/** One row of `GET /api/v1/workflow/decisions`: the key a service task calls, and the decision table's name. */
+export interface WorkflowDecisionKey {
+    readonly key: string;
+    readonly label: string;
+}
+
+/** The decision-table picker's choices, offered the way the form picker's are. */
+export function decisionChoices(rows: ReadonlyArray<WorkflowDecisionKey>): { id: string; label: string; description: string }[] {
+    return formChoices(rows);
 }
 
 /** The picker's choices: the key is the value, the label is shown, the key under it; a row without a key is left out. */
