@@ -178,6 +178,8 @@
               "node_modules/bootstrap/dist/css/bootstrap.min.css",
               "node_modules/@angular/cdk/overlay-prebuilt.css",
               "node_modules/bootstrap-icons/font/bootstrap-icons.min.css",
+              "projects/workspace-edit/src/vendor/design-tokens/coolms-tokens.css",
+              "projects/workspace-edit/src/vendor/design-tokens/fonts/inter.css",
               "projects/workspace-edit/src/styles.css"
             ],
             "scripts": []

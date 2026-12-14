@@ -1,7 +1,7 @@
 {
   "repository": "coolms/design-tokens",
-  "tag": "v0.40.2",
-  "commit": "fbd0084f579fd874f982cdedeeb1694b81a2ef78",
+  "tag": "v0.41.0",
+  "commit": "77631419ee6c553c8fe4238828f8056bdbd997cf",
   "files": {
     "dist/coolms-tokens.scss": {
       "to": "angular/src/tokens.generated.scss",
@@ -22,6 +22,30 @@
     "dist/mail-frame.css": {
       "to": "angular/src/vendor/design-tokens/dist/mail-frame.css",
       "sha256": "330ae6246a42ca4b16fb22de975ee0cff4136d0a2cc8868a2fca62c5002b1b02"
+    },
+    "dist/coolms-tokens.css": {
+      "to": "angular/projects/workspace-edit/src/vendor/design-tokens/coolms-tokens.css",
+      "sha256": "680960a219922d595149b8e2ac413a3871542dcc65912be0e3ad50ff99e6685b"
+    },
+    "fonts/inter.css": {
+      "to": "angular/projects/workspace-edit/src/vendor/design-tokens/fonts/inter.css",
+      "sha256": "78bea3ce5f8e0209ec80162fd692c138a5628ae37c69b2362a49ba755540b2b1"
+    },
+    "fonts/inter-latin.woff2": {
+      "to": "angular/projects/workspace-edit/src/vendor/design-tokens/fonts/inter-latin.woff2",
+      "sha256": "3100e775e8616cd2611beecfa23a4263d7037586789b43f035236a2e6fbd4c62"
+    },
+    "fonts/inter-latin-ext.woff2": {
+      "to": "angular/projects/workspace-edit/src/vendor/design-tokens/fonts/inter-latin-ext.woff2",
+      "sha256": "34b9c504cab7a73e37b746343a449132e56cf7b5481af2cb81dc74dcff25c956"
+    },
+    "fonts/inter-cyrillic.woff2": {
+      "to": "angular/projects/workspace-edit/src/vendor/design-tokens/fonts/inter-cyrillic.woff2",
+      "sha256": "71d5ee93cc1e9f1d520a3a8b66456de18c7879d8df09d57fcd2eaff75fef0075"
+    },
+    "fonts/OFL.txt": {
+      "to": "angular/projects/workspace-edit/src/vendor/design-tokens/fonts/OFL.txt",
+      "sha256": "262481e844521b326f5ecd053e59b98c8b2da78c8ee1bdbb6e8174305e54935a"
     }
   }
 }

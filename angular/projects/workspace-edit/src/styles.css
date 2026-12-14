@@ -1,2 +1,8 @@
-/* The editors page's own rules; its look comes from the design tokens Workspace uses. */
+/* The editors page's own rules. Its look is Workspace's: the design tokens and Inter at the version Workspace pins
+ * (design-tokens.lock.json), light or dark as Workspace's setting says (data-theme on the root). */
 html, body { height: 100%; margin: 0; }
+body {
+    font-family: 'Inter', system-ui, sans-serif;
+    background: var(--cms-surface);
+    color: var(--cms-text);
+}
