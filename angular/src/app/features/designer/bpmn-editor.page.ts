@@ -53,7 +53,7 @@ import { DefinitionsApiService } from '../definitions/definitions-api.service';
 import { settleOlderDraft } from './shared/older-draft';
 import { CatalogRowReader } from '../definitions/catalog-row-reader';
 import { errorMessage, sentence } from './shared/error-message';
-import { DesignerService, type DraftVersion, formChoices, isOlderDraftRefusal } from './designer.service';
+import { decisionChoices, DesignerService, type DraftVersion, formChoices, isOlderDraftRefusal } from './designer.service';
 import { DraftConflictBannerComponent } from './shared/draft-conflict-banner.component';
 import { ModuleShippedCardComponent } from './shared/module-shipped-card.component';
 import { draftConflictOf, type DraftConflict } from './shared/draft-conflict';
@@ -1157,6 +1157,7 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
      * property panel's variant-specific SELECT fields consume:
      *  - `'workflow.handlers'` <- `GET /api/v1/workflow/handlers`
      *  - `'workflow.forms'`    <- `GET /api/v1/workflow/forms` (for workflow authors)
+     *  - `'workflow.decisions'` <- `GET /api/v1/workflow/decisions` (the tables a service task may call)
      *
      * Each fetch runs independently so a slow / failing form
      * catalog doesn't block the handler catalog (or vice versa).
@@ -1194,7 +1195,15 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
                 // Optional: the field shows its empty state.
             });
 
-        await Promise.all([handlersTask, formsTask]);
+        const decisionsTask = firstValueFrom(this.designer.listDecisions())
+            .then((response) => {
+                xrefs.registerLookup('workflow.decisions', decisionChoices(response.member ?? []));
+            })
+            .catch(() => {
+                // Optional: the field shows its empty state.
+            });
+
+        await Promise.all([handlersTask, formsTask, decisionsTask]);
     }
 
     /**

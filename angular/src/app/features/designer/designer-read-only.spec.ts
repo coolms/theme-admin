@@ -43,6 +43,7 @@ describe('Workflow designer -- what cannot be changed says why', () => {
             discardDraft: vi.fn().mockReturnValue(of(undefined)),
             listWorkflowHandlers: vi.fn().mockReturnValue(of([])),
             listForms: vi.fn().mockReturnValue(of([])),
+            listDecisions: vi.fn().mockReturnValue(of([])),
         };
         confirm = { open: vi.fn().mockReturnValue(of(opts.yes ?? true)) };
         const state = { elevated: opts.elevated ?? true, mayElevate: opts.mayElevate ?? true };

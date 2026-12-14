@@ -138,6 +138,7 @@ describe('Designer pages -- two sessions on one draft', () => {
             deployWorkflow: vi.fn().mockReturnValue(of({ version: 2 })),
             listWorkflowHandlers: vi.fn().mockReturnValue(of([])),
             listForms: vi.fn().mockReturnValue(of([])),
+            listDecisions: vi.fn().mockReturnValue(of([])),
             getStateMachineDraft: vi.fn().mockImplementation(() => of({
                 key: 'order', body: drafts.machine?.body ?? '{}', latestVersion: 1, contentHash: drafts.machine?.hash ?? null,
             })),
