@@ -49,7 +49,7 @@ describe('FormBuilderPageComponent -- the tabs read the selected-item token', ()
 
     it('underlines the active tab in --cms-selected and keeps its label in the text colour', () => {
         const tabs = fixture.nativeElement.querySelectorAll('.fb__tab') as NodeListOf<HTMLElement>;
-        expect(tabs.length).toBe(2);
+        expect(tabs.length).toBe(3);
         const active = fixture.nativeElement.querySelector('.fb__tab--active') as HTMLElement;
         expect(active.textContent?.trim()).toBe('Fields');
         const style = getComputedStyle(active);

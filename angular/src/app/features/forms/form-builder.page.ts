@@ -43,9 +43,11 @@ interface ChoiceRow { label: string; value: string; }
  * are read through the typed getters below. Keys:
  *   name / type / label / required / help / placeholder  -- surfaced inspector fields
  *   choices         -- ChoiceRow[] (static options; only for `hasOptions` types)
- *   dsType/dsClass/dsRoute/dsBindValue/dsBindLabel/dsMultiple/dsWidget
+ *   dsType/dsClass/dsRoute/dsBindValue/dsBindLabel/dsMultiple/dsWidget/dsMaxItems
  *                   -- FB-1 data-source editor state for select fields; serialised
  *                     to the canonical `options.dataSource` (static/enum/api)
+ *   _extraDs        -- data-source keys we don't surface (loading, widgetOptions, ...),
+ *                     passed through verbatim so a save never drops them
  *   _extraOptions   -- Symfony options we don't surface (passed through verbatim)
  *   _extraConstraints -- validator constraints we don't surface (passed through)
  *   _extraEntry     -- top-level field-entry keys we don't surface, e.g.
@@ -53,6 +55,81 @@ interface ChoiceRow { label: string; value: string; }
  *                     no longer backfills them, so they must round-trip here)
  */
 type FieldModel = Record<string, unknown>;
+
+/** One further action in an action's menu, as the Actions tab edits it; `run` is roles separated by commas. */
+interface MenuItemModel {
+    readonly id: string;
+    readonly label: string;
+    readonly run: string;
+    /** Keys the tab does not surface, carried through a save. */
+    readonly extra: Record<string, unknown>;
+}
+
+/** One declared form action, as the Actions tab edits it. */
+interface ActionModel {
+    readonly type: string;
+    readonly label: string;
+    readonly name: string;
+    readonly variant: string;
+    readonly run: string;
+    readonly menu: ReadonlyArray<MenuItemModel>;
+    readonly extra: Record<string, unknown>;
+}
+
+/** Who may run it, from `security.run` (a role or a list of roles) to the tab's text. */
+function runOf(raw: unknown): string {
+    const run = raw && typeof raw === 'object' ? (raw as Record<string, unknown>)['run'] : undefined;
+    if (typeof run === 'string') return run;
+    return Array.isArray(run) ? run.filter((r): r is string => typeof r === 'string').join(', ') : '';
+}
+
+/** The tab's text back to `security.run`: a list of roles, or nothing when anyone may run it. */
+function securityOf(run: string, base: unknown): Record<string, unknown> | null {
+    const roles = run.split(',').map((r) => r.trim()).filter((r) => r !== '');
+    const kept = base && typeof base === 'object' ? { ...(base as Record<string, unknown>) } : {};
+    delete kept['run'];
+    if (roles.length > 0) kept['run'] = roles;
+    return Object.keys(kept).length > 0 ? kept : null;
+}
+
+/** `formOptions.actions` as the Actions tab's models. */
+export function actionsFrom(raw: unknown): ActionModel[] {
+    if (!Array.isArray(raw)) return [];
+    return raw.filter((a): a is Record<string, unknown> => !!a && typeof a === 'object').map((a) => {
+        const extra = { ...a };
+        for (const k of ['type', 'label', 'name', 'variant', 'menu']) delete extra[k];
+        const menu = (Array.isArray(a['menu']) ? a['menu'] : [])
+            .filter((m): m is Record<string, unknown> => !!m && typeof m === 'object')
+            .map((m) => {
+                const mExtra = { ...m };
+                for (const k of ['id', 'label']) delete mExtra[k];
+                return { id: String(m['id'] ?? ''), label: String(m['label'] ?? ''), run: runOf(m['security']), extra: mExtra };
+            });
+        return {
+            type: String(a['type'] ?? 'submit'), label: String(a['label'] ?? ''), name: String(a['name'] ?? ''),
+            variant: String(a['variant'] ?? 'secondary'), run: runOf(a['security']), menu, extra,
+        };
+    });
+}
+
+/** The Actions tab's models as `formOptions.actions`; a menu item with no id is left out (the server refuses one). */
+export function actionsTo(models: ReadonlyArray<ActionModel>): Record<string, unknown>[] {
+    return models.map((a) => {
+        const out: Record<string, unknown> = { ...a.extra, type: a.type, label: a.label, name: a.name, variant: a.variant };
+        const security = securityOf(a.run, a.extra['security']);
+        if (security) out['security'] = security;
+        else delete out['security'];
+        const menu = a.menu.filter((m) => m.id.trim() !== '').map((m) => {
+            const item: Record<string, unknown> = { ...m.extra, id: m.id.trim(), label: m.label };
+            const s = securityOf(m.run, m.extra['security']);
+            if (s) item['security'] = s;
+            else delete item['security'];
+            return item;
+        });
+        if (menu.length > 0) out['menu'] = menu;
+        return out;
+    });
+}
 
 /**
  * Form Builder page (`/admin/forms/new`, `/admin/forms/:id`,.3).
@@ -108,9 +185,82 @@ type FieldModel = Record<string, unknown>;
                                 (click)="activeTab.set('fields')">Fields</button>
                         <button type="button" class="fb__tab" [class.fb__tab--active]="activeTab() === 'layout'"
                                 (click)="activeTab.set('layout')">Layout</button>
+                        <button type="button" class="fb__tab" [class.fb__tab--active]="activeTab() === 'actions'"
+                                data-test="fb-tab-actions"
+                                (click)="activeTab.set('actions')">Actions</button>
                     </div>
 
-                    @if (activeTab() === 'layout') {
+                    @if (activeTab() === 'actions') {
+                        <div class="fb__actions" data-test="fb-actions">
+                            @if (formActions().length === 0) {
+                                <p class="fb__hint">No actions declared: the form shows one Submit button.</p>
+                            }
+                            @for (a of formActions(); track $index; let ai = $index) {
+                                <div class="fb__action" [attr.data-action]="ai">
+                                    <div class="fb__row">
+                                        <div class="fb__cell">
+                                            <label class="cms-label cms-label--sm" [for]="'fb-a-label-' + ai">Label</label>
+                                            <input class="cms-input cms-input-sm" [id]="'fb-a-label-' + ai"
+                                                   [ngModel]="a.label" (ngModelChange)="patchAction(ai, { label: $event })" />
+                                        </div>
+                                        <div class="fb__cell">
+                                            <label class="cms-label cms-label--sm" [for]="'fb-a-name-' + ai">Name</label>
+                                            <input class="cms-input cms-input-sm" [id]="'fb-a-name-' + ai" placeholder="_save"
+                                                   [ngModel]="a.name" (ngModelChange)="patchAction(ai, { name: $event })" />
+                                        </div>
+                                        <div class="fb__cell fb__cell--type">
+                                            <label class="cms-label cms-label--sm" [for]="'fb-a-type-' + ai">Does</label>
+                                            <select class="cms-input cms-input-sm" [id]="'fb-a-type-' + ai"
+                                                    [ngModel]="a.type" (ngModelChange)="patchAction(ai, { type: $event })">
+                                                <option value="submit">Sends the form</option>
+                                                <option value="button">Nothing by itself</option>
+                                                <option value="reset">Clears the form</option>
+                                            </select>
+                                        </div>
+                                        <div class="fb__cell fb__cell--type">
+                                            <label class="cms-label cms-label--sm" [for]="'fb-a-variant-' + ai">Look</label>
+                                            <select class="cms-input cms-input-sm" [id]="'fb-a-variant-' + ai"
+                                                    [ngModel]="a.variant" (ngModelChange)="patchAction(ai, { variant: $event })">
+                                                <option value="primary">Primary</option>
+                                                <option value="secondary">Secondary</option>
+                                                <option value="danger">Danger</option>
+                                                <option value="link">Link</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                    <div class="fb__row">
+                                        <div class="fb__cell">
+                                            <label class="cms-label cms-label--sm" [for]="'fb-a-run-' + ai">Who may run it</label>
+                                            <input class="cms-input cms-input-sm" [id]="'fb-a-run-' + ai" placeholder="Anyone who sees the form"
+                                                   [ngModel]="a.run" (ngModelChange)="patchAction(ai, { run: $event })" />
+                                        </div>
+                                    </div>
+                                    <div class="fb__menu">
+                                        <div class="fb__choices-head">
+                                            <span class="cms-label cms-label--sm">More actions (a split button)</span>
+                                            <button type="button" class="cms-btn cms-btn-sm" data-test="fb-add-menu-item"
+                                                    (click)="addMenuItem(ai)">Add an item</button>
+                                        </div>
+                                        @for (m of a.menu; track $index; let mi = $index) {
+                                            <div class="fb__row" [attr.data-menu-item]="mi">
+                                                <input class="cms-input cms-input-sm" placeholder="Id (save_close)" aria-label="Item id"
+                                                       [ngModel]="m.id" (ngModelChange)="patchMenuItem(ai, mi, { id: $event })" />
+                                                <input class="cms-input cms-input-sm" placeholder="Label" aria-label="Item label"
+                                                       [ngModel]="m.label" (ngModelChange)="patchMenuItem(ai, mi, { label: $event })" />
+                                                <input class="cms-input cms-input-sm" placeholder="Who may run it" aria-label="Who may run the item"
+                                                       [ngModel]="m.run" (ngModelChange)="patchMenuItem(ai, mi, { run: $event })" />
+                                                <button type="button" class="cms-btn cms-btn-sm" aria-label="Remove the item"
+                                                        (click)="removeMenuItem(ai, mi)"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+                                            </div>
+                                        }
+                                    </div>
+                                    <button type="button" class="cms-btn cms-btn-sm" (click)="removeAction(ai)">Remove the action</button>
+                                </div>
+                            }
+                            <button type="button" class="cms-btn cms-btn-sm" data-test="fb-add-action" (click)="addAction()">Add an action</button>
+                            <small class="fb__hint">Who may run it: roles, separated by commas. What a person may not run is not shown to them.</small>
+                        </div>
+                    } @else if (activeTab() === 'layout') {
                         <app-layout-tree-editor
                             [nodes]="layoutNodes()"
                             (nodesChange)="layoutNodes.set($event)"
@@ -316,6 +466,18 @@ type FieldModel = Record<string, unknown>;
                                             }
                                         }
 
+                                        @if (ftype(field) === 'dual_listbox') {
+                                        <div class="fb__row">
+                                            <div class="fb__cell fb__cell--type">
+                                                <label class="cms-label cms-label--sm" [for]="'fb-max-' + i">Most chosen</label>
+                                                <input class="cms-input cms-input-sm" type="number" min="1" placeholder="No limit"
+                                                       [id]="'fb-max-' + i"
+                                                       [ngModel]="dsMaxItems(field)"
+                                                       (ngModelChange)="setDsMaxItems(i, $event)" />
+                                            </div>
+                                        </div>
+                                        <small class="fb__hint">A Dual Listbox always chooses many, in two lists with their own search.</small>
+                                        } @else {
                                         <div class="fb__row">
                                             <div class="fb__cell fb__cell--req">
                                                 <label class="cms-label cms-label--sm">Multiple</label>
@@ -333,6 +495,7 @@ type FieldModel = Record<string, unknown>;
                                                 </select>
                                             </div>
                                         </div>
+                                        }
                                     </div>
                                 }
                             </div>
@@ -434,6 +597,9 @@ type FieldModel = Record<string, unknown>;
             border: 1px dashed var(--cms-border); border-radius: var(--cms-radius, 6px); padding: 8px;
         }
         .fb__choices-head { display: flex; align-items: center; justify-content: space-between; }
+        .fb__actions { display: flex; flex-direction: column; gap: 12px; }
+        .fb__action { display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid var(--cms-border); border-radius: var(--cms-radius); }
+        .fb__menu { display: flex; flex-direction: column; gap: 6px; padding-left: 8px; border-left: 2px solid var(--cms-border-light); }
         .fb__choice { display: flex; gap: 8px; align-items: center; }
         .fb__choice .cms-input { flex: 1; }
         /* FB-1 data-source editor */
@@ -553,7 +719,33 @@ export class FormBuilderPageComponent implements OnInit {
     });
 
     /** Which builder tab is active: the flat Fields editor or the Layout tree. */
-    readonly activeTab = signal<'fields' | 'layout'>('fields');
+    readonly activeTab = signal<'fields' | 'layout' | 'actions'>('fields');
+
+    /** The form's declared actions (`formOptions.actions`), as the Actions tab edits them. */
+    readonly formActions = signal<ActionModel[]>([]);
+
+    addAction(): void {
+        const n = this.formActions().length;
+        this.formActions.update((as) => [...as, {
+            type: n === 0 ? 'submit' : 'button', label: n === 0 ? 'Save' : 'Action', name: n === 0 ? '_save' : `_action_${n + 1}`,
+            variant: n === 0 ? 'primary' : 'secondary', run: '', menu: [], extra: {},
+        }]);
+    }
+    removeAction(ai: number): void { this.formActions.update((as) => as.filter((_, i) => i !== ai)); }
+    patchAction(ai: number, patch: Partial<ActionModel>): void {
+        this.formActions.update((as) => as.map((a, i) => i === ai ? { ...a, ...patch } : a));
+    }
+    addMenuItem(ai: number): void {
+        this.formActions.update((as) => as.map((a, i) => i === ai
+            ? { ...a, menu: [...a.menu, { id: '', label: '', run: '', extra: {} }] } : a));
+    }
+    removeMenuItem(ai: number, mi: number): void {
+        this.formActions.update((as) => as.map((a, i) => i === ai ? { ...a, menu: a.menu.filter((_, j) => j !== mi) } : a));
+    }
+    patchMenuItem(ai: number, mi: number, patch: Partial<MenuItemModel>): void {
+        this.formActions.update((as) => as.map((a, i) => i === ai
+            ? { ...a, menu: a.menu.map((m, j) => j === mi ? { ...m, ...patch } : m) } : a));
+    }
     /**
      * The editable `formOptions.layout` tree (FB-3). Seeded from the loaded
      * form's `formOptions.layout`, emitted back as a whole tree by
@@ -724,6 +916,7 @@ export class FormBuilderPageComponent implements OnInit {
             next: dto => {
                 this.source.set(dto.source ?? null);
                 this.formOptions.set(dto.formOptions ?? {});
+                this.formActions.set(actionsFrom(dto.formOptions?.['actions']));
                 this.dataClass.set(dto.dataClass ?? null);
                 this.fields.set(
                     Object.entries(dto.fields ?? {}).map(([k, e]) => this.deserialize(k, e)),
@@ -818,6 +1011,10 @@ export class FormBuilderPageComponent implements OnInit {
         const layout = this.layoutNodes();
         if (Array.isArray(layout) && layout.length > 0) opts['layout'] = layout;
         else delete opts['layout'];
+        // No action declared: the key goes, and the form shows its default Submit.
+        const actions = actionsTo(this.formActions());
+        if (actions.length > 0) opts['actions'] = actions;
+        else delete opts['actions'];
         return opts;
     }
 
@@ -910,6 +1107,7 @@ export class FormBuilderPageComponent implements OnInit {
     dsBindLabel(f: FieldModel): string { return String(f['dsBindLabel'] ?? ''); }
     dsMultiple(f: FieldModel): boolean { return f['dsMultiple'] === true; }
     dsWidget(f: FieldModel): string { return String(f['dsWidget'] ?? 'select'); }
+    dsMaxItems(f: FieldModel): string { return String(f['dsMaxItems'] ?? ''); }
 
     /**
      * Type-select options for a field: the catalogue PLUS the field's own
@@ -998,6 +1196,7 @@ export class FormBuilderPageComponent implements OnInit {
     setDsBindLabel(i: number, v: string): void { this.patch(i, { dsBindLabel: v }); }
     setDsMultiple(i: number, v: boolean): void { this.patch(i, { dsMultiple: v }); }
     setDsWidget(i: number, v: string): void { this.patch(i, { dsWidget: v }); }
+    setDsMaxItems(i: number, v: unknown): void { this.patch(i, { dsMaxItems: v == null ? '' : String(v) }); }
 
     // -- FB-2: relation / sub-form inspectors ---------------------------------
     // relation -> options.relation {cardinality, maxItems?, targetFormId?, dataSource}
@@ -1111,10 +1310,21 @@ export class FormBuilderPageComponent implements OnInit {
             const bl = this.dsBindLabel(f).trim();
             if (bl !== '') ds['bindLabel'] = bl;
         }
-        if (this.dsMultiple(f)) ds['multiple'] = true;
+        const extra = f['_extraDs'];
+        const out: Record<string, unknown> = extra && typeof extra === 'object' ? { ...(extra as Record<string, unknown>), ...ds } : ds;
+        if (this.ftype(f) === 'dual_listbox') {
+            // Always many, in its own widget: the server says so; a limit is the one choice left.
+            delete out['multiple'];
+            delete out['widget'];
+            const max = parseInt(this.dsMaxItems(f), 10);
+            if (!Number.isNaN(max) && max > 0) out['maxItems'] = max;
+            else delete out['maxItems'];
+            return out;
+        }
+        if (this.dsMultiple(f)) out['multiple'] = true;
         const widget = this.dsWidget(f);
-        if (widget && widget !== 'select') ds['widget'] = widget;
-        return ds;
+        if (widget && widget !== 'select') out['widget'] = widget;
+        return out;
     }
 
     /** Parse a legacy `options.choices` (map OR array of {value,label}) into rows. */
@@ -1154,9 +1364,15 @@ export class FormBuilderPageComponent implements OnInit {
             ? (dsSource as Record<string, unknown>) : null;
         let dsType = isRelation ? 'api' : 'static';
         let dsClass = '', dsRoute = '', dsBindValue = '', dsBindLabel = '';
-        let dsMultiple = false, dsWidget = 'select';
+        let dsMultiple = false, dsWidget = 'select', dsMaxItems = '';
+        let extraDs: Record<string, unknown> = {};
         let choices: ChoiceRow[] = [];
         if (ds) {
+            extraDs = { ...ds };
+            for (const k of ['type', 'options', 'class', 'route', 'bindValue', 'bindLabel', 'multiple', 'widget', 'maxItems']) {
+                delete extraDs[k];
+            }
+            dsMaxItems = ds['maxItems'] != null ? String(ds['maxItems']) : '';
             const t = String(ds['type'] ?? 'static');
             dsType = ['static', 'enum', 'api'].includes(t) ? t : 'static';
             dsMultiple = ds['multiple'] === true;
@@ -1221,6 +1437,8 @@ export class FormBuilderPageComponent implements OnInit {
             dsBindLabel,
             dsMultiple,
             dsWidget,
+            dsMaxItems,
+            _extraDs: extraDs,
             relCardinality,
             relMaxItems,
             relTargetFormId,
