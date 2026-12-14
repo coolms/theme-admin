@@ -3,3 +3,4 @@
  * src/ alone. One import per spec file; a new spec of the page is added here.
  */
 import '../projects/workspace-edit/src/app/session/browser-session.spec';
+import '../projects/workspace-edit/src/app/bar/editor-bar.component.spec';
