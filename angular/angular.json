@@ -155,6 +155,46 @@
           "defaultConfiguration": "development"
         }
       }
+    },
+    "workspace-edit": {
+      "//": [
+        "The editors page Workspace frames: served at /workspace/edit/ on Workspace's origin, signed in with Workspace's",
+        "session, in Workspace's look. A second application of this repository so it builds and lands with the admin,",
+        "on the same kit versions."
+      ],
+      "projectType": "application",
+      "root": "projects/workspace-edit",
+      "sourceRoot": "projects/workspace-edit/src",
+      "prefix": "we",
+      "architect": {
+        "build": {
+          "builder": "@angular-devkit/build-angular:application",
+          "options": {
+            "outputPath": "../public/workspace-edit",
+            "index": "projects/workspace-edit/src/index.html",
+            "browser": "projects/workspace-edit/src/main.ts",
+            "polyfills": ["zone.js"],
+            "tsConfig": "projects/workspace-edit/tsconfig.app.json",
+            "assets": [],
+            "styles": [
+              "node_modules/bootstrap/dist/css/bootstrap.min.css",
+              "node_modules/@angular/cdk/overlay-prebuilt.css",
+              "node_modules/bootstrap-icons/font/bootstrap-icons.min.css",
+              "projects/workspace-edit/src/styles.css"
+            ],
+            "scripts": []
+          },
+          "configurations": {
+            "production": {
+              "budgets": [{ "type": "initial", "maximumWarning": "5MB", "maximumError": "8MB" }],
+              "outputHashing": "all",
+              "optimization": { "scripts": true, "styles": { "minify": true, "inlineCritical": false }, "fonts": true }
+            },
+            "development": { "optimization": false, "extractLicenses": false, "sourceMap": true }
+          },
+          "defaultConfiguration": "production"
+        }
+      }
     }
   },
   "cli": {
