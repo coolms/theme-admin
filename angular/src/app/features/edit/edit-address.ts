@@ -28,9 +28,21 @@ export class EditAddress {
 
     /** Opens a File System file in its editor, Close returning to its folder with it selected; false when it has none. */
     openFromFiles(node: VfsNodeDto): boolean {
+        return this.open(node, filesReturn(this.base(), node.path));
+    }
+
+    /** Opens a file in its editor, Close returning to the page it was opened from; false when it has none. */
+    openFromHere(node: VfsNodeDto): boolean {
+        return this.open(node, this.base() + this.router.url.replace(/^\//, ''));
+    }
+
+    private open(node: VfsNodeDto, returnTo: string): boolean {
         if (this.registry.resolve(node) === null) return false;
-        const base = new URL('.', this.document.baseURI).pathname;
-        void this.router.navigateByUrl(editUrl(node.path, filesReturn(base, node.path)));
+        void this.router.navigateByUrl(editUrl(node.path, returnTo));
         return true;
+    }
+
+    private base(): string {
+        return new URL('.', this.document.baseURI).pathname;
     }
 }
