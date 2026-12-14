@@ -3,7 +3,8 @@ import { HttpClient } from '@angular/common/http';
 import { Subject } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Store } from '@ngxs/store';
-import { AppConfigState, ElevationService, ErrorHandlerService, NaviGraphNode } from '@coolms/core-angular';
+import { AppConfigState, AuthState, ElevationService, ErrorHandlerService, NaviGraphNode } from '@coolms/core-angular';
+import { listedFor } from './vfs-hidden';
 import { VfsHomeLabelService } from './vfs-home-label.service';
 import { isPageLinkInvalid } from './page-link-invalid';
 import { UploadItem, VfsDirectoryPage, VfsNodeDto, VfsViewMode } from '@coolms/ui-angular';
@@ -42,6 +43,11 @@ export class VfsPageStateService {
 
     readonly currentPath   = signal<string>('/');
     readonly nodes         = signal<VfsNodeDto[]>([]);
+
+    /** Whether this person sees hidden nodes: an administrator does; for anyone else the listing leaves them out. */
+    showsHidden(): boolean {
+        return (this.store.selectSnapshot(AuthState.currentUser)?.roles ?? []).includes('ROLE_ADMIN');
+    }
     readonly loading       = signal<boolean>(false);
     readonly error         = signal<string | null>(null);
     /** Whether the person may write in the open folder, as the server reads it with the listing; null until known. */
@@ -260,7 +266,8 @@ export class VfsPageStateService {
                 }
                 // The server orders the whole listing (folders first, then by name) before it pages it: a page is
                 // appended as it comes, never sorted here, or a later page's folders would follow an earlier one's files.
-                const sorted = raw;
+                // A hidden node (a module's service folder) is listed to an administrator only, marked as hidden.
+                const sorted = listedFor(raw, this.showsHidden());
                 const totals = (r as { totals?: { directories?: unknown; files?: unknown } }).totals;
                 this.totals.set(totals && typeof totals.directories === 'number' && typeof totals.files === 'number'
                     ? { directories: totals.directories, files: totals.files } : null);

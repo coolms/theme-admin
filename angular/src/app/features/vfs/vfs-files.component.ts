@@ -173,6 +173,9 @@ import { ViewerModalComponent, type ViewerModalData } from '@coolms/document-vie
                                 </div>
                                 <!-- Up to two lines, broken at a hyphen where one falls, mid-word only where none does. -->
                                 <div class="vfs-grid-name small">{{ nodeLabel(node) }}</div>
+                                @if (node.isHidden) {
+                                    <div class="vfs-hidden-mark" data-test="vfs-hidden"><i class="bi bi-eye-slash" aria-hidden="true"></i> Hidden</div>
+                                }
                                 @if (nodeSecondaryLabel(node); as owner) {
                                     <div class="vfs-grid-owner text-truncate text-muted" style="font-size:.7rem">{{ owner }}</div>
                                 }
@@ -272,6 +275,9 @@ import { ViewerModalComponent, type ViewerModalData } from '@coolms/document-vie
                                 <span class="text-truncate" style="max-width: 220px">
                                     {{ nodeLabel(node) }}
                                 </span>
+                                @if (node.isHidden) {
+                                    <span class="vfs-hidden-mark" data-test="vfs-hidden"><i class="bi bi-eye-slash" aria-hidden="true"></i> Hidden</span>
+                                }
                                 @if (nodeSecondaryLabel(node); as owner) {
                                     <span class="vfs-list-owner text-truncate text-muted small">{{ owner }}</span>
                                 }
@@ -319,6 +325,8 @@ import { ViewerModalComponent, type ViewerModalData } from '@coolms/document-vie
         .vfs-grid-item.selected { background: var(--cms-selected-light); border-color: var(--cms-selected); }
         .vfs-grid-icon          { font-size: 2rem; line-height: 1.2; color: var(--cms-text-muted); }
         .vfs-grid-glyph         { position: relative; display: inline-block; }
+        /* A hidden node (a module's service folder), listed to an administrator only: said in words, not by fading. */
+        .vfs-hidden-mark        { font-size: .7rem; color: var(--cms-text-secondary); white-space: nowrap; }
         .vfs-grid-name {
             max-width: 88px; margin: 4px auto 2px;
             display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
