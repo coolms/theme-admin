@@ -14,6 +14,14 @@ test('an em dash, "--" and a spaced hyphen break the rule', () => {
     assert.deepEqual(breaks('Thumbnails -'), ['a spaced hyphen']);
 });
 
+test('a dash written as a code escape is the dash a person sees, in code and in templates', () => {
+    assert.deepEqual(codeBreaks(String.raw` — needs an elevated session`), ['an em dash']);
+    assert.deepEqual(codeBreaks(String.raw`Mail \u{2014} locked`), ['an em dash']);
+    assert.deepEqual(breaks(String.raw`Chat — needs an elevated session`), ['an em dash']);
+    assert.deepEqual(breaks(String.raw`9 – 17`), ['an en dash not between two values']);
+    assert.deepEqual(codeBreaks(String.raw`Chat: needs an elevated session`), []);
+});
+
 test('an en dash passes only between two values with no spaces', () => {
     assert.deepEqual(breaks('Open Mon–Fri, 9–17'), []);
     assert.deepEqual(breaks('9 – 17'), ['an en dash not between two values']);

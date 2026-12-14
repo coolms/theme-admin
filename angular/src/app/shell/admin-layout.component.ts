@@ -418,7 +418,7 @@ import { ShellPageClosure } from './shell-page-closure';
                     <!-- ONE outlet for the page and the notice: the notice coming or going never remounts the page. -->
                     @if (pageAccess() === 'gate') {
                         <cms-elevation-required data-test="page-elevation-required"
-                            [title]="pageLock()!.title + ' \u2014 needs an elevated session'" />
+                            [title]="pageLock()!.title + ': needs an elevated session'" />
                     } @else {
                         <!-- Only while the page's content stays visible: a page closed in place offers its own Elevate. -->
                         @if (pageAccess() === 'banner' && !pageClosure.closed()) {
