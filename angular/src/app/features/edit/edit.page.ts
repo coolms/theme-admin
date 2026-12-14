@@ -47,6 +47,7 @@ import {
     type VfsNodeDto,
 } from '@coolms/ui-angular';
 import { DtmplEditorDialogComponent } from '@coolms/dtmpl-angular';
+import { SheetEditorDialogComponent } from '@coolms/sheet-editor-angular';
 import { failureWords } from '../../shared/failure-words';
 
 /** The admin's editors address, under its base. */
@@ -58,7 +59,7 @@ export const NO_EDITOR = 'No editor is installed for this kind of file.';
 /** The editors drawn in the page under the bar; every other editor opens as its dialog over the page. */
 export const HOSTED_EDITORS = new InjectionToken<ReadonlySet<Type<unknown>>>('HOSTED_EDITORS', {
     providedIn: 'root',
-    factory: () => new Set<Type<unknown>>([CodeEditorComponent, DtmplEditorDialogComponent]),
+    factory: () => new Set<Type<unknown>>([CodeEditorComponent, DtmplEditorDialogComponent, SheetEditorDialogComponent]),
 });
 
 /** Why Save as is not offered yet in the page. */
