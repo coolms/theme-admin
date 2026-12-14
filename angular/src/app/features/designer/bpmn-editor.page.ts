@@ -346,6 +346,11 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
     readonly embedded = input<boolean>(false);
     readonly version  = input<number | null>(null);
     /**
+     * A new workflow's name, from the Definitions list's New (or `?name=` on the routed page): the title shows it
+     * until the workflow has a name of its own, and the save that makes the workflow sends it.
+     */
+    readonly newName  = input<string | null>(null);
+    /**
      * The version the page ACTUALLY mounted at: the `version` input, or
      * `?version=N` on the routed page.
      *
@@ -446,7 +451,13 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
     private readonly titleKey = signal('');
     private readonly titleVersion = signal<number | null>(null);
     /** The workflow by the name people read (its catalog row's display name), the key until the row has come. */
-    private readonly workflowName = computed(() => this.catalogRow()?.displayName?.trim() || this.titleKey());
+    private readonly workflowName = computed(
+        () => this.catalogRow()?.displayName?.trim() || this.givenName() || this.titleKey(),
+    );
+    /** The name New gave a workflow not made yet; '' when none was given. */
+    private readonly givenName = computed(
+        () => (this.newName() ?? this.route.snapshot.queryParamMap.get('name') ?? '').trim(),
+    );
     readonly title = computed(() => {
         const name = this.workflowName();
         if (name === '') return 'Workflow editor';
@@ -1339,9 +1350,11 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
         if (!this.bpmnEditor || this.draftUnread() || this.conflict() !== null) return;
         const body = bpmnLiteModelToJson(this.bpmnEditor.state);
         try {
-            const result = await firstValueFrom(
-                this.designer.saveWorkflowDraft(this.definitionKey, body, this.draftVersion),
-            );
+            // The save that makes the workflow (no version read) names it; a later one keeps its name.
+            const name = this.draftVersion === null && this.givenName() !== '' ? this.givenName() : undefined;
+            const result = await firstValueFrom(name === undefined
+                ? this.designer.saveWorkflowDraft(this.definitionKey, body, this.draftVersion)
+                : this.designer.saveWorkflowDraft(this.definitionKey, body, this.draftVersion, name));
             this.draftVersion = result.contentHash ?? null;
             this.lastSavedAt.set(result.lastModifiedAt);
             this.readCatalogRow();

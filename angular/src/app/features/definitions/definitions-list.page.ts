@@ -504,7 +504,7 @@ export class DefinitionsListPageComponent implements OnInit {
                 if (!created) return;
                 const surface = SURFACE_OF_KIND[created.kind.kind];
                 if (surface !== undefined) {
-                    this.openDesignerEditor(surface, created.key, `${created.kind.label}: ${created.key}`);
+                    this.openDesignerEditor(surface, created.key, `${created.kind.label}: ${created.name ?? created.key}`, created.name);
                     this.loadDefinitions();
                     return;
                 }
@@ -522,9 +522,10 @@ export class DefinitionsListPageComponent implements OnInit {
         surface: DesignerSurface,
         key: string,
         title: string,
+        name?: string,
     ): void {
         this.dialog.open<void, DesignerEditorDialogData>(DesignerEditorDialogComponent, {
-            data: { surface, key, title },
+            data: { surface, key, title, ...(name !== undefined ? { name } : {}) },
             backdropClass: 'cdk-overlay-dark-backdrop',
             panelClass: 'bpmn-editor-dialog-panel',
             hasBackdrop: true,
