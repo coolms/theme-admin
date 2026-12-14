@@ -105,3 +105,4 @@ import '../../../ui-angular/src/ui/explorer-accordion/space-title.spec';
 import '../../../ui-angular/src/ui/split-button/cms-split-button.component.spec';
 import '../../../ui-angular/src/dynamic-form/dynamic-form-menu-and-dual-listbox.spec';
 import '../../../ui-angular/src/ui/editor-bar/cms-editor-bar.component.spec';
+import '../../../ui-angular/src/ui/code-editor/code-editor.hosted.spec';
