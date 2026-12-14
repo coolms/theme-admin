@@ -1,13 +1,51 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import {
+    ChangeDetectionStrategy,
+    Component,
+    DestroyRef,
+    InjectionToken,
+    Injector,
+    OnInit,
+    ViewContainerRef,
+    computed,
+    inject,
+    signal,
+    viewChild,
+    type Type,
+} from '@angular/core';
 import { DOCUMENT } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
-import { Dialog, type DialogRef } from '@angular/cdk/dialog';
+import { DIALOG_DATA, Dialog, type DialogRef } from '@angular/cdk/dialog';
 import { Router } from '@angular/router';
 import { Store } from '@ngxs/store';
 import { firstValueFrom } from 'rxjs';
-import { parseEditorAddress } from '@coolms/ui-client';
+import {
+    changed,
+    closeEditor,
+    openEditor,
+    parseEditorAddress,
+    resolveClose,
+    resolveLeave,
+    save,
+    saveAndClose,
+    saveAs,
+    saved,
+    saveFailed,
+    switchMode,
+    type EditorShellState,
+    type ShellAnswer,
+} from '@coolms/ui-client';
 import { AppConfigState } from '@coolms/core-angular';
-import { FileEditorRegistry, type VfsNodeDto } from '@coolms/ui-angular';
+import {
+    CmsEditorBarComponent,
+    CodeEditorComponent,
+    EDITOR_HOST,
+    FileEditorRegistry,
+    HostedSaveRefused,
+    type EditorBarCommand,
+    type EditorHost,
+    type HostedEditor,
+    type VfsNodeDto,
+} from '@coolms/ui-angular';
 import { failureWords } from '../../shared/failure-words';
 
 /** The admin's editors address, under its base. */
@@ -15,6 +53,15 @@ export const EDIT_ROUTE = 'edit';
 
 /** What the edit page says when it opens nothing. */
 export const NO_EDITOR = 'No editor is installed for this kind of file.';
+
+/** The editors drawn in the page under the bar; every other editor opens as its dialog over the page. */
+export const HOSTED_EDITORS = new InjectionToken<ReadonlySet<Type<unknown>>>('HOSTED_EDITORS', {
+    providedIn: 'root',
+    factory: () => new Set<Type<unknown>>([CodeEditorComponent]),
+});
+
+/** Why Save as is not offered yet in the page. */
+export const SAVE_AS_REASON = 'This file can only be saved in place here.';
 
 /**
  * Where Close goes, as a router URL: the address's return (a path under the admin's base, checked by the editor
@@ -28,28 +75,67 @@ export function routerReturn(returnTo: string | null, base: string): string {
 /**
  * The admin edit address, `edit?path=<file>&return=<admin path>`: opens the file in the editor registered for its
  * kind, and Close goes back to where the person came from. A file is addressed by its path, so a link can be shared
- * and Back works.
+ * and Back works. An editor that can be hosted is drawn in the page under the editor bar (the name, the mode, Save,
+ * Close), the editor shell deciding; any other opens as its dialog over the page.
  */
 @Component({
     selector: 'app-edit-page',
     standalone: true,
+    imports: [CmsEditorBarComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
         @if (said(); as sentence) {
             <div class="cms-page-body"><p role="alert" data-test="edit-refused">{{ sentence }}</p></div>
         }
+        @if (state(); as s) {
+            <cms-editor-bar [state]="s" [saveAsReason]="saveAsReason" (pressed)="run($event)" />
+            @if (s.problem; as problem) {
+                <p class="edit-problem" role="alert" data-test="edit-problem">{{ problem.sentence }}</p>
+            }
+        }
+        <div class="edit-body" [hidden]="state() === null"><ng-container #body /></div>
     `,
+    styles: [`
+        :host { display: flex; flex-direction: column; height: 100%; }
+        .edit-body { flex: 1; min-height: 0; }
+        .edit-problem { margin: 0; padding: 8px 12px; color: var(--cms-danger); border-bottom: 1px solid var(--cms-border); }
+    `],
 })
 export class EditPage implements OnInit {
     protected readonly said = signal<string | null>(null);
+    protected readonly state = signal<EditorShellState | null>(null);
+    protected readonly saveAsReason = SAVE_AS_REASON;
+    private readonly body = viewChild.required('body', { read: ViewContainerRef });
     private readonly document = inject(DOCUMENT);
     private readonly http = inject(HttpClient);
     private readonly dialog = inject(Dialog);
     private readonly router = inject(Router);
     private readonly store = inject(Store);
     private readonly registry = inject(FileEditorRegistry);
+    private readonly injector = inject(Injector);
+    private readonly hostedEditors = inject(HOSTED_EDITORS);
     private ref: DialogRef<unknown, unknown> | null = null;
     private left = false;
+    private back = '/dashboard';
+    private node: VfsNodeDto | null = null;
+    private component: Type<unknown> | null = null;
+    private hosted: HostedEditor | null = null;
+
+    /** What a hosted editor tells the page, and the mode it follows. */
+    private readonly host: EditorHost = {
+        readOnly: computed(() => this.state()?.mode !== 'edit'),
+        changed: () => {
+            const s = this.state();
+            if (s !== null) this.state.set(changed(s));
+        },
+        refused: (reason) => {
+            const s = this.state();
+            if (s !== null) this.state.set({ ...s, mode: 'view', canEdit: false, reason });
+        },
+        register: (editor) => {
+            this.hosted = editor;
+        },
+    };
 
     constructor() {
         // Leaving the address by Back or a link closes the editor; its unsaved changes were asked about by the guard.
@@ -84,16 +170,115 @@ export class EditPage implements OnInit {
             this.said.set(NO_EDITOR);
             return;
         }
-        const back = routerReturn(reading.address.returnTo, base);
+        this.back = routerReturn(reading.address.returnTo, base);
         if ((descriptor.mode ?? 'dialog') === 'drawer') {
             this.registry.openFor(node);
-            void this.router.navigateByUrl(back, { replaceUrl: true });
+            void this.router.navigateByUrl(this.back, { replaceUrl: true });
+            return;
+        }
+        if (this.hostedEditors.has(descriptor.component)) {
+            this.openHosted(node, descriptor.component);
             return;
         }
         this.ref = this.dialog.open(descriptor.component, { data: { node }, panelClass: 'cms-editor-dialog' });
         this.ref.closed.subscribe(() => {
             this.ref = null;
-            if (!this.left) void this.router.navigateByUrl(back);
+            if (!this.left) void this.router.navigateByUrl(this.back);
         });
+    }
+
+    /** The file drawn in the page under the bar: the shell opens it from the rights the server answered. */
+    private openHosted(node: VfsNodeDto, component: Type<unknown>): void {
+        const state = openEditor({
+            path: node.path,
+            name: node.name,
+            rights: { read: node.permissions.read, write: node.permissions.write },
+            opensWith: { editor: 'hosted', viewer: null },
+            version: node.contentHash ?? '',
+        });
+        if (state.mode === 'refused') {
+            this.said.set(state.reason);
+            return;
+        }
+        this.node = node;
+        this.component = component;
+        this.state.set(state);
+        this.draw();
+    }
+
+    /** The editor drawn (again) in the page, at the file as stored. */
+    private draw(): void {
+        if (this.node === null || this.component === null) return;
+        this.hosted = null;
+        this.body().clear();
+        this.body().createComponent(this.component, {
+            injector: Injector.create({
+                parent: this.injector,
+                providers: [
+                    { provide: DIALOG_DATA, useValue: { node: this.node } },
+                    { provide: EDITOR_HOST, useValue: this.host },
+                ],
+            }),
+        });
+    }
+
+    protected run(command: EditorBarCommand): void {
+        const s = this.state();
+        if (s === null) return;
+        if (typeof command === 'object') return this.apply(switchMode(s, command.mode), 'leave');
+        switch (command) {
+            case 'save': return this.apply(save(s));
+            case 'save-and-close': return this.apply(saveAndClose(s));
+            case 'save-as': return this.apply(saveAs(s));
+            case 'close': return this.apply(closeEditor(s), 'close');
+        }
+    }
+
+    /** The shell's answer carried out. */
+    private apply([next, answer]: [EditorShellState, ShellAnswer], asked: 'close' | 'leave' = 'close'): void {
+        this.state.set(next);
+        switch (answer.kind) {
+            case 'save': void this.saveNow(answer.version); return;
+            case 'close': this.finish(); return;
+            case 'ask': {
+                const choice = window.confirm('Discard the changes?') ? 'discard' : 'cancel';
+                const [after, then] = asked === 'close' ? resolveClose(next, choice) : resolveLeave(next, choice);
+                this.state.set(after);
+                if (then.kind === 'close') this.finish();
+                if (then.kind === 'revert') this.draw();
+                return;
+            }
+            default: return;
+        }
+    }
+
+    /** The editor saves over the version the shell holds; the shell takes the new version, or the refusal. */
+    private async saveNow(version: string): Promise<void> {
+        const editor = this.hosted;
+        if (editor === null) {
+            const s = this.state();
+            if (s !== null) this.state.set(saveFailed(s, 0, 'The editor is not ready to save.'));
+            return;
+        }
+        try {
+            const written = await editor.save(version);
+            const s = this.state();
+            if (s === null) return;
+            const [after, then] = saved(s, written);
+            this.state.set(after);
+            if (then.kind === 'close') this.finish();
+        } catch (err: unknown) {
+            const s = this.state();
+            if (s === null) return;
+            const refused = err instanceof HostedSaveRefused ? err : new HostedSaveRefused(0, null);
+            this.state.set(saveFailed(s, refused.status, refused.sentence));
+        }
+    }
+
+    /** Closed: the editor goes first (its unsaved-changes watch with it), then the page returns. */
+    private finish(): void {
+        this.body().clear();
+        this.state.set(null);
+        void this.router.navigateByUrl(this.back);
     }
 }
