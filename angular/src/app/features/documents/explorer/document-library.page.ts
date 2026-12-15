@@ -754,7 +754,7 @@ export class DocumentLibraryPage implements OnInit {
             }
             this.toast.success(`Uploaded ${template.name}.`);
             this.reportConversion(template);
-            this.refresh();
+            this.state.showOwnChange();
             this.state.selectedId.set(template.id);
         });
     }
@@ -859,7 +859,7 @@ export class DocumentLibraryPage implements OnInit {
                 break;
             }
         }
-        this.refresh();
+        this.state.showOwnChange();
     }
 
     /** The upload as it was before the server inspected files: every file through the templates aggregator. */
@@ -871,7 +871,7 @@ export class DocumentLibraryPage implements OnInit {
                 lastUploaded = template;
             }
             if (--remaining === 0) {
-                this.refresh();
+                this.state.showOwnChange();
                 if (lastUploaded !== null) {
                     this.state.selectedId.set(lastUploaded.id);
                 }
@@ -1055,7 +1055,7 @@ export class DocumentLibraryPage implements OnInit {
                 this.openFromTemplate(folder);
                 return;
             }
-            this.state.refreshRequested$.next();
+            this.state.showOwnChange();
             const template = /\.(dotx|xltx|potx)$/i.test(result.file.name);
             this.toast.success(template ? 'Template created' : 'Document created', result.file.name);
             this.openInRegisteredEditor(result.file.path, 'No editor is registered for this document format.');
@@ -1076,7 +1076,7 @@ export class DocumentLibraryPage implements OnInit {
                 this.runGenerate(result.template, { folder: result.folder, name: result.name });
                 return;
             }
-            this.state.refreshRequested$.next();
+            this.state.showOwnChange();
             this.toast.success(result.node.template ? 'Template created' : 'Document created', result.node.name);
             this.openInRegisteredEditor(result.node.path, 'No editor is registered for this document format.');
         });
@@ -1371,8 +1371,7 @@ export class DocumentLibraryPage implements OnInit {
     }
 
     private finishDocumentUpload(uploaded: number): void {
-        this.state.refreshInstancesRequested$.next();
-        this.refresh();
+        this.state.showOwnChange();
         if (uploaded > 0) {
             this.toast.success(`Uploaded ${uploaded} document${1 === uploaded ? '' : 's'}`);
         }
@@ -1508,7 +1507,7 @@ export class DocumentLibraryPage implements OnInit {
             try {
                 const made = await firstValueFrom(this.saveAsApi.saveAs(path, as, name));
                 this.toast.success(as === 'template' ? `Saved "${made.name}" as a template beside it.` : `Saved "${made.name}" as a document beside it.`);
-                this.refresh();
+                this.state.showOwnChange();
                 return;
             } catch (err: unknown) {
                 if (!isNameTaken(err)) {
@@ -1541,7 +1540,7 @@ export class DocumentLibraryPage implements OnInit {
                 next: () => {
                     this.toast.success(`Deleted ${template.name}.`);
                     this.state.selectedId.set(null);
-                    this.refresh();
+                    this.state.showOwnChange();
                 },
                 error: (err: unknown) => this.toast.error(failureWords(err)),
             });

@@ -1,8 +1,8 @@
 import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { HttpClient } from '@angular/common/http';
 import { Store } from '@ngxs/store';
-import { Subject } from 'rxjs';
+import { EMPTY, Subject, debounceTime, distinctUntilChanged, filter, map, switchMap } from 'rxjs';
 
 import type { DocumentInstance } from '@coolms/document-angular';
 import { AppConfigState, UserPreferencesService, NaviGraphService, NaviGraphNode } from '@coolms/core-angular';
@@ -10,6 +10,7 @@ import { ExplorerViewMode, toExplorerViewMode, type VfsNodeDto } from '@coolms/u
 import { type DocumentFolder, type DocumentTemplate, placeOf } from '../shared/document-explorer.types';
 import type { NodeDto } from '../../vfs/vfs.types';
 import { ConsoleSettingsService } from '../../settings/console-settings.service';
+import { VfsLiveEventsService } from '../../vfs/vfs-live-events.service';
 
 /**
  * Is a persisted path worth restoring at all?
@@ -83,6 +84,9 @@ export interface InstanceFilters {
  * vice versa, so `selectedTemplate()` and `currentPath()` together
  * tell the main panel which view to render.
  */
+/** How long the open folder's changes may keep arriving before the lists are read again. */
+export const LIVE_SETTLE_MS = 300;
+
 @Injectable({ providedIn: 'root' })
 export class DocumentPageStateService {
     private readonly naviGraph = inject(NaviGraphService);
@@ -100,6 +104,17 @@ export class DocumentPageStateService {
     readonly currentFolderNode = signal<VfsNodeDto | null>(null);
 
     constructor() {
+        // Someone else's change in the open folder shows as an own change does: a burst (a many-file upload) is read
+        // once, when it settles. An event about the folder itself (its own rename) is not a change to its contents.
+        const live = inject(VfsLiveEventsService);
+        toObservable(this.currentFolderNode).pipe(
+            map((folder) => folder?.id ?? null),
+            distinctUntilChanged(),
+            switchMap((id) => (id === null ? EMPTY : live.watch(id).pipe(filter((event) => event.nodeId !== id)))),
+            debounceTime(LIVE_SETTLE_MS),
+            takeUntilDestroyed(),
+        ).subscribe(() => this.showOwnChange());
+
         // The open folder's node, read again each time another folder opens; an answer for a folder left since is dropped.
         effect(() => {
             const path = this.currentPath();
@@ -476,6 +491,16 @@ export class DocumentPageStateService {
 
     selectTemplate(id: string | null): void {
         this.selectedId.set(id);
+    }
+
+    /**
+     * A file this person made, uploaded, copied or deleted shows at once: the templates, the folder's documents and
+     * its subfolders are each read again, so nothing waits for a reload.
+     */
+    showOwnChange(): void {
+        this.refreshRequested$.next();
+        this.refreshInstancesRequested$.next();
+        this.bumpFolderVersion();
     }
 
     bumpFolderVersion(): void {
