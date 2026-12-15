@@ -38,7 +38,10 @@ import {
   StateComponent,
   ToastService,
   UnsavedChangesService,
+  EDITOR_HOST,
+  HostedSaveRefused,
 } from '@coolms/ui-angular';
+import { HttpErrorResponse } from '@angular/common/http';
 import { DesignerActionFooterComponent } from './shared/designer-action-footer.component';
 import { Dialog } from '@angular/cdk/dialog';
 import { DefinitionsApiService } from '../definitions/definitions-api.service';
@@ -195,6 +198,8 @@ export class DecisionDrdEditorPage implements AfterViewInit, OnDestroy {
     private readonly toast = inject(ToastService);
     private readonly unsaved = inject(UnsavedChangesService);
     private readonly destroyRef = inject(DestroyRef);
+    /** The page this editor is drawn in, under its bar; null in the designer's own dialog or page. */
+    private readonly editorHost = inject(EDITOR_HOST, { optional: true });
     /** The person's preferences: where the properties panel's width is kept. */
     private readonly prefs = inject(UserPreferencesService);
     private readonly definitions = inject(DefinitionsApiService);
@@ -280,6 +285,9 @@ export class DecisionDrdEditorPage implements AfterViewInit, OnDestroy {
         this.title.set(viewing === null ? `Decision requirements: ${key}` : `Decision requirements: ${key}, version ${viewing} (read only)`);
 
         await this.i18n.ensureLoaded();
+        // Drawn in a host page that is reading: the draft painted only, as a deployed version is (the host draws this
+        // editor again when its mode changes).
+        const hostReads = viewing === null && (this.editorHost?.readOnly() ?? false);
         this.shellEditor = createEditor(this.hostRef.nativeElement, {
             t: this.i18n.translate,
             surface: 'dmn-drd',
@@ -290,10 +298,10 @@ export class DecisionDrdEditorPage implements AfterViewInit, OnDestroy {
             // group (BPMN/state-machine parity); the page owns the 2-click
             // connect state machine + syncs the button via setConnectActive.
             // A deployed version shown read only has no Connect.
-            ...(viewing === null ? { onToggleConnect: () => this.toggleConnect() } : {}),
+            ...(viewing === null && !hostReads ? { onToggleConnect: () => this.toggleConnect() } : {}),
         });
 
-        if (viewing !== null) {
+        if (viewing !== null || hostReads) {
             // A deployed version: painted only. No create tools, connect, property panel or deletes, and nothing
             // watched for unsaved changes.
             this.drdEditor = new DmnDrdEditor({
@@ -303,7 +311,12 @@ export class DecisionDrdEditorPage implements AfterViewInit, OnDestroy {
                 commands: this.shellEditor.commands,
             });
             this.shellEditor.sidebar?.setCollapsed(true);
-            await this.loadVersion(key, viewing);
+            if (viewing !== null) {
+                await this.loadVersion(key, viewing);
+            } else {
+                await this.loadDraft(key);
+                this.tellHost(false);
+            }
             return;
         }
 
@@ -353,6 +366,54 @@ export class DecisionDrdEditorPage implements AfterViewInit, OnDestroy {
         );
 
         await this.loadDraft(key);
+        this.tellHost(true);
+    }
+
+    /**
+     * Drawn in a host page: the host is told once the draft is read that it can save it (when editing), or why it
+     * cannot be edited (the draft unread), and when the diagram moves off its saved point.
+     */
+    private tellHost(editing: boolean): void {
+        const host = this.editorHost;
+        if (host === null || this.drdEditor === undefined) return;
+        if (this.draftUnread()) {
+            host.refused('This decision could not be read, so it cannot be edited here.');
+            return;
+        }
+        host.register({
+            save: version => this.saveOver(version),
+            text: () => (this.drdEditor === undefined ? '' : writeDrdXml(this.drdEditor.state)),
+        });
+        if (!editing) return;
+        this.destroyRef.onDestroy(this.shellEditor!.commands.onChange(() => {
+            if (!this.shellEditor!.commands.atSavedPoint) host.changed();
+        }));
+    }
+
+    /**
+     * Hosted: the diagram saved over `version` (If-Match), answering the version written. Saved or deleted meanwhile
+     * is refused and nothing is overwritten or made again; any other refusal carries its words.
+     */
+    async saveOver(version: string): Promise<string> {
+        if (this.drdEditor === undefined || this.draftUnread()) throw new HostedSaveRefused(0, null);
+        try {
+            const next = await firstValueFrom(this.designer.saveDraft(this.definitionKey, writeDrdXml(this.drdEditor.state), version));
+            this.savedDraft(next);
+            return next ?? version;
+        } catch (err) {
+            const status = err instanceof HttpErrorResponse ? err.status : 0;
+            throw new HostedSaveRefused(status, status === 412 || status === 404 ? null : errorMessage(err));
+        }
+    }
+
+    /** A save answered: the version the draft is at, and the diagram at its saved point. */
+    private savedDraft(next: DraftVersion): void {
+        this.draftVersion = next;
+        this.lastSavedAt.set(new Date().toISOString());
+        this.readCatalogRow();
+        this.dirtyState.set(false);
+        this.shellEditor?.commands.markSaved();
+        this.toast.success('Draft saved.');
     }
 
     // --- load / save ------------------------------------------------------
@@ -441,12 +502,7 @@ export class DecisionDrdEditorPage implements AfterViewInit, OnDestroy {
         if (this.drdEditor === undefined || this.definitionKey === '' || this.draftUnread() || this.conflict() !== null) return;
         const xml = writeDrdXml(this.drdEditor.state);
         try {
-            this.draftVersion = await firstValueFrom(this.designer.saveDraft(this.definitionKey, xml, this.draftVersion));
-            this.lastSavedAt.set(new Date().toISOString());
-            this.readCatalogRow();
-            this.dirtyState.set(false);
-            this.shellEditor?.commands.markSaved();
-            this.toast.success('Draft saved.');
+            this.savedDraft(await firstValueFrom(this.designer.saveDraft(this.definitionKey, xml, this.draftVersion)));
         } catch (err) {
             const conflict = draftConflictOf(err);
             if (conflict !== null) {
