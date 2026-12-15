@@ -24,7 +24,7 @@ import { Store } from '@ngxs/store';
 import { EMPTY, Subject, catchError, debounceTime, distinctUntilChanged, filter, firstValueFrom, fromEvent, interval, map, merge, share, switchMap } from 'rxjs';
 import { CoolmsEditorComponent } from '@coolms/editor-angular';
 import { AppConfigState, AuthState, CmsLoaderComponent, FloatingMenus, NaviGraphService, refusalWords, SOMETHING_WENT_WRONG, type NaviGraphNode } from '@coolms/core-angular';
-import { CmsFilterMenuComponent, CmsPageHeaderComponent, CmsPaneSplitterComponent, ContextMenuService, type ContextMenuItem, DateTimeFormatService, DateTimePipe, DayGroup, FLOATING_BELOW_THEN_ABOVE, FLOATING_BELOW_THEN_ABOVE_END, groupByDay, PageToolbarComponent, ToastService, ToolbarAction, UserAvatarComponent, UserSearchSelectComponent, formatFilesPickerSize } from '@coolms/ui-angular';
+import { CmsFilterMenuComponent, CmsPageHeaderComponent, CmsPaneSplitterComponent, ContextMenuService, type ContextMenuItem, DateTimeFormatService, DateTimePipe, DayGroup, FLOATING_BELOW_THEN_ABOVE, FLOATING_BELOW_THEN_ABOVE_END, groupByDay, PageToolbarComponent, ToastService, ToolbarAction, UserAvatarComponent, UserSearchSelectComponent, formatFilesPickerSize, CmsFilesPickerService, VfsTreeService, type FilesPickerChoice } from '@coolms/ui-angular';
 import { VfsSecureImgDirective } from '../vfs/vfs-secure-img.directive';
 import { avatarUserFor, ChatAvatarUser } from './chat-avatar.util';
 import { ChatPresenceLiveService } from './chat-presence-live.service';
@@ -49,6 +49,8 @@ import { eventLine } from './event-line.util';
 import { callIcon, type CallNotice, callNoticeOf, callWentWrong, callWords } from './call-notice.util';
 import { type ClosedBecause, closedBecause, closedWords } from './conversation-closed.util';
 import { ConversationDrafts, type FailedSend, hasWrittenText, TextDrafts } from './conversation-drafts';
+import { CHAT_FILE_MAX_BYTES, CHAT_FILES_MAX, filesNotRefused, filesRefusedWords, refusedFilesOf, type ChosenFile } from './chat-files';
+import { FilesPickerSource } from '../vfs/files-picker-source';
 import { failureWords } from '../../shared/failure-words';
 import { compactTime, messageLayoutOf, startsRun as startsRunOf } from './message-layout.util';
 import {
@@ -479,8 +481,10 @@ const BROWSE_CHANNELS = 'browse-channels';
                                 <p class="msg__failed-text">{{ failedText(f) }}</p>
                                 <p class="msg__failed-why" role="alert">{{ f.words }}</p>
                                 <div class="msg__failed-actions">
-                                    <button type="button" class="cms-btn cms-btn-sm" data-test="chat-send-retry"
-                                            [disabled]="sending()" (click)="retrySend(f)">Retry</button>
+                                    @if (f.retryable !== false) {
+                                        <button type="button" class="cms-btn cms-btn-sm" data-test="chat-send-retry"
+                                                [disabled]="sending()" (click)="retrySend(f)">Retry</button>
+                                    }
                                     <button type="button" class="cms-btn cms-btn-sm cms-btn-ghost" data-test="chat-send-dismiss"
                                             (click)="dismissSend(f)">Dismiss</button>
                                 </div>
@@ -488,15 +492,22 @@ const BROWSE_CHANNELS = 'browse-channels';
                         }
                     </div>
 
-                    @if (pending().length || uploading()) {
+                    @if (pending().length || uploading() || chosenFiles().length || filesNote()) {
                         <div class="msg__pending" data-test="chat-pending">
-                            @if (pendingImages().length) {
+                            @if (pendingImages().length || chosenImages().length) {
                                 <div class="msg__thumbs" data-test="chat-pending-images">
                                     @for (p of pendingImages(); track p.vfsNodeId) {
                                         <span class="msg__thumb" [attr.title]="p.filename">
                                             <img [vfsSecureSrc]="downloadUrl(p)" [alt]="p.filename" />
                                             <button type="button" class="msg__thumb-x" [attr.aria-label]="'Remove ' + p.filename"
                                                     (click)="removePending(p)"><i class="bi bi-x"></i></button>
+                                        </span>
+                                    }
+                                    @for (c of chosenImages(); track c.path) {
+                                        <span class="msg__thumb" data-test="chat-chosen-image" [attr.title]="c.name">
+                                            <img [vfsSecureSrc]="previewUrl(c)" [alt]="c.name" />
+                                            <button type="button" class="msg__thumb-x" [attr.aria-label]="'Remove ' + c.name"
+                                                    (click)="removeChosen(c)"><i class="bi bi-x"></i></button>
                                         </span>
                                     }
                                 </div>
@@ -509,6 +520,20 @@ const BROWSE_CHANNELS = 'browse-channels';
                                     <button type="button" class="msg__chip-x" [attr.aria-label]="'Remove ' + p.filename"
                                             (click)="removePending(p)">×</button>
                                 </span>
+                            }
+                            @for (c of chosenOthers(); track c.path) {
+                                <span class="msg__file" data-test="chat-chosen-file">
+                                    <i class="bi bi-paperclip" aria-hidden="true"></i>
+                                    <span class="msg__file-name">{{ c.name }}</span>
+                                    @if (c.sizeBytes !== null) {
+                                        <span class="msg__file-size">{{ sizeText(c.sizeBytes) }}</span>
+                                    }
+                                    <button type="button" class="msg__chip-x" [attr.aria-label]="'Remove ' + c.name"
+                                            (click)="removeChosen(c)">×</button>
+                                </span>
+                            }
+                            @if (filesNote(); as note) {
+                                <p class="msg__files-note" role="status" data-test="chat-files-note">{{ note }}</p>
                             }
                             @if (uploading()) {
                                 <span class="msg__chip msg__chip--loading">Uploading…</span>
@@ -654,6 +679,11 @@ const BROWSE_CHANNELS = 'browse-channels';
                                             [disabled]="uploading()"
                                             (click)="fileInput.click()">
                                         <i class="bi bi-paperclip"></i>
+                                    </button>
+                                    <button type="button" class="msg__tool" title="Attach from files" aria-label="Attach from files"
+                                            data-test="chat-attach-from-files"
+                                            (click)="chooseFromFiles()">
+                                        <i class="bi bi-folder2-open"></i>
                                     </button>
                                 </div>
                                 <button type="button" class="msg__send"
@@ -1204,6 +1234,7 @@ const BROWSE_CHANNELS = 'browse-channels';
         .msg__chan-hash { flex: 0 0 auto; width: 1.4rem; text-align: center; font-weight: 700; color: var(--cms-text-muted, #4b5563); }
         /* Pending attachment chips (composer, above the input row). */
         .msg__att-media { display: block; width: min(320px, 100%); }
+        .msg__files-note { margin: 0; font-size: var(--cms-font-size-meta); color: var(--cms-text-muted); }
         .msg__pending { display: flex; flex-direction: column; align-items: flex-start; gap: .4rem; padding: .5rem 1.1rem 0; flex-shrink: 0; background: var(--cms-surface); }
         /* Images in the input: a row of thumbnails, each with its remove cross; the name is the tile's title. */
         .msg__thumbs { display: flex; flex-wrap: wrap; gap: .4rem; }
@@ -1555,6 +1586,10 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
     readonly showEmoji     = signal(false);
     /** Attachments uploaded but not yet sent (composer chips). */
     readonly pending       = signal<ChatAttachmentDto[]>([]);
+    /** Files chosen from Files for the next message, named by path: the server copies each in at send. */
+    readonly chosenFiles   = signal<ChosenFile[]>([]);
+    /** Why the last choice from Files was cut short, or nothing. */
+    readonly filesNote     = signal<string | null>(null);
     /** At least one file is mid-upload (gates Send + the attach button). */
     readonly uploading     = signal(false);
 
@@ -1933,7 +1968,7 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
 
     readonly canSend = computed<boolean>(() =>
         !!this.selectedId()
-        && (this.hasText(this.composerHtml()) || this.pending().length > 0)
+        && (this.hasText(this.composerHtml()) || this.pending().length > 0 || this.chosenFiles().length > 0)
         && !this.sending()
         && !this.uploading(),
     );
@@ -3730,9 +3765,10 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
         const id = this.selectedId();
         const body = this.composerHtml();
         const atts = this.pending();
+        const files = this.chosenFiles();
         // An attachment-only message (empty body) is valid; block only the
         // truly-empty case, an in-flight send, or a still-uploading attachment.
-        if (!id || (!this.hasText(body) && atts.length === 0) || this.sending() || this.uploading()) {
+        if (!id || (!this.hasText(body) && atts.length === 0 && files.length === 0) || this.sending() || this.uploading()) {
             return;
         }
         // Send an empty body when there's no text (attachment-only) so the editor's
@@ -3742,7 +3778,7 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
         const mentions = this.resolveOutgoingMentions(outBody);
         this.sending.set(true);
         this.typingSender = messageSent(this.typingSender);
-        this.post({ clientId: this.uuid(), conversationId: id, draftHtml: body, body: outBody, attachments: atts, mentions, words: '' }, true);
+        this.post({ clientId: this.uuid(), conversationId: id, draftHtml: body, body: outBody, attachments: atts, files, mentions, words: '' }, true);
     }
 
     /**
@@ -3750,7 +3786,7 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
      * conversation's draft empty; refused, it stays in that conversation, beside its feed, with Retry.
      */
     private post(send: FailedSend, fromComposer: boolean): void {
-        this.api.postMessage(send.conversationId, send.body, send.clientId, 'html', send.attachments, undefined, send.mentions).subscribe({
+        this.api.postMessage(send.conversationId, send.body, send.clientId, 'html', send.attachments, undefined, send.mentions, send.files).subscribe({
             next: m => {
                 if (fromComposer) {
                     this.clearSentDraft(send);
@@ -3761,6 +3797,15 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
             error: (err: unknown) => {
                 if (fromComposer) {
                     this.clearSentDraft(send);
+                }
+                // Refused for its files: nothing was sent, each refused file says why, and sending it again as it was
+                // would be refused again; Dismiss puts it back into the input without them.
+                const refused = refusedFilesOf(err);
+                if (refused !== null) {
+                    const kept = { ...send, words: filesRefusedWords(send.files, refused), files: filesNotRefused(send.files, refused), retryable: false };
+                    this.failedSends.update(list => [...list.filter(f => f.clientId !== send.clientId), kept]);
+                    this.sending.set(false);
+                    return;
                 }
                 const why = failureWords(err);
                 const words = why === SOMETHING_WENT_WRONG ? 'Could not send the message.' : `Could not send the message. ${why}`;
@@ -3784,20 +3829,21 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
     dismissSend(failed: FailedSend): void {
         this.failedSends.update(list => list.filter(f => f.clientId !== failed.clientId));
         if (this.draftOwner === failed.conversationId) {
-            if (!this.hasText(this.composerHtml()) && this.pending().length === 0) {
+            if (!this.hasText(this.composerHtml()) && this.pending().length === 0 && this.chosenFiles().length === 0) {
                 this.composerHtml.set(failed.draftHtml);
                 this.pending.set([...failed.attachments]);
+                this.chosenFiles.set([...failed.files]);
                 this.composerKey.update(k => String(Number(k) + 1));
             }
         } else if (this.drafts.of(failed.conversationId).html === '') {
-            this.drafts.keep(failed.conversationId, { html: failed.draftHtml, pending: failed.attachments, mentions: new Map() });
+            this.drafts.keep(failed.conversationId, { html: failed.draftHtml, pending: failed.attachments, files: failed.files, mentions: new Map() });
         }
     }
 
     /** The text of a refused message as a person reads it, or its attachments' names when it has none. */
     protected failedText(failed: FailedSend): string {
         const text = new DOMParser().parseFromString(failed.body, 'text/html').body.textContent?.trim() ?? '';
-        return text !== '' ? text : failed.attachments.map(a => a.filename).join(', ');
+        return text !== '' ? text : [...failed.attachments.map(a => a.filename), ...failed.files.map(f => f.name)].join(', ');
     }
 
     /**
@@ -3810,6 +3856,8 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
                 this.composerHtml.set('');
                 this.composerKey.update(k => String(Number(k) + 1));
                 this.pending.set([]);
+                this.chosenFiles.set([]);
+                this.filesNote.set(null);
                 this.mentionDraft.set(new Map());
                 this.mentionAddPrompt.set(null);
                 this.closeMentionMenu();
@@ -3825,11 +3873,13 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
             return;
         }
         if (this.draftOwner !== null) {
-            this.drafts.keep(this.draftOwner, { html: this.composerHtml(), pending: this.pending(), mentions: this.mentionDraft() });
+            this.drafts.keep(this.draftOwner, { html: this.composerHtml(), pending: this.pending(), files: this.chosenFiles(), mentions: this.mentionDraft() });
         }
         const next = this.drafts.of(id);
         this.composerHtml.set(next.html);
         this.pending.set([...next.pending]);
+        this.chosenFiles.set([...next.files]);
+        this.filesNote.set(null);
         this.mentionDraft.set(new Map(next.mentions));
         this.composerKey.update(k => String(Number(k) + 1));
         this.draftOwner = id;
@@ -4192,6 +4242,63 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
             this.attachmentAsks.set(att.vfsNodeId, ask);
         }
         return ask;
+    }
+
+    private readonly filesPicker = inject(CmsFilesPickerService);
+    /** The person's folders for the Files picker, and why a listed file cannot go with a message. */
+    private readonly filesSource = new FilesPickerSource(inject(VfsTreeService), this.store, (n) =>
+        n.permissions && !n.permissions.read ? 'You may not read this file.'
+        : n.size > CHAT_FILE_MAX_BYTES ? 'Larger than 25 MB, the most a chat file can be.'
+        : null);
+
+    /** The chosen images, drawn as thumbnails beside the uploaded ones. */
+    protected readonly chosenImages = computed(() => this.chosenFiles().filter(f => f.mimeType?.startsWith('image/') === true));
+    /** The other chosen files, drawn as rows with their name and size. */
+    protected readonly chosenOthers = computed(() => this.chosenFiles().filter(f => f.mimeType?.startsWith('image/') !== true));
+
+    /** "Attach from files": the Files picker Mail uses; the chosen files go with the next message, named by path. */
+    async chooseFromFiles(): Promise<void> {
+        if (this.chosenFiles().length >= CHAT_FILES_MAX) {
+            this.filesNote.set(`At most ${CHAT_FILES_MAX} files from Files go in one message.`);
+            return;
+        }
+        const chosen = await this.filesPicker.open({
+            title: 'Attach from files',
+            spaces: this.filesSource.spaces(),
+            list: (space, path, cursor) => this.filesSource.list(space, path, cursor),
+            disabledReason: (entry) => this.filesSource.disabledReason(entry),
+            confirmLabel: (n) => (n === 0 ? 'Attach files' : n === 1 ? 'Attach 1 file' : `Attach ${n} files`),
+            formatSize: formatFilesPickerSize,
+        });
+        if (chosen && chosen.length > 0) {
+            this.addChosen(chosen);
+        }
+    }
+
+    /** Chosen files join the input once each, up to the most one message names; the rest are said to be left out. */
+    addChosen(chosen: readonly FilesPickerChoice[]): void {
+        const have = new Set(this.chosenFiles().map(f => f.path));
+        const fresh = chosen
+            .map((c): ChosenFile => ({ path: this.filesSource.pathOf(c), name: c.label || c.name, sizeBytes: c.size ?? null, mimeType: c.mimeType ?? null }))
+            // Once each: a file already in the input, or chosen twice now, joins once.
+            .filter(f => !have.has(f.path) && (have.add(f.path), true));
+        const room = Math.max(0, CHAT_FILES_MAX - this.chosenFiles().length);
+        this.chosenFiles.update(list => [...list, ...fresh.slice(0, room)]);
+        const left = fresh.length - room;
+        this.filesNote.set(left > 0
+            ? `At most ${CHAT_FILES_MAX} files from Files go in one message: ${left === 1 ? '1 was' : `${left} were`} left out.`
+            : null);
+    }
+
+    removeChosen(file: ChosenFile): void {
+        this.chosenFiles.update(list => list.filter(f => f.path !== file.path));
+        this.filesNote.set(null);
+    }
+
+    /** A chosen image's preview, read with the person's token. */
+    protected previewUrl(file: ChosenFile): string {
+        const base = this.store.selectSnapshot(AppConfigState.manifest)?.apiBase ?? '/api/v1';
+        return `${base}/vfs/files/preview?path=${encodeURIComponent(file.path)}`;
     }
 
     downloadUrl(att: ChatAttachmentDto): string {
