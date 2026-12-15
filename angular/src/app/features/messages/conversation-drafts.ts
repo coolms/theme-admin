@@ -2,12 +2,23 @@ import { changeDraft, createDrafts, draftKey, draftOf, forgetDraftIfStill, keepD
 import type { ChatAttachmentDto, MentionRef } from './messages.types';
 import type { ChosenFile } from './chat-files';
 
-/** A conversation's unsent draft: its text (the editor's HTML), its attachments, its files chosen from Files and its
+/** A quote waiting in the input: the message quoted, the words selected (null for all of it), and what the input shows. */
+export interface DraftQuote {
+    readonly messageId: string;
+    readonly text: string | null;
+    readonly senderName: string;
+    /** The quoted message is the person's own. */
+    readonly mine: boolean;
+    readonly preview: string;
+}
+
+/** A conversation's unsent draft: its text (the editor's HTML), its attachments, its files chosen from Files, the quote waiting in it and its
  * drafted @-mentions. */
 export interface ComposerDraft {
     readonly html: string;
     readonly pending: readonly ChatAttachmentDto[];
     readonly files: readonly ChosenFile[];
+    readonly quote: DraftQuote | null;
     readonly mentions: ReadonlyMap<string, string>;
 }
 
@@ -20,14 +31,15 @@ export interface FailedSend {
     readonly body: string;
     readonly attachments: readonly ChatAttachmentDto[];
     readonly files: readonly ChosenFile[];
+    readonly quote: DraftQuote | null;
     readonly mentions: readonly MentionRef[];
     /** What the person reads beside it. */
     readonly words: string;
-    /** Whether sending it again as it was could be taken: not when the server refused its files. */
+    /** Whether sending it again as it was could be taken: not when the server refused its files or the quoted words are gone from the original. */
     readonly retryable?: boolean;
 }
 
-export const EMPTY_DRAFT: ComposerDraft = { html: '', pending: [], files: [], mentions: new Map() };
+export const EMPTY_DRAFT: ComposerDraft = { html: '', pending: [], files: [], quote: null, mentions: new Map() };
 
 /** Whether HTML holds any text a person wrote (tags and non-breaking spaces aside). */
 export function hasWrittenText(html: string): boolean {
@@ -37,7 +49,7 @@ export function hasWrittenText(html: string): boolean {
 /** The rule a composer draft is kept by: nothing written, no attachment and no file from Files is nothing to keep. */
 const COMPOSER_RULES: DraftRules<ComposerDraft> = {
     empty: EMPTY_DRAFT,
-    isEmpty: draft => !hasWrittenText(draft.html) && draft.pending.length === 0 && draft.files.length === 0,
+    isEmpty: draft => !hasWrittenText(draft.html) && draft.pending.length === 0 && draft.files.length === 0 && draft.quote === null,
 };
 
 /** Each conversation's unsent draft, kept while another conversation is open (@coolms/ui-client's drafts core). */

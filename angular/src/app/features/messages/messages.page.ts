@@ -41,20 +41,26 @@ import { chatCommands, CONVERSATION_PARAM } from './chat-address';
 import { ChatLastOpenedService } from './chat-last-opened.service';
 import { MentionDirectoryUser, MessagesService } from './messages.service';
 import { ChatRoomNudge, MessagesLiveEventsService, type ChatInboxNudge, type ChatInboxTyping } from './messages-live-events.service';
-import { ChatAttachmentDto, ChatChannelDto, ChatConversationDto, ChatMessageDto, ConversationParticipantDto, MentionCandidate, MentionRef, ReactionRef } from './messages.types';
+import { ChatAttachmentDto, ChatChannelDto, ChatConversationDto, ChatMessageDto, type ChatMessageQuoteDto, ConversationParticipantDto, MentionCandidate, MentionRef, ReactionRef } from './messages.types';
+
+/** The problem type of a send whose quoted words are no longer in the quoted message: nothing was sent. */
+const QUOTE_NOT_IN_MESSAGE = '/errors/chat/quote-not-in-message';
 import { RtcCallService } from '../rtc/rtc-call.service';
 import { RtcMediaKind } from '../rtc/rtc.types';
 import { personLabel } from '../identity/person-label';
 import { eventLine } from './event-line.util';
 import { callIcon, type CallNotice, callNoticeOf, callWentWrong, callWords } from './call-notice.util';
 import { type ClosedBecause, closedBecause, closedWords } from './conversation-closed.util';
-import { ConversationDrafts, type FailedSend, hasWrittenText, TextDrafts } from './conversation-drafts';
+import { HttpErrorResponse } from '@angular/common/http';
+import { ConversationDrafts, type DraftQuote, type FailedSend, hasWrittenText, TextDrafts } from './conversation-drafts';
 import { CHAT_FILE_MAX_BYTES, CHAT_FILES_MAX, filesNotRefused, filesRefusedWords, refusedFilesOf, type ChosenFile } from './chat-files';
 import { FilesPickerSource } from '../vfs/files-picker-source';
+import { rangeOfText } from './quote-range';
 import { failureWords } from '../../shared/failure-words';
 import { compactTime, messageLayoutOf, startsRun as startsRunOf } from './message-layout.util';
 import {
     type PlaySource, createSender, createTyping, draftKey, heardTyping, isImageFile, messageSent, nextLapse, sentTyping, shouldSendTyping, stoppedTyping, typingLine, typingNow, type TypingSender, type TypingState,
+    quotedFragment, quoteView, selectionMessage,
 } from '@coolms/ui-client';
 import { PastedFilesDirective } from './pasted-files.directive';
 import { MediaPlayerComponent } from '@coolms/document-viewer-angular';
@@ -661,6 +667,23 @@ const BROWSE_CHANNELS = 'browse-channels';
                         <!-- One unified input shell: the rich editor fills the width,
                              with an action bar (emoji · attach | Send) beneath it. Its edge
                              is stronger while the text has the focus (styles.scss). -->
+                        @if (selectedQuote() && coarsePointer) {
+                            <button type="button" class="msg__quote-chip cms-btn cms-btn-sm" data-test="chat-quote-selection-chip"
+                                    (click)="quoteSelection()">
+                                <i class="bi bi-quote" aria-hidden="true"></i> Quote selected text
+                            </button>
+                        }
+                        @if (quoting(); as q) {
+                            <div class="msg__quoting" data-test="chat-quoting">
+                                <i class="bi bi-quote msg__quoting-icon" aria-hidden="true"></i>
+                                <div class="msg__quoting-body">
+                                    <span class="msg__quoting-who">{{ q.mine ? 'Quoting yourself' : 'Quoting ' + q.senderName }}</span>
+                                    <span class="msg__quoting-text">{{ q.preview }}</span>
+                                </div>
+                                <button type="button" class="msg__chip-x" aria-label="Stop quoting" data-test="chat-quoting-x"
+                                        (click)="stopQuoting()">×</button>
+                            </div>
+                        }
                         <div class="msg__composer-shell" (msgPastedFiles)="attachFiles($event)">
                             <coolms-editor class="msg__editor"
                                            profile="chat"
@@ -773,6 +796,17 @@ const BROWSE_CHANNELS = 'browse-channels';
                     } @else if (showSenderName(m, prev)) {
                         <span class="msg__sender">{{ senderName(m) }}</span>
                     }
+                    @if (m.quote; as q) {
+                        @let line = quoteLine(q);
+                        <button type="button" class="msg__quote" data-test="msg-quote" [class.msg__quote--gone]="line.gone"
+                                [disabled]="line.gone" (click)="goToQuoted(q)">
+                            <span class="msg__quote-who">{{ quotedSender(q) }}</span>
+                            <span class="msg__quote-text">{{ line.text }}</span>
+                            @if (line.edited) {
+                                <span class="msg__quote-edited" data-test="msg-quote-edited">edited</span>
+                            }
+                        </button>
+                    }
                     @if (m.body) {
                         @if (isHtml(m)) {
                             <span class="msg__body msg__body--html cms-message-body" [innerHTML]="renderMentions(m)"
@@ -880,6 +914,11 @@ const BROWSE_CHANNELS = 'browse-channels';
                                 </button>
                             }
                         }
+                        @if (canReact()) {
+                            <button type="button" class="msg__threadreply cms-btn cms-btn-ghost" data-bar="more" (click)="openMessageMore($event, m)" title="More actions" aria-label="More actions">
+                                <i class="bi bi-three-dots"></i><span class="msg__bar-label" aria-hidden="true">More</span>
+                            </button>
+                        }
                     </div>
                     </div>
                 </div>
@@ -897,6 +936,17 @@ const BROWSE_CHANNELS = 'browse-channels';
                     }
                 </div>
             }
+        </ng-template>
+        <ng-template cdkConnectedOverlay
+                     [cdkConnectedOverlayOrigin]="selectionOrigin()"
+                     [cdkConnectedOverlayOpen]="selectedQuote() !== null && !coarsePointer"
+                     [cdkConnectedOverlayPositions]="aboveEndPositions"
+                     [cdkConnectedOverlayScrollStrategy]="reposition"
+                     [cdkConnectedOverlayPush]="true">
+            <button type="button" class="msg__sel-quote cms-btn cms-btn-sm" data-test="chat-quote-selection"
+                    (mousedown)="$event.preventDefault()" (click)="quoteSelection()">
+                <i class="bi bi-quote" aria-hidden="true"></i> Quote
+            </button>
         </ng-template>
     `,
     styles: [`
@@ -1131,9 +1181,10 @@ const BROWSE_CHANNELS = 'browse-channels';
         /* As the pane narrows the labels go one at a time, the first first, as a header's actions do; the icons stay.
            A label goes to no width rather than out, so its line keeps the button's height; the gap before it goes too. */
         .msg__scroll, .msg__tp-body { container: msgpane / inline-size; }
-        @container msgpane (max-width: 480px) { .msg__threadbar [data-bar="reply"] .msg__bar-label { max-width: 0; overflow: hidden; margin-left: -6px; } }
-        @container msgpane (max-width: 410px) { .msg__threadbar [data-bar="react"] .msg__bar-label { max-width: 0; overflow: hidden; margin-left: -6px; } }
-        @container msgpane (max-width: 345px) { .msg__threadbar [data-bar="pin"] .msg__bar-label { max-width: 0; overflow: hidden; margin-left: -6px; } }
+        @container msgpane (max-width: 550px) { .msg__threadbar [data-bar="reply"] .msg__bar-label { max-width: 0; overflow: hidden; margin-left: -6px; } }
+        @container msgpane (max-width: 480px) { .msg__threadbar [data-bar="react"] .msg__bar-label { max-width: 0; overflow: hidden; margin-left: -6px; } }
+        @container msgpane (max-width: 410px) { .msg__threadbar [data-bar="pin"] .msg__bar-label { max-width: 0; overflow: hidden; margin-left: -6px; } }
+        @container msgpane (max-width: 345px) { .msg__threadbar [data-bar="more"] .msg__bar-label { max-width: 0; overflow: hidden; margin-left: -6px; } }
         .msg__threadbar:empty { display: none; }
         .msg__line:hover .msg__threadbar, .msg__line:focus-within .msg__threadbar, .msg__line--barred .msg__threadbar { visibility: visible; }
         /* Sender name above an incoming bubble in a group/channel (first of a run). */
@@ -1235,6 +1286,18 @@ const BROWSE_CHANNELS = 'browse-channels';
         /* Pending attachment chips (composer, above the input row). */
         .msg__att-media { display: block; width: min(320px, 100%); }
         .msg__files-note { margin: 0; font-size: var(--cms-font-size-meta); color: var(--cms-text-muted); }
+        .msg__quote { display: flex; flex-direction: column; align-items: flex-start; gap: .1rem; max-width: 100%; margin: 0 0 .3rem; padding: .25rem .5rem; border: 0; border-inline-start: 3px solid var(--cms-border-strong); border-radius: var(--cms-radius-sm); background: var(--cms-surface-muted); color: var(--cms-text); font: inherit; font-size: var(--cms-font-size-meta); text-align: start; cursor: pointer; }
+        .msg__quote:disabled { cursor: default; }
+        .msg__quote-who { font-weight: var(--cms-font-weight-semibold); }
+        .msg__quote-text { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; white-space: pre-wrap; }
+        .msg__quote--gone .msg__quote-text { color: var(--cms-text-muted); font-style: italic; }
+        .msg__quote-edited { color: var(--cms-text-muted); }
+        .msg__quoting { display: flex; align-items: flex-start; gap: .5rem; margin: 0 1.1rem .4rem; padding: .35rem .5rem; border-inline-start: 3px solid var(--cms-border-strong); border-radius: var(--cms-radius-sm); background: var(--cms-surface-muted); }
+        .msg__quoting-icon { color: var(--cms-text-muted); }
+        .msg__quoting-body { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; font-size: var(--cms-font-size-meta); }
+        .msg__quoting-who { font-weight: var(--cms-font-weight-semibold); }
+        .msg__quoting-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .msg__quote-chip { margin: 0 1.1rem .4rem; }
         .msg__pending { display: flex; flex-direction: column; align-items: flex-start; gap: .4rem; padding: .5rem 1.1rem 0; flex-shrink: 0; background: var(--cms-surface); }
         /* Images in the input: a row of thumbnails, each with its remove cross; the name is the tile's title. */
         .msg__thumbs { display: flex; flex-wrap: wrap; gap: .4rem; }
@@ -1590,6 +1653,12 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
     readonly chosenFiles   = signal<ChosenFile[]>([]);
     /** Why the last choice from Files was cut short, or nothing. */
     readonly filesNote     = signal<string | null>(null);
+    /** The quote waiting in the input, or none. */
+    readonly quoting       = signal<DraftQuote | null>(null);
+    /** Words selected inside one message that a Quote would take, with where the selection is drawn. */
+    readonly selectedQuote = signal<{ readonly messageId: string; readonly text: string; readonly rect: DOMRect } | null>(null);
+    /** A touch screen offers Quote for a selection as a chip above the input; its own menu stays as it is. */
+    protected readonly coarsePointer = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
     /** At least one file is mid-upload (gates Send + the attach button). */
     readonly uploading     = signal(false);
 
@@ -1974,6 +2043,12 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
     );
 
     constructor() {
+        // A selection in the conversation offers its words for a quote.
+        if (typeof document !== 'undefined') {
+            const read = (): void => this.readSelection();
+            document.addEventListener('selectionchange', read);
+            inject(DestroyRef).onDestroy(() => document.removeEventListener('selectionchange', read));
+        }
         // The older `?c=<id>` link: replaced by `/chat/<id>`.
         this.route.queryParamMap
             .pipe(
@@ -3778,7 +3853,7 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
         const mentions = this.resolveOutgoingMentions(outBody);
         this.sending.set(true);
         this.typingSender = messageSent(this.typingSender);
-        this.post({ clientId: this.uuid(), conversationId: id, draftHtml: body, body: outBody, attachments: atts, files, mentions, words: '' }, true);
+        this.post({ clientId: this.uuid(), conversationId: id, draftHtml: body, body: outBody, attachments: atts, files, quote: this.quoting(), mentions, words: '' }, true);
     }
 
     /**
@@ -3786,7 +3861,8 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
      * conversation's draft empty; refused, it stays in that conversation, beside its feed, with Retry.
      */
     private post(send: FailedSend, fromComposer: boolean): void {
-        this.api.postMessage(send.conversationId, send.body, send.clientId, 'html', send.attachments, undefined, send.mentions, send.files).subscribe({
+        this.api.postMessage(send.conversationId, send.body, send.clientId, 'html', send.attachments, undefined, send.mentions, send.files,
+            send.quote ? { messageId: send.quote.messageId, text: send.quote.text } : null).subscribe({
             next: m => {
                 if (fromComposer) {
                     this.clearSentDraft(send);
@@ -3797,6 +3873,15 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
             error: (err: unknown) => {
                 if (fromComposer) {
                     this.clearSentDraft(send);
+                }
+                // The quoted words are no longer in the original: nothing was sent, and sending it again as it was would be
+                // refused again; Dismiss puts it back into the input without the quote.
+                if (err instanceof HttpErrorResponse && err.status === 422
+                    && (err.error as { type?: unknown } | null)?.type === QUOTE_NOT_IN_MESSAGE) {
+                    const kept = { ...send, quote: null, retryable: false, words: 'Not sent. The quoted words are no longer in that message.' };
+                    this.failedSends.update(list => [...list.filter(f => f.clientId !== send.clientId), kept]);
+                    this.sending.set(false);
+                    return;
                 }
                 // Refused for its files: nothing was sent, each refused file says why, and sending it again as it was
                 // would be refused again; Dismiss puts it back into the input without them.
@@ -3833,10 +3918,11 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
                 this.composerHtml.set(failed.draftHtml);
                 this.pending.set([...failed.attachments]);
                 this.chosenFiles.set([...failed.files]);
+                this.quoting.set(failed.quote);
                 this.composerKey.update(k => String(Number(k) + 1));
             }
         } else if (this.drafts.of(failed.conversationId).html === '') {
-            this.drafts.keep(failed.conversationId, { html: failed.draftHtml, pending: failed.attachments, files: failed.files, mentions: new Map() });
+            this.drafts.keep(failed.conversationId, { html: failed.draftHtml, pending: failed.attachments, files: failed.files, quote: failed.quote, mentions: new Map() });
         }
     }
 
@@ -3858,6 +3944,7 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
                 this.pending.set([]);
                 this.chosenFiles.set([]);
                 this.filesNote.set(null);
+                this.quoting.set(null);
                 this.mentionDraft.set(new Map());
                 this.mentionAddPrompt.set(null);
                 this.closeMentionMenu();
@@ -3873,13 +3960,15 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
             return;
         }
         if (this.draftOwner !== null) {
-            this.drafts.keep(this.draftOwner, { html: this.composerHtml(), pending: this.pending(), files: this.chosenFiles(), mentions: this.mentionDraft() });
+            this.drafts.keep(this.draftOwner, { html: this.composerHtml(), pending: this.pending(), files: this.chosenFiles(), quote: this.quoting(), mentions: this.mentionDraft() });
         }
         const next = this.drafts.of(id);
         this.composerHtml.set(next.html);
         this.pending.set([...next.pending]);
         this.chosenFiles.set([...next.files]);
         this.filesNote.set(null);
+        this.quoting.set(next.quote);
+        this.selectedQuote.set(null);
         this.mentionDraft.set(new Map(next.mentions));
         this.composerKey.update(k => String(Number(k) + 1));
         this.draftOwner = id;
@@ -4213,6 +4302,102 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
     /** A file's size as a person reads it. */
     protected sizeText(bytes: number): string {
         return formatFilesPickerSize(bytes);
+    }
+
+    // -- Quotes ----------------------------------------------------------------
+
+    /** More on a message's bar: Quote first, as the web has it. */
+    openMessageMore(event: MouseEvent, m: ChatMessageDto): void {
+        const items: ContextMenuItem[] = [{ id: 'quote', label: 'Quote', icon: 'quote' }];
+        this.contextMenu.open(event, items, id => {
+            if (id === 'quote') {
+                this.quoteMessage(m, null);
+            }
+        });
+    }
+
+    /** A message, or the words selected in it, waits in the input as the quote of the next message. */
+    quoteMessage(m: ChatMessageDto, words: string | null): void {
+        const text = this.readerText(m);
+        this.quoting.set({ messageId: m.id, text: words, senderName: this.senderName(m), mine: this.isMine(m), preview: words ?? text.slice(0, 160) });
+    }
+
+    stopQuoting(): void {
+        this.quoting.set(null);
+    }
+
+    /**
+     * Reads the page's selection: words selected inside one message's text, where the person may react, are offered
+     * for a quote (@coolms/ui-client's quote core decides which words and whether that message holds them).
+     */
+    readSelection(): void {
+        const selection = typeof document === 'undefined' ? null : document.getSelection();
+        if (!selection || selection.isCollapsed || selection.rangeCount === 0 || !this.canReact()) {
+            this.selectedQuote.set(null);
+            return;
+        }
+        const bodyOf = (node: Node | null): Element | null =>
+            (node instanceof Element ? node : node?.parentElement ?? null)?.closest('.msg__scroll [data-mid] .msg__body') ?? null;
+        const messageOf = (body: Element | null): string | null => body?.closest('[data-mid]')?.getAttribute('data-mid') ?? null;
+        const id = selectionMessage(messageOf(bodyOf(selection.anchorNode)), messageOf(bodyOf(selection.focusNode)));
+        const m = id === null ? undefined : this.messages().find(x => x.id === id);
+        const words = m ? quotedFragment(selection.toString(), this.readerText(m)) : null;
+        this.selectedQuote.set(m && words !== null ? { messageId: m.id, text: words, rect: selection.getRangeAt(0).getBoundingClientRect() } : null);
+    }
+
+    /** Where the Quote beside a selection is drawn from. */
+    protected selectionOrigin(): { x: number; y: number; width: number; height: number } {
+        const rect = this.selectedQuote()?.rect;
+        return rect ? { x: rect.left, y: rect.top, width: rect.width, height: rect.height } : { x: 0, y: 0, width: 0, height: 0 };
+    }
+
+    /** Quote the selected words. */
+    quoteSelection(): void {
+        const chosen = this.selectedQuote();
+        const m = chosen ? this.messages().find(x => x.id === chosen.messageId) : undefined;
+        if (!chosen || !m) {
+            return;
+        }
+        this.quoteMessage(m, chosen.text);
+        document.getSelection()?.removeAllRanges();
+        this.selectedQuote.set(null);
+    }
+
+    /** A message's text as a reader sees it, the way a quote is matched against it. */
+    private readerText(m: ChatMessageDto): string {
+        const body = m.body ?? '';
+        return this.isHtml(m) ? new DOMParser().parseFromString(body, 'text/html').body.textContent ?? '' : body;
+    }
+
+    /** What a message's quote shows: the words, marked when the original changed; or that it was deleted. */
+    protected quoteLine(q: ChatMessageQuoteDto): { readonly gone: boolean; readonly text: string; readonly edited: boolean } {
+        const view = quoteView(q);
+        switch (view.kind) {
+            case 'deleted': return { gone: true, text: 'Message deleted', edited: false };
+            case 'fragment': return { gone: false, text: view.text, edited: view.edited };
+            default: return { gone: false, text: view.excerpt, edited: false };
+        }
+    }
+
+    /** Who wrote the quoted message. */
+    protected quotedSender(q: ChatMessageQuoteDto): string {
+        const p = (this.selected()?.participants ?? []).find(x => x.participantId === q.senderParticipantId);
+        return personLabel(p?.displayName);
+    }
+
+    /** A press on a quote goes to the original and marks the quoted words in it, while it holds them. */
+    goToQuoted(q: ChatMessageQuoteDto): void {
+        if (quoteView(q).kind === 'deleted') {
+            return;
+        }
+        this.scrollToMessage(q.messageId);
+        const words = q.state === 'edited' ? null : q.text ?? null;
+        const body = words ? document.querySelector(`.msg__scroll [data-mid="${q.messageId}"] .msg__body`) : null;
+        const range = body && words ? rangeOfText(body, words) : null;
+        if (range && typeof Highlight === 'function' && typeof CSS !== 'undefined' && 'highlights' in CSS) {
+            CSS.highlights.set('msg-quoted', new Highlight(range));
+            setTimeout(() => CSS.highlights.delete('msg-quoted'), 2400);
+        }
     }
 
     removePending(att: ChatAttachmentDto): void {
