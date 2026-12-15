@@ -181,11 +181,12 @@ export class MembershipsFieldComponent implements OnInit {
         const v = this.current();
         return v.primaryGroupId !== null && v.groupIds.includes(v.primaryGroupId);
     });
+    // The field's own label already says Groups: the lists are Available and Member of, each searched for a group.
     protected readonly listLabels: Partial<DualListboxLabels> = {
-        available: 'Groups',
+        available: 'Available',
         chosen: 'Member of',
         searchAvailable: 'Find a group',
-        searchChosen: 'Find a membership',
+        searchChosen: 'Find a group',
         emptyAvailable: 'Every group is chosen',
         emptyChosen: 'Not a member of any group',
     };
