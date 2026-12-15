@@ -92,6 +92,14 @@ describe('NewDocumentDialogComponent', () => {
         expect(close).toHaveBeenCalledWith({ kind: 'created', node });
     });
 
+    it("draws Template as the kit's own switch, never Bootstrap's, so one knob shows", () => {
+        open({ formats: ['word'], template: true });
+        const input = el('[data-test="new-document-template"]')!;
+        expect(input.closest('.cms-toggle')).not.toBeNull();
+        expect(input.closest('.form-switch')).toBeNull();
+        expect(input.classList.contains('form-check-input')).toBe(false);
+    });
+
     it('a blank document: name, then Blank, then Create', () => {
         open({ formats: ['word'], template: true });
         type('  Lease  ');
