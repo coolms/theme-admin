@@ -19,6 +19,8 @@ describe('UserEditDialogComponent -- Save and Cancel in the footer', () => {
         identifiers: [], roles: [], groups: [], isActive: true,
     } as unknown as IdentityUserDto;
 
+    let component: UserEditDialogComponent;
+
     function dialog(userId: string | undefined): HTMLElement {
         TestBed.resetTestingModule();
         TestBed.configureTestingModule({
@@ -35,13 +37,14 @@ describe('UserEditDialogComponent -- Save and Cancel in the footer', () => {
         TestBed.overrideComponent(UserEditDialogComponent, { set: { imports: [], schemas: [NO_ERRORS_SCHEMA] } });
         const fixture = TestBed.createComponent(UserEditDialogComponent);
         fixture.detectChanges();
+        component = fixture.componentInstance;
         return fixture.nativeElement as HTMLElement;
     }
 
     const labels = (el: Element | null): string[] =>
         Array.from(el?.querySelectorAll('button') ?? []).map(b => (b.textContent ?? '').replace(/\s+/g, ' ').trim());
 
-    it('puts Save and Cancel in the footer, after the body and its Deletion section, and none in the body', () => {
+    it('puts Save and Cancel in the footer, after the body, and none in the body', () => {
         const host = dialog('u1');
         const body = host.querySelector('.cms-dialog-body');
         const footer = host.querySelector('[data-test="user-dialog-footer"]');
@@ -49,8 +52,14 @@ describe('UserEditDialogComponent -- Save and Cancel in the footer', () => {
         expect(footer).not.toBeNull();
         expect(labels(footer)).toEqual(['Cancel', 'Save']);
         expect(labels(body)).not.toContain('Save');
-        expect(body!.querySelector('section.ued-deletion')).not.toBeNull();
         expect(body!.compareDocumentPosition(footer!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it('gives Account status to the form as the end of the Profile tab, never under every tab', () => {
+        const host = dialog('u1');
+        const ends = (component as unknown as { tabEnds(): Record<string, unknown> }).tabEnds();
+        expect(Object.keys(ends)).toEqual(['Profile']);
+        expect(host.querySelector('.cms-dialog-body > section.ued-deletion')).toBeNull();
     });
 
     it('asks the form to draw no buttons of its own', () => {
