@@ -475,8 +475,15 @@ export function actionsTo(models: ReadonlyArray<ActionModel>): Record<string, un
                                                        [ngModel]="dsMaxItems(field)"
                                                        (ngModelChange)="setDsMaxItems(i, $event)" />
                                             </div>
+                                            <div class="fb__cell fb__cell--req">
+                                                <label class="cms-label cms-label--sm" [for]="'fb-orderable-' + i">Orderable</label>
+                                                <input type="checkbox" data-test="fb-orderable"
+                                                       [id]="'fb-orderable-' + i"
+                                                       [ngModel]="orderable(field)"
+                                                       (ngModelChange)="setOrderable(i, $event)" />
+                                            </div>
                                         </div>
-                                        <small class="fb__hint">A Dual Listbox always chooses many, in two lists with their own search.</small>
+                                        <small class="fb__hint">A Dual Listbox always chooses many, in two lists with their own search. Orderable: the chosen list keeps the order the person sets, where order means priority.</small>
                                         } @else {
                                         <div class="fb__row">
                                             <div class="fb__cell fb__cell--req">
@@ -1203,6 +1210,13 @@ export class FormBuilderPageComponent implements OnInit {
     setDsMultiple(i: number, v: boolean): void { this.patch(i, { dsMultiple: v }); }
     setDsWidget(i: number, v: string): void { this.patch(i, { dsWidget: v }); }
     setDsMaxItems(i: number, v: unknown): void { this.patch(i, { dsMaxItems: v == null ? '' : String(v) }); }
+    /** A Dual Listbox's `orderable` option: the chosen list keeps the person's order (saved with the field's options). */
+    orderable(f: FieldModel): boolean { return ((f['_extraOptions'] as Record<string, unknown> | undefined) ?? {})['orderable'] === true; }
+    setOrderable(i: number, on: boolean): void {
+        const extra = this.fields()[i]?.['_extraOptions'];
+        const kept = extra !== null && typeof extra === 'object' ? extra : {};
+        this.patch(i, { _extraOptions: { ...kept, orderable: on === true } });
+    }
 
     // -- FB-2: relation / sub-form inspectors ---------------------------------
     // relation -> options.relation {cardinality, maxItems?, targetFormId?, dataSource}

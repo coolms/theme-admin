@@ -76,6 +76,9 @@ describe('FormBuilderPageComponent: actions with menus, and the Dual Listbox fie
         fields: { set(v: Record<string, unknown>[]): void };
         types: { set(v: unknown[]): void };
         buildFormOptions(): Record<string, unknown>;
+        orderable(f: Record<string, unknown>): boolean;
+        setOrderable(i: number, on: boolean): void;
+        makeField(typeId: string): Record<string, unknown> | null;
     };
 
     it('a Dual Listbox keeps its lazy loading and search, gains its limit, and never says multiple or widget', () => {
@@ -101,6 +104,22 @@ describe('FormBuilderPageComponent: actions with menus, and the Dual Listbox fie
 
         b.fields.set([{ ...field, dsMaxItems: '' }]);
         expect(b.serializeAll()['groups']!.options['dataSource']).not.toHaveProperty('maxItems');
+    });
+
+    it('a Dual Listbox starts not orderable, from the palette; the Orderable box sets it, and it is saved with the field', () => {
+        const b = builder() as unknown as Internals;
+        b.types.set([{ type: 'dual_listbox', label: 'Dual Listbox', hasOptions: true, defaults: { orderable: false } }]);
+        const fresh = b.makeField('dual_listbox')!;
+        expect(b.orderable(fresh)).toBe(false);
+        b.fields.set([fresh]);
+        const name = String(fresh['name']);
+        expect(b.serializeAll()[name]!.options['orderable']).toBe(false);
+
+        b.setOrderable(0, true);
+        expect(b.serializeAll()[name]!.options['orderable']).toBe(true);
+
+        const declared = b.deserialize('skills', { type: 'dual_listbox', options: { label: 'Skills', orderable: true, dataSource: { type: 'static', options: [] } } });
+        expect(b.orderable(declared)).toBe(true);
     });
 
     it('a select keeps a data-source key the editor does not show (it used to be dropped on save)', () => {
