@@ -1,15 +1,14 @@
-import { isEditedAsDocx } from '@coolms/dtmpl-angular';
-
 import type { NodeDto } from '../../vfs/vfs.types';
 
 /**
- * Whether a document of the list opens in its editor: a Word document or template (`.docx`, `.dotx`) is edited in
- * place in the page editor, as the File System opens it, when an editor is registered for its type. Any other file,
- * and a Word file with no editor registered, is shown in the viewer for its format.
+ * Whether a document of the list opens in an editor: when one is registered for its type, the file opens there, as the
+ * File System opens it (a Word document or template, a native document, a spreadsheet, a template body). A kind the
+ * list can create therefore opens where it was made. Any other file (a PDF, an image, a presentation) is shown in the
+ * viewer for its format.
  */
 export function opensInEditor(
-    node: Pick<NodeDto, 'path' | 'mimeType'>,
+    node: Pick<NodeDto, 'mimeType'>,
     hasEditorForMime: (mime: string | null) => boolean,
 ): boolean {
-    return isEditedAsDocx(node.path) && hasEditorForMime(node.mimeType);
+    return hasEditorForMime(node.mimeType);
 }
