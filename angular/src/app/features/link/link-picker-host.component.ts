@@ -14,6 +14,7 @@ import { SectionsApiService } from '../sections/sections-api.service';
 import { PageService } from '../content/page.service';
 import { PageDto } from '../content/page.types';
 import { VfsDirectoryPage, VfsNodeDto } from '@coolms/ui-angular';
+import { pickerListing } from './link-picker-listing';
 import { LinkPickerRecentService } from './services/link-picker-recent.service';
 import type { LinkTargetType } from './types/link-widget.types';
 import type {
@@ -408,17 +409,12 @@ export class LinkPickerHostComponent {
             this.vfsNodes.set([]);
             return;
         }
-        const url = `${baseUrl}/vfs/directories/list?path=${encodeURIComponent(path)}&showHidden=false&limit=200`;
+        const url = `${baseUrl}/vfs/directories/list?path=${encodeURIComponent(path)}&showHidden=true&limit=200`;
         try {
             const page = await firstValueFrom(
                 this.http.get<VfsDirectoryPage>(url, { headers: { Accept: 'application/ld+json' } }),
             );
-            const sorted = [...(page.member ?? [])].sort((a, b) => {
-                if (a.type === 'directory' && b.type !== 'directory') return -1;
-                if (a.type !== 'directory' && b.type === 'directory') return 1;
-                return a.name.localeCompare(b.name);
-            });
-            this.vfsNodes.set(sorted);
+            this.vfsNodes.set(pickerListing(page.member ?? []));
         } catch {
             this.vfsNodes.set([]);
         }

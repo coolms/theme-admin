@@ -150,6 +150,9 @@
                                            [class.bi-folder-fill]="n.type === 'directory'"
                                            [class.bi-file-earmark]="n.type !== 'directory'"></i>
                                         <span class="link-picker__row-primary">{{ n.name }}</span>
+                                        @if (n.isHidden) {
+                                            <span class="link-picker__row-badge link-picker__row-badge--muted" data-test="link-picker-hidden"><i class="bi bi-eye-slash" aria-hidden="true"></i> Hidden</span>
+                                        }
                                         <span class="link-picker__row-secondary">{{ n.humanSize }}</span>
                                         @if (n.type === 'directory') {
                                             <span class="link-picker__row-badge link-picker__row-badge--muted">browse</span>
