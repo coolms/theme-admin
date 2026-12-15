@@ -1,4 +1,4 @@
-import type { CreatableKind } from '@coolms/ui-client';
+import { kindsThatOpen as kindsWhoseEditorIsHere, type CreatableKind } from '@coolms/ui-client';
 
 /**
  * For each editor a kind can name (its `opensWith.editor`), a type the admin's editor registry is asked about: a kind
@@ -31,5 +31,9 @@ export function kindsThatOpenHere<K extends Pick<CreatableKind, 'opensWith'>>(
     kinds: ReadonlyArray<K>,
     hasEditorForMime: (mime: string | null) => boolean,
 ): K[] {
-    return kinds.filter((k) => opensHere(k, hasEditorForMime));
+    // The shared rule (a kind naming no editor, or one this host lacks, is left out); the probes say which editors are here.
+    return kindsWhoseEditorIsHere(kinds, (editor) => {
+        const probe = PROBE[editor];
+        return probe !== undefined && (probe === true || hasEditorForMime(probe));
+    });
 }
