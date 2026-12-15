@@ -954,13 +954,15 @@ export class FormBuilderPageComponent implements OnInit {
     onHeaderAction(id: string): void {
         if (id === 'back') { void this.router.navigate(['/forms']); return; }
         if (id === 'save') { this.save(); return; }
+        // Save and close: saved, then back to the forms; refused, it stays with the edits.
+        if (id === 'save_close') { this.save(true); return; }
     }
 
     setFormId(v: string): void {
         this.formId.set(v);
     }
 
-    private save(): void {
+    private save(thenClose = false): void {
         if (!this.canSave() || this.saving()) return;
         const fieldsMap = this.serializeAll();
         const create = this.isNew();
@@ -984,6 +986,10 @@ export class FormBuilderPageComponent implements OnInit {
                 this.source.set(dto.source ?? this.source());
                 this.toast.success(`Form "${id}" saved`);
                 this.markSaved();
+                if (thenClose) {
+                    void this.router.navigate(['/forms']);
+                    return;
+                }
                 if (create) {
                     // Re-route to the edit URL so subsequent saves PATCH; the
                     // component recreates and loads the persisted form from
