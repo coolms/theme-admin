@@ -8,7 +8,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { filter, firstValueFrom, merge } from 'rxjs';
-import { ConfirmDialogService, EditorDialogSize, type EditorDialogKind, ToastService, UnsavedChangesService } from '@coolms/ui-angular';
+import { ConfirmDialogService, EDITOR_HOST, EditorDialogSize, type EditorDialogKind, ToastService, UnsavedChangesService } from '@coolms/ui-angular';
 import { DefinitionsApiService } from '../definitions/definitions-api.service';
 import { DesignerService } from './designer.service';
 import { errorMessage } from './shared/error-message';
@@ -101,12 +101,15 @@ export type DesignerEditorDialogData =
         <div
             class="designer-editor-dialog"
             [class.designer-editor-dialog--fullscreen]="fullscreen()"
+            [class.designer-editor-dialog--hosted]="host !== null"
         >
             <div class="designer-editor-dialog__header">
                 <span class="designer-editor-dialog__title">
                     <i class="bi bi-diagram-3"></i>
                     {{ title }}
                 </span>
+                <!-- Hosted, the page is the editor's whole space and its bar closes it. -->
+                @if (host === null) {
                 <div class="designer-editor-dialog__actions">
                     <button
                         type="button"
@@ -129,6 +132,7 @@ export type DesignerEditorDialogData =
                         <i class="bi bi-x-lg"></i>
                     </button>
                 </div>
+                }
             </div>
 
             @if (deployed(); as shown) {
@@ -231,6 +235,8 @@ export type DesignerEditorDialogData =
     styles: [`
         /* Match the DTMPL / BPMN editor modals (90vw × 90vh) so the
            family of CMS file editors feels consistent. */
+        /* Drawn in a host page: the page draws the bar, and the designer fills what it is given. */
+        .designer-editor-dialog.designer-editor-dialog--hosted { width: 100%; height: 100%; max-width: none; border-radius: 0; }
         .designer-editor-dialog {
             display: flex;
             flex-direction: column;
@@ -294,7 +300,9 @@ export type DesignerEditorDialogData =
 })
 export class DesignerEditorDialogComponent {
     private readonly raw = inject<DesignerEditorDialogData>(DIALOG_DATA);
-    private readonly dialogRef = inject<DialogRef<void>>(DialogRef);
+    private readonly dialogRef = inject<DialogRef<void>>(DialogRef, { optional: true });
+    /** The page this designer is drawn in, in place of its dialog; null when it is its own dialog. */
+    protected readonly host = inject(EDITOR_HOST, { optional: true });
     private readonly unsaved = inject(UnsavedChangesService);
 
     /** The hosted editor, whichever it is: read for its unsaved changes. */
@@ -394,11 +402,13 @@ export class DesignerEditorDialogComponent {
         this.fullscreen.set(this.size.maximized(this.editorKind));
         void this.chooseWhatOpens();
         // The backdrop and Esc close through close(), so unsaved changes are asked about whichever way it is closed.
-        this.dialogRef.disableClose = true;
-        merge(
-            this.dialogRef.backdropClick,
-            this.dialogRef.keydownEvents.pipe(filter(e => e.key === 'Escape' && !e.defaultPrevented)),
-        ).pipe(takeUntilDestroyed(inject(DestroyRef))).subscribe(() => void this.close());
+        if (this.dialogRef !== null) {
+            this.dialogRef.disableClose = true;
+            merge(
+                this.dialogRef.backdropClick,
+                this.dialogRef.keydownEvents.pipe(filter(e => e.key === 'Escape' && !e.defaultPrevented)),
+            ).pipe(takeUntilDestroyed(inject(DestroyRef))).subscribe(() => void this.close());
+        }
     }
 
     /** The definition module behind this dialog's surface, for its catalog row and its draft routes. */
@@ -519,12 +529,12 @@ export class DesignerEditorDialogComponent {
     async close(): Promise<void> {
         const page = this.bpmnPage() ?? this.dmnPage() ?? this.drdPage();
         if (page === undefined || !page.dirty()) {
-            this.dialogRef.close();
+            this.dialogRef?.close();
             return;
         }
         const choice = await this.unsaved.ask(this.title);
         if (choice === 'cancel') return;
         if (choice === 'save' && !(await page.saveChanges())) return;
-        this.dialogRef.close();
+        this.dialogRef?.close();
     }
 }
