@@ -44,7 +44,8 @@ function isNewDecisionBody(err: unknown): boolean {
     );
 }
 
-import { CmsPageHeaderComponent, LoadingComponent, ToastService, UnsavedChangesService, StateComponent } from '@coolms/ui-angular';
+import { CmsPageHeaderComponent, EDITOR_HOST, HostedSaveRefused, LoadingComponent, ToastService, UnsavedChangesService, StateComponent } from '@coolms/ui-angular';
+import { HttpErrorResponse } from '@angular/common/http';
 import { DesignerActionFooterComponent } from './shared/designer-action-footer.component';
 import { Dialog } from '@angular/cdk/dialog';
 import { DefinitionsApiService } from '../definitions/definitions-api.service';
@@ -180,6 +181,8 @@ export class DmnEditorPage implements AfterViewInit, OnDestroy {
     private readonly toast    = inject(ToastService);
     private readonly unsaved  = inject(UnsavedChangesService);
     private readonly destroyRef = inject(DestroyRef);
+    /** The page this editor is drawn in, under its bar; null in the designer's own dialog or page. */
+    private readonly editorHost = inject(EDITOR_HOST, { optional: true });
     private readonly definitions = inject(DefinitionsApiService);
     private readonly dialogs = inject(Dialog);
     /** This definition's catalog row, read one read at a time: where its draft stands, for the footer. */
@@ -291,7 +294,9 @@ export class DmnEditorPage implements AfterViewInit, OnDestroy {
             t: this.i18n.translate,
             host:     this.editor.body,
             commands: this.editor.commands,
-            readOnly: viewing !== null,
+            // Read only for a deployed version, and, drawn in a host page, as the host's mode says (the host draws
+            // this editor again when its mode changes).
+            readOnly: viewing !== null || (this.editorHost?.readOnly() ?? false),
         });
 
         if (viewing !== null) {
@@ -312,6 +317,53 @@ export class DmnEditorPage implements AfterViewInit, OnDestroy {
             save: () => this.saveChanges(),
             name: () => this.decisionKey || undefined,
         }));
+        this.tellHost();
+    }
+
+    /**
+     * Drawn in a host page: the host is told once the draft is read that it can save it, or why it cannot (the draft
+     * unread, or the decision's table is the requirements diagram's), and when the table changes from saved.
+     */
+    private tellHost(): void {
+        const host = this.editorHost;
+        if (host === null || this.tableEditor === undefined) return;
+        if (this.draftUnread()) {
+            host.refused(this.noDecisionTable()
+                ? 'This decision has no table here: its requirements diagram edits it.'
+                : 'This decision could not be read, so it cannot be edited here.');
+            return;
+        }
+        host.register({ save: version => this.saveOver(version), text: () => this.tableEditor?.toXml() ?? '' });
+        this.destroyRef.onDestroy(this.editor!.commands.onChange(() => {
+            if (!this.editor!.commands.atSavedPoint) host.changed();
+        }));
+    }
+
+    /**
+     * Hosted: the table saved over `version` (If-Match), answering the version written. Saved or deleted meanwhile
+     * is refused and nothing is overwritten or made again; any other refusal carries its words.
+     */
+    async saveOver(version: string): Promise<string> {
+        if (!this.tableEditor || this.draftUnread()) throw new HostedSaveRefused(0, null);
+        try {
+            const next = await firstValueFrom(this.designer.saveDraft(this.decisionKey, this.tableEditor.toXml(), version));
+            this.savedDraft(next);
+            return next ?? version;
+        } catch (err) {
+            if (err instanceof HostedSaveRefused) throw err;
+            const status = err instanceof HttpErrorResponse ? err.status : 0;
+            throw new HostedSaveRefused(status, status === 412 || status === 404 ? null : errorMessage(err));
+        }
+    }
+
+    /** A save answered: the version the draft is at, and the table at its saved point. */
+    private savedDraft(next: DraftVersion): void {
+        this.draftVersion = next;
+        this.lastSavedAt.set(new Date().toISOString());
+        this.readCatalogRow();
+        this.dirtyState.set(false);
+        this.editor?.commands.markSaved();
+        this.toast.success(`Saved draft for "${this.decisionKey}".`);
     }
 
     /** A deployed version's XML, read only. */
@@ -425,12 +477,7 @@ export class DmnEditorPage implements AfterViewInit, OnDestroy {
         if (!this.tableEditor || this.draftUnread() || this.conflict() !== null) return;
         const xml = this.tableEditor.toXml();
         try {
-            this.draftVersion = await firstValueFrom(this.designer.saveDraft(this.decisionKey, xml, this.draftVersion));
-            this.lastSavedAt.set(new Date().toISOString());
-            this.readCatalogRow();
-            this.dirtyState.set(false);
-            this.editor?.commands.markSaved();
-            this.toast.success(`Saved draft for "${this.decisionKey}".`);
+            this.savedDraft(await firstValueFrom(this.designer.saveDraft(this.decisionKey, xml, this.draftVersion)));
         } catch (err) {
             const conflict = draftConflictOf(err);
             if (conflict !== null) {

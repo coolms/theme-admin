@@ -1,0 +1,103 @@
+import { vi } from 'vitest';
+import type { Mock } from 'vitest';
+import { signal, type WritableSignal } from '@angular/core';
+import { TestBed, type ComponentFixture } from '@angular/core/testing';
+import { HttpErrorResponse } from '@angular/common/http';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { of, throwError } from 'rxjs';
+import { ElevationService, UserPreferencesService } from '@coolms/core-angular';
+import { EDITOR_HOST, HostedSaveRefused, KeyboardScopeService, ToastService, UnsavedChangesService, type HostedEditor } from '@coolms/ui-angular';
+import { DmnEditorPage } from './dmn-editor.page';
+import { DefinitionsApiService } from '../definitions/definitions-api.service';
+import { DesignerService } from './designer.service';
+import { DesignerI18nService } from './designer-i18n.service';
+
+/**
+ * Drawn in a host page, the decision table editor registers a save over the version the host names once its draft is
+ * read, tells the host when the table changes, is built read only when the host's mode is reading, and says why it
+ * cannot be edited when its draft could not be read.
+ */
+describe('the decision table editor, drawn in a host page', () => {
+    let host: { readOnly: WritableSignal<boolean>; changed: Mock; refused: Mock; register: Mock };
+    let designer: { getDraft: Mock; saveDraft: Mock; [k: string]: Mock };
+
+    beforeEach(() => {
+        host = { readOnly: signal(false), changed: vi.fn(), refused: vi.fn(), register: vi.fn() };
+        designer = {
+            getDraft: vi.fn(() => of({ xml: '', version: 'd1' })),
+            saveDraft: vi.fn(() => of('d2')),
+            deploy: vi.fn(() => of({ version: 2 })),
+        };
+        TestBed.configureTestingModule({
+            providers: [
+                provideRouter([]),
+                { provide: EDITOR_HOST, useValue: host },
+                { provide: DefinitionsApiService, useValue: { catalogRow: () => of(null) } },
+                { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ key: 'discount' }), queryParamMap: convertToParamMap({}) } } },
+                { provide: DesignerService, useValue: designer },
+                { provide: ElevationService, useValue: { refresh: () => of({ elevated: true, mayElevate: true }), offerFor: () => of(true), elevated: () => true } },
+                { provide: DesignerI18nService, useValue: { ensureLoaded: () => Promise.resolve(), translate: (k: string) => k } },
+                { provide: ToastService, useValue: { success: () => undefined, error: () => undefined, info: () => undefined } },
+                { provide: UserPreferencesService, useValue: { getPanelState: () => null, setPanelState: () => undefined } },
+                { provide: UnsavedChangesService, useValue: { watch: () => () => undefined } },
+                { provide: KeyboardScopeService, useValue: { bind: () => () => undefined } },
+            ],
+        });
+    });
+
+    async function open(): Promise<ComponentFixture<DmnEditorPage>> {
+        const f = TestBed.createComponent(DmnEditorPage);
+        f.detectChanges();
+        for (let i = 0; i < 200 && (f.componentInstance.isLoading() || host.register.mock.calls.length + host.refused.mock.calls.length === 0); i++) {
+            await new Promise(r => setTimeout(r, 5));
+        }
+        f.detectChanges();
+        return f;
+    }
+
+    const registered = (): HostedEditor => {
+        expect(host.register).toHaveBeenCalledTimes(1);
+        return host.register.mock.calls[0]![0] as HostedEditor;
+    };
+    const tableEditor = (f: ComponentFixture<DmnEditorPage>): { readOnly?: boolean } =>
+        (f.componentInstance as unknown as { tableEditor: unknown }).tableEditor as { readOnly?: boolean };
+
+    it('registers a save once the draft is read, and saves over the version the host names', async () => {
+        await open();
+        // The host names the version it holds, which wins over the one the editor read.
+        const answer = await registered().save('h7');
+        expect(answer).toBe('d2');
+        expect(designer.saveDraft).toHaveBeenCalledWith('discount', expect.any(String), 'h7');
+        expect(host.refused).not.toHaveBeenCalled();
+    });
+
+    it('a save meanwhile (412) is refused with its status and no sentence; nothing else is tried', async () => {
+        designer.saveDraft.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 412, statusText: 'Precondition Failed' })));
+        await open();
+        await expect(registered().save('d1')).rejects.toEqual(new HostedSaveRefused(412, null));
+        expect(designer.saveDraft).toHaveBeenCalledTimes(1);
+    });
+
+    it('is built read only when the host is reading', async () => {
+        host.readOnly.set(true);
+        const f = await open();
+        const view = (tableEditor(f) as unknown as { view: { readOnly: boolean } }).view;
+        expect(view.readOnly).toBe(true);
+    });
+
+    it('a draft it could not read is refused with its reason, never registered', async () => {
+        designer.getDraft.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 500, statusText: 'Error' })));
+        await open();
+        expect(host.refused).toHaveBeenCalledWith('This decision could not be read, so it cannot be edited here.');
+        expect(host.register).not.toHaveBeenCalled();
+    });
+
+    it('tells the host when the table moves off its saved point, and not before', async () => {
+        const f = await open();
+        const commands = (f.componentInstance as unknown as { editor: { commands: { execute(c: { apply(): void; revert(): void }): void; atSavedPoint: boolean } } }).editor.commands;
+        expect(commands.atSavedPoint).toBe(true);
+        expect(host.changed).not.toHaveBeenCalled();
+        commands.execute({ apply: () => undefined, revert: () => undefined });
+        expect(host.changed).toHaveBeenCalled();
+    });
+});
