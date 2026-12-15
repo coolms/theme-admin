@@ -45,6 +45,8 @@ import {
     StateComponent,
     ToastService,
     UnsavedChangesService,
+    EDITOR_HOST,
+    HostedSaveRefused,
 } from '@coolms/ui-angular';
 import { contributorSourceVersion, isContributorSource409 } from './shared/contributor-source';
 import { DesignerActionFooterComponent } from './shared/designer-action-footer.component';
@@ -296,6 +298,8 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
     private readonly toast = inject(ToastService);
     private readonly unsaved = inject(UnsavedChangesService);
     private readonly destroyRef = inject(DestroyRef);
+    /** The page this editor is drawn in, under its bar; null in the designer's own dialog or page. */
+    private readonly editorHost = inject(EDITOR_HOST, { optional: true });
     /** The person's preferences: where the properties panel's width is kept. */
     private readonly prefs = inject(UserPreferencesService);
     private readonly definitions = inject(DefinitionsApiService);
@@ -605,7 +609,10 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
         if (versionNumber === null) {
             this.draftReadOnly.set(await this.changeNeedsElevation());
         }
-        const isViewer = versionNumber !== null || this.draftReadOnly();
+        // Drawn in a host page that is reading: the draft shown as a viewer is (the host draws this editor again when
+        // its mode changes).
+        const hostReads = versionNumber === null && (this.editorHost?.readOnly() ?? false);
+        const isViewer = versionNumber !== null || this.draftReadOnly() || hostReads;
         this.titleKey.set(key);
         this.titleVersion.set(versionNumber);
 
@@ -794,7 +801,62 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
             await this.loadVersion(key, versionNumber);
         } else {
             await this.loadDraft(key);
+            this.tellHost(!isViewer);
         }
+    }
+
+    /**
+     * Drawn in a host page: the host is told once the draft is read that it can save it, or why it cannot be edited
+     * (the draft unread, or changing it needs an elevated session), and, editing, when the workflow moves off its
+     * saved point.
+     */
+    private tellHost(editing: boolean): void {
+        const host = this.editorHost;
+        if (host === null || this.bpmnEditor === undefined) return;
+        if (this.draftUnread()) {
+            host.refused('This workflow could not be read, so it cannot be edited here.');
+            return;
+        }
+        if (this.draftReadOnly()) {
+            host.refused('You can read this workflow. Changing it needs an elevated session.');
+            return;
+        }
+        host.register({
+            save: version => this.saveOver(version),
+            text: () => (this.bpmnEditor === undefined ? '' : bpmnLiteModelToJson(this.bpmnEditor.state)),
+        });
+        if (!editing) return;
+        this.destroyRef.onDestroy(this.shellEditor!.commands.onChange(() => {
+            if (!this.shellEditor!.commands.atSavedPoint) host.changed();
+        }));
+    }
+
+    /**
+     * Hosted: the workflow saved over `version` (If-Match), answering the version written. Saved or deleted meanwhile
+     * is refused and nothing is overwritten or made again; any other refusal carries its words.
+     */
+    async saveOver(version: string): Promise<string> {
+        if (!this.bpmnEditor || this.draftUnread()) throw new HostedSaveRefused(0, null);
+        try {
+            const result = await firstValueFrom(
+                this.designer.saveWorkflowDraft(this.definitionKey, bpmnLiteModelToJson(this.bpmnEditor.state), version),
+            );
+            this.savedDraft(result);
+            return result.contentHash ?? version;
+        } catch (err) {
+            const status = err instanceof HttpErrorResponse ? err.status : 0;
+            throw new HostedSaveRefused(status, status === 412 || status === 404 ? null : errorMessage(err));
+        }
+    }
+
+    /** A save answered: the version the draft is at, and the workflow at its saved point (its undo history kept). */
+    private savedDraft(result: { contentHash?: string | null; lastModifiedAt: string }): void {
+        this.draftVersion = result.contentHash ?? null;
+        this.lastSavedAt.set(result.lastModifiedAt);
+        this.readCatalogRow();
+        this.dirtyState.set(false);
+        this.shellEditor?.commands.markSaved();
+        this.toast.success(`Saved draft for "${this.definitionKey}".`);
     }
 
     /**
@@ -1387,15 +1449,9 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
             const result = await firstValueFrom(name === undefined
                 ? this.designer.saveWorkflowDraft(this.definitionKey, body, this.draftVersion)
                 : this.designer.saveWorkflowDraft(this.definitionKey, body, this.draftVersion, name));
-            this.draftVersion = result.contentHash ?? null;
-            this.lastSavedAt.set(result.lastModifiedAt);
-            this.readCatalogRow();
-            // Saved IS the clean point. The undo history is deliberately
-            // left intact -- clearing the stack to reset the flag would
-            // cost the user every undo they had earned.
-            this.dirtyState.set(false);
-            this.shellEditor?.commands.markSaved();
-            this.toast.success(`Saved draft for "${this.definitionKey}".`);
+            // Saved IS the clean point. The undo history is deliberately left intact -- clearing the stack to reset
+            // the flag would cost the user every undo they had earned.
+            this.savedDraft(result);
         } catch (err) {
             const conflict = draftConflictOf(err);
             if (conflict !== null) {
