@@ -6,6 +6,7 @@ import {
     inject,
     OnInit,
     signal,
+    type TemplateRef,
     ViewChild,
     viewChild,
 } from '@angular/core';
@@ -84,18 +85,22 @@ interface UserEditDialogData {
                         [initialValue]="isCreateMode ? createInitialValue : editInitialValue()"
                         [submitLabel]="isCreateMode ? 'Create' : 'Save'"
                         [showActions]="false"
+                        [tabEnds]="tabEnds()"
                         (submitted)="onSubmit($event)" />
 
-                    <!-- Level two of "Legal holds": the pending deletion and the
-                         holds of this one person, with cancel / place / release. Edit mode only. -->
-                    @if (!isCreateMode && user(); as u) {
-                        <section class="ued-deletion" aria-label="Deletion and legal holds">
-                            <app-user-deletion-panel
-                                [userId]="u.id"
-                                [accountLabel]="u.fullName || u.identifier"
-                                (changed)="deletionChanged = true" />
-                        </section>
-                    }
+                    <!-- The pending deletion and this person's legal holds, with cancel / place / release: one section,
+                         "Account status", at the end of the Profile tab. Edit mode only. -->
+                    <ng-template #accountStatus>
+                        @if (!isCreateMode && user(); as u) {
+                            <section class="ued-deletion" aria-labelledby="ued-account-status" data-test="account-status">
+                                <h3 class="ued-section-title" id="ued-account-status">Account status</h3>
+                                <app-user-deletion-panel
+                                    [userId]="u.id"
+                                    [accountLabel]="u.fullName || u.identifier"
+                                    (changed)="deletionChanged = true" />
+                            </section>
+                        }
+                    </ng-template>
                 </div>
                 <!-- Save and Cancel stay at the dialog's foot, whatever the body scrolls to; Deletion and Legal holds
                      keep their own actions in their section. -->
@@ -116,12 +121,19 @@ interface UserEditDialogData {
         .ued-loading-user { display: flex; justify-content: center; align-items: center; padding: 60px; }
         .ued-body { overflow-y: auto; flex: 1; min-height: 0; padding: 20px; }
         .ued-deletion { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--cms-border, #e5e7eb); }
+        .ued-section-title { margin: 0 0 8px; font-size: var(--cms-font-size-title-sm); font-weight: var(--cms-font-weight-semibold); }
     `],
 })
 export class UserEditDialogComponent implements OnInit {
     @ViewChild('dynamicForm') dynamicForm!: DynamicFormComponent;
     /** The form, for the footer that saves it: none before it is drawn. */
     protected readonly form = viewChild(DynamicFormComponent);
+    /** The Account status section, drawn at the end of the Profile tab rather than under every tab. */
+    private readonly accountStatus = viewChild<TemplateRef<unknown>>('accountStatus');
+    protected readonly tabEnds = computed((): Record<string, TemplateRef<unknown>> => {
+        const t = this.accountStatus();
+        return t === undefined ? {} : { Profile: t };
+    });
     /** Save waits for a form that is drawn, valid and not already saving. */
     protected canSave(): boolean {
         const form = this.form();
