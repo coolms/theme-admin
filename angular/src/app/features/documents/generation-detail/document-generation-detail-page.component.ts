@@ -297,7 +297,8 @@ export class DocumentGenerationDetailPageComponent implements OnInit {
             }),
             mimeType: mime,
             filename,
-            title: `${filename} — ${row.outputFormat.toUpperCase()}`,
+            // The viewer's header names the file, and only the file.
+            title: filename,
         };
 
         this.dialog.open<void, ViewerModalData>(ViewerModalComponent, { data, hasBackdrop: true });
