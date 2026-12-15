@@ -1,4 +1,5 @@
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
+import { vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 
@@ -60,6 +61,7 @@ describe('CmsDocumentGenerationWizardComponent -- what a generation sends', () =
                     useValue: {
                         // The wizard asks once whether this person may choose recipients: here, yes.
                         searchDocumentRecipients: () => of([]),
+                        previewFileName: () => of({ resolved: 'letter.docx' }),
                         createDocumentGeneration: (payload: CreateDocumentGenerationPayload) => {
                             sent.push(payload);
                             return of({ id: 'g1' });
@@ -98,7 +100,7 @@ describe('CmsDocumentGenerationWizardComponent -- the template it names', () => 
                 // The wizard asks once whether this person may choose recipients: here, yes.
                 // This person may choose recipients: the wizard offers the filter.
                 { provide: DocumentRecipientAccess, useValue: { choice: () => 'others', load: (): void => undefined } },
-                { provide: DocumentsApiService, useValue: { createDocumentGeneration: () => of({ id: 'g1' }), searchDocumentRecipients: () => of([]) } },
+                { provide: DocumentsApiService, useValue: { createDocumentGeneration: () => of({ id: 'g1' }), searchDocumentRecipients: () => of([]), previewFileName: () => of({ resolved: 'a.docx' }) } },
                 { provide: ToastService, useValue: { success: () => undefined, error: () => undefined } },
                 { provide: WizardDraftService, useValue: { maybeRestore: () => undefined, save: () => undefined, clear: () => undefined } },
                 { provide: Store, useValue: { selectSnapshot: (sel: unknown) => (sel === AuthState.currentUser ? { id: 'u-me' } : null) } },
@@ -129,7 +131,7 @@ describe('CmsDocumentGenerationWizardComponent -- the steps a person sees', () =
                 { provide: DIALOG_DATA, useValue: { template: { id: 't1', name: 'Welcome letter', slug: 'welcome-letter', contextSchema: { variables } } as unknown as DocumentTemplate } },
                 { provide: DialogRef, useValue: { close: () => undefined } },
                 { provide: DocumentRecipientAccess, useValue: { choice: () => choice, load: (): void => undefined } },
-                { provide: DocumentsApiService, useValue: { createDocumentGeneration: () => of({ id: 'g1' }), searchDocumentRecipients: () => of([]) } },
+                { provide: DocumentsApiService, useValue: { createDocumentGeneration: () => of({ id: 'g1' }), searchDocumentRecipients: () => of([]), previewFileName: () => of({ resolved: 'a.docx' }) } },
                 { provide: ToastService, useValue: { success: () => undefined, error: () => undefined } },
                 { provide: WizardDraftService, useValue: { maybeRestore: () => undefined, save: () => undefined, clear: () => undefined } },
                 { provide: Store, useValue: { selectSnapshot: (sel: unknown) => (sel === AuthState.currentUser ? { id: 'u-me' } : null) } },
@@ -175,5 +177,71 @@ describe('CmsDocumentGenerationWizardComponent -- the steps a person sees', () =
         expect(open('others', [person]).shown).toEqual(['mode', 'audience', 'output', 'review']);
         TestBed.resetTestingModule();
         expect(open('others', [{ path: 'order.total', filters: [], loopAlias: null }]).shown).toEqual(['output', 'review']);
+    });
+});
+
+/**
+ * The name a generated document gets is the server's rule (the template name, the recipient's for a filtered audience,
+ * the date) unless the person typed one: the wizard shows the name the server resolves, goes on with no name typed,
+ * and sends a pattern only when one was typed.
+ */
+describe('CmsDocumentGenerationWizardComponent -- the name a document gets', () => {
+    const template = { id: 't1', name: 'Welcome letter', contextSchema: { variables: [] } } as unknown as DocumentTemplate;
+
+    function build(typed: string): { wizard: CmsDocumentGenerationWizardComponent; previews: string[]; sent: CreateDocumentGenerationPayload[] } {
+        const previews: string[] = [];
+        const sent: CreateDocumentGenerationPayload[] = [];
+        const draft: WizardDraft = {
+            version: 2, timestamp: Date.now(), templateId: 't1', currentStepId: 'review', mode: 'single', recipientsRql: '',
+            recipientsCount: null, audience: {}, plainVariables: {}, outputBasePath: '/docs/', filenamePattern: typed,
+        };
+        TestBed.configureTestingModule({
+            providers: [
+                { provide: DIALOG_DATA, useValue: { template } },
+                { provide: DialogRef, useValue: { close: () => undefined } },
+                { provide: DocumentRecipientAccess, useValue: { choice: () => 'others', load: (): void => undefined } },
+                {
+                    provide: DocumentsApiService,
+                    useValue: {
+                        searchDocumentRecipients: () => of([]),
+                        previewFileName: (_id: string, pattern: string) => {
+                            previews.push(pattern);
+                            return of({ resolved: pattern === '' ? 'welcome-letter-2026-12-14.docx' : 'typed-2026-12-14.docx' });
+                        },
+                        createDocumentGeneration: (payload: CreateDocumentGenerationPayload) => { sent.push(payload); return of({ id: 'g1' }); },
+                    },
+                },
+                { provide: ToastService, useValue: { success: () => undefined, error: () => undefined } },
+                {
+                    provide: WizardDraftService,
+                    useValue: { maybeRestore: (_id: string, apply: (d: WizardDraft) => void) => apply(draft), save: () => undefined, clear: () => undefined },
+                },
+                { provide: Store, useValue: { selectSnapshot: (sel: unknown) => (sel === AuthState.currentUser ? { id: 'u-me' } : null) } },
+                { provide: FilterAudienceEntity, useValue: { matches: () => false, value: () => '' } },
+            ],
+        });
+        const fixture = TestBed.createComponent(CmsDocumentGenerationWizardComponent);
+        fixture.componentInstance.ngOnInit();
+        fixture.detectChanges();
+        return { wizard: fixture.componentInstance, previews, sent };
+    }
+    const shown = (wizard: CmsDocumentGenerationWizardComponent): string | null =>
+        (wizard as unknown as { fileName: () => string | null }).fileName();
+
+    it('asks the server for its rule\'s name, goes on with no name typed, and sends none', async () => {
+        const { wizard, previews, sent } = build('');
+        await vi.waitFor(() => expect(previews).toEqual(['']));
+        expect(shown(wizard)).toBe('welcome-letter-2026-12-14.docx');
+        await wizard.onSubmit();
+        expect(sent.length).toBe(1);
+        expect(sent[0]).not.toHaveProperty('filenamePattern');
+    });
+
+    it('sends a typed name, and shows how the server resolves it', async () => {
+        const { wizard, previews, sent } = build('typed-{var:date}.docx');
+        await vi.waitFor(() => expect(previews).toEqual(['typed-{var:date}.docx']));
+        expect(shown(wizard)).toBe('typed-2026-12-14.docx');
+        await wizard.onSubmit();
+        expect(sent[0].filenamePattern).toBe('typed-{var:date}.docx');
     });
 });

@@ -64,6 +64,18 @@ export class DocumentsApiService {
         );
     }
 
+    /**
+     * The name a document generated from this template would get now: by the server's rule when `pattern` is empty,
+     * else by the pattern. Nothing is generated or counted.
+     */
+    previewFileName(templateId: string, pattern: string): Observable<{ readonly resolved: string }> {
+        const params = pattern === '' ? new HttpParams() : new HttpParams().set('pattern', pattern);
+        return this.http.get<{ readonly resolved: string }>(
+            `${this.manifest.apiBase}/document/templates/${encodeURIComponent(templateId)}/filename-preview`,
+            { params, headers: { Accept: 'application/json' } },
+        );
+    }
+
     // -- DocumentGeneration --------------------------------------------------
 
     createDocumentGeneration(

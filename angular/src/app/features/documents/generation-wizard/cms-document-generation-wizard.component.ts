@@ -11,7 +11,8 @@ import {
     signal,
     untracked,
 } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
+import { catchError, debounceTime, distinctUntilChanged, firstValueFrom, map, of, switchMap } from 'rxjs';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 
 import { CmsWizardComponent, CmsWizardStepDirective, ToastService, type WizardStepConfig } from '@coolms/ui-angular';
 import { type DocumentTemplate } from '../shared/document-explorer.types';
@@ -122,6 +123,8 @@ export interface CmsDocumentGenerationWizardResult {
                 <ng-container *cmsWizardStep="'output'">
                     <cms-wizard-output-step
                         [variables]="schemaVariables()"
+                        [fileName]="fileName()"
+                        [filtered]="mode() === 'filter'"
                         [(basePath)]="outputBasePath"
                         [(filenamePattern)]="filenamePattern" />
                 </ng-container>
@@ -138,7 +141,7 @@ export interface CmsDocumentGenerationWizardResult {
                         [selfPaths]="selfPaths()"
                         [audienceLabels]="audienceLabels()"
                         [outputBasePath]="outputBasePath()"
-                        [filenamePattern]="filenamePattern()" />
+                        [fileName]="fileName()" />
                     @if (submitError()) {
                         <p class="cms-doc-wizard__error">{{ submitError() }}</p>
                     }
@@ -230,6 +233,8 @@ export class CmsDocumentGenerationWizardComponent implements OnInit {
         this.dialogData.folder ? this.dialogData.folder.replace(/\/*$/, '/') : '',
     );
     protected readonly filenamePattern = signal<string>('');
+    /** The name a document would get, as the server resolves it; null until it answers, or when it cannot. */
+    protected readonly fileName = signal<string | null>(null);
 
     /**
      * Output format defaults to the template's preferred output.
@@ -316,8 +321,8 @@ export class CmsDocumentGenerationWizardComponent implements OnInit {
             {
                 id: 'output',
                 label: 'Output',
-                canProceed: () =>
-                    this.outputBasePath().trim() !== '' && this.filenamePattern().trim() !== '',
+                // An empty name is the server's rule, never a missing one.
+                canProceed: () => this.outputBasePath().trim() !== '',
             },
             { id: 'review', label: 'Review', canProceed: () => !this.submitting() },
         ];
@@ -379,25 +384,18 @@ export class CmsDocumentGenerationWizardComponent implements OnInit {
             );
         }, { allowSignalWrites: true });
 
-        // Seed a sensible filename pattern when blank.
-        effect(() => {
-            if (this.filenamePattern() !== '') {
-                return;
-            }
-            const slug = '{const:templateSlug}';
-            // The template's own format, so the suggested filename ends in the
-            // extension the artifact will actually have.
-            const ext = '.' + this.outputFormat();
-            const hasUser = this.schemaVariables().some((v) => v.path === '@user');
-            const named = this.dialogData.name?.trim() ?? '';
-            if (this.mode() === 'single' && named !== '') {
-                this.filenamePattern.set(named + ext);
-            } else if (this.mode() === 'filter' && hasUser) {
-                this.filenamePattern.set(slug + '-{var:@user.id}' + ext);
-            } else {
-                this.filenamePattern.set(slug + '-{const:batchId}' + ext);
-            }
-        }, { allowSignalWrites: true });
+        // The name a document would get, as the server resolves it: its rule while the name is empty, else the
+        // typed pattern. Asked a moment after the typing stops.
+        toObservable(this.filenamePattern).pipe(
+            map(pattern => pattern.trim()),
+            debounceTime(300),
+            distinctUntilChanged(),
+            switchMap(pattern => this.documentsApi.previewFileName(this.template.id, pattern).pipe(
+                map(answer => (typeof answer?.resolved === 'string' && answer.resolved !== '' ? answer.resolved : null)),
+                catchError(() => of(null)),
+            )),
+            takeUntilDestroyed(),
+        ).subscribe(name => this.fileName.set(name));
     }
 
     ngOnInit(): void {
@@ -465,7 +463,7 @@ export class CmsDocumentGenerationWizardComponent implements OnInit {
             audienceCriteria,
             plainVariables:   this.submittedPlainVariables(),
             outputBasePath:   this.outputBasePath(),
-            filenamePattern:  this.filenamePattern(),
+            ...(this.filenamePattern().trim() !== '' ? { filenamePattern: this.filenamePattern() } : {}),
         };
     }
 }

@@ -63,8 +63,8 @@ import type { WizardMode } from './mode-step.component';
             <dt>Output folder</dt>
             <dd>{{ outputBasePath() || '—' }}</dd>
 
-            <dt>Filename</dt>
-            <dd>{{ filenamePattern() || '—' }}</dd>
+            <dt>File name</dt>
+            <dd data-test="review-file-name">{{ fileName() ?? '—' }}</dd>
         </dl>
     `,
     styles: [`
@@ -103,7 +103,8 @@ export class CmsWizardReviewStepComponent {
     readonly audience = input<Record<string, string>>({});
     readonly plainVariables = input<Record<string, unknown>>({});
     readonly outputBasePath = input<string>('');
-    readonly filenamePattern = input<string>('');
+    /** The name a document will get, as the server resolves it. */
+    readonly fileName = input<string | null>(null);
     /** The paths filled with the person's own id: they read "You", and with nothing else chosen the summary says "For: You". */
     readonly selfPaths = input<readonly string[]>([]);
     /** The labels of chosen records, by id: a chosen record reads as its name, and with none known as "Chosen", never its id. */
