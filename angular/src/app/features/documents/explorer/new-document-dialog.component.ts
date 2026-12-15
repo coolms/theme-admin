@@ -85,11 +85,15 @@ const LONG_LIST = 8;
                 </div>
 
                 @if (offer()!.template) {
-                    <div class="form-check form-switch nd-switch">
-                        <input class="form-check-input" type="checkbox" role="switch" id="nd-template"
-                               data-test="new-document-template" [checked]="template()" (change)="template.set($any($event.target).checked)" />
-                        <label class="form-check-label" for="nd-template">Template</label>
-                    </div>
+                    <!-- The kit's own switch: Bootstrap's form-switch and the base checkbox rule both drew this input. -->
+                    <label class="nd-switch" for="nd-template">
+                        <span class="cms-toggle">
+                            <input type="checkbox" role="switch" id="nd-template"
+                                   data-test="new-document-template" [checked]="template()" (change)="template.set($any($event.target).checked)" />
+                            <span class="cms-toggle__slider"></span>
+                        </span>
+                        <span>Template</span>
+                    </label>
                 }
             } @else {
                 <div class="nd-starts" role="radiogroup" aria-label="Start" data-test="new-document-starts">
@@ -145,7 +149,7 @@ const LONG_LIST = 8;
     styles: [`
         .nd-field { margin: 0 0 var(--cms-space-4, 16px); border: 0; padding: 0; }
         /* Only a margin: the switch keeps the room on its left that Bootstrap gives it. */
-        .nd-switch { margin-bottom: var(--cms-space-4, 16px); }
+        .nd-switch { display: inline-flex; align-items: center; gap: var(--cms-space-2, 8px); margin-bottom: var(--cms-space-4, 16px); cursor: pointer; }
         .nd-formats { display: flex; gap: var(--cms-space-2, 8px); flex-wrap: wrap; }
         .nd-format {
             display: inline-flex; align-items: center; gap: var(--cms-space-2, 8px); cursor: pointer;
