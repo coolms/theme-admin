@@ -33,7 +33,10 @@ import {
   StateComponent,
   ToastService,
   UnsavedChangesService,
+  EDITOR_HOST,
+  HostedSaveRefused,
 } from '@coolms/ui-angular';
+import { HttpErrorResponse } from '@angular/common/http';
 import { DesignerActionFooterComponent } from './shared/designer-action-footer.component';
 import { errorMessage, openFailure } from './shared/error-message';
 import { DesignerService, type DraftVersion } from './designer.service';
@@ -153,6 +156,13 @@ export class StateMachineEditorPage implements AfterViewInit, OnDestroy {
     private readonly toast = inject(ToastService);
     private readonly unsaved = inject(UnsavedChangesService);
     private readonly destroyRef = inject(DestroyRef);
+    /** The page this editor is drawn in, under its bar; null in the designer's own dialog or page. */
+    private readonly editorHost = inject(EDITOR_HOST, { optional: true });
+    /**
+     * Drawn in a host page that is reading: the machine shown with no create tools, connect, property panel or
+     * deletes (the host draws this editor again when its mode changes).
+     */
+    private readonly reading = this.editorHost?.readOnly() ?? false;
     /** The person's preferences: where the properties panel's width is kept. */
     private readonly prefs = inject(UserPreferencesService);
 
@@ -227,7 +237,7 @@ export class StateMachineEditorPage implements AfterViewInit, OnDestroy {
             // Renders the Connect button in the shell toolbar's creation
             // group; the page owns the 2-click connect state, exactly as
             // the DRD page does.
-            onToggleConnect: () => this.toggleConnect(),
+            ...(this.reading ? {} : { onToggleConnect: () => this.toggleConnect() }),
         });
 
         // Two of the three guard layers wire up here; the third is
@@ -235,7 +245,7 @@ export class StateMachineEditorPage implements AfterViewInit, OnDestroy {
         this.destroyRef.onDestroy(
             this.shellEditor.commands.onChange(() => this.dirtyState.set(!this.shellEditor!.commands.atSavedPoint)),
         );
-        this.destroyRef.onDestroy(this.unsaved.watch(this, () => this.dirty()));
+        if (!this.reading) this.destroyRef.onDestroy(this.unsaved.watch(this, () => this.dirty()));
 
         // The SM editor's command stack IS the shell's, so the shell
         // toolbar's undo/redo drive the same history the property panel
@@ -251,9 +261,11 @@ export class StateMachineEditorPage implements AfterViewInit, OnDestroy {
         // re-point, property-edit and PRUNE a machine but never BUILD
         // one -- the blank canvas said "Add a place to start modelling"
         // with no way to do it, so new machines were VFS-JSON-only.
-        this.mountToolbarTools();
+        if (!this.reading) this.mountToolbarTools();
 
-        if (this.shellEditor.sidebar !== undefined) {
+        if (this.reading) {
+            this.shellEditor.sidebar?.setCollapsed(true);
+        } else if (this.shellEditor.sidebar !== undefined) {
             const sidebar = this.shellEditor.sidebar;
             rememberPanelWidth(sidebar, this.prefs, 'designer.state.properties', this.destroyRef);
             this.panel = new StateMachinePropertyPanel({
@@ -280,6 +292,56 @@ export class StateMachineEditorPage implements AfterViewInit, OnDestroy {
         // lifetime; torn down in ngOnDestroy.
 
         await this.loadDraft(key);
+        this.tellHost();
+    }
+
+    /**
+     * Drawn in a host page: the host is told once the draft is read that it can save it, or why it cannot be edited
+     * (the draft unread), and, editing, when the machine moves off its saved point.
+     */
+    private tellHost(): void {
+        const host = this.editorHost;
+        if (host === null || this.smEditor === undefined) return;
+        if (this.draftUnread()) {
+            host.refused('This state machine could not be read, so it cannot be edited here.');
+            return;
+        }
+        host.register({
+            save: version => this.saveOver(version),
+            text: () => (this.smEditor === undefined ? '' : JSON.stringify(this.smEditor.state)),
+        });
+        if (this.reading) return;
+        this.destroyRef.onDestroy(this.shellEditor!.commands.onChange(() => {
+            if (!this.shellEditor!.commands.atSavedPoint) host.changed();
+        }));
+    }
+
+    /**
+     * Hosted: the machine saved over `version` (If-Match), answering the version written. Saved or deleted meanwhile
+     * is refused and nothing is overwritten or made again; any other refusal carries its words.
+     */
+    async saveOver(version: string): Promise<string> {
+        if (this.smEditor === undefined || this.draftUnread()) throw new HostedSaveRefused(0, null);
+        try {
+            const result = await firstValueFrom(
+                this.designer.saveStateMachineDraft(this.definitionKey, JSON.stringify(this.smEditor.state), version),
+            );
+            this.savedDraft(result);
+            return result.contentHash ?? version;
+        } catch (err) {
+            const status = err instanceof HttpErrorResponse ? err.status : 0;
+            throw new HostedSaveRefused(status, status === 412 || status === 404 ? null : errorMessage(err));
+        }
+    }
+
+    /** A save answered: the version the draft is at, and the machine at its saved point. */
+    private savedDraft(result: { contentHash?: string | null; latestVersion: number }): void {
+        this.draftVersion = result.contentHash ?? null;
+        this.latestVersion.set(result.latestVersion);
+        this.lastSavedAt.set(new Date().toISOString());
+        this.dirtyState.set(false);
+        this.shellEditor?.commands.markSaved();
+        this.toast.success('Draft saved.');
     }
 
     /**
@@ -462,12 +524,7 @@ export class StateMachineEditorPage implements AfterViewInit, OnDestroy {
             const result = await firstValueFrom(
                 this.designer.saveStateMachineDraft(this.definitionKey, body, this.draftVersion),
             );
-            this.draftVersion = result.contentHash ?? null;
-            this.latestVersion.set(result.latestVersion);
-            this.lastSavedAt.set(new Date().toISOString());
-            this.dirtyState.set(false);
-            this.shellEditor?.commands.markSaved();
-            this.toast.success('Draft saved.');
+            this.savedDraft(result);
         } catch (err) {
             const conflict = draftConflictOf(err);
             if (conflict !== null) {
@@ -534,6 +591,7 @@ export class StateMachineEditorPage implements AfterViewInit, OnDestroy {
      * afterwards so the property rail collapses to workflow scope.
      */
     private deleteSelected(): void {
+        if (this.reading) return;
         if (this.smEditor === undefined) return;
         const target = this.smEditor.selection.target;
         if (target === null) return;
