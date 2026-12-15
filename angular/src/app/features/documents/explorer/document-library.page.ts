@@ -1143,9 +1143,8 @@ export class DocumentLibraryPage implements OnInit {
             downloadPath: instance.vfsPath ?? null,
             mimeType: mime,
             filename,
-            title: template
-                ? `${template.name} — ${instance.outputFormat.toUpperCase()}`
-                : `${filename} — ${instance.outputFormat.toUpperCase()}`,
+            // The viewer's header names the file, and only the file.
+            title: filename,
         };
         this.dialog.open<void, ViewerModalData>(ViewerModalComponent, {
             data,
