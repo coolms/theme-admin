@@ -17,8 +17,9 @@ import {
     type NameProblem,
 } from '@coolms/ui-client';
 import type { FormRenderDefinition } from '@coolms/core-angular';
-import { DynamicFormComponent, ModalComponent, StateComponent } from '@coolms/ui-angular';
+import { DynamicFormComponent, FileEditorRegistry, ModalComponent, StateComponent } from '@coolms/ui-angular';
 import { CreateFileApiService, type CreatedFile } from './create-file-api.service';
+import { kindsThatOpenHere } from './opens-here';
 
 /** Where the file goes, and whether only document kinds are offered (Documents) or every kind (File System). */
 export interface CreateFileDialogData {
@@ -149,6 +150,7 @@ export class CreateFileDialogComponent {
     private readonly ref = inject<DialogRef<CreateFileDialogResult | null>>(DialogRef);
     private readonly api = inject(CreateFileApiService);
     private readonly destroyRef = inject(DestroyRef);
+    private readonly editors = inject(FileEditorRegistry);
 
     protected readonly state = signal<CreateFileState | null>(null);
     protected readonly loadFailure = signal<unknown>(null);
@@ -188,7 +190,8 @@ export class CreateFileDialogComponent {
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe({
                 next: (answer) => {
-                    const s = createFileDialog(answer.folder, answer.kinds);
+                    // Only kinds that then open here are offered: a file made here must open here.
+                    const s = createFileDialog(answer.folder, kindsThatOpenHere(answer.kinds, (mime) => this.editors.hasEditorForMime(mime)));
                     this.state.set(setOptions(s, this.chosenOptionValues(s)));
                 },
                 error: (err: unknown) => this.loadFailure.set(err),

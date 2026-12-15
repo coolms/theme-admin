@@ -4,18 +4,19 @@ import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { setOptions, type CreatableKind } from '@coolms/ui-client';
+import { FileEditorRegistry } from '@coolms/ui-angular';
 import { CreateFileDialogComponent, NAME_PROBLEM_WORDS } from './create-file-dialog.component';
 import { CreateFileApiService } from './create-file-api.service';
 
 const WORD: CreatableKind = {
     kind: 'document.word', label: 'Word document', icon: 'file-earmark-word', defaultFormat: 'docx',
     formats: [{ format: 'docx', label: 'Word', extension: 'docx', extensionWhen: [{ option: 'template', extension: 'dotx' }] }],
-    options: null, opensWith: { editor: 'document', viewer: null },
+    options: null, opensWith: { editor: 'word', viewer: null },
 };
 const SHEET: CreatableKind = {
     kind: 'document.spreadsheet', label: 'Spreadsheet', icon: 'file-earmark-spreadsheet', defaultFormat: 'xlsx',
     formats: [{ format: 'xlsx', label: 'Excel', extension: 'xlsx' }, { format: 'ods', label: 'OpenDocument', extension: 'ods' }],
-    options: null, opensWith: { editor: 'sheet', viewer: null },
+    options: null, opensWith: { editor: 'spreadsheet', viewer: null },
 };
 
 /**
@@ -29,7 +30,7 @@ describe('CreateFileDialogComponent', () => {
     let create: ReturnType<typeof vi.fn>;
     let closed: ReturnType<typeof vi.fn>;
 
-    function mount(offered: CreatableKind[], documentsOnly = true, fromTemplate = false): void {
+    function mount(offered: CreatableKind[], documentsOnly = true, fromTemplate = false, opens: (mime: string | null) => boolean = () => true): void {
         kinds = vi.fn().mockReturnValue(of({ folder: '/docs/Offers', kinds: offered }));
         create = vi.fn().mockReturnValue(of({ id: 'n1', path: '/docs/Offers/Offer.docx', name: 'Offer.docx', kind: 'document.word', format: 'docx' }));
         closed = vi.fn();
@@ -39,6 +40,7 @@ describe('CreateFileDialogComponent', () => {
                 { provide: DIALOG_DATA, useValue: { folder: '/docs/Offers', documentsOnly, title: 'New document', fromTemplate } },
                 { provide: DialogRef, useValue: { close: closed } },
                 { provide: CreateFileApiService, useValue: { kinds, create } },
+                { provide: FileEditorRegistry, useValue: { hasEditorForMime: opens } },
             ],
         });
         fixture = TestBed.createComponent(CreateFileDialogComponent);
@@ -80,6 +82,13 @@ describe('CreateFileDialogComponent', () => {
         dialog.state.set(setOptions(dialog.state() as never, { template: true }));
         fixture.detectChanges();
         expect(q('create-file-extension')!.textContent!.trim()).toBe('.dotx');
+    });
+
+    it('offers only the kinds that open here: a spreadsheet with no editor installed is left out', () => {
+        mount([WORD, SHEET], true, false, (mime) => mime !== null && mime.includes('wordprocessingml'));
+        expect(q('create-file-kind-document.word')).toBeNull();
+        expect(el().textContent).not.toContain('Spreadsheet');
+        expect(q('create-file-extension')!.textContent!.trim()).toBe('.docx');
     });
 
     it('a name the server would refuse is said under it, and Create stays off', () => {
