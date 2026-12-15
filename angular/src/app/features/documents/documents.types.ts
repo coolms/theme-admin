@@ -45,7 +45,8 @@ export interface CreateDocumentGenerationPayload {
     audienceCriteria: Record<string, unknown>;
     plainVariables:   Record<string, unknown>;
     outputBasePath:   string;
-    filenamePattern:  string;
+    /** The name a person typed; absent for the server's rule (the template name, the recipient's, the date). */
+    filenamePattern?: string;
 }
 
 /**

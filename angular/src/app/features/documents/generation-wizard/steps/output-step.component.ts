@@ -128,17 +128,27 @@ const USER_FIELD_PATHS: readonly string[] = ['id', 'email', 'username', 'display
             </fieldset>
 
             <div class="cms-output-step__field">
-                <label class="cms-output-step__label" for="cms-output-filename">
-                    Filename pattern
-                </label>
-                <cms-dtmpl-token-input
-                    inputId="cms-output-filename"
-                    placeholder="welcome-letter-{const:batchId}.docx"
-                    [availableTokens]="availableTokens()"
-                    [(value)]="filenamePattern" />
-                <p class="cms-output-step__help">
-                    Type <code>&#123;</code> to insert a DTMPL token.
-                </p>
+                @if (!changing()) {
+                    <span class="cms-output-step__label">File name</span>
+                    <p class="cms-output-step__name" data-test="output-file-name">{{ fileName() ?? 'The template name and the date' }}</p>
+                    @if (filtered()) {
+                        <p class="cms-output-step__help" data-test="output-file-name-recipient">Each document also carries its recipient's name.</p>
+                    }
+                    <button type="button" class="cms-btn cms-btn-ghost cms-btn-sm" data-test="output-change-name"
+                            (click)="changing.set(true)">Change name</button>
+                } @else {
+                    <label class="cms-output-step__label" for="cms-output-filename">File name</label>
+                    <cms-dtmpl-token-input
+                        inputId="cms-output-filename"
+                        placeholder="welcome-letter-{var:date}.docx"
+                        [availableTokens]="availableTokens()"
+                        [(value)]="filenamePattern" />
+                    <p class="cms-output-step__help">
+                        Type <code>&#123;</code> to insert a token. Comes out as: {{ fileName() ?? '…' }}
+                    </p>
+                    <button type="button" class="cms-btn cms-btn-ghost cms-btn-sm" data-test="output-default-name"
+                            (click)="useDefaultName()">Use the default name</button>
+                }
             </div>
         </div>
     `,
@@ -236,8 +246,20 @@ export class CmsWizardOutputStepComponent {
     /** Two-way bound base path string. */
     readonly basePath = model<string>('');
 
-    /** Two-way bound filename pattern string. */
+    /** Two-way bound filename pattern string; empty for the server's rule. */
     readonly filenamePattern = model<string>('');
+    /** The name a document will get, as the server resolves it; null until it answers. */
+    readonly fileName = input<string | null>(null);
+    /** A filtered audience: each document also carries its recipient's name. */
+    readonly filtered = input(false);
+    /** The pattern field is open: a name was typed, or "Change name" was chosen. */
+    protected readonly changing = signal(false);
+
+    /** Back to the server's rule: the typed name is dropped. */
+    protected useDefaultName(): void {
+        this.filenamePattern.set('');
+        this.changing.set(false);
+    }
 
     /** Internal radio selection, derived from `basePath` on mount. */
     protected readonly kind = signal<LocationKind>('shared');
@@ -305,6 +327,12 @@ export class CmsWizardOutputStepComponent {
     });
 
     constructor() {
+        // A typed name (a restored draft's among them) keeps the pattern field open.
+        effect(() => {
+            if (this.filenamePattern().trim() !== '') {
+                this.changing.set(true);
+            }
+        });
         // Derive `kind` from `basePath` whenever the parent restores a
         // draft. Custom path is the catch-all so any non-preset value
         // ends up there.
