@@ -936,9 +936,9 @@ export class CalendarEventsCardComponent implements OnInit, AfterViewInit, OnDes
             if (scope === undefined) {
                 arg.revert();
             } else if (scope === 'this') {
-                this.persistOccurrenceMove(plan.targetId, plan.instant, plan.start, plan.end, plan.seriesVersion, arg);
+                this.persistOccurrenceMove(plan.targetId, plan.instant, plan.start, plan.end, plan.allDay, plan.seriesVersion, arg);
             } else if (scope === 'following') {
-                this.persistSeriesSplit(plan.targetId, plan.instant, plan.start, plan.end, plan.seriesVersion, arg);
+                this.persistSeriesSplit(plan.targetId, plan.instant, plan.start, plan.end, plan.allDay, plan.seriesVersion, arg);
             } else {
                 this.persistSeriesMove(plan.targetId, arg, 'move');
             }
@@ -960,7 +960,7 @@ export class CalendarEventsCardComponent implements OnInit, AfterViewInit, OnDes
             if (scope === undefined) {
                 arg.revert();
             } else if (scope === 'this') {
-                this.persistOccurrenceMove(plan.targetId, plan.instant, plan.start, plan.end, plan.seriesVersion, arg);
+                this.persistOccurrenceMove(plan.targetId, plan.instant, plan.start, plan.end, plan.allDay, plan.seriesVersion, arg);
             } else {
                 this.persistSeriesMove(plan.targetId, arg, 'stretch');
             }
@@ -984,6 +984,7 @@ export class CalendarEventsCardComponent implements OnInit, AfterViewInit, OnDes
         recurrenceInstant: string,
         newStart: string,
         newEnd: string | null,
+        allDay: boolean,
         seriesVersion: number | null,
         arg: { revert: () => void },
     ): void {
@@ -991,8 +992,7 @@ export class CalendarEventsCardComponent implements OnInit, AfterViewInit, OnDes
             recurrenceInstant,
             newStart,
             newEnd,
-            // An all-day event is moved by its dates, a timed one by its moments.
-            allDay: !newStart.includes('T'),
+            allDay,
         }, seriesVersion).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
             next: () => {
                 this.toast.success('This occurrence updated');
@@ -1021,6 +1021,7 @@ export class CalendarEventsCardComponent implements OnInit, AfterViewInit, OnDes
         recurrenceInstant: string,
         newStart: string,
         newEnd: string | null,
+        allDay: boolean,
         seriesVersion: number | null,
         arg: { revert: () => void },
     ): void {
@@ -1028,8 +1029,7 @@ export class CalendarEventsCardComponent implements OnInit, AfterViewInit, OnDes
             recurrenceInstant,
             newStart,
             newEnd,
-            // An all-day event is moved by its dates, a timed one by its moments.
-            allDay: !newStart.includes('T'),
+            allDay,
         }, seriesVersion).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
             next: () => {
                 this.toast.success('Series split at this occurrence');
@@ -1270,7 +1270,8 @@ export class CalendarEventsCardComponent implements OnInit, AfterViewInit, OnDes
 /** What the core reads of a drag or a stretch FullCalendar reports. */
 function draggedOf(arg: EventDropInfo | EventResizeDoneInfo): DraggedItem {
     return {
-        id: arg.event.id, props: arg.event.extendedProps, start: arg.event.start, end: arg.event.end, allDay: arg.event.allDay,
-        oldProps: arg.oldEvent.extendedProps, oldStart: arg.oldEvent.start,
+        id: arg.event.id, props: arg.event.extendedProps, start: arg.event.start, end: arg.event.end,
+        startStr: arg.event.startStr, endStr: arg.event.endStr, allDay: arg.event.allDay,
+        oldProps: arg.oldEvent.extendedProps, oldStart: arg.oldEvent.start, oldAllDay: arg.oldEvent.allDay,
     };
 }

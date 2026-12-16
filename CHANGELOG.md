@@ -8,6 +8,10 @@ major number means here.
 
 ## Unreleased
 
+- **An all-day event dragged or stretched lands on the day it was dropped on**: it was written a day early where the person's
+  zone lies east of the calendar's. Dragged between the all-day row and the hours, an event is a day or an hour long, as it
+  is drawn, where it was left without an end.
+
 - **One event of a series keeps its own place, color, visibility and all day**, saved alone or with the following ones: they
   were left out while the editor said it was updated. A changed type, repeat or choice for non-working days belongs to the
   whole series, and the editor says so instead of dropping it.

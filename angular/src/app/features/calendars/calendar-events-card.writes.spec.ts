@@ -138,6 +138,30 @@ describe('CalendarEventsCardComponent -- each write names the row and the versio
         ]));
     });
 
+    it.each([['this', 'createCalendarItemException'], ['following', 'splitCalendarItem']] as const)(
+        'an all-day event of a series dragged, for "%s", is sent with its dates, whatever the zone it is drawn in', async (answer, call) => {
+            scope = answer;
+            // Drawn in Moscow: the midnight of 22 October there is the evening of the 21st in UTC.
+            const day = { ...SHIFTED, allDay: true, start: new Date('2026-10-20T21:00:00Z'), end: new Date('2026-10-21T21:00:00Z'), startStr: '2026-10-21', endStr: '2026-10-22' };
+            const moved = { ...day, start: new Date('2026-10-21T21:00:00Z'), end: new Date('2026-10-22T21:00:00Z'), startStr: '2026-10-22', endStr: '2026-10-23' };
+            card['onEventDrop']({ event: moved, oldEvent: day, revert: vi.fn() });
+            await vi.waitFor(() => expect(api[call]).toHaveBeenCalled());
+
+            expect((api[call] as Mock).mock.calls[0][1]).toEqual({
+                recurrenceInstant: '2026-10-20T07:00:00+00:00', newStart: '2026-10-22', newEnd: '2026-10-23', allDay: true,
+            });
+        });
+
+    it('an event dragged from the all-day row into the hours is an hour long, not without an end', () => {
+        const single = { ...EDITED.extendedProps, seriesId: null, parentItemId: null };
+        const day = { ...EDITED, extendedProps: single, allDay: true, startStr: '2026-10-20', endStr: '2026-10-21' };
+        const moved = { ...day, allDay: false, start: new Date('2026-10-20T10:00:00Z'), end: null, startStr: '2026-10-20T10:00:00Z', endStr: '' };
+        card['onEventDrop']({ event: moved, oldEvent: day, revert: vi.fn() });
+
+        expect(api.updateCalendarItem).toHaveBeenCalledExactlyOnceWith('exception-1',
+            { start: '2026-10-20T10:00:00.000Z', end: '2026-10-20T11:00:00.000Z', allDay: false }, 9);
+    });
+
     it('a status set on an edited occurrence changes its exception, naming the exception\'s version', async () => {
         await fromTheMenu(EDITED, () => card['onCmenuSetStatus']('tentative'));
 
