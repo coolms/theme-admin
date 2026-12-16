@@ -153,10 +153,9 @@ export class IdentityApiService {
         return this.http.patch<IdentityUserDto>(url, dto, this.patchHeaders);
     }
 
-    /** Deletes an account, saying why: the reason outlives the account, so it names no one. */
-    deleteUser(id: string, reason: string): Observable<void> {
+    deleteUser(id: string): Observable<void> {
         const url = resolvePattern(this.manifest.identity!.userUrl, { id });
-        return this.http.delete<void>(url, { body: { reason } });
+        return this.http.delete<void>(url);
     }
 
     /** Every membership by group id, the primary group among them; a null primary keeps the current one. */
