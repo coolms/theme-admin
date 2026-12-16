@@ -9,6 +9,9 @@
 export const DEFAULT_FORMAT_ICON = 'bi-file-earmark';
 export const DEFAULT_FORMAT_COLOR = 'var(--cms-text-muted)';
 
+/** A PDF is a document no format provider describes, so its colour is stated here. */
+export const PDF_COLOR = '#d83b01';
+
 /**
  * Hand-rolled label for a format key when the backend payload
  * hasn't arrived yet. Keys here match the backend's
