@@ -13,10 +13,10 @@ import {
     signal,
     untracked,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
-import { firstValueFrom } from 'rxjs';
-import { filter, switchMap } from 'rxjs/operators';
+import { EMPTY, firstValueFrom } from 'rxjs';
+import { catchError, distinctUntilChanged, filter, map, switchMap } from 'rxjs/operators';
 
 import { DocumentInstanceService } from '@coolms/document-angular';
 import type { DocumentInstance } from '@coolms/document-angular';
@@ -372,7 +372,7 @@ export class DocumentLibraryPage implements OnInit {
         if (this.state.rightPanelMode() === 'instances') {
             return { activeItem: this.state.selectedInstance() };
         }
-        return { activeItem: this.state.selectedTemplate() };
+        return { activeItem: this.state.selectedTemplate() ?? this.state.selectedDocument() };
     });
 
     protected readonly showInstancesFilters = computed(() =>
@@ -382,6 +382,8 @@ export class DocumentLibraryPage implements OnInit {
                 // wants the same format / status / search filters.
                 || this.state.instancesScopePath() !== null),
     );
+
+    private readonly documentSelected$ = toObservable(this.state.selectedDocument);
 
     /**
      * Context for the toolbar's NaviGraph showWhen rules.
@@ -399,7 +401,7 @@ export class DocumentLibraryPage implements OnInit {
      */
     protected readonly toolbarContext = computed(() => {
         const selectedTpl = this.state.selectedTemplate();
-        const selectedInst = this.state.selectedInstance();
+        const selectedInst = this.state.focusedInstance();
         const inInstancesMode = this.state.rightPanelMode() === 'instances';
         // hotfix #4: mode-precedence `_kind`. The active center
         // view dictates which selection drives the toolbar -- instances
@@ -410,7 +412,7 @@ export class DocumentLibraryPage implements OnInit {
         // because an instance is still in scope from the prior view.
         const kind = inInstancesMode
             ? (selectedInst ? 'instance' : 'background')
-            : (selectedTpl ? 'template' : 'background');
+            : (selectedTpl ? 'template' : selectedInst ? 'instance' : 'background');
         const folder = this.state.currentFolderNode();
         return {
             _surface: 'toolbar',
@@ -484,6 +486,17 @@ export class DocumentLibraryPage implements OnInit {
         this.state.fileOpenRequested$
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe((node) => this.openFileNode(node));
+
+        this.documentSelected$
+            .pipe(
+                map((document) => document?.id ?? null),
+                distinctUntilChanged(),
+                switchMap((id) => (id === null ? EMPTY : this.instances.getInstance(id).pipe(catchError(() => EMPTY)))),
+                takeUntilDestroyed(this.destroyRef),
+            )
+            .subscribe((made) => {
+                if (this.state.selectedDocument()?.id === made.id) this.state.selectedDocument.set(made);
+            });
 
         // An empty folder offers New document.
         this.state.newDocumentRequested$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.openNewDocument());
@@ -597,7 +610,7 @@ export class DocumentLibraryPage implements OnInit {
                 break;
             }
             case 'view-instance': {
-                const i = this.state.selectedInstance();
+                const i = this.state.focusedInstance();
                 if (i) {
                     // -- the template is only a source of NAMES here,
                     // and the space-scoped Documents view has none
@@ -609,7 +622,7 @@ export class DocumentLibraryPage implements OnInit {
                 break;
             }
             case 'download-instance': {
-                const i = this.state.selectedInstance();
+                const i = this.state.focusedInstance();
                 const fileId = i?.generatedFileId;
                 if (i && fileId) {
                     this.downloadFile(i.vfsPath, this.instanceFilename(i), () => this.instances.getDownloadUrl(fileId, {
@@ -620,14 +633,14 @@ export class DocumentLibraryPage implements OnInit {
                 break;
             }
             case 'regenerate': {
-                const i = this.state.selectedInstance();
+                const i = this.state.focusedInstance();
                 if (i) {
                     this.runRegenerateInstance(i);
                 }
                 break;
             }
             case 'delete-instance': {
-                const i = this.state.selectedInstance();
+                const i = this.state.focusedInstance();
                 if (i) {
                     this.runDeleteInstance(i);
                 }
@@ -702,7 +715,8 @@ export class DocumentLibraryPage implements OnInit {
         if (this.state.rightPanelMode() === 'instances') {
             this.state.selectInstance(null);
         } else {
-            this.state.selectedId.set(null);
+            this.state.selectTemplate(null);
+            this.state.selectDocument(null);
         }
         this.state.setPropertiesPanelOpen(false);
     }
@@ -1489,7 +1503,10 @@ export class DocumentLibraryPage implements OnInit {
                     if (this.state.selectedInstance()?.id === instance.id) {
                         this.state.selectInstance(null);
                     }
-                    this.state.refreshInstancesRequested$.next();
+                    if (this.state.selectedDocument()?.id === instance.id) {
+                        this.state.selectDocument(null);
+                    }
+                    this.state.showOwnChange();
                 },
                 error: (err: unknown) => this.toast.error('Delete failed: ' + failureWords(err)),
             });

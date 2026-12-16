@@ -1,5 +1,5 @@
 import { inject, Injectable } from '@angular/core';
-import { fileKindsOf, kindIconClass, type FileKindRow } from '../documents/shared/file-kinds';
+import { fileKindsOfConfig, kindIconClass, type FileKindRow } from '../documents/shared/file-kinds';
 import { HttpClient, HttpEventType, HttpRequest } from '@angular/common/http';
 import { Store } from '@ngxs/store';
 import { catchError, map, Observable, of } from 'rxjs';
@@ -370,7 +370,7 @@ export class MediaService {
     /** The theme config's file-kind table, read when first asked. */
     private fileKindTable: ReadonlyMap<string, FileKindRow> | null = null;
     private fileKinds(): ReadonlyMap<string, FileKindRow> {
-        return this.fileKindTable ??= fileKindsOf(this.store.selectSnapshot(AppConfigState.manifest));
+        return this.fileKindTable ??= fileKindsOfConfig(this.store.selectSnapshot(AppConfigState.config));
     }
 
     mimeIcon(mimeType: string | null | undefined): string {

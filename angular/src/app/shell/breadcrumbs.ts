@@ -56,3 +56,34 @@ export function resolveCrumbs(segments: readonly string[], levels: readonly Crum
     }
     return crumbs;
 }
+
+/** A menu entry as the breadcrumb reads it. */
+export interface MenuEntry {
+    readonly title?: string | null;
+    readonly path?: string | null;
+    readonly meta?: Readonly<Record<string, unknown>> | null;
+    readonly children?: readonly MenuEntry[] | null;
+}
+
+/**
+ * The menu's title for each address it leads to. An entry's `path` is its place in the menu's tree, which is the page's
+ * address for most entries and not for all; its `route` is the address it opens. An entry's own path names it first, and
+ * a route fills in an address no path named, so two entries that open one page keep the one that stands at its path.
+ */
+export function menuTitles(nodes: readonly MenuEntry[]): Map<string, string> {
+    const byPath = new Map<string, string>();
+    const byRoute = new Map<string, string>();
+    const walk = (list: readonly MenuEntry[]): void => {
+        for (const n of list) {
+            const route = n.meta?.['route'];
+            if (n.title && n.path && !byPath.has(n.path)) byPath.set(n.path, n.title);
+            if (n.title && typeof route === 'string' && route !== '') {
+                const address = '/' + route.replace(/^\/+/, '');
+                if (!byRoute.has(address)) byRoute.set(address, n.title);
+            }
+            walk(n.children ?? []);
+        }
+    };
+    walk(nodes);
+    return new Map([...byRoute, ...byPath]);
+}

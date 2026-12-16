@@ -20,6 +20,7 @@ import {
     effect,
     inject,
     signal,
+    untracked,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { of } from 'rxjs';
@@ -30,12 +31,9 @@ import { AppConfigState, CmsLoaderComponent } from '@coolms/core-angular';
 import { NodeDto } from '../../vfs/vfs.types';
 import { VfsApiService } from '../../vfs/vfs-api.service';
 import { DocumentPageStateService } from './document-page-state.service';
-import { badgeOf, fileKindsOf, kindIconClass, templateBadgeOf } from '../shared/file-kinds';
+import { badgeOf, fileKindsOfConfig, kindIconClass, templateBadgeOf } from '../shared/file-kinds';
 import { FormatInfoService } from './format-info.service';
 import { filterTemplatesForFolder } from './vfs-tree.helpers';
-
-/** DOCX MIME -- the only template source format currently accepted. */
-const DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 
 /**
  * Folder-content view. Mounts inside the explorer's main panel when
@@ -137,9 +135,16 @@ const DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingm
                             type="button"
                             class="cms-folder-content__tile cms-folder-content__tile--document"
                             [title]="node.name"
+                            [class.cms-folder-content__tile--selected]="isDocumentSelected(node)"
+                            [attr.data-selectable]="''"
                             data-test="document-tile"
-                            (dblclick)="openDocument(node)"
-                            (keydown.enter)="openDocument(node)"
+                            cmsItemInteractions
+                            [cmsItem]="node"
+                            [currentSelection]="selectedDocumentNodes()"
+                            (selectionChanged)="onDocumentSelected($event)"
+                            (activated)="openDocument($event)"
+                            (contextMenuRequested)="onDocumentContextMenu($event)"
+                            (keydown.enter)="$event.preventDefault(); openDocument(node)"
                         >
                             <div class="cms-folder-content__tile-icon">
                                 <i class="bi" [class]="kindIcon(node)"></i>
@@ -370,7 +375,7 @@ export class FolderContentComponent implements OnDestroy {
     );
 
     /** The theme config's file-kind table: each file's icon and badge, by the kind the server named. */
-    private readonly kinds = fileKindsOf(this.store.selectSnapshot(AppConfigState.manifest));
+    private readonly kinds = fileKindsOfConfig(this.store.selectSnapshot(AppConfigState.config));
 
     /** The template badge as the catalogue words it ("{ }" and "Template"); null on a server that sends none. */
     protected readonly templateBadge = signal(templateBadgeOf(this.kinds));
@@ -457,7 +462,10 @@ export class FolderContentComponent implements OnDestroy {
     protected onGridRowSelected(row: Record<string, unknown> | null): void {
         const id = row?.['id'];
         this.gridRow = 'string' === typeof id ? id : null;
-        if (null !== this.gridRow) {
+        const node = this.documentFor(this.gridRow);
+        if (node) {
+            this.state.selectDocument(node);
+        } else if (null !== this.gridRow) {
             this.state.selectTemplate(this.gridRow);
         }
     }
@@ -479,7 +487,7 @@ export class FolderContentComponent implements OnDestroy {
             this.onActivate(template);
             return;
         }
-        const node = this.documentNodes().find(n => n.id === row['id']);
+        const node = this.documentFor(row['id']);
         if (node) {
             this.openDocument(node);
         }
@@ -492,11 +500,21 @@ export class FolderContentComponent implements OnDestroy {
      */
     protected onGridRowContextMenu(event: MouseEvent): void {
         const id = this.gridRow;
+        const node = this.documentFor(id);
+        if (node) {
+            this.onDocumentContextMenu({ item: node, event });
+            return;
+        }
         const template = null === id ? undefined : this.visibleTemplates().find(t => t.id === id);
         if (!template) {
             return;
         }
         this.onContextMenu({ item: template, event });
+    }
+
+    /** The listed document of a row's id; undefined for a template's row. */
+    private documentFor(id: unknown): NodeDto | undefined {
+        return this.documentNodes().find(n => n.id === id);
     }
 
     private templateFor(row: Record<string, unknown>): DocumentTemplate | undefined {
@@ -525,20 +543,15 @@ export class FolderContentComponent implements OnDestroy {
     /**
      * E6 -- gates the empty-area dropzone. Active when the right panel is
      * NOT in instances mode ( section 1: instances are generated,
-     * not uploaded). Accepts only DOCX so non-DOCX files are silently
-     * filtered by the shared directive before reaching the handler.
+     * not uploaded). Any type is taken: the list holds every document, and
+     * a type left out here would be dropped without a word.
      */
     protected readonly dropzoneConfig = computed<CmsDropzoneConfig>(() => ({
-        accept: [DOCX_MIME],
         multiple: true,
         disabled: this.state.rightPanelMode() === 'instances',
     }));
 
-    /**
-     * E6 -- emitted when DOCX files are dropped on the folder-content
-     * host. The page-level handler reuses the existing upload service
-     * path (same as toolbar Upload), so no duplicated logic lives here.
-     */
+    /** Emitted when files are dropped on the list; the page uploads them into the open folder. */
     @Output() readonly filesDroppedForUpload = new EventEmitter<File[]>();
 
     protected onFilesDropped(files: File[]): void {
@@ -548,7 +561,9 @@ export class FolderContentComponent implements OnDestroy {
 
     constructor() {
         effect(() => {
-            // The open folder's own files, documents and templates alike, filtered by kind on the server.
+            // The open folder's own files, documents and templates alike, filtered by kind on the server; read again
+            // when a change in the folder is announced.
+            this.state.folderVersion();
             this.loadFolder(this.currentPath(), this.state.kindFilter());
         });
 
@@ -585,6 +600,34 @@ export class FolderContentComponent implements OnDestroy {
     /** Double-click or Enter on a document: the page opens it as the File System opens a file. */
     protected openDocument(node: NodeDto): void {
         this.state.fileOpenRequested$.next(node);
+    }
+
+    protected isDocumentSelected(node: NodeDto): boolean {
+        return this.state.selectedDocument()?.id === node.id;
+    }
+
+    /** The selected document as the tiles' shared interactions read a selection. */
+    protected readonly selectedDocumentNodes = computed<readonly NodeDto[]>(() => {
+        const id = this.state.selectedDocument()?.id;
+        return this.documentNodes().filter(n => n.id === id);
+    });
+
+    protected onDocumentSelected(event: CmsSelectionChange<NodeDto>): void {
+        const node = event.selection[0];
+        if (node) {
+            this.state.selectDocument(node);
+        }
+    }
+
+    /** Right-click on a document's tile or row: it is selected, and the menu offers what a document offers. */
+    protected onDocumentContextMenu(payload: { item: NodeDto; event: MouseEvent }): void {
+        this.state.selectDocument(payload.item);
+        this.contextMenu.openFromNodes(
+            payload.event,
+            this.state.toolbarNodes(),
+            { _kind: 'instance', _status: this.state.selectedDocument()?.status ?? 'uploaded', _surface: 'context' },
+            (action) => this.state.dispatchAction(action),
+        );
     }
 
     protected isSelected(id: string): boolean {
@@ -703,15 +746,21 @@ export class FolderContentComponent implements OnDestroy {
      */
     private loadToken = 0;
 
+    /** The folder and filter last read: the same again is a refresh, which keeps the list on screen while it reads. */
+    private loadedKey: string | null = null;
+
     private loadFolder(path: string, filter: 'all' | 'documents' | 'templates'): void {
         const token = ++this.loadToken;
-        this.loadingFolder.set(true);
+        const key = `${filter} ${path}`;
+        const refresh = key === this.loadedKey;
+        this.loadedKey = key;
+        if (!refresh) this.loadingFolder.set(true);
         this.folderError.set(null);
 
         // The server filters the folder's files by kind. Nothing else is read: no folder holds the templates.
         this.vfsApi.listDirectory(path, filter === 'all' ? undefined : filter)
             .pipe(
-                catchError(() => of<NodeDto[]>([])),
+                catchError(() => of<NodeDto[] | null>(refresh ? null : [])),
                 takeUntilDestroyed(this.destroyRef),
             )
             .subscribe({
@@ -719,8 +768,16 @@ export class FolderContentComponent implements OnDestroy {
                     if (token !== this.loadToken) {
                         return;
                     }
-                    this.folderNodes.set(nodes);
                     this.loadingFolder.set(false);
+                    // A refresh that failed leaves the list as it was.
+                    if (nodes === null) {
+                        return;
+                    }
+                    this.folderNodes.set(nodes);
+                    const selected = untracked(() => this.state.selectedDocument());
+                    if (selected !== null && !nodes.some(n => n.id === selected.id)) {
+                        this.state.selectDocument(null);
+                    }
                 },
                 error: (err: Error) => {
                     if (token !== this.loadToken) {

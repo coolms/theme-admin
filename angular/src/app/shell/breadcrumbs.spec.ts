@@ -1,4 +1,4 @@
-import { resolveCrumbs, type CrumbSources } from './breadcrumbs';
+import { menuTitles, resolveCrumbs, type CrumbSources } from './breadcrumbs';
 
 /**
  * Breadcrumbs never show ids or route parameters. Each crumb is named by the page,
@@ -47,5 +47,35 @@ describe('resolveCrumbs', () => {
 
     it('shows Home alone for the root', () => {
         expect(labels([], [], sources())).toEqual(['Home']);
+    });
+});
+
+/** The menu entries as the server sends them: for some, the place in the tree (`path`) is not the address (`route`). */
+describe('menuTitles', () => {
+    const menu = [
+        { title: 'Content', path: '/admin/--content', meta: { type: 'separator' } },
+        { title: 'Documents', path: '/admin/content/documents', meta: { route: 'content/documents' } },
+        { title: 'Media library', path: '/admin/media', meta: { route: 'media' } },
+        { title: 'Users', path: '/identity/users', meta: { route: 'identity/users' } },
+        { title: 'Chat', path: '/messages', meta: { route: 'chat' } },
+        { title: 'Call', path: '/call', meta: { route: 'call/wallboard' }, children: [
+            { title: 'Live calls', path: '/call/wallboard', meta: { route: 'call/wallboard' } },
+        ] },
+    ];
+    const header = (address: string): string[] => {
+        const titles = menuTitles(menu);
+        const segments = address.split('/');
+        return resolveCrumbs(segments, [{ end: segments.length }], { navTitle: p => titles.get(p), named: () => undefined, pageTitle: null }).map(c => c.label);
+    };
+
+    it('names a page by the entry that opens it, wherever the entry stands in the menu', () => {
+        expect(header('content/documents')).toEqual(['Home', 'Documents']);
+        expect(header('media')).toEqual(['Home', 'Media library']);
+        expect(header('chat')).toEqual(['Home', 'Chat']);
+        expect(header('identity/users')).toEqual(['Home', 'Users']);
+    });
+
+    it('keeps the entry that stands at the address when another one opens the same page', () => {
+        expect(header('call/wallboard')).toEqual(['Home', 'Call', 'Live calls']);
     });
 });

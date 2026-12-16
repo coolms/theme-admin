@@ -6,12 +6,12 @@ import { CdkConnectedOverlay, CdkOverlayOrigin, Overlay } from '@angular/cdk/ove
 import { RouterLink } from '@angular/router';
 import { ActivatedRoute, ActivatedRouteSnapshot, Router, NavigationEnd } from '@angular/router';
 import { filter, startWith } from 'rxjs';
-import { ConsoleActivation, FloatingMenus, NaviGraphService, type NaviAccess, type NaviGraphNode } from '@coolms/core-angular';
+import { ConsoleActivation, FloatingMenus, NaviGraphService, type NaviAccess } from '@coolms/core-angular';
 import { panelAccessIn } from './nav-offers';
 import { AdminTopbarProfileComponent } from './admin-topbar-profile.component';
 import { ElevationBadgeComponent } from './elevation-badge.component';
 import { FLOATING_BELOW_THEN_ABOVE_END, PageTitleService } from '@coolms/ui-angular';
-import { type Crumb, type CrumbLevel, resolveCrumbs } from './breadcrumbs';
+import { type Crumb, type CrumbLevel, menuTitles, resolveCrumbs } from './breadcrumbs';
 import { CrumbNamesService } from './crumb-names.service';
 
 
@@ -266,7 +266,7 @@ export class AdminTopbarComponent implements OnInit {
                 ...(title ? [{ path: full, label: title }] : []),
             ];
         }
-        const titles = navTitles(this.nav());
+        const titles = menuTitles(this.nav());
         const names = this.crumbNames.names();
         return resolveCrumbs(m.segments, m.levels, {
             navTitle: p => titles.get(p),
@@ -287,21 +287,6 @@ export class AdminTopbarComponent implements OnInit {
             this.matched.set(matchedChain(this.router.routerState.snapshot.root));
         });
     }
-}
-
-/** The admin menu's title for each path it links to (separators and headings carry no path of their own). */
-function navTitles(nodes: readonly NaviGraphNode[]): Map<string, string> {
-    const out = new Map<string, string>();
-    const walk = (list: readonly NaviGraphNode[]): void => {
-        for (const n of list) {
-            if (n.path && n.title && !out.has(n.path)) {
-                out.set(n.path, n.title);
-            }
-            walk(n.children ?? []);
-        }
-    };
-    walk(nodes);
-    return out;
 }
 
 /** The URL segments the matched routes consumed, and where each route's share ends with its declared crumb. */

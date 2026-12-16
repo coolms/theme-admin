@@ -3,8 +3,9 @@ import { TestBed } from '@angular/core/testing';
 import { Store } from '@ngxs/store';
 import { of, Subject } from 'rxjs';
 import { ContextMenuService, PageFooterService } from '@coolms/ui-angular';
+import { AppConfigState } from '@coolms/core-angular';
 import { FolderContentComponent } from './folder-content.component';
-import { DocumentPageStateService } from './document-page-state.service';
+import { documentOf, DocumentPageStateService } from './document-page-state.service';
 import { VfsApiService } from '../../vfs/vfs-api.service';
 import type { NodeDto } from '../../vfs/vfs.types';
 import { placeOf } from '../shared/document-explorer.types';
@@ -27,6 +28,7 @@ describe('FolderContentComponent -- documents and templates in one list', () => 
         ({ id, path, name: path.split('/').pop()!, type, fileKind, extension: path.split('.').pop() ?? null } as unknown as NodeDto);
 
     let calls: { path: string; kind: string | undefined }[];
+    let menus: Record<string, unknown>[];
     let answers: Record<string, NodeDto[]>;
     let state: {
         currentPath: ReturnType<typeof signal<string>>;
@@ -39,11 +41,16 @@ describe('FolderContentComponent -- documents and templates in one list', () => 
         [k: string]: unknown;
     };
 
-    function opened(manifest: unknown = KINDS) {
+    // As the server answers it: the file-kind table is a property of the theme config, beside the manifest, and the
+    // manifest carries none.
+    function opened(config: object = KINDS) {
+        const manifest = { apiBase: '/api/v1' };
+        const answer = (selector: unknown): unknown =>
+            selector === AppConfigState.config ? { ...config, manifest } : selector === AppConfigState.manifest ? manifest : null;
         TestBed.configureTestingModule({
             imports: [FolderContentComponent],
             providers: [
-                { provide: Store, useValue: { selectSnapshot: () => manifest } },
+                { provide: Store, useValue: { selectSnapshot: answer } },
                 { provide: DocumentPageStateService, useValue: state },
                 {
                     provide: VfsApiService,
@@ -54,7 +61,10 @@ describe('FolderContentComponent -- documents and templates in one list', () => 
                         },
                     },
                 },
-                { provide: ContextMenuService, useValue: { openFromNodes: () => undefined } },
+                {
+                    provide: ContextMenuService,
+                    useValue: { openFromNodes: (_event: MouseEvent, _nodes: unknown, context: Record<string, unknown>) => menus.push(context) },
+                },
                 { provide: PageFooterService, useValue: { update: () => undefined } },
             ],
         });
@@ -89,7 +99,11 @@ describe('FolderContentComponent -- documents and templates in one list', () => 
             dispatchAction: () => undefined,
             fileOpenRequested$: new Subject<NodeDto>(),
             newDocumentRequested$: new Subject<void>(),
+            folderVersion: signal(0),
+            selectedDocument: signal<unknown>(null),
+            selectDocument: (n: NodeDto | null) => (state['selectedDocument'] as ReturnType<typeof signal<unknown>>).set(n === null ? null : documentOf(n)),
         };
+        menus = [];
     });
 
     const text = (f: { nativeElement: HTMLElement }) => f.nativeElement.textContent ?? '';
@@ -108,6 +122,53 @@ describe('FolderContentComponent -- documents and templates in one list', () => 
         expect(badges.length).toBe(1);
         expect(badges[0].textContent).toContain('{ }');
         expect(badges[0].textContent).toContain('Template');
+    });
+
+    it('each file draws the icon of its kind from the table of the theme config, not the plain file', () => {
+        const f = opened();
+        const root = f.nativeElement as HTMLElement;
+        expect(root.querySelector('i.bi-file-word'), 'the Word document').not.toBeNull();
+    });
+
+    const tile = (f: { nativeElement: HTMLElement }) => f.nativeElement.querySelector<HTMLElement>('[data-test="document-tile"]')!;
+    const selected = () => (state['selectedDocument'] as ReturnType<typeof signal<{ id: string } | null>>)();
+
+    it('a right click on a document selects it and opens the menu of a document, not of the empty space', () => {
+        const f = opened();
+        tile(f).dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+        expect(selected()?.id).toBe('d1');
+        expect(menus).toEqual([{ _kind: 'instance', _status: 'uploaded', _surface: 'context' }]);
+    });
+
+    it('a click on a document selects it, and it is drawn selected', async () => {
+        const f = opened();
+        tile(f).click();
+        await new Promise((r) => setTimeout(r, 300));
+        f.detectChanges();
+        expect(selected()?.id).toBe('d1');
+        expect(tile(f).classList).toContain('cms-folder-content__tile--selected');
+    });
+
+    it('a workbook dropped on the list is handed on, like any other type', () => {
+        const f = opened();
+        const given: string[] = [];
+        f.componentInstance.filesDroppedForUpload.subscribe((files: File[]) => given.push(...files.map((x) => x.name)));
+        const data = new DataTransfer();
+        data.items.add(new File(['x'], 'Plan.xlsx', { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+        (f.nativeElement as HTMLElement).querySelector('.cms-folder-content')!
+            .dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: data }));
+        expect(given).toEqual(['Plan.xlsx']);
+    });
+
+    it('a change announced in the folder reads the list again, and a selected file that went is no longer selected', () => {
+        const f = opened();
+        tile(f).dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+        answers['/docs/hr'] = [node('d2', '/docs/hr/New.xlsx', null)];
+        (state['folderVersion'] as ReturnType<typeof signal<number>>).set(1);
+        f.detectChanges();
+        expect(text(f)).toContain('New.xlsx');
+        expect(text(f)).not.toContain('Offer.docx');
+        expect(selected()).toBeNull();
     });
 
     it('no badge on a server whose catalogue has none', () => {

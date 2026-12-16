@@ -84,6 +84,22 @@ export interface InstanceFilters {
  * vice versa, so `selectedTemplate()` and `currentPath()` together
  * tell the main panel which view to render.
  */
+/** A listed file as the document it is; `uploaded` until the server says how it was made. */
+export function documentOf(node: NodeDto): DocumentInstance {
+    return {
+        id: node.id,
+        templateId: null,
+        sourceType: null,
+        outputFormat: (node.extension ?? node.name.split('.').pop() ?? '').toLowerCase(),
+        status: 'uploaded',
+        generatedFileId: node.id,
+        errorMessage: null,
+        generatedAt: null,
+        vfsPath: node.path,
+        mimeType: node.mimeType ?? null,
+    };
+}
+
 /** How long the open folder's changes may keep arriving before the lists are read again. */
 export const LIVE_SETTLE_MS = 300;
 
@@ -119,6 +135,7 @@ export class DocumentPageStateService {
         effect(() => {
             const path = this.currentPath();
             untracked(() => {
+                this.selectedDocument.set(null);
                 this.currentFolderNode.set(null);
                 const apiBase = this.store.selectSnapshot(AppConfigState.manifest)?.apiBase;
                 if (!apiBase || !path) return;
@@ -359,6 +376,17 @@ export class DocumentPageStateService {
     readonly selectedInstance = signal<DocumentInstance | null>(null);
 
     /**
+     * The file selected in the folder's one list, as the document it is: a document is its own file, under the same id,
+     * so the actions of a document take it as it stands. Apart from `selectedInstance`, which belongs to the view of a
+     * template's generated documents.
+     */
+    readonly selectedDocument = signal<DocumentInstance | null>(null);
+
+    /** The document the view on screen acts on: the generated one in that view, the selected file in the folder's list. */
+    readonly focusedInstance = computed<DocumentInstance | null>(() =>
+        this.rightPanelMode() === 'instances' ? this.selectedInstance() : this.selectedDocument());
+
+    /**
  * paths of tree nodes whose children have been fetched
      * and should render expanded. The folders-tree component owns
      * mutations -- it adds the path on first expand and removes it on
@@ -491,6 +519,18 @@ export class DocumentPageStateService {
 
     selectTemplate(id: string | null): void {
         this.selectedId.set(id);
+        // One selection in the list: a template or a document, never both.
+        if (id !== null) this.selectedDocument.set(null);
+    }
+
+    /** Selects a file of the folder's list, in place of any template selected there; null selects none. */
+    selectDocument(node: NodeDto | null): void {
+        if (node === null) {
+            this.selectedDocument.set(null);
+            return;
+        }
+        this.selectedId.set(null);
+        this.selectedDocument.set(documentOf(node));
     }
 
     /**
