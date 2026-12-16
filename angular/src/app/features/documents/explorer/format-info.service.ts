@@ -121,9 +121,10 @@ export class FormatInfoService {
         return this.getFormatByName(format)?.color ?? DEFAULT_FORMAT_COLOR;
     }
 
-    /** The colour of a file by its extension: its format's own colour; the muted text colour for a file of no format. */
-    colorForExtension(extension: string | null | undefined): string {
-        const ext = (extension ?? '').replace(/^\./, '').toLowerCase();
+    /** The colour of a file by its name's extension: its format's own; the muted text colour for a file of no format. */
+    colorForName(name: string): string {
+        const dot = name.lastIndexOf('.');
+        const ext = dot < 0 ? '' : name.slice(dot + 1).toLowerCase();
         if (ext === 'pdf') return PDF_COLOR;
         const format = ext === '' ? undefined : this.getAllFormats().find((f) => f.extensions.some((e) => e.toLowerCase() === `.${ext}`));
         return format?.color ?? DEFAULT_FORMAT_COLOR;

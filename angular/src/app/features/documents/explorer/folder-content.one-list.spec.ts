@@ -138,6 +138,8 @@ describe('FolderContentComponent -- documents and templates in one list', () => 
             node('d3', '/docs/hr/Scan.pdf', 'pdf'),
             node('d4', '/docs/hr/notes.txt', 'text'),
         ];
+        // The listing names a file and its kind; it sends no extension for it.
+        answers['/docs/hr'] = answers['/docs/hr'].map((n) => ({ ...n, extension: null }));
         const f = opened();
         TestBed.inject(FormatInfoService).formatInfo.set({
             formats: [
