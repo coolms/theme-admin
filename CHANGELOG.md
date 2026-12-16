@@ -8,6 +8,10 @@ major number means here.
 
 ## Unreleased
 
+- **The Workspace's editors page opens documents**: it gives the document editor its actions, the profiles of the Workspace
+  manifest, the document fonts and the admin's shared classes, and reads its state without code made from text, which the
+  page's policy refuses. Without a profile a document is not opened, and says so, since the editor drops what it does not know.
+
 - **One event of a series opens and saves on its own day**: the editor showed the first event's day for every one of them, so
   changing only the title of a later event moved it to the first day. Saved for all events, the series moves by what the
   event was moved, and stays where it is when its times were not touched.

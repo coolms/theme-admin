@@ -5,6 +5,7 @@ import { AppConfigState } from '@coolms/core-angular';
 import type { Session } from '@coolms/ui-client';
 import { pageSession, type FetchLike } from './page-api';
 import { PageHttpBackend } from './page-http-backend';
+import { providePageDocumentEditor } from '../editors/page-editor-profiles';
 
 /** The page's one session: Workspace's sign-in, shared by the page's own calls and its editors' HttpClient calls. */
 export const PAGE_SESSION = new InjectionToken<Session>('PAGE_SESSION');
@@ -24,6 +25,8 @@ export function providePage(fetchFn: typeof fetch, origin: string): Array<Provid
         { provide: PAGE_FETCH, useValue: pageFetch },
         provideHttpClient(),
         { provide: HttpBackend, useValue: new PageHttpBackend(session, fetchFn, origin) },
-        provideStore([AppConfigState]),
+        // Read without code made from text, which the page's policy refuses.
+        provideStore([AppConfigState], { compatibility: { strictContentSecurityPolicy: true } }),
+        ...providePageDocumentEditor(),
     ];
 }

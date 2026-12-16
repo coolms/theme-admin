@@ -24,6 +24,7 @@ import {
     type VfsNodeDto,
 } from '@coolms/ui-angular';
 import { loadKitEditor, pageEditorFor } from './editors/page-kit-editors';
+import { lacksDocumentEditor } from './editors/page-editor-profiles';
 import { shellEditorHost } from './editors/shell-host';
 import { tellFrame } from './bar/frame-messages';
 import { TextEditorComponent } from './editors/text-editor.component';
@@ -46,6 +47,9 @@ export const PAGE_EDITORS: PageEditors = {
 
 /** Why the text editor offers no Save as: a new file is made only where nothing can be overwritten. */
 export const TEXT_SAVE_AS_REASON = 'This file can only be saved in place here.';
+
+/** Why a document is not opened: without its profile the editor would drop what it does not know, and a save would lose it. */
+export const NO_DOCUMENT_EDITOR = 'Documents cannot be edited here yet.';
 
 /**
  * The editors page: opens the file its address names as Workspace's signed-in person, draws the bar and the file's
@@ -124,17 +128,24 @@ export class AppComponent implements OnInit {
             session: this.session,
             editors: PAGE_EDITORS,
         });
-        this.opening.set(opening);
-        if (opening.kind !== 'opened') return;
+        if (opening.kind !== 'opened') {
+            this.opening.set(opening);
+            return;
+        }
         // The hosted editors' addresses, as the Workspace manifest gives them; the store keeps none it was not given.
         const editors = await readEditorsPart(this.session, this.fetchFn, location.origin);
         if (editors !== null) this.store.dispatch(new SetAppConfig(kitConfigOf(editors)));
-        this.state.set(opening.state);
+        const lacking = opening.state.editor === 'hosted' && lacksDocumentEditor(opening.mimeType, editors);
+        const state: EditorShellState = lacking ? { ...opening.state, mode: 'refused', canEdit: false, reason: NO_DOCUMENT_EDITOR } : opening.state;
+        this.state.set(state);
         this.mimeType.set(opening.mimeType);
+        // Last: what the page draws reads the state above.
+        this.opening.set(opening);
         // Ready once the bar with its close is drawn: from then on the page alone closes the frame.
         afterNextRender(() => {
             tellFrame(window, { type: 'coolms.editor.ready', path: opening.address.path });
         }, { injector: this.injector });
+        if (lacking) return;
         if (opening.state.editor === 'hosted') {
             afterNextRender(() => void this.drawHosted(), { injector: this.injector });
             return;

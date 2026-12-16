@@ -26,6 +26,9 @@ export const PAGE_KIT_EDITORS: ReadonlyArray<{ readonly mimes: readonly string[]
     },
 ];
 
+/** Whether a MIME type opens in the document editor, which needs a profile of the server's. */
+export const isDocumentKind = (mimeType: string): boolean => PAGE_KIT_EDITORS[0].mimes.includes(mimeType);
+
 /** The kit editor for a MIME type, loaded on first use; null when no kit edits it here. */
 export function loadKitEditor(mimeType: string): Promise<Type<unknown>> | null {
     return PAGE_KIT_EDITORS.find((kit) => kit.mimes.includes(mimeType))?.load() ?? null;
