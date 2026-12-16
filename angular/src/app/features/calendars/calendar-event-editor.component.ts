@@ -512,6 +512,15 @@ export class CalendarEventEditorComponent {
         this.rangeValue.set(range);
     }
 
+    /**
+     * The colour to send. An event that has none keeps none while the person chose none: it is drawn in its calendar's
+     * colour, and the field only shows the fallback.
+     */
+    private colorSent(): string | null {
+        const none = this.mode === 'edit' && !this.data.item?.color;
+        return none && this.color === CalendarEventEditorComponent.FALLBACK_COLOR ? null : this.color || null;
+    }
+
     onCancel(): void {
         this.dialogRef.close({ action: 'cancelled' });
     }
@@ -571,7 +580,7 @@ export class CalendarEventEditorComponent {
             end:         range.end,
             allDay:      range.allDay,
             recurrence:  this.recurrenceSpec(),
-            color:       this.color || null,
+            color:       this.colorSent(),
             visibility:  this.visibility,
             status:      this.status,
             // -- only send NWD policy when the event actually has

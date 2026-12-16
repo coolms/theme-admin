@@ -8,6 +8,9 @@ major number means here.
 
 ## Unreleased
 
+- **Saving an event no longer gives it a colour**: one that had none was painted blue by any save in the editor. It keeps
+  none, and its calendar's colour, until the person chooses one.
+
 - **An all-day event reads with its last day**: the editor showed the day after it, which is how the end is stored, and a
   last day chosen there was sent as that end, so the event lost a day and a single day was refused. The editor now shows
   and takes the last day itself and sends the day after. Days dragged in the grid open in the editor as those days, also

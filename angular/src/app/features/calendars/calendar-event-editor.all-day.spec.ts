@@ -50,6 +50,15 @@ describe('an all-day event in the editor', () => {
         expect(written.update.mock.calls[0][1]).toMatchObject({ start: '2026-11-09', end: '2026-11-12', allDay: true });
     });
 
+    it('an event with no colour keeps none; one chosen is sent', () => {
+        const editor = open({ item: ITEM as never }).componentInstance;
+        editor.onSave();
+        expect(written.update.mock.calls[0][1]).toMatchObject({ color: null });
+        editor.color = '#4a90e8';
+        editor.onSave();
+        expect(written.update.mock.calls[1][1]).toMatchObject({ color: '#4a90e8' });
+    });
+
     it('one day chosen is sent ending the day after', () => {
         const editor = open({ item: ITEM as never }).componentInstance;
         editor.onRangeChange({ start: '2026-11-20', end: '2026-11-20', allDay: true });
