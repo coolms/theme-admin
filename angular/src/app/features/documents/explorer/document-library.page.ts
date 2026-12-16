@@ -1499,14 +1499,14 @@ export class DocumentLibraryPage implements OnInit {
             )
             .subscribe({
                 next: () => {
-                    this.toast.success('Instance deleted.');
+                    this.toast.success('Document deleted.');
                     if (this.state.selectedInstance()?.id === instance.id) {
                         this.state.selectInstance(null);
                     }
                     if (this.state.selectedDocument()?.id === instance.id) {
                         this.state.selectDocument(null);
                     }
-                    this.state.showOwnChange();
+                    this.state.showDeleted(instance.id);
                 },
                 error: (err: unknown) => this.toast.error('Delete failed: ' + failureWords(err)),
             });

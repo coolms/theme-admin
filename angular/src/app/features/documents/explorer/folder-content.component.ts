@@ -387,8 +387,9 @@ export class FolderContentComponent implements OnDestroy {
      */
     protected readonly documentNodes = computed<NodeDto[]>(() => {
         const templateIds = new Set(this.visibleTemplates().map(t => t.id));
+        const deleted = this.state.deletedDocuments();
         return this.folderNodes().filter(n =>
-            n.type === 'file' && !templateIds.has(n.id) && matchesSearch(n.name, this.state.nameSearch()));
+            n.type === 'file' && !templateIds.has(n.id) && !deleted.has(n.id) && matchesSearch(n.name, this.state.nameSearch()));
     });
 
     /** What an empty list says, for the search and the filter it was asked for. */
