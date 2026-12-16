@@ -185,12 +185,16 @@ export class IdentityApiService {
 
     /** The sections a person can be invited to, in the server's order. */
     getInvitationSections(): Observable<InvitationSectionDto[]> {
-        return this.http.get<InvitationSectionDto[]>(this.identityUrls!.invitationSectionsUrl!);
+        return this.http
+            .get<HydraCollection<InvitationSectionDto>>(this.identityUrls!.invitationSectionsUrl!, this.collectionHeaders)
+            .pipe(map(r => r['member']));
     }
 
     /** The spaces an invited person can be given, each with its modules, in the server's order. */
     getInvitationSpaces(): Observable<InvitationSpaceDto[]> {
-        return this.http.get<InvitationSpaceDto[]>(this.identityUrls!.invitationSpacesUrl!);
+        return this.http
+            .get<HydraCollection<InvitationSpaceDto>>(this.identityUrls!.invitationSpacesUrl!, this.collectionHeaders)
+            .pipe(map(r => r['member']));
     }
 
     /** Invites an address to a section; the person joins the groups when they accept. */

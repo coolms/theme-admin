@@ -28,7 +28,7 @@ import {
 } from '@coolms/ui-angular';
 import { ConsoleSettingsService } from '../settings/console-settings.service';
 import { DeleteUserDialogComponent, type DeleteUserDialogData } from './delete-user-dialog.component';
-import { InviteUserDialogComponent } from './invite-user-dialog.component';
+import { InviteUserDialogComponent, type InvitedPerson } from './invite-user-dialog.component';
 import { UserEditDialogComponent } from './user-edit-dialog.component';
 
 @Component({
@@ -201,9 +201,11 @@ export class UsersListComponent implements OnInit {
     }
 
     private openInvite(): void {
-        this.dialog.open<string | null>(InviteUserDialogComponent)
+        this.dialog.open<InvitedPerson | null>(InviteUserDialogComponent)
             .closed.pipe(filter(Boolean), takeUntilDestroyed(this.destroyRef))
-            .subscribe(email => this.toast.success(`${email} is invited`));
+            .subscribe(({ email, mailed }) => mailed
+                ? this.toast.success(`${email} is invited`)
+                : this.toast.error(`${email} is invited, but the email could not be sent`));
     }
 
     private openEdit(user: IdentityUserDto): void {

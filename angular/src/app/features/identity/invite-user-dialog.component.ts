@@ -7,10 +7,16 @@ import { ModalComponent } from '@coolms/ui-angular';
 import { IdentityApiService } from './identity-api.service';
 import type { InvitationSectionDto, InvitationSpaceDto } from './identity.types';
 
+/** Who was invited, and whether the mail with the link could be handed over for sending. */
+export interface InvitedPerson {
+    readonly email:  string;
+    readonly mailed: boolean;
+}
+
 /**
  * Inviting a person: their address, the section they sign in to, and for each space the modules they get there. The
  * sections, the spaces, the modules and which of them start ticked are the server's.
- * Closes with the invited address, or null when nothing was sent.
+ * Closes with what came of it, or null when nobody was invited.
  */
 @Component({
     selector: 'app-invite-user-dialog',
@@ -81,7 +87,7 @@ export class InviteUserDialogComponent implements OnInit {
     private readonly identityApi = inject(IdentityApiService);
     private readonly errors      = inject(ErrorHandlerService);
     private readonly destroyRef  = inject(DestroyRef);
-    readonly dialogRef           = inject<DialogRef<string | null>>(DialogRef);
+    readonly dialogRef           = inject<DialogRef<InvitedPerson | null>>(DialogRef);
 
     protected readonly email       = signal('');
     protected readonly sections    = signal<readonly InvitationSectionDto[]>([]);
@@ -130,7 +136,7 @@ export class InviteUserDialogComponent implements OnInit {
         this.busy.set(true);
         this.refusal.set(null);
         this.identityApi.invite(email, this.section(), [...this.chosen()]).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-            next: () => this.dialogRef.close(email),
+            next: made => this.dialogRef.close({ email, mailed: made.mailed !== false }),
             error: (err: unknown) => {
                 this.busy.set(false);
                 this.refusal.set(this.errors.humanize(err));

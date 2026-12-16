@@ -155,6 +155,21 @@ export interface IdentityUserDto {
  * apart), whether its rights act only in an elevated session, and the server's note on it (the administrators' group
  * and any elevation group carry one).
  */
+export interface GroupChoiceDto {
+    id:          string;
+    label:       string | null;
+    name:        string;
+    description: string | null;
+    admin:       boolean;
+    elevation:   boolean;
+    note?:       string | null;
+    /**
+     * False for a group that gives nothing (user, inbox, desk): not offered for choosing, though a person already in it
+     * keeps it until it is taken away. Absent (an older server) reads as true.
+     */
+    assignable?: boolean;
+}
+
 /** A module an invited person can be given in a space: joining its group turns the module on for them there. */
 export interface InvitationModuleDto {
     key:         string;
@@ -186,21 +201,8 @@ export interface InvitationDto {
     section:   string;
     state:     string;
     expiresAt: string;
-}
-
-export interface GroupChoiceDto {
-    id:          string;
-    label:       string | null;
-    name:        string;
-    description: string | null;
-    admin:       boolean;
-    elevation:   boolean;
-    note?:       string | null;
-    /**
-     * False for a group that gives nothing (user, inbox, desk): not offered for choosing, though a person already in it
-     * keeps it until it is taken away. Absent (an older server) reads as true.
-     */
-    assignable?: boolean;
+    /** Whether its mail was handed over for sending; absent from a server that does not say. */
+    mailed?:   boolean;
 }
 
 /** A person's groups as the user dialog edits them: every membership, the primary group among them. */

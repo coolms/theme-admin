@@ -78,7 +78,15 @@ describe('InviteUserDialogComponent', () => {
         send().click();
         expect(invite).toHaveBeenCalledTimes(1);
         expect(invite).toHaveBeenCalledWith('ann@example.test', 'workspace', ['g-doc', 'g-med']);
-        expect(close).toHaveBeenCalledWith('ann@example.test');
+        expect(close).toHaveBeenCalledWith({ email: 'ann@example.test', mailed: true });
+    });
+
+    it('says when the mail could not be handed over', () => {
+        invite = vi.fn().mockReturnValue(of({ id: 'i1', mailed: false }));
+        mount();
+        write('ann@example.test');
+        send().click();
+        expect(close).toHaveBeenCalledWith({ email: 'ann@example.test', mailed: false });
     });
 
     it('offers the sections of the server, the first one chosen, and sends the one picked', () => {
