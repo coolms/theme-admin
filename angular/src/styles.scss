@@ -864,6 +864,14 @@ html .was-validated .form-check-input:is(:valid, :invalid):focus {
     margin-top: 4px;
 }
 
+// What is wrong with a field, or why a dialog was refused: under the field, in the colour of an error.
+.cms-field-error {
+    margin-top: 4px;
+    font-size: .75rem;
+    color: var(--cms-danger-text);
+    overflow-wrap: anywhere;
+}
+
 // --- Field focus -------------------------------------------------------------
 //
 // One focus for every field: a 2px ring in --cms-focus-ring laid over the field's edge -- an

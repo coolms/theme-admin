@@ -557,7 +557,6 @@ type TabIndex = 0 | 1 | 2;
 
         /* -- Utility ------------------------------------------------------ */
         .font-mono { font-family: var(--cms-font-mono, monospace); }
-        .cms-field-error { font-size: .75rem; color: var(--cms-danger-text); margin-top: 4px; }
 
         /* -- Option-label translations panel ----------------- */
         .fdf-opt-i18n {

@@ -131,6 +131,7 @@ import {
                     <label><input type="radio" disabled /> Radio disabled</label>
                 </div>
                 <p class="cms-field-hint">Hint text uses <code>.cms-field-hint</code>.</p>
+                <p class="cms-field-error">An error under a field uses <code>.cms-field-error</code>.</p>
             </section>
 
             <section class="ui-kit__section">
