@@ -8,3 +8,4 @@
 import '../../../pdf-angular/src/pdf-find-clear.spec';
 import '../../../pdf-angular/src/pdf-focus.spec';
 import '../../../pdf-angular/src/pdf-safety.spec';
+import '../../../pdf-angular/src/pdf-failure.spec';
