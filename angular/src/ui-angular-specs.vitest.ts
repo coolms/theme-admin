@@ -97,6 +97,7 @@ import '../../../ui-angular/src/datagrid/datagrid-page-rows-before-config.spec';
 import '../../../ui-angular/src/ui/bulk-action.spec';
 import '../../../ui-angular/src/ui/bulk-capabilities.spec';
 import '../../../ui-angular/src/ui/cms-list-page.bulk.spec';
+import '../../../ui-angular/src/ui/cms-list-page.elevation.spec';
 import '../../../ui-angular/src/ui/row-menu-source.spec';
 import '../../../ui-angular/src/ui/selection-cardinality.spec';
 import '../../../ui-angular/src/ui/disabled-reason.directive.spec';
