@@ -170,6 +170,41 @@ export interface GroupChoiceDto {
     assignable?: boolean;
 }
 
+/** A module an invited person can be given in a space: joining its group turns the module on for them there. */
+export interface InvitationModuleDto {
+    key:         string;
+    label:       string;
+    description: string | null;
+    groupId:     string;
+    /** Whether the form starts with it ticked. */
+    on:          boolean;
+}
+
+/** A space of an invitation, with the modules the server offers in it. */
+export interface InvitationSpaceDto {
+    key:     string;
+    label:   string;
+    modules: InvitationModuleDto[];
+}
+
+/** A section a person can be invited to: where they sign in. */
+export interface InvitationSectionDto {
+    key:   string;
+    label: string;
+}
+
+/** An invitation as the server answers its creation. */
+export interface InvitationDto {
+    id:        string;
+    email:     string;
+    groupIds:  string[];
+    section:   string;
+    state:     string;
+    expiresAt: string;
+    /** Whether its mail was handed over for sending; absent from a server that does not say. */
+    mailed?:   boolean;
+}
+
 /** A person's groups as the user dialog edits them: every membership, the primary group among them. */
 export interface MembershipsValue {
     groupIds:       string[];
