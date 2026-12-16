@@ -616,8 +616,9 @@ export class CalendarEventsCardComponent implements OnInit, AfterViewInit, OnDes
             mode:        'create',
             calendarId:  this.calendar().id ?? '',
             calendarTz:  this.calendar().tz ?? 'UTC',
-            defaultStart: arg.start.toISOString(),
-            defaultEnd:   arg.end.toISOString(),
+            // All day by its dates: their local midnight is, east of UTC, the day before once it is an instant.
+            defaultStart: arg.allDay ? arg.startStr.slice(0, 10) : arg.start.toISOString(),
+            defaultEnd:   arg.allDay ? arg.endStr.slice(0, 10) : arg.end.toISOString(),
             defaultAllDay: arg.allDay,
         });
         this.fc?.unselect();
