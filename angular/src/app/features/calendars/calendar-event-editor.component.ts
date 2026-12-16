@@ -528,7 +528,7 @@ export class CalendarEventEditorComponent {
             return;
         }
         const chosen = this.recurrenceSpec();
-        if (chosen !== item.recurrence && all.start !== item.start) {
+        if (chosen !== item.recurrence && Date.parse(all.start) !== Date.parse(item.start)) {
             // The rule was made for the series' old start.
             this.error.set('Change the repeat, and the day or time, one after the other.');
             return;

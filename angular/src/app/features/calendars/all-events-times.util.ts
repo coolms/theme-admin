@@ -32,7 +32,8 @@ export function allEventsTimes(series: StoredTimes & { readonly recurrence: stri
     const endGap = from.end === null || series.end === null ? gap : onClock(from.end, series.allDay, zone) - onClock(series.end, series.allDay, zone);
     const moved = (value: string, gap: number): string => {
         const at = onClock(value, to.allDay, zone) - gap;
-        return to.allDay ? new Date(at).toISOString().slice(0, 10) : instantOfWall(at, zone).toISOString();
+        // A date to the nearest day: the end's own gap may hold the hour of a change of the clocks.
+        return to.allDay ? new Date(Math.round(at / DAY_MS) * DAY_MS).toISOString().slice(0, 10) : instantOfWall(at, zone).toISOString();
     };
     const times = { start: moved(to.start, gap), end: to.end === null ? null : moved(to.end, endGap), allDay: to.allDay };
     const before = onClock(series.start, series.allDay, zone);

@@ -51,6 +51,13 @@ describe("a series' times when one of its events is saved for all events", () =>
         expect([ms(times.start), ms(times.end)]).toEqual([ms('2026-10-10T20:30:00Z'), ms('2026-10-11T04:30:00Z')]);
     });
 
+    it('made all day from an event over a change of the clocks, it keeps both its days', () => {
+        const night = { start: '2027-03-20T21:00:00Z', end: '2027-03-21T05:00:00Z', allDay: false, recurrence: 'RRULE:FREQ=WEEKLY;COUNT=4' };
+        const from = { start: '2027-03-27T21:00:00Z', end: '2027-03-28T05:00:00Z', allDay: false };
+        expect(allEventsTimes(night, from, { start: '2027-03-27', end: '2027-03-29', allDay: true }, 'Europe/Berlin'))
+            .toMatchObject({ start: '2027-03-20', end: '2027-03-22', allDay: true });
+    });
+
     it.each(['RRULE:FREQ=WEEKLY;UNTIL=20261201T080000Z', 'RRULE:FREQ=WEEKLY;COUNT=4\nEXDATE;TZID=Europe/Berlin:20261110T090000'])(
         'made all day, a rule that names moments of its own is refused: %s', (recurrence) => {
             expect(allEventsTimes({ ...timed, recurrence }, after, { start: '2026-11-03', end: '2026-11-04', allDay: true }, 'Europe/Berlin')).toHaveProperty('refused');

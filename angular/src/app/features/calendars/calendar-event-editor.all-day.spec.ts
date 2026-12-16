@@ -120,6 +120,16 @@ describe('an all-day event in the editor', () => {
         expect(written.update).not.toHaveBeenCalled();
     });
 
+    it('a timed series made longer with its repeat changed is sent, however the server writes its start', async () => {
+        const editor = open({ item: { ...ITEM, allDay: false, start: '2026-10-20T07:00:00+00:00', end: '2026-10-20T08:00:00+00:00', recurrence: 'RRULE:FREQ=WEEKLY;COUNT=4' } as never,
+            occurrenceInstant: '2026-10-27T08:00:00Z', occurrenceTimes: { start: '2026-10-27T08:00:00.000Z', end: '2026-10-27T09:00:00.000Z', allDay: false } }, 'all').componentInstance;
+        editor.onRangeChange({ start: '2026-10-27T08:00:00.000Z', end: '2026-10-27T10:00:00.000Z', allDay: false });
+        editor.recurrenceSpec.set('RRULE:FREQ=WEEKLY;COUNT=6');
+        editor.onSave();
+        await vi.waitFor(() => expect(written.update).toHaveBeenCalled());
+        expect(written.update.mock.calls[0][1]).toMatchObject({ start: '2026-10-20T07:00:00.000Z', end: '2026-10-20T09:00:00.000Z', recurrence: 'RRULE:FREQ=WEEKLY;COUNT=6' });
+    });
+
     it('a timed event is sent with the moments chosen', () => {
         const editor = open({ item: { ...ITEM, start: '2026-11-09T10:00:00Z', end: '2026-11-09T11:00:00Z', allDay: false } as never }).componentInstance;
         editor.onSave();
