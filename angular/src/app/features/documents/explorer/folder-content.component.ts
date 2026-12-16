@@ -588,7 +588,7 @@ export class FolderContentComponent implements OnDestroy {
     }
 
     protected kindColor(node: NodeDto): string {
-        return this.formatInfo.colorForExtension(node.extension);
+        return this.formatInfo.colorForName(node.name);
     }
 
     protected kindBadge(node: NodeDto): { id: string; label: string } | null {
