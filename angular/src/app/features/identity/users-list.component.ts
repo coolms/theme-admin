@@ -28,6 +28,7 @@ import {
 } from '@coolms/ui-angular';
 import { ConsoleSettingsService } from '../settings/console-settings.service';
 import { DeleteUserDialogComponent, type DeleteUserDialogData } from './delete-user-dialog.component';
+import { InviteUserDialogComponent } from './invite-user-dialog.component';
 import { UserEditDialogComponent } from './user-edit-dialog.component';
 
 @Component({
@@ -107,6 +108,7 @@ export class UsersListComponent implements OnInit {
     /** Context passed to the toolbar for showWhen evaluation. */
     readonly toolbarContext = computed((): Record<string, unknown> => ({
         _selected: this.selectedRow() !== null,
+        _invites: this.identityApi.hasInvitations,
     }));
 
     ngOnInit(): void {
@@ -178,6 +180,7 @@ export class UsersListComponent implements OnInit {
 
     onToolbarAction(id: string): void {
         if (id === 'create') { this.openCreate(); return; }
+        if (id === 'invite') { this.openInvite(); return; }
         if (id === 'reload') { this.grid?.reload(); return; }
         const row = this.selectedRow();
         if (!row) return;
@@ -195,6 +198,12 @@ export class UsersListComponent implements OnInit {
             },
         }).closed.pipe(filter(Boolean), takeUntilDestroyed(this.destroyRef))
             .subscribe(() => this.grid.reload());
+    }
+
+    private openInvite(): void {
+        this.dialog.open<string | null>(InviteUserDialogComponent)
+            .closed.pipe(filter(Boolean), takeUntilDestroyed(this.destroyRef))
+            .subscribe(email => this.toast.success(`Invitation sent to ${email}`));
     }
 
     private openEdit(user: IdentityUserDto): void {

@@ -155,6 +155,32 @@ export interface IdentityUserDto {
  * apart), whether its rights act only in an elevated session, and the server's note on it (the administrators' group
  * and any elevation group carry one).
  */
+/** A module an invited person can be given in a space: joining its group turns the module on for them there. */
+export interface InvitationModuleDto {
+    key:         string;
+    label:       string;
+    description: string | null;
+    groupId:     string;
+    /** Whether the form starts with it ticked. */
+    on:          boolean;
+}
+
+/** A space of an invitation, with the modules the server offers in it. */
+export interface InvitationSpaceDto {
+    key:     string;
+    label:   string;
+    modules: InvitationModuleDto[];
+}
+
+/** An invitation as the server answers its creation. */
+export interface InvitationDto {
+    id:        string;
+    email:     string;
+    groupIds:  string[];
+    state:     string;
+    expiresAt: string;
+}
+
 export interface GroupChoiceDto {
     id:          string;
     label:       string | null;

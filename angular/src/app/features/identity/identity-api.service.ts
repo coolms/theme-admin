@@ -20,12 +20,18 @@ import {
     type CreateGroupDto,
     type UpdateGroupDto,
     type GroupChoiceDto,
+    type InvitationDto,
+    type InvitationSpaceDto,
     type GroupMemberCandidateDto,
     type GroupMemberDto,
 } from './identity.types';
 
-/** The manifest's identity addresses, and the group choices one (optional: an older server does not send it). */
-type IdentityUrls = NonNullable<ApiManifest['identity']> & { readonly groupChoicesUrl?: string };
+/** The manifest's identity addresses, and the ones an older server does not send. */
+type IdentityUrls = NonNullable<ApiManifest['identity']> & {
+    readonly groupChoicesUrl?: string;
+    readonly invitationsUrl?: string;
+    readonly invitationSpacesUrl?: string;
+};
 
 @Injectable({ providedIn: 'root' })
 export class IdentityApiService {
@@ -167,6 +173,21 @@ export class IdentityApiService {
         return this.http
             .get<HydraCollection<GroupChoiceDto>>(this.identityUrls!.groupChoicesUrl!, this.collectionHeaders)
             .pipe(map(r => r['member']));
+    }
+
+    /** Whether the server takes invitations: it sends both of their addresses. */
+    get hasInvitations(): boolean {
+        return !!(this.identityUrls?.invitationsUrl && this.identityUrls.invitationSpacesUrl);
+    }
+
+    /** The spaces an invited person can be given, each with its modules, in the server's order. */
+    getInvitationSpaces(): Observable<InvitationSpaceDto[]> {
+        return this.http.get<InvitationSpaceDto[]>(this.identityUrls!.invitationSpacesUrl!);
+    }
+
+    /** Invites an address; the person joins the groups when they accept. */
+    invite(email: string, groupIds: readonly string[]): Observable<InvitationDto> {
+        return this.http.post<InvitationDto>(this.identityUrls!.invitationsUrl!, { email, groupIds });
     }
 
     // -- Account deletions and legal holds ----------------------------------
