@@ -8,6 +8,9 @@ major number means here.
 
 ## Unreleased
 
+- **Deleting a user asks why**: the reason, up to 500 characters, is kept with the deletion and in the audit log, and
+  outlives the account, so the dialog asks for no name or other personal data. A refusal is said under the field.
+
 - **The Workspace's editors page opens documents**: it gives the document editor its actions, the profiles of the Workspace
   manifest, the document fonts and the admin's shared classes, and reads its state without code made from text, which the
   page's policy refuses. Without a profile a document is not opened, and says so, since the editor drops what it does not know.
