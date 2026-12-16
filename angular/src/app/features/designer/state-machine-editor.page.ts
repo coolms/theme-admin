@@ -418,7 +418,7 @@ export class StateMachineEditorPage implements AfterViewInit, OnDestroy {
             this.connectSource = sel?.kind === 'place' ? sel.id : null;
             this.connectHint.set(
                 this.connectSource !== null
-                    ? `Connecting from "${this.connectSource}" — click the target state.`
+                    ? `Connecting from "${this.connectSource}". Click the target state.`
                     : 'Click the source state, then the target state.',
             );
         } else {

@@ -305,7 +305,7 @@ export class CallDialPanelComponent implements OnInit {
             next: outcome => {
                 this.calling.set(false);
                 if ('placed' === outcome) {
-                    this.toast.success(`Calling ${num} — your phone will ring.`);
+                    this.toast.success(`Calling ${num}. Your phone will ring.`);
                     this.drawer.close();
                 }
             },

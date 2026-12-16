@@ -628,7 +628,7 @@ export class DecisionDrdEditorPage implements AfterViewInit, OnDestroy {
             this.connectSource = sel?.kind === 'element' ? sel.id : null;
             this.connectHint.set(
                 this.connectSource !== null
-                    ? `Connecting from "${this.connectSource}" — click the requiring decision.`
+                    ? `Connecting from "${this.connectSource}". Click the requiring decision.`
                     : 'Click the required node, then the requiring decision.',
             );
         } else {

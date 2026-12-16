@@ -57,7 +57,7 @@ import { RestorePreviewDialogComponent } from './restore-preview-dialog.componen
         <cms-list-page #listPage
             title="Backups"
             icon="hdd-stack"
-            subtitle="On-disk backup bundles — create a new one or preview a restore"
+            subtitle="On-disk backup bundles. Create a new one or preview a restore."
             toolbarTreeSlug="navi.toolbar.backup.bundles"
             [toolbarContext]="toolbarContext()"
             [footerCount]="loadFailure() === null ? footerLabel() : ''"

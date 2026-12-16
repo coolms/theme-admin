@@ -70,7 +70,7 @@ import {
         <cms-list-page #listPage
             title="Document fonts"
             icon="fonts"
-            subtitle="Fonts installed on this instance — the families the platform ships are always available and are not listed here"
+            subtitle="Fonts installed on this instance. The families the platform ships are always available and are not listed here."
             toolbarTreeSlug="navi.toolbar.document.fonts"
             [toolbarContext]="toolbarContext()"
             [footerCount]="loadFailure() === null ? footerLabel() : ''"
