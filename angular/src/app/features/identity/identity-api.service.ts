@@ -196,9 +196,12 @@ export class IdentityApiService {
             .pipe(map(r => r['member']));
     }
 
-    /** Invites an address to a section; the person joins the groups when they accept. */
-    invite(email: string, section: string, groupIds: readonly string[]): Observable<InvitationDto> {
-        return this.http.post<InvitationDto>(this.identityUrls!.invitationsUrl!, { email, section, groupIds });
+    /**
+     * Invites an address to a section; the person joins the groups when they accept. `again` sends a new invitation to
+     * an address invited before and not accepted yet: the earlier link stops working.
+     */
+    invite(email: string, section: string, groupIds: readonly string[], again = false): Observable<InvitationDto> {
+        return this.http.post<InvitationDto>(this.identityUrls!.invitationsUrl!, { email, section, groupIds, ...(again ? { again } : {}) });
     }
 
     // -- Account deletions and legal holds ----------------------------------
