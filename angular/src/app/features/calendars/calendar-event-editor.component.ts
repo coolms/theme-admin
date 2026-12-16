@@ -660,7 +660,8 @@ export class CalendarEventEditorComponent {
     private ownFields(range: DateTimeRangeValue): Omit<CalendarItemExceptionRequest, 'recurrenceInstant' | 'newStart' | 'newEnd'> {
         return {
             title:       this.title_.trim(),
-            description: this.description.trim() || null,
+            // Empty, not null: null leaves the description the event has.
+            description: this.description.trim(),
             status:      this.status,
             location:    this.location.trim() || null,
             color:       this.color,

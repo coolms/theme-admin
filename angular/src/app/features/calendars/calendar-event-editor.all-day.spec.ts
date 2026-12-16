@@ -115,12 +115,13 @@ describe('an all-day event in the editor', () => {
         it('its place, colour, visibility and all day are sent with it', async () => {
             const editor = open(SERIES, scope).componentInstance;
             editor.location = ' Room 2 ';
+            editor.description = ' ';
             editor.color = null;
             editor.visibility = 'private';
             editor.onRangeChange({ start: '2026-11-09T10:00:00Z', end: '2026-11-09T11:00:00Z', allDay: false });
             editor.onSave();
             await vi.waitFor(() => expect(written[call]).toHaveBeenCalled());
-            expect(written[call].mock.calls[0][1]).toMatchObject({ location: 'Room 2', color: null, visibility: 'private', allDay: false, newStart: '2026-11-09T10:00:00Z' });
+            expect(written[call].mock.calls[0][1]).toMatchObject({ location: 'Room 2', description: '', color: null, visibility: 'private', allDay: false, newStart: '2026-11-09T10:00:00Z' });
         });
 
         it.each([

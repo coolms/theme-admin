@@ -8,6 +8,9 @@ major number means here.
 
 ## Unreleased
 
+- **The calendar shows which view is open**: the button of the Month, Week or Day shown is marked, and says so to a screen
+  reader.
+
 - **An all-day event dragged or stretched lands on the day it was dropped on**: it was written a day early where the person's
   zone lies east of the calendar's. Dragged between the all-day row and the hours, an event is a day or an hour long, as it
   is drawn, where it was left without an end.
