@@ -41,7 +41,7 @@ import { EdgeRegisterDialogComponent } from './edge-register-dialog.component';
         <cms-list-page
             title="Sync fleet"
             icon="diagram-3"
-            subtitle="Edge nodes replicating from this controller — health, cursor, principal, scope"
+            subtitle="Edge nodes replicating from this controller: health, cursor, principal, scope"
             [actions]="headerActions()"
             [footerCount]="footerLabel()"
             (actionClick)="onHeaderAction($event)">
