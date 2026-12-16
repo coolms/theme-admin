@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, Injector, OnInit, afterNextRender, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Injector, OnInit, ViewContainerRef, type Type, afterNextRender, inject, signal, viewChild } from '@angular/core';
+import { DIALOG_DATA } from '@angular/cdk/dialog';
 import {
     changed,
     closeEditor,
@@ -14,20 +15,32 @@ import {
     type Session,
     type ShellAnswer,
 } from '@coolms/ui-client';
-import { CmsEditorBarComponent, type EditorBarCommand } from '@coolms/ui-angular';
+import {
+    CmsEditorBarComponent,
+    EDITOR_HOST,
+    HostedSaveRefused,
+    type EditorBarCommand,
+    type HostedEditor,
+    type VfsNodeDto,
+} from '@coolms/ui-angular';
+import { loadKitEditor, pageEditorFor } from './editors/page-kit-editors';
+import { shellEditorHost } from './editors/shell-host';
 import { tellFrame } from './bar/frame-messages';
-import { isTextKind, TextEditorComponent } from './editors/text-editor.component';
+import { TextEditorComponent } from './editors/text-editor.component';
 import { readText, saveText } from './editors/text-io';
 import type { PageEditors } from './open/file-facts';
 import { openPage, type PageOpening } from './open/open-page';
-import { pageSession, type FetchLike } from './session/page-api';
+import { kitConfigOf, readEditorsPart } from './session/editors-config';
+import { PAGE_FETCH, PAGE_SESSION } from './session/page-providers';
+import { Store } from '@ngxs/store';
+import { SetAppConfig } from '@coolms/core-angular';
 
 /** Where the page is served under, and where Close goes when nothing better is known. */
 const BASE = '/workspace/';
 
-/** The editors this page has: text-like kinds in the text editor. */
+/** The editors this page has: the kit editors by their MIME types, else text-like kinds in the text editor. */
 export const PAGE_EDITORS: PageEditors = {
-    editorFor: (mimeType) => (isTextKind(mimeType) ? 'text' : null),
+    editorFor: (mimeType) => pageEditorFor(mimeType),
     viewerFor: () => null,
 };
 
@@ -68,6 +81,8 @@ export const TEXT_SAVE_AS_REASON = 'This file can only be saved in place here.';
                     } @else if (text() !== null && state()!.editor === 'text') {
                         <we-text-editor [content]="text()!" [readOnly]="state()!.mode !== 'edit'" [mimeType]="mimeType()"
                                         (changed)="onChanged()" />
+                    } @else if (state()!.editor === 'hosted') {
+                        <div class="we-hosted" data-test="we-hosted"><ng-container #hosted /></div>
                     }
                 </main>
             }
@@ -77,6 +92,7 @@ export const TEXT_SAVE_AS_REASON = 'This file can only be saved in place here.';
         :host { display: flex; flex-direction: column; height: 100%; }
         .we-page { flex: 1; overflow: auto; }
         .we-page > p { padding: 16px; }
+        .we-hosted { height: 100%; }
         .we-problem { margin: 0; padding: 8px 12px; color: var(--cms-danger); border-bottom: 1px solid var(--cms-border); }
     `],
 })
@@ -89,12 +105,16 @@ export class AppComponent implements OnInit {
     protected readonly mimeType = signal('text/plain');
     protected readonly loadRefusal = signal<string | null>(null);
     private readonly editor = viewChild(TextEditorComponent);
+    private readonly hostedSlot = viewChild('hosted', { read: ViewContainerRef });
+    /** The kit editor drawn, as it registered itself; the page saves through it. */
+    private hosted: HostedEditor | null = null;
+    private readonly host = shellEditorHost(this.state, (editor) => (this.hosted = editor));
     private readonly injector = inject(Injector);
-    private readonly fetchFn = window.fetch.bind(window) as unknown as FetchLike;
-    private session: Session | null = null;
+    private readonly fetchFn = inject(PAGE_FETCH);
+    private readonly session: Session = inject(PAGE_SESSION);
+    private readonly store = inject(Store);
 
     async ngOnInit(): Promise<void> {
-        this.session = pageSession(this.fetchFn, location.origin);
         const opening = await openPage({
             href: location.href,
             origin: location.origin,
@@ -106,12 +126,19 @@ export class AppComponent implements OnInit {
         });
         this.opening.set(opening);
         if (opening.kind !== 'opened') return;
+        // The hosted editors' addresses, as the Workspace manifest gives them; the store keeps none it was not given.
+        const editors = await readEditorsPart(this.session, this.fetchFn, location.origin);
+        if (editors !== null) this.store.dispatch(new SetAppConfig(kitConfigOf(editors)));
         this.state.set(opening.state);
         this.mimeType.set(opening.mimeType);
         // Ready once the bar with its close is drawn: from then on the page alone closes the frame.
         afterNextRender(() => {
             tellFrame(window, { type: 'coolms.editor.ready', path: opening.address.path });
         }, { injector: this.injector });
+        if (opening.state.editor === 'hosted') {
+            afterNextRender(() => void this.drawHosted(), { injector: this.injector });
+            return;
+        }
         if (opening.state.editor === 'text') {
             const read = await readText(this.session, this.fetchFn, location.origin, opening.address.path);
             if (read.kind === 'refused') {
@@ -166,8 +193,9 @@ export class AppComponent implements OnInit {
     /** Saves the editor's text over the version opened; the shell takes the new version, or the failure. */
     private async saveNow(version: string): Promise<void> {
         const o = this.opening();
+        if (o !== null && o.kind === 'opened' && this.state()?.editor === 'hosted') return this.saveHosted(version, o.address.path);
         const editor = this.editor();
-        if (this.session === null || o === null || o.kind !== 'opened' || !editor) return;
+        if (o === null || o.kind !== 'opened' || !editor) return;
         const written = editor.text();
         const result = await saveText(this.session, this.fetchFn, location.origin, o.address.path, written, version);
         const s = this.state();
@@ -184,8 +212,69 @@ export class AppComponent implements OnInit {
         if (then.kind === 'close') this.finish(true);
     }
 
-    /** The changes discarded: the editor is drawn again at the text it opened. */
+    /**
+     * The kit editor for the opened file drawn under the bar, loaded on first use, with the node the server answered and
+     * the shell as its host; an editor that cannot be loaded is said, not guessed.
+     */
+    private async drawHosted(): Promise<void> {
+        const o = this.opening();
+        if (o === null || o.kind !== 'opened') return;
+        const node = o.node as VfsNodeDto;
+        let component: Type<unknown> | null = null;
+        try {
+            component = await (loadKitEditor(o.mimeType) ?? Promise.resolve(null));
+        } catch {
+            component = null;
+        }
+        const slot = this.hostedSlot();
+        if (!slot) return;
+        if (!component) {
+            this.loadRefusal.set('The editor for this kind of file could not be loaded.');
+            return;
+        }
+        this.hosted = null;
+        slot.clear();
+        slot.createComponent(component, {
+            injector: Injector.create({
+                parent: this.injector,
+                providers: [
+                    { provide: DIALOG_DATA, useValue: { node } },
+                    { provide: EDITOR_HOST, useValue: this.host },
+                ],
+            }),
+        });
+    }
+
+    /** The kit editor saves over the version the shell holds; the shell takes the new version, or the refusal. */
+    private async saveHosted(version: string, path: string): Promise<void> {
+        const editor = this.hosted;
+        if (editor === null) {
+            const s = this.state();
+            if (s !== null) this.state.set(saveFailed(s, 0, 'The editor is not ready to save.'));
+            return;
+        }
+        try {
+            const written = await editor.save(version);
+            const s = this.state();
+            if (s === null) return;
+            const [after, then] = saved(s, written);
+            this.state.set(after);
+            tellFrame(window, { type: 'coolms.editor.saved', path });
+            if (then.kind === 'close') this.finish(true);
+        } catch (err: unknown) {
+            const s = this.state();
+            if (s === null) return;
+            const refused = err instanceof HostedSaveRefused ? err : new HostedSaveRefused(0, null);
+            this.state.set(saveFailed(s, refused.status, refused.sentence));
+        }
+    }
+
+    /** The changes discarded: the editor is drawn again at the file or text it opened. */
     private revert(): void {
+        if (this.state()?.editor === 'hosted') {
+            void this.drawHosted();
+            return;
+        }
         const t = this.text();
         this.text.set(null);
         queueMicrotask(() => this.text.set(t));

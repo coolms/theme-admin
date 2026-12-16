@@ -10,7 +10,7 @@ export interface PageEditors {
 
 /** The facts read, or the server's refusal of the read (its sentence, when it gave one). */
 export type FactsReading =
-    | { readonly kind: 'facts'; readonly facts: EditorFacts; readonly mimeType: string }
+    | { readonly kind: 'facts'; readonly facts: EditorFacts; readonly mimeType: string; readonly node?: unknown }
     | { readonly kind: 'refused'; readonly status: number; readonly sentence: string | null };
 
 /** The node answer's fields the page reads. */
@@ -44,6 +44,8 @@ export function factsOf(path: string, answer: Answer, editors: PageEditors): Fac
     return {
         kind: 'facts',
         mimeType,
+        // The answer as given, for a kit editor drawn with the node it was read from.
+        node: answer.body,
         facts: {
             path: typeof node.path === 'string' && node.path !== '' ? node.path : path,
             name,
