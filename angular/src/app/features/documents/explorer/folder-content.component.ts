@@ -146,7 +146,7 @@ import { filterTemplatesForFolder } from './vfs-tree.helpers';
                             (contextMenuRequested)="onDocumentContextMenu($event)"
                             (keydown.enter)="$event.preventDefault(); openDocument(node)"
                         >
-                            <div class="cms-folder-content__tile-icon">
+                            <div class="cms-folder-content__tile-icon" [style.color]="kindColor(node)">
                                 <i class="bi" [class]="kindIcon(node)"></i>
                             </div>
                             <div class="cms-folder-content__tile-name" [title]="node.name">{{ node.name }}</div>
@@ -440,7 +440,7 @@ export class FolderContentComponent implements OnDestroy {
                     documentPath: n.path,
                     formatLabel: this.kindLabel(n),
                     iconClass: this.kindIcon(n),
-                    iconColor: null,
+                    iconColor: this.kindColor(n),
                 };
             }),
         ];
@@ -587,6 +587,10 @@ export class FolderContentComponent implements OnDestroy {
 
     protected kindIcon(node: NodeDto): string {
         return kindIconClass(this.kinds, node.fileKind);
+    }
+
+    protected kindColor(node: NodeDto): string {
+        return this.formatInfo.colorForName(node.name);
     }
 
     protected kindBadge(node: NodeDto): { id: string; label: string } | null {

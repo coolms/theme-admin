@@ -2,7 +2,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
 import { Observable, tap } from 'rxjs';
 
-import { DEFAULT_FORMAT_COLOR, DEFAULT_FORMAT_ICON, FALLBACK_FORMAT_LABELS } from '../shared/format-icons.constants';
+import { DEFAULT_FORMAT_COLOR, DEFAULT_FORMAT_ICON, FALLBACK_FORMAT_LABELS, PDF_COLOR } from '../shared/format-icons.constants';
 import { type FormatDisplayInfo, type FormatInfoResponse } from '../shared/format-info.types';
 import { extensionForMimeIn } from './template-source.helpers';
 
@@ -119,6 +119,15 @@ export class FormatInfoService {
 
     iconColor(format: string): string {
         return this.getFormatByName(format)?.color ?? DEFAULT_FORMAT_COLOR;
+    }
+
+    /** The colour of a file by its name's extension: its format's own; the muted text colour for a file of no format. */
+    colorForName(name: string): string {
+        const dot = name.lastIndexOf('.');
+        const ext = dot < 0 ? '' : name.slice(dot + 1).toLowerCase();
+        if (ext === 'pdf') return PDF_COLOR;
+        const format = ext === '' ? undefined : this.getAllFormats().find((f) => f.extensions.some((e) => e.toLowerCase() === `.${ext}`));
+        return format?.color ?? DEFAULT_FORMAT_COLOR;
     }
 
     label(format: string): string {
