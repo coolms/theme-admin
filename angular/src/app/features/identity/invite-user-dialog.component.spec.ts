@@ -7,10 +7,11 @@ import { vi } from 'vitest';
 import { ErrorHandlerService } from '@coolms/core-angular';
 import { InviteUserDialogComponent } from './invite-user-dialog.component';
 import { IdentityApiService } from './identity-api.service';
-import type { InvitationSpaceDto } from './identity.types';
+import type { InvitationSectionDto, InvitationSpaceDto } from './identity.types';
 
-/** An invitation names the address and the groups of the ticked modules, as the server offers them. */
+/** An invitation names the address, the section and the groups of the ticked modules, as the server offers them. */
 describe('InviteUserDialogComponent', () => {
+    const SECTIONS: InvitationSectionDto[] = [{ key: 'workspace', label: 'Workspace' }, { key: 'partners', label: 'Partners' }];
     const SPACES: InvitationSpaceDto[] = [
         { key: 'shared', label: 'Shared', modules: [
             { key: 'calendar', label: 'Calendar', description: 'Can use Calendar.', groupId: 'g-cal', on: true },
@@ -22,6 +23,7 @@ describe('InviteUserDialogComponent', () => {
     let fixture: ComponentFixture<InviteUserDialogComponent>;
     let invite: ReturnType<typeof vi.fn>;
     let getInvitationSpaces: ReturnType<typeof vi.fn>;
+    let getInvitationSections: ReturnType<typeof vi.fn>;
     let close: ReturnType<typeof vi.fn>;
 
     const refused = (status: number) => throwError(() => new HttpErrorResponse({ status }));
@@ -31,7 +33,7 @@ describe('InviteUserDialogComponent', () => {
         TestBed.configureTestingModule({
             providers: [
                 { provide: DialogRef, useValue: { close } },
-                { provide: IdentityApiService, useValue: { invite, getInvitationSpaces } },
+                { provide: IdentityApiService, useValue: { invite, getInvitationSpaces, getInvitationSections } },
                 { provide: ErrorHandlerService, useValue: { humanize: (e: HttpErrorResponse) => `refused ${e.status}` } },
             ],
         });
@@ -43,6 +45,7 @@ describe('InviteUserDialogComponent', () => {
     beforeEach(() => {
         invite = vi.fn().mockReturnValue(of({ id: 'i1' }));
         getInvitationSpaces = vi.fn().mockReturnValue(of(SPACES));
+        getInvitationSections = vi.fn().mockReturnValue(of(SECTIONS));
     });
 
     const el = (): HTMLElement => fixture.nativeElement as HTMLElement;
@@ -56,12 +59,11 @@ describe('InviteUserDialogComponent', () => {
         fixture.detectChanges();
     };
 
-    it('lists the spaces that offer a module, ticked as the server suggests, and says Workspace comes with every invitation', () => {
+    it('lists the spaces that offer a module, ticked as the server suggests', () => {
         mount();
         expect([...el().querySelectorAll('legend')].map(l => l.textContent)).toEqual(['Shared']);
         expect(['calendar', 'document', 'media_library'].map(k => box(k).checked)).toEqual([true, true, false]);
         expect(el().textContent).toContain('Can use Calendar.');
-        expect(q('[data-test="invite-entry"]')!.textContent).toContain('can sign in to Workspace');
     });
 
     it('sends the trimmed address with the groups of the ticked modules only, and closes with the address', () => {
@@ -75,8 +77,28 @@ describe('InviteUserDialogComponent', () => {
         fixture.detectChanges();
         send().click();
         expect(invite).toHaveBeenCalledTimes(1);
-        expect(invite).toHaveBeenCalledWith('ann@example.test', ['g-doc', 'g-med']);
+        expect(invite).toHaveBeenCalledWith('ann@example.test', 'workspace', ['g-doc', 'g-med']);
         expect(close).toHaveBeenCalledWith('ann@example.test');
+    });
+
+    it('offers the sections of the server, the first one chosen, and sends the one picked', () => {
+        mount();
+        const pick = q<HTMLSelectElement>('[data-test="invite-section"]')!;
+        expect([...pick.options].map(o => o.textContent)).toEqual(['Workspace', 'Partners']);
+        expect(pick.value).toBe('workspace');
+        write('ann@example.test');
+        pick.value = 'partners';
+        pick.dispatchEvent(new Event('change'));
+        fixture.detectChanges();
+        send().click();
+        expect(invite).toHaveBeenCalledWith('ann@example.test', 'partners', ['g-cal', 'g-doc']);
+    });
+
+    it('sends nothing when no section can take an invitation', () => {
+        getInvitationSections = vi.fn().mockReturnValue(of([]));
+        mount();
+        write('ann@example.test');
+        expect(send().disabled).toBe(true);
     });
 
     it('an invitation with nothing ticked is sent with no groups', () => {
@@ -86,7 +108,7 @@ describe('InviteUserDialogComponent', () => {
         box('document').click();
         fixture.detectChanges();
         send().click();
-        expect(invite).toHaveBeenCalledWith('ann@example.test', []);
+        expect(invite).toHaveBeenCalledWith('ann@example.test', 'workspace', []);
     });
 
     it("says the server's refusal and stays open with what was written", () => {

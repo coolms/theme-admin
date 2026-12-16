@@ -172,11 +172,18 @@ export interface InvitationSpaceDto {
     modules: InvitationModuleDto[];
 }
 
+/** A section a person can be invited to: where they sign in. */
+export interface InvitationSectionDto {
+    key:   string;
+    label: string;
+}
+
 /** An invitation as the server answers its creation. */
 export interface InvitationDto {
     id:        string;
     email:     string;
     groupIds:  string[];
+    section:   string;
     state:     string;
     expiresAt: string;
 }

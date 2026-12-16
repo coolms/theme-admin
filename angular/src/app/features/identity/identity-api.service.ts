@@ -21,6 +21,7 @@ import {
     type UpdateGroupDto,
     type GroupChoiceDto,
     type InvitationDto,
+    type InvitationSectionDto,
     type InvitationSpaceDto,
     type GroupMemberCandidateDto,
     type GroupMemberDto,
@@ -31,6 +32,7 @@ type IdentityUrls = NonNullable<ApiManifest['identity']> & {
     readonly groupChoicesUrl?: string;
     readonly invitationsUrl?: string;
     readonly invitationSpacesUrl?: string;
+    readonly invitationSectionsUrl?: string;
 };
 
 @Injectable({ providedIn: 'root' })
@@ -175,9 +177,15 @@ export class IdentityApiService {
             .pipe(map(r => r['member']));
     }
 
-    /** Whether the server takes invitations: it sends both of their addresses. */
+    /** Whether the server takes invitations: it sends all three of their addresses. */
     get hasInvitations(): boolean {
-        return !!(this.identityUrls?.invitationsUrl && this.identityUrls.invitationSpacesUrl);
+        const m = this.identityUrls;
+        return !!(m?.invitationsUrl && m.invitationSpacesUrl && m.invitationSectionsUrl);
+    }
+
+    /** The sections a person can be invited to, in the server's order. */
+    getInvitationSections(): Observable<InvitationSectionDto[]> {
+        return this.http.get<InvitationSectionDto[]>(this.identityUrls!.invitationSectionsUrl!);
     }
 
     /** The spaces an invited person can be given, each with its modules, in the server's order. */
@@ -185,9 +193,9 @@ export class IdentityApiService {
         return this.http.get<InvitationSpaceDto[]>(this.identityUrls!.invitationSpacesUrl!);
     }
 
-    /** Invites an address; the person joins the groups when they accept. */
-    invite(email: string, groupIds: readonly string[]): Observable<InvitationDto> {
-        return this.http.post<InvitationDto>(this.identityUrls!.invitationsUrl!, { email, groupIds });
+    /** Invites an address to a section; the person joins the groups when they accept. */
+    invite(email: string, section: string, groupIds: readonly string[]): Observable<InvitationDto> {
+        return this.http.post<InvitationDto>(this.identityUrls!.invitationsUrl!, { email, section, groupIds });
     }
 
     // -- Account deletions and legal holds ----------------------------------

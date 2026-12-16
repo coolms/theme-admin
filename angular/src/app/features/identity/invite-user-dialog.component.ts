@@ -1,14 +1,15 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { forkJoin } from 'rxjs';
 import { ErrorHandlerService } from '@coolms/core-angular';
 import { ModalComponent } from '@coolms/ui-angular';
 import { IdentityApiService } from './identity-api.service';
-import type { InvitationSpaceDto } from './identity.types';
+import type { InvitationSectionDto, InvitationSpaceDto } from './identity.types';
 
 /**
- * Inviting a person: their address, and for each space the modules they get there. The spaces, the modules and which of
- * them start ticked are the server's; every invited person can sign in to Workspace, so that is said and not asked.
+ * Inviting a person: their address, the section they sign in to, and for each space the modules they get there. The
+ * sections, the spaces, the modules and which of them start ticked are the server's.
  * Closes with the invited address, or null when nothing was sent.
  */
 @Component({
@@ -24,14 +25,20 @@ import type { InvitationSpaceDto } from './identity.types';
                        [value]="email()" (input)="email.set($any($event.target).value)" aria-describedby="iud-hint">
                 <div class="cms-field-hint" id="iud-hint">The invitation is sent here. The person chooses their own password.</div>
 
-                <p class="iud-entry" data-test="invite-entry">Every invited person can sign in to Workspace.</p>
-
                 @if (loadFailure(); as words) {
                     <div class="cms-field-error" role="alert" data-test="invite-load-failure">{{ words }}</div>
                     <button type="button" class="cms-btn cms-btn-sm" data-test="invite-retry" (click)="load()">Try again</button>
                 } @else if (spaces() === null) {
-                    <p class="cms-field-hint" role="status">Loading the spaces...</p>
+                    <p class="cms-field-hint iud-space" role="status">Loading what can be given...</p>
                 } @else {
+                    <label class="cms-label iud-space" for="iud-section">Section</label>
+                    <select id="iud-section" class="cms-input iud-email" data-test="invite-section" aria-describedby="iud-section-hint"
+                            (change)="section.set($any($event.target).value)">
+                        @for (s of sections(); track s.key) {
+                            <option [value]="s.key" [selected]="s.key === section()">{{ s.label }}</option>
+                        }
+                    </select>
+                    <div class="cms-field-hint" id="iud-section-hint">Where the person signs in.</div>
                     @for (space of spaces(); track space.key) {
                         <fieldset class="iud-space" [attr.data-space]="space.key">
                             <legend class="cms-label">{{ space.label }}</legend>
@@ -63,7 +70,6 @@ import type { InvitationSpaceDto } from './identity.types';
     `,
     styles: [`
         .iud-email { width: 100%; }
-        .iud-entry { margin: var(--cms-space-4, 16px) 0 0; }
         .iud-space { margin: var(--cms-space-4, 16px) 0 0; padding: 0; border: 0; min-width: 0; }
         .iud-module { display: flex; align-items: flex-start; gap: var(--cms-space-2, 8px); padding: var(--cms-space-1, 4px) 0; cursor: pointer; }
         .iud-module input { margin-top: 3px; }
@@ -78,14 +84,16 @@ export class InviteUserDialogComponent implements OnInit {
     readonly dialogRef           = inject<DialogRef<string | null>>(DialogRef);
 
     protected readonly email       = signal('');
+    protected readonly sections    = signal<readonly InvitationSectionDto[]>([]);
+    protected readonly section     = signal('');
     /** The spaces that offer a module; null until the server has answered. */
     protected readonly spaces      = signal<readonly InvitationSpaceDto[] | null>(null);
     protected readonly chosen      = signal<ReadonlySet<string>>(new Set<string>());
     protected readonly loadFailure = signal<string | null>(null);
     protected readonly refusal     = signal<string | null>(null);
     protected readonly busy        = signal(false);
-    /** An address is written and the modules are known: a person is never invited without the sender seeing what they get. */
-    protected readonly ready       = computed(() => this.spaces() !== null && /^[^\s@]+@[^\s@]+$/.test(this.email().trim()));
+    /** An address, a section, and the modules known: a person is never invited without the sender seeing what they get. */
+    protected readonly ready       = computed(() => this.spaces() !== null && this.section() !== '' && /^[^\s@]+@[^\s@]+$/.test(this.email().trim()));
 
     ngOnInit(): void {
         this.load();
@@ -93,8 +101,13 @@ export class InviteUserDialogComponent implements OnInit {
 
     protected load(): void {
         this.loadFailure.set(null);
-        this.identityApi.getInvitationSpaces().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-            next: spaces => {
+        forkJoin({
+            sections: this.identityApi.getInvitationSections(),
+            spaces: this.identityApi.getInvitationSpaces(),
+        }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+            next: ({ sections, spaces }) => {
+                this.sections.set(sections);
+                this.section.set(sections[0]?.key ?? '');
                 const offered = spaces.filter(s => s.modules.length > 0);
                 this.chosen.set(new Set(offered.flatMap(s => s.modules).filter(m => m.on).map(m => m.groupId)));
                 this.spaces.set(offered);
@@ -116,7 +129,7 @@ export class InviteUserDialogComponent implements OnInit {
         const email = this.email().trim();
         this.busy.set(true);
         this.refusal.set(null);
-        this.identityApi.invite(email, [...this.chosen()]).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        this.identityApi.invite(email, this.section(), [...this.chosen()]).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
             next: () => this.dialogRef.close(email),
             error: (err: unknown) => {
                 this.busy.set(false);
