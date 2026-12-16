@@ -63,7 +63,7 @@ import type { InvitationSectionDto, InvitationSpaceDto } from './identity.types'
                 }
                 <div class="iud-actions">
                     <button type="button" class="cms-btn" (click)="dialogRef.close(null)">Cancel</button>
-                    <button type="submit" class="cms-btn cms-btn-primary" data-test="invite-send" [disabled]="!ready() || busy()">Send invitation</button>
+                    <button type="submit" class="cms-btn cms-btn-primary" data-test="invite-send" [disabled]="!ready() || busy()">Invite</button>
                 </div>
             </form>
         </app-modal>

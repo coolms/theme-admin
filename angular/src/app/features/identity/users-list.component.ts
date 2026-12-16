@@ -203,7 +203,7 @@ export class UsersListComponent implements OnInit {
     private openInvite(): void {
         this.dialog.open<string | null>(InviteUserDialogComponent)
             .closed.pipe(filter(Boolean), takeUntilDestroyed(this.destroyRef))
-            .subscribe(email => this.toast.success(`Invitation sent to ${email}`));
+            .subscribe(email => this.toast.success(`${email} is invited`));
     }
 
     private openEdit(user: IdentityUserDto): void {
