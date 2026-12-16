@@ -179,6 +179,8 @@
               "node_modules/bootstrap/dist/css/bootstrap.min.css",
               "node_modules/@angular/cdk/overlay-prebuilt.css",
               "node_modules/bootstrap-icons/font/bootstrap-icons.min.css",
+              // The admin's own classes, which the kit editors are drawn with; Workspace's tokens follow and win.
+              "src/styles.scss",
               "projects/workspace-edit/src/vendor/design-tokens/coolms-tokens.css",
               "projects/workspace-edit/src/vendor/design-tokens/fonts/inter.css",
               "projects/workspace-edit/src/styles.css"

@@ -15,6 +15,13 @@ describe('the editors page takes the editors\' addresses from the Workspace mani
         expect(editorsPartOf(manifest)).toEqual(manifest.editors);
     });
 
+    it('takes the document editor\'s profiles from the manifest\'s editor, and keeps them for the store', () => {
+        const profiles = { 'document-builder': { contributors: [], allowedWidgets: ['*'] } };
+        const part = editorsPartOf({ ...manifest, editor: { schemaVersion: 2, profiles: { ...profiles, broken: null } } });
+        expect(part?.profiles).toEqual(profiles);
+        expect(kitConfigOf(part!).manifest.editor?.profiles).toEqual(profiles);
+    });
+
     it('takes nothing from a manifest without the part, or with an address that is not this origin\'s path', () => {
         expect(editorsPartOf({ version: '1', endpoints: {} })).toBeNull();
         expect(editorsPartOf(null)).toBeNull();

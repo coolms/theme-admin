@@ -1,4 +1,5 @@
 import type { ThemeConfigResponse, VfsApiManifest } from '@coolms/core-angular';
+import type { EditorProfileManifest } from '@coolms/editor-angular';
 import type { Session } from '@coolms/ui-client';
 import { callApi, type FetchLike } from './page-api';
 
@@ -9,6 +10,8 @@ export const WORKSPACE_MANIFEST = '/api/v1/workspace/manifest';
 export interface EditorsPart {
     readonly apiBase: string;
     readonly vfs: { readonly fileContentUrl: string; readonly binaryWriteUrl: string };
+    /** The document editor's profiles by name, from the same manifest's `editor`, as the admin's gives them; absent, no document is edited here. */
+    readonly profiles?: Readonly<Record<string, EditorProfileManifest>>;
 }
 
 /** The `editors` part when it is whole, else null: a page never makes up an address the server did not give. */
@@ -19,16 +22,22 @@ export function editorsPartOf(manifest: unknown): EditorsPart | null {
     if (!editors || !isPath(editors.apiBase) || !vfs || !isPath(vfs.fileContentUrl) || !isPath(vfs.binaryWriteUrl)) {
         return null;
     }
-    return { apiBase: editors.apiBase, vfs: { fileContentUrl: vfs.fileContentUrl, binaryWriteUrl: vfs.binaryWriteUrl } };
+    const profiles = Object.entries((manifest as { editor?: { profiles?: EditorsPart['profiles'] } }).editor?.profiles ?? {}).filter(([, p]) => Array.isArray(p?.contributors) && Array.isArray(p.allowedWidgets));
+    return {
+        apiBase: editors.apiBase,
+        vfs: { fileContentUrl: vfs.fileContentUrl, binaryWriteUrl: vfs.binaryWriteUrl },
+        ...(profiles.length === 0 ? {} : { profiles: Object.fromEntries(profiles) }),
+    };
 }
 
 /**
  * The app config the hosted editors read from the store, built from the `editors` part: the API base and the two file
- * addresses they use, nothing else (the admin's whole manifest is not this page's to read).
+ * addresses they use, and the document editor's profiles, nothing else (the admin's whole manifest is not this page's to
+ * read).
  */
 export function kitConfigOf(part: EditorsPart): ThemeConfigResponse {
     const vfs = { fileContentUrl: part.vfs.fileContentUrl, binaryWriteUrl: part.vfs.binaryWriteUrl } as unknown as VfsApiManifest;
-    return { manifest: { apiBase: part.apiBase, vfs } };
+    return { manifest: { apiBase: part.apiBase, vfs, ...(part.profiles ? { editor: { profiles: part.profiles } as NonNullable<ThemeConfigResponse['manifest']>['editor'] } : {}) } };
 }
 
 /** The `editors` part read as Workspace's person; null when the manifest cannot be read or does not carry it whole. */
