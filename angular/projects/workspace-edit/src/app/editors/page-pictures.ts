@@ -1,4 +1,6 @@
 import { Injectable, inject, signal } from '@angular/core';
+import { Extension, type Editor } from '@tiptap/core';
+import { Plugin, PluginKey, TextSelection } from '@tiptap/pm/state';
 import type { EditorActionContext, EditorActionHandler } from '@coolms/editor-angular';
 
 /** The toolbar action that adds a picture: in the admin the media library's, here a file of the person's own. */
@@ -89,25 +91,75 @@ export class PictureRefusal {
     readonly sentence = signal<string | null>(null);
 }
 
-/** Puts a picture chosen from the person's computer where the cursor is; the document holds the picture itself. */
+/** Puts the person's own pictures where the cursor is; the document holds the pictures themselves. */
 @Injectable({ providedIn: 'root' })
 export class InsertPictureHandler implements EditorActionHandler {
     private readonly refusal = inject(PictureRefusal);
 
+    /** The toolbar's button: one picture, chosen. */
     async execute(_params: Readonly<Record<string, unknown>>, { editor }: EditorActionContext): Promise<void> {
-        this.refusal.sentence.set(null);
-        if (editor.schema.nodes['image'] === undefined) {
-            this.refusal.sentence.set(PICTURE_NOT_HERE);
-            return;
-        }
+        if (!this.hasRoom(editor)) return;
         const file = await choosePicture();
-        if (file === null) return;
-        const picture = await readPicture(file);
-        if (editor.isDestroyed) return;
-        if (picture === null) {
-            this.refusal.sentence.set(PICTURE_UNREADABLE);
-            return;
-        }
-        editor.chain().focus().insertContent({ type: 'image', attrs: picture }).run();
+        if (file !== null) await this.put(editor, [file]);
     }
+
+    /** Files pasted or dropped, put in one after the other; one that is no picture is said, and the others go in. */
+    async put(editor: Editor, files: readonly File[]): Promise<void> {
+        if (!this.hasRoom(editor)) return;
+        for (const file of files) {
+            const picture = await readPicture(file);
+            if (editor.isDestroyed) return;
+            if (picture === null) this.refusal.sentence.set(PICTURE_UNREADABLE);
+            else editor.chain().focus().insertContent({ type: 'image', attrs: picture }).run();
+        }
+    }
+
+    /** Whether this document can hold a picture; said where it cannot. The last words are taken back either way. */
+    private hasRoom(editor: Editor): boolean {
+        const room = editor.schema.nodes['image'] !== undefined;
+        this.refusal.sentence.set(room ? null : PICTURE_NOT_HERE);
+        return room;
+    }
+}
+
+/** A file dropped anywhere on the page leaves the page open: a browser would go to the file, and unsaved changes with it. */
+export function keepPage(event: DragEvent): void {
+    if (event.dataTransfer?.types.includes('Files')) event.preventDefault();
+}
+
+/** The part of the editor, by its name in a profile, that takes pictures pasted and dropped. */
+export const PICTURES_TAKEN = 'pagePictures';
+
+/**
+ * Takes pictures pasted and files dropped. Text that brings a picture of itself, as a word processor and a spreadsheet
+ * copy it, is pasted as the text it is. A dropped file that is no picture is said.
+ */
+export function takesPictures(pictures: InsertPictureHandler): Extension {
+    return Extension.create({
+        name: PICTURES_TAKEN,
+        addProseMirrorPlugins() {
+            const { editor } = this;
+            return [new Plugin({
+                key: new PluginKey(PICTURES_TAKEN),
+                props: {
+                    handlePaste: (view, event) => {
+                        const copied = event.clipboardData;
+                        const files = [...(copied?.files ?? [])].filter((file) => file.type.startsWith('image/'));
+                        if (!view.editable || files.length === 0 || copied?.getData('text/plain').trim() !== '') return false;
+                        void pictures.put(editor, files);
+                        return true;
+                    },
+                    handleDrop: (view, event) => {
+                        const files = [...(event.dataTransfer?.files ?? [])];
+                        if (files.length === 0) return false;
+                        event.preventDefault();
+                        const at = view.posAtCoords({ left: event.clientX, top: event.clientY });
+                        if (at !== null) view.dispatch(view.state.tr.setSelection(TextSelection.near(view.state.doc.resolve(at.pos))));
+                        void pictures.put(editor, files);
+                        return true;
+                    },
+                },
+            })];
+        },
+    });
 }

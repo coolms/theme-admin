@@ -1,6 +1,11 @@
 import { TestBed } from '@angular/core/testing';
+import { Editor } from '@tiptap/core';
+import Document from '@tiptap/extension-document';
+import Image from '@tiptap/extension-image';
+import Paragraph from '@tiptap/extension-paragraph';
+import Text from '@tiptap/extension-text';
 import type { EditorActionContext } from '@coolms/editor-angular';
-import { InsertPictureHandler, PICTURE_NOT_HERE, PICTURE_UNREADABLE, PictureRefusal, readPicture, sizeOnPage } from './page-pictures';
+import { InsertPictureHandler, PICTURE_NOT_HERE, PICTURE_UNREADABLE, PictureRefusal, keepPage, readPicture, sizeOnPage, takesPictures } from './page-pictures';
 
 /** A picture of these pixels: opaque, or with one corner left clear. */
 async function drawn(width: number, height: number, type: string, clear = false): Promise<Blob> {
@@ -58,6 +63,65 @@ describe('a picture for a document', () => {
 
     it('a file that is no picture is none', async () => {
         expect(await readPicture(new Blob(['not a picture'], { type: 'image/png' }))).toBeNull();
+    });
+
+    describe('pasted and dropped', () => {
+        const png = async (name = 'a.png') => new File([await drawn(40, 20, 'image/png')], name, { type: 'image/png' });
+        let editor: Editor;
+        const pictures = () => editor.view.dom.querySelectorAll('img[src^="data:"]').length;
+        const said = () => TestBed.inject(PictureRefusal).sentence();
+        const carrying = (files: File[], texts: Record<string, string> = {}) => {
+            const data = new DataTransfer();
+            for (const file of files) data.items.add(file);
+            for (const [type, text] of Object.entries(texts)) data.setData(type, text);
+            return data;
+        };
+        const paste = (data: DataTransfer) => editor.view.dom.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+        /** The drop, at the end of the first words; whether the browser would go on to open the file itself. */
+        const drop = (data: DataTransfer) => {
+            const { left, top } = editor.view.coordsAtPos(6);
+            return editor.view.dom.dispatchEvent(new DragEvent('drop', { dataTransfer: data, clientX: left, clientY: top + 2, bubbles: true, cancelable: true }));
+        };
+
+        beforeEach(() => {
+            const place = document.body.appendChild(document.createElement('div'));
+            editor = new Editor({
+                element: place, content: '<p>First</p><p>Second</p>',
+                extensions: [Document, Paragraph, Text, Image.configure({ allowBase64: true, inline: true }), takesPictures(TestBed.inject(InsertPictureHandler))],
+            });
+        });
+        afterEach(() => { const place = editor.view.dom.parentElement; editor.destroy(); place?.remove(); });
+
+        it('a pasted picture goes in', async () => {
+            paste(carrying([await png()]));
+            await vi.waitFor(() => expect(pictures()).toBe(1));
+        });
+
+        it('words copied with a picture of themselves are pasted as words', async () => {
+            paste(carrying([await png()], { 'text/plain': 'Cell', 'text/html': '<p>Cell</p>' }));
+            await new Promise((resolve) => setTimeout(resolve, 200));
+            expect(editor.getText()).toContain('Cell');
+            expect(pictures()).toBe(0);
+        });
+
+        it('dropped pictures go in where they are dropped, and what is none is said, never opened in their place', async () => {
+            expect(drop(carrying([await png(), new File(['no'], 'b.zip', { type: 'application/zip' }), await png('c.png')]))).toBe(false);
+            await vi.waitFor(() => expect(pictures()).toBe(2));
+            expect(editor.view.dom.querySelectorAll('p')[0].querySelectorAll('img[src]').length).toBe(2);
+            expect(said()).toBe(PICTURE_UNREADABLE);
+        });
+
+        it('nothing goes into a document open for reading, and no dropped file is opened in place of the page', async () => {
+            editor.setEditable(false);
+            window.addEventListener('drop', keepPage, { once: true });
+            expect(drop(carrying([await png()]))).toBe(false);
+            const words = new DragEvent('drop', { dataTransfer: carrying([], { 'text/plain': 'words' }), cancelable: true });
+            keepPage(words);
+            expect(words.defaultPrevented, 'words dragged are the browser\'s').toBe(false);
+            paste(carrying([await png()]));
+            await new Promise((resolve) => setTimeout(resolve, 200));
+            expect(pictures()).toBe(0);
+        });
     });
 
     describe('the button', () => {

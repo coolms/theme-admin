@@ -25,7 +25,7 @@ import {
 } from '@coolms/ui-angular';
 import { loadKitEditor, pageEditorFor } from './editors/page-kit-editors';
 import { lacksDocumentEditor } from './editors/page-editor-profiles';
-import { PictureRefusal } from './editors/page-pictures';
+import { keepPage, PictureRefusal } from './editors/page-pictures';
 import { shellEditorHost } from './editors/shell-host';
 import { tellFrame } from './bar/frame-messages';
 import { TextEditorComponent } from './editors/text-editor.component';
@@ -62,6 +62,7 @@ export const NO_DOCUMENT_EDITOR = 'Documents cannot be edited here yet.';
     standalone: true,
     imports: [CmsEditorBarComponent, TextEditorComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
+    host: { '(window:dragover)': 'keepPage($event)', '(window:drop)': 'keepPage($event)' },
     template: `
         @switch (opening()?.kind) {
             @case ('refused-address') {
@@ -113,6 +114,7 @@ export class AppComponent implements OnInit {
     protected readonly mimeType = signal('text/plain');
     protected readonly loadRefusal = signal<string | null>(null);
     protected readonly picture = inject(PictureRefusal);
+    protected readonly keepPage = keepPage;
     private readonly editor = viewChild(TextEditorComponent);
     private readonly hostedSlot = viewChild('hosted', { read: ViewContainerRef });
     /** The kit editor drawn, as it registered itself; the page saves through it. */

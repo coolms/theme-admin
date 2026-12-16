@@ -1,14 +1,14 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, provideAppInitializer, type EnvironmentProviders, type Provider } from '@angular/core';
 import {
-    EDITOR_MANIFEST_PROVIDER, EditorActionRegistry, provideCoolmsEditor, provideCoolmsEditorFormField, useDocumentFontTransport, type EditorManifestProvider, type EditorProfileManifest,
+    EDITOR_MANIFEST_PROVIDER, EditorActionRegistry, EditorExtensionRegistry, provideCoolmsEditor, provideCoolmsEditorFormField, useDocumentFontTransport, type EditorManifestProvider, type EditorProfileManifest,
 } from '@coolms/editor-angular';
 import { AppConfigState } from '@coolms/core-angular';
 import { Store } from '@ngxs/store';
 import { firstValueFrom } from 'rxjs';
 import type { EditorsPart } from '../session/editors-config';
 import { isDocumentKind } from './page-kit-editors';
-import { InsertPictureHandler, PICTURE_ACTION } from './page-pictures';
+import { InsertPictureHandler, PICTURE_ACTION, PICTURES_TAKEN, takesPictures } from './page-pictures';
 
 /** The profile the document editor edits a document in; without it no document is opened here. */
 export const DOCUMENT_PROFILE = 'document-builder';
@@ -30,7 +30,7 @@ const ADMIN_ONLY: ReadonlySet<string> = new Set(['formField.upsert', 'content.im
 export function pageProfile(profile: EditorProfileManifest, has: (action: string) => boolean): EditorProfileManifest {
     const named = profile.contributors.map((c) => {
         if (c.actionType === 'editor.openLinkPicker' && !has(c.actionType)) return { ...c, actionType: 'editor.openLinkDialog' };
-        return c.actionType === PICTURE_ACTION ? { ...c, label: 'Insert picture' } : c;
+        return c.actionType === PICTURE_ACTION && has(c.actionType) ? { ...c, label: 'Insert picture', extensions: [...c.extensions, PICTURES_TAKEN] } : c;
     });
     const kept = named.filter((c) => has(c.actionType) && !ADMIN_ONLY.has(c.actionType));
     const [first, ...rest] = kept;
@@ -48,7 +48,9 @@ export function providePageDocumentEditor(): Array<Provider | EnvironmentProvide
         ...provideCoolmsEditor(),
         ...provideCoolmsEditorFormField(),
         provideAppInitializer(() => {
-            inject(EditorActionRegistry).register(PICTURE_ACTION, inject(InsertPictureHandler));
+            const pictures = inject(InsertPictureHandler);
+            inject(EditorActionRegistry).register(PICTURE_ACTION, pictures);
+            inject(EditorExtensionRegistry).register(PICTURES_TAKEN, () => takesPictures(pictures));
             const http = inject(HttpClient);
             useDocumentFontTransport({
                 json: <T>(url: string) => firstValueFrom(http.get<T>(url)),
