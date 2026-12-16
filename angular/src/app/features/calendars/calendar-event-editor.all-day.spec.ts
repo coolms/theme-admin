@@ -108,6 +108,34 @@ describe('an all-day event in the editor', () => {
         expect(written[call].mock.calls[0][1]).toMatchObject({ newStart: '2026-11-09', newEnd: '2026-11-12' });
     });
 
+    describe.each([['this', 'exception'], ['following', 'split']] as const)('of a series, saved for "%s"', (scope, call) => {
+        const SERIES = { item: { ...ITEM, type: 'event', location: 'Room 1', color: '#4a90e8', visibility: 'default', recurrence: 'RRULE:FREQ=WEEKLY' } as never,
+            occurrenceInstant: '2026-11-09T00:00:00Z' };
+
+        it('its place, colour, visibility and all day are sent with it', async () => {
+            const editor = open(SERIES, scope).componentInstance;
+            editor.location = ' Room 2 ';
+            editor.color = null;
+            editor.visibility = 'private';
+            editor.onRangeChange({ start: '2026-11-09T10:00:00Z', end: '2026-11-09T11:00:00Z', allDay: false });
+            editor.onSave();
+            await vi.waitFor(() => expect(written[call]).toHaveBeenCalled());
+            expect(written[call].mock.calls[0][1]).toMatchObject({ location: 'Room 2', color: null, visibility: 'private', allDay: false, newStart: '2026-11-09T10:00:00Z' });
+        });
+
+        it.each([
+            ['repeat', (e: CalendarEventEditorComponent) => e.recurrenceSpec.set('RRULE:FREQ=DAILY')],
+            ['type', (e: CalendarEventEditorComponent) => { e.type = 'task'; }],
+            ['days off', (e: CalendarEventEditorComponent) => { e.nwdPolicy = 'skip'; }],
+        ])('a changed %s is the whole series\' and is refused in words, never dropped', async (_what, change) => {
+            const editor = open(SERIES, scope).componentInstance;
+            change(editor);
+            editor.onSave();
+            await vi.waitFor(() => expect(editor.error()).toContain('Save them for all events'));
+            expect(written[call]).not.toHaveBeenCalled();
+        });
+    });
+
     describe('one event of a series', () => {
         const THIRD = { item: { ...ITEM, start: '2026-12-01', end: '2026-12-02', recurrence: 'RRULE:FREQ=WEEKLY;COUNT=4' } as never,
             occurrenceInstant: '2026-12-15T00:00:00Z', occurrenceTimes: { start: '2026-12-15', end: '2026-12-16', allDay: true } };

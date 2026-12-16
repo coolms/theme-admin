@@ -991,6 +991,8 @@ export class CalendarEventsCardComponent implements OnInit, AfterViewInit, OnDes
             recurrenceInstant,
             newStart,
             newEnd,
+            // An all-day event is moved by its dates, a timed one by its moments.
+            allDay: !newStart.includes('T'),
         }, seriesVersion).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
             next: () => {
                 this.toast.success('This occurrence updated');
@@ -1026,6 +1028,8 @@ export class CalendarEventsCardComponent implements OnInit, AfterViewInit, OnDes
             recurrenceInstant,
             newStart,
             newEnd,
+            // An all-day event is moved by its dates, a timed one by its moments.
+            allDay: !newStart.includes('T'),
         }, seriesVersion).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
             next: () => {
                 this.toast.success('Series split at this occurrence');

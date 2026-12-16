@@ -12,7 +12,7 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { Observable, switchMap, filter } from 'rxjs';
 
-import { CalendarItemDto, CalendarItemStatusCode, CalendarItemTypeCode, CalendarItemVisibilityCode, CreateCalendarItemDto, NonWorkingDayPolicy } from './calendars.types';
+import { CalendarItemDto, CalendarItemStatusCode, CalendarItemTypeCode, CalendarItemVisibilityCode, CreateCalendarItemDto, NonWorkingDayPolicy, type CalendarItemExceptionRequest } from './calendars.types';
 import { CalendarColoursService } from './calendar-colours.service';
 import { calendarItemChangedSinceRead, CalendarItemNotReadError, CalendarsApiService } from './calendars-api.service';
 import { daysShown, daysStored } from './all-day-range.util';
@@ -504,6 +504,10 @@ export class CalendarEventEditorComponent {
         if (this.isOccurrenceEdit()) {
             this.promptScope('edit').then(scope => {
                 if (scope === undefined) return; // user cancelled
+                if (scope !== 'all' && this.seriesFieldsChanged()) {
+                    this.error.set('The type, the repeat and the choice for non-working days are the same for the whole series. Save them for all events.');
+                    return;
+                }
                 if (scope === 'this') {
                     this.commitOccurrenceOverride(range);
                 } else if (scope === 'following') {
@@ -606,9 +610,7 @@ export class CalendarEventEditorComponent {
             recurrenceInstant: instant,
             newStart:          range.start,
             newEnd:            range.end,
-            title:             this.title_.trim(),
-            description:       this.description.trim() || null,
-            status:            this.status,
+            ...this.ownFields(range),
         }, series.version).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
             next: res => {
                 this.saving.set(false);
@@ -639,9 +641,7 @@ export class CalendarEventEditorComponent {
             recurrenceInstant: instant,
             newStart:          range.start,
             newEnd:            range.end,
-            title:             this.title_.trim(),
-            description:       this.description.trim() || null,
-            status:            this.status,
+            ...this.ownFields(range),
         }, series.version).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
             next: res => {
                 this.saving.set(false);
@@ -654,6 +654,27 @@ export class CalendarEventEditorComponent {
             },
             error: (err: unknown) => this.failed(err, this.saving),
         });
+    }
+
+    /** What one event of a series can have of its own, besides its times. */
+    private ownFields(range: DateTimeRangeValue): Omit<CalendarItemExceptionRequest, 'recurrenceInstant' | 'newStart' | 'newEnd'> {
+        return {
+            title:       this.title_.trim(),
+            description: this.description.trim() || null,
+            status:      this.status,
+            location:    this.location.trim() || null,
+            color:       this.color,
+            visibility:  this.visibility,
+            allDay:      range.allDay,
+        };
+    }
+
+    /** Whether something was changed that only the whole series has: it cannot be saved for one of its events. */
+    private seriesFieldsChanged(): boolean {
+        const item = this.data.item!;
+        return this.type !== (item.type ?? 'event')
+            || this.recurrenceSpec() !== (item.recurrence ?? null)
+            || this.nwdPolicy !== (item.nwdPolicy ?? 'off');
     }
 
     /**

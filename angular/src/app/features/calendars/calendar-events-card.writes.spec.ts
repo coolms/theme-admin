@@ -184,6 +184,7 @@ describe('CalendarEventsCardComponent -- each write names the row and the versio
             recurrenceInstant: '2026-10-20T07:00:00+00:00',
             newStart: '2026-10-20T10:00:00.000Z',
             newEnd: '2026-10-20T10:30:00.000Z',
+            allDay: false,
         }, 3);
     });
 
@@ -199,6 +200,7 @@ describe('CalendarEventsCardComponent -- each write names the row and the versio
             recurrenceInstant: '2026-10-20T07:00:00+00:00',
             newStart: '2026-10-20T10:00:00.000Z',
             newEnd: '2026-10-20T10:30:00.000Z',
+            allDay: false,
         }, 3);
     });
 

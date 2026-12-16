@@ -8,6 +8,10 @@ major number means here.
 
 ## Unreleased
 
+- **One event of a series keeps its own place, color, visibility and all day**, saved alone or with the following ones: they
+  were left out while the editor said it was updated. A changed type, repeat or choice for non-working days belongs to the
+  whole series, and the editor says so instead of dropping it.
+
 - **An event is drawn in its own color, else in its calendar's**, the same one the Workspace shows, in the calendar's grid,
   the calendar panel and the event's color field, where the accent stood for every event. Saving or duplicating such an
   event still gives it no color of its own, and "Use its calendar's color" in the editor takes an event's own away.
