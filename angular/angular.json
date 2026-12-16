@@ -172,6 +172,7 @@
             "index": "projects/workspace-edit/src/index.html",
             "browser": "projects/workspace-edit/src/main.ts",
             "polyfills": ["zone.js"],
+            "allowedCommonJsDependencies": ["jszip"],
             "tsConfig": "projects/workspace-edit/tsconfig.app.json",
             "assets": [],
             "styles": [
