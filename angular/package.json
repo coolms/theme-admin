@@ -127,6 +127,18 @@
     "vite": "8.3.4",
     "http-proxy-middleware": "4.2.2",
     "terser": "5.51.4",
-    "ws": "8.23.1"
+    "ws": "8.23.1",
+    "@angular-devkit/build-angular": {
+      "semver": "7.8.6"
+    },
+    "@angular-eslint/schematics": {
+      "semver": "7.8.6"
+    },
+    "@angular/build": {
+      "semver": "7.8.6"
+    },
+    "@angular/cli": {
+      "semver": "7.8.6"
+    }
   }
 }

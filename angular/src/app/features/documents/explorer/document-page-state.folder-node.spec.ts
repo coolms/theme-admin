@@ -7,6 +7,8 @@ import { capabilityContext } from '@coolms/ui-angular';
 
 import { ConsoleSettingsService } from '../../settings/console-settings.service';
 import { DocumentPageStateService } from './document-page-state.service';
+import { VfsLiveEventsService } from '../../vfs/vfs-live-events.service';
+import { EMPTY } from 'rxjs';
 
 /**
  * The open folder's own node is what the folder's buttons (New folder, Upload) act on while nothing is selected: its
@@ -26,6 +28,7 @@ describe('DocumentPageStateService: the open folder\'s node', () => {
                 { provide: UserPreferencesService, useValue: { getPageState: () => null, setPageState: (): void => undefined } },
                 { provide: ConsoleSettingsService, useValue: { explorerView: () => null } },
                 { provide: NaviGraphService, useValue: {} },
+                { provide: VfsLiveEventsService, useValue: { watch: () => EMPTY } },
             ],
         });
         http = TestBed.inject(HttpTestingController);

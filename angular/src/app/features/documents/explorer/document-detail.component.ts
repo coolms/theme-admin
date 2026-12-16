@@ -45,6 +45,8 @@ import { TemplateVariablesComponent } from './template-variables.component';
                         <p>Select an instance to see its details.</p>
                     </div>
                 }
+            } @else if (document(); as d) {
+                <cms-instance-detail [instance]="d" />
             } @else {
                 @if (template(); as t) {
                     @if (detailComponent(); as cmp) {
@@ -109,6 +111,7 @@ export class DocumentDetailComponent {
     protected readonly mode = this.state.rightPanelMode;
     protected readonly template = this.state.selectedTemplate;
     protected readonly instance = this.state.selectedInstance;
+    protected readonly document = this.state.selectedDocument;
     protected readonly panelNode = this.state.panelNode;
 
     protected onClose(): void {

@@ -132,13 +132,8 @@ export class DocumentGridComponent {
         this.state.selectFolder(target);
     }
 
-    /**
-     * E6 -- folder-content's empty-area dropzone bubbled DOCX files up.
-     * Fan-out to the page through the state subject so the page-level
-     * Upload service path (same as toolbar Upload) handles the actual
-     * POST, refresh, and toast.
-     */
+    /** Files dropped on the folder's list: the page uploads them into the open folder, of whatever type they are. */
     protected onFilesDropped(files: File[]): void {
-        this.state.uploadFilesRequested$.next(files);
+        this.state.uploadDocumentsRequested$.next(files);
     }
 }

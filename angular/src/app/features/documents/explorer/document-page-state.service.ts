@@ -1,8 +1,8 @@
 import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { HttpClient } from '@angular/common/http';
 import { Store } from '@ngxs/store';
-import { Subject } from 'rxjs';
+import { EMPTY, Subject, debounceTime, distinctUntilChanged, filter, map, switchMap } from 'rxjs';
 
 import type { DocumentInstance } from '@coolms/document-angular';
 import { AppConfigState, UserPreferencesService, NaviGraphService, NaviGraphNode } from '@coolms/core-angular';
@@ -10,6 +10,7 @@ import { ExplorerViewMode, toExplorerViewMode, type VfsNodeDto } from '@coolms/u
 import { type DocumentFolder, type DocumentTemplate, placeOf } from '../shared/document-explorer.types';
 import type { NodeDto } from '../../vfs/vfs.types';
 import { ConsoleSettingsService } from '../../settings/console-settings.service';
+import { VfsLiveEventsService } from '../../vfs/vfs-live-events.service';
 
 /**
  * Is a persisted path worth restoring at all?
@@ -83,6 +84,25 @@ export interface InstanceFilters {
  * vice versa, so `selectedTemplate()` and `currentPath()` together
  * tell the main panel which view to render.
  */
+/** A listed file as the document it is; `uploaded` until the server says how it was made. */
+export function documentOf(node: NodeDto): DocumentInstance {
+    return {
+        id: node.id,
+        templateId: null,
+        sourceType: null,
+        outputFormat: (node.extension ?? node.name.split('.').pop() ?? '').toLowerCase(),
+        status: 'uploaded',
+        generatedFileId: node.id,
+        errorMessage: null,
+        generatedAt: null,
+        vfsPath: node.path,
+        mimeType: node.mimeType ?? null,
+    };
+}
+
+/** How long the open folder's changes may keep arriving before the lists are read again. */
+export const LIVE_SETTLE_MS = 300;
+
 @Injectable({ providedIn: 'root' })
 export class DocumentPageStateService {
     private readonly naviGraph = inject(NaviGraphService);
@@ -100,10 +120,22 @@ export class DocumentPageStateService {
     readonly currentFolderNode = signal<VfsNodeDto | null>(null);
 
     constructor() {
+        // Someone else's change in the open folder shows as an own change does: a burst (a many-file upload) is read
+        // once, when it settles. An event about the folder itself (its own rename) is not a change to its contents.
+        const live = inject(VfsLiveEventsService);
+        toObservable(this.currentFolderNode).pipe(
+            map((folder) => folder?.id ?? null),
+            distinctUntilChanged(),
+            switchMap((id) => (id === null ? EMPTY : live.watch(id).pipe(filter((event) => event.nodeId !== id)))),
+            debounceTime(LIVE_SETTLE_MS),
+            takeUntilDestroyed(),
+        ).subscribe(() => this.showOwnChange());
+
         // The open folder's node, read again each time another folder opens; an answer for a folder left since is dropped.
         effect(() => {
             const path = this.currentPath();
             untracked(() => {
+                this.selectedDocument.set(null);
                 this.currentFolderNode.set(null);
                 const apiBase = this.store.selectSnapshot(AppConfigState.manifest)?.apiBase;
                 if (!apiBase || !path) return;
@@ -344,6 +376,17 @@ export class DocumentPageStateService {
     readonly selectedInstance = signal<DocumentInstance | null>(null);
 
     /**
+     * The file selected in the folder's one list, as the document it is: a document is its own file, under the same id,
+     * so the actions of a document take it as it stands. Apart from `selectedInstance`, which belongs to the view of a
+     * template's generated documents.
+     */
+    readonly selectedDocument = signal<DocumentInstance | null>(null);
+
+    /** The document the view on screen acts on: the generated one in that view, the selected file in the folder's list. */
+    readonly focusedInstance = computed<DocumentInstance | null>(() =>
+        this.rightPanelMode() === 'instances' ? this.selectedInstance() : this.selectedDocument());
+
+    /**
  * paths of tree nodes whose children have been fetched
      * and should render expanded. The folders-tree component owns
      * mutations -- it adds the path on first expand and removes it on
@@ -474,6 +517,28 @@ export class DocumentPageStateService {
 
     selectTemplate(id: string | null): void {
         this.selectedId.set(id);
+        // One selection in the list: a template or a document, never both.
+        if (id !== null) this.selectedDocument.set(null);
+    }
+
+    /** Selects a file of the folder's list, in place of any template selected there; null selects none. */
+    selectDocument(node: NodeDto | null): void {
+        if (node === null) {
+            this.selectedDocument.set(null);
+            return;
+        }
+        this.selectedId.set(null);
+        this.selectedDocument.set(documentOf(node));
+    }
+
+    /**
+     * A file this person made, uploaded, copied or deleted shows at once: the templates, the folder's documents and
+     * its subfolders are each read again, so nothing waits for a reload.
+     */
+    showOwnChange(): void {
+        this.refreshRequested$.next();
+        this.refreshInstancesRequested$.next();
+        this.bumpFolderVersion();
     }
 
     bumpFolderVersion(): void {
