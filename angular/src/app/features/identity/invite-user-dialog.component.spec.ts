@@ -77,8 +77,40 @@ describe('InviteUserDialogComponent', () => {
         fixture.detectChanges();
         send().click();
         expect(invite).toHaveBeenCalledTimes(1);
-        expect(invite).toHaveBeenCalledWith('ann@example.test', 'workspace', ['g-doc', 'g-med']);
+        expect(invite).toHaveBeenCalledWith('ann@example.test', 'workspace', ['g-doc', 'g-med'], false);
         expect(close).toHaveBeenCalledWith({ email: 'ann@example.test', mailed: true });
+    });
+
+    it('an address invited before gets a new invitation, with what is chosen then', () => {
+        invite = vi.fn()
+            .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 409, error: { type: '/errors/identity/invitation-not-accepted-yet' } })))
+            .mockReturnValue(of({ id: 'i2', mailed: true }));
+        mount();
+        write('ann@example.test');
+        send().click();
+        fixture.detectChanges();
+        expect(q('[data-test="invite-refusal"]')!.textContent).toBe('refused 409');
+        expect(close).not.toHaveBeenCalled();
+        box('calendar').click();
+        fixture.detectChanges();
+        q<HTMLButtonElement>('[data-test="invite-again"]')!.click();
+        expect(invite).toHaveBeenLastCalledWith('ann@example.test', 'workspace', ['g-doc'], true);
+        expect(close).toHaveBeenCalledWith({ email: 'ann@example.test', mailed: true });
+    });
+
+    it('offers a new invitation for that address alone, and never for an address with an account', () => {
+        invite = vi.fn().mockReturnValue(throwError(() => new HttpErrorResponse({ status: 409, error: { type: '/errors/identity/invitation-not-accepted-yet' } })));
+        mount();
+        write('ann@example.test');
+        send().click();
+        fixture.detectChanges();
+        expect(q('[data-test="invite-again"]')).not.toBeNull();
+        write('bea@example.test');
+        expect(q('[data-test="invite-again"]'), 'another address was written').toBeNull();
+        invite.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 409, error: { type: '/errors/identity/invitation-has-account' } })));
+        send().click();
+        fixture.detectChanges();
+        expect(q('[data-test="invite-again"]'), 'the address has an account').toBeNull();
     });
 
     it('says when the mail could not be handed over', () => {
@@ -99,7 +131,7 @@ describe('InviteUserDialogComponent', () => {
         pick.dispatchEvent(new Event('change'));
         fixture.detectChanges();
         send().click();
-        expect(invite).toHaveBeenCalledWith('ann@example.test', 'partners', ['g-cal', 'g-doc']);
+        expect(invite).toHaveBeenCalledWith('ann@example.test', 'partners', ['g-cal', 'g-doc'], false);
     });
 
     it('sends nothing when no section can take an invitation', () => {
@@ -116,7 +148,7 @@ describe('InviteUserDialogComponent', () => {
         box('document').click();
         fixture.detectChanges();
         send().click();
-        expect(invite).toHaveBeenCalledWith('ann@example.test', 'workspace', []);
+        expect(invite).toHaveBeenCalledWith('ann@example.test', 'workspace', [], false);
     });
 
     it("says the server's refusal and stays open with what was written", () => {
