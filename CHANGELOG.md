@@ -8,6 +8,10 @@ major number means here.
 
 ## Unreleased
 
+- **One event of a series opens and saves on its own day**: the editor showed the first event's day for every one of them, so
+  changing only the title of a later event moved it to the first day. Saved for all events, the series moves by what the
+  event was moved, and stays where it is when its times were not touched.
+
 - **Saving an event no longer gives it a colour**: one that had none was painted blue by any save in the editor. It keeps
   none, and its calendar's colour, until the person chooses one.
 

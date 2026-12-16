@@ -17,6 +17,7 @@ import { CalendarItemDto, CalendarItemStatusCode, CalendarItemTypeCode, Calendar
 import { calendarItemChangedSinceRead, CalendarItemNotReadError, CalendarsApiService } from './calendars-api.service';
 import { IdentityApiService } from '../identity/identity-api.service';
 import { daysShown, daysStored } from './all-day-range.util';
+import { allEventsTimes, type StoredTimes } from './all-events-times.util';
 import { ErrorHandlerService } from '@coolms/core-angular';
 import {
     ConfirmDialogService,
@@ -68,6 +69,8 @@ export interface CalendarEventEditorData {
      * with no scope prompt.
      */
     occurrenceInstant?: string;
+    /** When that occurrence is, as it is drawn: the item read is the series, whose own start is its first event's. */
+    occurrenceTimes?: StoredTimes;
 }
 
 export type CalendarEventEditorResult =
@@ -432,6 +435,8 @@ export class CalendarEventEditorComponent {
      * Thursday" stay coherent before the user has set a When value.
      */
     anchorStart(): string {
+        // One event of a series: the rule counts from the series' own start.
+        if (this.isOccurrenceEdit()) return this.data.item!.start;
         const range = this.rangeValue();
         if (range?.start) return range.start;
         if (this.data.defaultStart) return this.data.defaultStart;
@@ -488,9 +493,10 @@ export class CalendarEventEditorComponent {
      * All day, the picker holds the first and the LAST day, as a person reads them; the stored end is the day after.
      */
     private makeInitialRange(): DateTimeRangeValue | null {
-        const allDay = this.data.item?.allDay ?? this.data.defaultAllDay ?? false;
-        const start  = this.data.item?.start  ?? this.data.defaultStart ?? null;
-        let   end    = this.data.item?.end    ?? this.data.defaultEnd   ?? null;
+        const times  = (this.isOccurrenceEdit() ? this.data.occurrenceTimes : undefined) ?? this.data.item;
+        const allDay = times?.allDay ?? this.data.defaultAllDay ?? false;
+        const start  = times?.start  ?? this.data.defaultStart ?? null;
+        let   end    = times?.end    ?? this.data.defaultEnd   ?? null;
         if (!start) return null;
         if (allDay) return { ...daysShown(start, end), allDay };
         if (!end) end = this.synthesiseEnd(start);
@@ -553,8 +559,7 @@ export class CalendarEventEditorComponent {
                 } else if (scope === 'following') {
                     this.commitSeriesSplit(range);
                 } else {
-                    // 'all' falls through to the canonical PATCH.
-                    this.commitCanonicalSave(range);
+                    this.commitAllEvents(range);
                 }
             });
             return;
@@ -564,11 +569,33 @@ export class CalendarEventEditorComponent {
     }
 
     /**
+     * "All events" from one of them: the series moves by what that event was moved, never to that event's own day. A
+     * repeat rule changed in the form is sent as chosen.
+     */
+    private commitAllEvents(range: DateTimeRangeValue): void {
+        const item = this.data.item!;
+        const times = this.data.occurrenceTimes;
+        if (!times) {
+            this.commitCanonicalSave(range);
+            return;
+        }
+        const from = times.allDay ? { ...times, end: times.end ?? daysStored(times.start, times.start).end } : times;
+        const zone = item.effectiveTimeZone ?? item.timeZone ?? this.data.calendarTz;
+        const all = allEventsTimes({ start: item.start, end: item.end, allDay: item.allDay, recurrence: item.recurrence }, from, range, zone);
+        if ('refused' in all) {
+            this.error.set(all.refused);
+            return;
+        }
+        const chosen = this.recurrenceSpec();
+        this.commitCanonicalSave(chosen === item.recurrence ? all : { ...all, recurrence: chosen });
+    }
+
+    /**
      * Existing path -- POST a new item or PATCH the canonical row with
      * all current form values. Used in create mode, list-mode edits,
      * and "all events" scope on recurring edits.
      */
-    private commitCanonicalSave(range: DateTimeRangeValue): void {
+    private commitCanonicalSave(range: DateTimeRangeValue | (StoredTimes & { recurrence: string | null })): void {
         this.saving.set(true);
         const payload: CreateCalendarItemDto = {
             calendarId:  this.data.calendarId,
@@ -579,7 +606,7 @@ export class CalendarEventEditorComponent {
             start:       range.start,
             end:         range.end,
             allDay:      range.allDay,
-            recurrence:  this.recurrenceSpec(),
+            recurrence:  'recurrence' in range ? range.recurrence : this.recurrenceSpec(),
             color:       this.colorSent(),
             visibility:  this.visibility,
             status:      this.status,
