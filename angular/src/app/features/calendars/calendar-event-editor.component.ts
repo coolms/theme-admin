@@ -169,12 +169,17 @@ const STATUSES: ReadonlyArray<{ value: CalendarItemStatusCode; label: string }> 
                 </label>
 
                 <div class="field-row">
-                    <label class="field">Color
-                        <input type="color" [ngModel]="color ?? noColor()" (ngModelChange)="color = $event" [disabled]="!editable" />
+                    <div class="field">
+                        <label class="field">Color
+                            <input #colorField type="color" [ngModel]="color ?? noColor()" (ngModelChange)="color = $event" [disabled]="!editable" />
+                        </label>
                         @if (color === null) {
                             <small class="field__hint" data-test="event-no-color">Its calendar's color</small>
+                        } @else if (editable) {
+                            <button type="button" class="cms-btn cms-btn-link field__clear" data-test="event-clear-color"
+                                    (click)="color = null; colorField.focus()">Use its calendar's color</button>
                         }
-                    </label>
+                    </div>
                     <label class="field">Visibility
                         <select [(ngModel)]="visibility" [disabled]="!editable">
                             @for (v of visibilities; track v.value) {
@@ -272,6 +277,7 @@ const STATUSES: ReadonlyArray<{ value: CalendarItemStatusCode; label: string }> 
         }
         input[type="color"] { padding: 2px; height: 32px; }
         .field__hint { color: var(--cms-text-muted); }
+        .field__clear { align-self: flex-start; text-align: start; font-size: smaller; }
         textarea { font-family: var(--cms-font-mono, monospace); }
         textarea.mono { font-family: var(--cms-font-mono, monospace); }
         .mono { font-family: var(--cms-font-mono, monospace); }

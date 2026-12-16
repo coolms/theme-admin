@@ -10,7 +10,7 @@ major number means here.
 
 - **An event is drawn in its own color, else in its calendar's**, the same one the Workspace shows, in the calendar's grid,
   the calendar panel and the event's color field, where the accent stood for every event. Saving or duplicating such an
-  event still gives it no color of its own.
+  event still gives it no color of its own, and "Use its calendar's color" in the editor takes an event's own away.
 
 - **The Workspace's editors page opens documents**: it gives the document editor its actions, the profiles of the Workspace
   manifest, the document fonts and the admin's shared classes, and reads its state without code made from text, which the

@@ -70,6 +70,23 @@ describe('an all-day event in the editor', () => {
         expect(written.create.mock.calls.map((c) => c[0].color)).toEqual([null, '#2563eb']);
     });
 
+    it('a colour of its own is given up for its calendar\'s, and only by one who may change the event', () => {
+        const button = (fixture: ComponentFixture<CalendarEventEditorComponent>) =>
+            (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('[data-test=event-clear-color]');
+        const fixture = open({ item: { ...ITEM, color: '#4a90e8' } as never });
+        button(fixture)!.click();
+        fixture.detectChanges();
+
+        expect(button(fixture)).toBeNull();
+        expect((fixture.nativeElement as HTMLElement).querySelector('[data-test=event-no-color]')).not.toBeNull();
+        expect(document.activeElement, 'the button is gone, so the field keeps the focus').toBe((fixture.nativeElement as HTMLElement).querySelector('input[type=color]'));
+        fixture.componentInstance.onSave();
+        expect(written.update.mock.calls[0][1]).toMatchObject({ color: null });
+
+        TestBed.resetTestingModule();
+        expect(button(open({ canEdit: false, item: { ...ITEM, color: '#4a90e8' } as never }))).toBeNull();
+    });
+
     it('one day chosen is sent ending the day after', () => {
         const editor = open({ item: ITEM as never }).componentInstance;
         editor.onRangeChange({ start: '2026-11-20', end: '2026-11-20', allDay: true });
