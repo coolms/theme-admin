@@ -6,6 +6,7 @@ import { ContextMenuService, PageFooterService } from '@coolms/ui-angular';
 import { AppConfigState } from '@coolms/core-angular';
 import { FolderContentComponent } from './folder-content.component';
 import { documentOf, DocumentPageStateService } from './document-page-state.service';
+import { FormatInfoService } from './format-info.service';
 import { VfsApiService } from '../../vfs/vfs-api.service';
 import type { NodeDto } from '../../vfs/vfs.types';
 import { placeOf } from '../shared/document-explorer.types';
@@ -128,6 +129,28 @@ describe('FolderContentComponent -- documents and templates in one list', () => 
         const f = opened();
         const root = f.nativeElement as HTMLElement;
         expect(root.querySelector('i.bi-file-word'), 'the Word document').not.toBeNull();
+    });
+
+    it('each document is drawn in the colour of its format: Word, spreadsheet and PDF apart, a plain file muted', () => {
+        answers['/docs/hr'] = [
+            node('d1', '/docs/hr/Offer.docx', 'word'),
+            node('d2', '/docs/hr/Budget.XLSX', 'spreadsheet'),
+            node('d3', '/docs/hr/Scan.pdf', 'pdf'),
+            node('d4', '/docs/hr/notes.txt', 'text'),
+        ];
+        const f = opened();
+        TestBed.inject(FormatInfoService).formatInfo.set({
+            formats: [
+                { format: 'word', label: 'Word document', icon: 'bi-file-earmark-word', color: 'rgb(43, 87, 154)', mimeTypes: [], extensions: ['.docx'] },
+                { format: 'spreadsheet', label: 'Spreadsheet', icon: 'bi-file-earmark-spreadsheet', color: 'rgb(33, 115, 70)', mimeTypes: [], extensions: ['.xlsx'] },
+            ],
+            acceptMimeTypes: [],
+            acceptExtensions: [],
+            acceptString: '',
+        });
+        f.detectChanges();
+        const colours = [...(f.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('[data-test="document-tile"] .cms-folder-content__tile-icon')].map((e) => e.style.color);
+        expect(colours).toEqual(['rgb(43, 87, 154)', 'rgb(33, 115, 70)', 'rgb(216, 59, 1)', 'var(--cms-text-muted)']);
     });
 
     const tile = (f: { nativeElement: HTMLElement }) => f.nativeElement.querySelector<HTMLElement>('[data-test="document-tile"]')!;
