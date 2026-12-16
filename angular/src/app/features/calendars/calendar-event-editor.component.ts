@@ -1,7 +1,6 @@
 import { Dialog, DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import {
     ChangeDetectionStrategy,
-    ChangeDetectorRef,
     Component,
     DestroyRef,
     computed,
@@ -15,7 +14,6 @@ import { Observable, switchMap, filter } from 'rxjs';
 
 import { CalendarItemDto, CalendarItemStatusCode, CalendarItemTypeCode, CalendarItemVisibilityCode, CreateCalendarItemDto, NonWorkingDayPolicy } from './calendars.types';
 import { calendarItemChangedSinceRead, CalendarItemNotReadError, CalendarsApiService } from './calendars-api.service';
-import { IdentityApiService } from '../identity/identity-api.service';
 import { daysShown, daysStored } from './all-day-range.util';
 import { allEventsTimes, type StoredTimes } from './all-events-times.util';
 import { ErrorHandlerService } from '@coolms/core-angular';
@@ -171,7 +169,10 @@ const STATUSES: ReadonlyArray<{ value: CalendarItemStatusCode; label: string }> 
 
                 <div class="field-row">
                     <label class="field">Color
-                        <input type="color" [(ngModel)]="color" [disabled]="!editable" />
+                        <input type="color" [ngModel]="color ?? noColor" (ngModelChange)="color = $event" [disabled]="!editable" />
+                        @if (color === null) {
+                            <small class="field__hint" data-test="event-no-color">Its calendar's color</small>
+                        }
                     </label>
                     <label class="field">Visibility
                         <select [(ngModel)]="visibility" [disabled]="!editable">
@@ -269,6 +270,7 @@ const STATUSES: ReadonlyArray<{ value: CalendarItemStatusCode; label: string }> 
             font-family: inherit;
         }
         input[type="color"] { padding: 2px; height: 32px; }
+        .field__hint { color: var(--cms-text-muted); }
         textarea { font-family: var(--cms-font-mono, monospace); }
         textarea.mono { font-family: var(--cms-font-mono, monospace); }
         .mono { font-family: var(--cms-font-mono, monospace); }
@@ -300,63 +302,20 @@ const STATUSES: ReadonlyArray<{ value: CalendarItemStatusCode; label: string }> 
     `],
 })
 export class CalendarEventEditorComponent {
-    /**
-     * Last-resort color when neither the existing item nor the current
-     * user's profile color is available. Accent blue, matches the
-     * platform's primary action color.
-     */
+    /** What the color field shows while an event has no color of its own; never sent. */
     static readonly FALLBACK_COLOR = '#2563eb';
 
     readonly data: CalendarEventEditorData = inject(DIALOG_DATA);
     readonly dialogRef: DialogRef<CalendarEventEditorResult> = inject(DialogRef);
     private readonly calendarsApi = inject(CalendarsApiService);
-    private readonly identityApi = inject(IdentityApiService);
     private readonly toast      = inject(ToastService);
     private readonly errors     = inject(ErrorHandlerService);
     private readonly confirmSvc = inject(ConfirmDialogService);
     private readonly destroyRef = inject(DestroyRef);
     private readonly dialog     = inject(Dialog);
-    private readonly cdr        = inject(ChangeDetectorRef);
 
     readonly mode  = this.data.mode;
     readonly title = this.mode === 'create' ? 'New event' : 'Edit event';
-
-    constructor() {
-        this.loadDefaultColorFromProfile();
-    }
-
-    /**
-     * In create mode, async-fetch the current user's profile to seed the
-     * color picker with the user's avatarColor. Only swaps in the
-     * profile color when the user hasn't already touched the input
-     * (i.e. the field is still at the FALLBACK_COLOR). Edit mode is
-     * skipped -- we never trample an existing event's color choice.
-     * Errors are swallowed silently: this is a UX nicety, not a hard
-     * requirement, and falling through to the FALLBACK_COLOR is fine.
-     */
-    private loadDefaultColorFromProfile(): void {
-        if (this.mode !== 'create' || this.data.item?.color) return;
-        this.identityApi.getMe().pipe(
-            takeUntilDestroyed(this.destroyRef),
-        ).subscribe({
-            next: me => {
-                const profileColor = me.avatarColor;
-                if (profileColor && this.color === CalendarEventEditorComponent.FALLBACK_COLOR) {
-                    this.color = profileColor;
-                    // OnPush change detection skips the view rebuild when a
-                    // bare property assignment fires asynchronously outside
-                    // a user interaction. Without markForCheck the color
-                    // picker keeps rendering the fallback blue until the
-                    // user touches *any* control, at which point it
-                    // suddenly snaps to the profile color. Manually marking
-                    // the view dirty closes the gap and shows the profile
-                    // color from the moment getMe resolves.
-                    this.cdr.markForCheck();
-                }
-            },
-            error: () => { /* keep fallback */ },
-        });
-    }
 
     readonly types        = TYPES;
     readonly visibilities = VISIBILITIES;
@@ -377,18 +336,9 @@ export class CalendarEventEditorComponent {
     );
     location:      string  = this.data.item?.location ?? '';
     description:   string  = this.data.item?.description ?? '';
-    /**
-     * Event color. Resolution order:
-     *  1. Existing item color (edit mode).
-     *  2. Current user's profile avatarColor (create mode, populated by
-     *     {@see loadDefaultColorFromProfile} on init).
-     *  3. Hardcoded `#2563eb` (accent blue) as the last-resort fallback
-     *     when the user has no avatar color set or the /me fetch fails.
-     * The initial value is the existing-item-or-blue pair; the profile
-     * color overwrites blue once /me resolves (only when no item color
-     * was supplied -- we never trample an explicit per-event choice).
-     */
-    color:         string  = this.data.item?.color ?? CalendarEventEditorComponent.FALLBACK_COLOR;
+    /** The event's own color; null while nobody chose one, and it is then drawn in its calendar's. */
+    color:         string | null = this.data.item?.color || null;
+    readonly noColor = CalendarEventEditorComponent.FALLBACK_COLOR;
     visibility:    CalendarItemVisibilityCode = (this.data.item?.visibility ?? 'default');
     status:        CalendarItemStatusCode     = (this.data.item?.status ?? 'confirmed');
     /**
@@ -518,15 +468,6 @@ export class CalendarEventEditorComponent {
         this.rangeValue.set(range);
     }
 
-    /**
-     * The colour to send. An event that has none keeps none while the person chose none: it is drawn in its calendar's
-     * colour, and the field only shows the fallback.
-     */
-    private colorSent(): string | null {
-        const none = this.mode === 'edit' && !this.data.item?.color;
-        return none && this.color === CalendarEventEditorComponent.FALLBACK_COLOR ? null : this.color || null;
-    }
-
     onCancel(): void {
         this.dialogRef.close({ action: 'cancelled' });
     }
@@ -587,6 +528,11 @@ export class CalendarEventEditorComponent {
             return;
         }
         const chosen = this.recurrenceSpec();
+        if (chosen !== item.recurrence && Date.parse(all.start) !== Date.parse(item.start)) {
+            // The rule was made for the series' old start.
+            this.error.set('Change the repeat, and the day or time, one after the other.');
+            return;
+        }
         this.commitCanonicalSave(chosen === item.recurrence ? all : { ...all, recurrence: chosen });
     }
 
@@ -607,7 +553,7 @@ export class CalendarEventEditorComponent {
             end:         range.end,
             allDay:      range.allDay,
             recurrence:  'recurrence' in range ? range.recurrence : this.recurrenceSpec(),
-            color:       this.colorSent(),
+            color:       this.color,
             visibility:  this.visibility,
             status:      this.status,
             // -- only send NWD policy when the event actually has
