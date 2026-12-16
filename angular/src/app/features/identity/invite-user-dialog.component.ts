@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { DialogRef } from '@angular/cdk/dialog';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { forkJoin } from 'rxjs';
@@ -6,6 +7,16 @@ import { ErrorHandlerService } from '@coolms/core-angular';
 import { ModalComponent } from '@coolms/ui-angular';
 import { IdentityApiService } from './identity-api.service';
 import type { InvitationSectionDto, InvitationSpaceDto } from './identity.types';
+
+/** The server's type for an address that was invited before and has not accepted yet. */
+const NOT_ACCEPTED_YET = '/errors/identity/invitation-not-accepted-yet';
+
+/** The type a refused answer declares; null when it declares none. */
+function problemType(err: unknown): string | null {
+    const body: unknown = err instanceof HttpErrorResponse ? err.error : null;
+    const type = body !== null && typeof body === 'object' ? (body as Record<string, unknown>)['type'] : null;
+    return typeof type === 'string' ? type : null;
+}
 
 /** Who was invited, and whether the mail with the link could be handed over for sending. */
 export interface InvitedPerson {
@@ -66,6 +77,11 @@ export interface InvitedPerson {
 
                 @if (refusal(); as words) {
                     <div class="cms-field-error" role="alert" data-test="invite-refusal">{{ words }}</div>
+                    @if (invitedBefore() !== null && invitedBefore() === email().trim()) {
+                        <button type="button" class="cms-btn cms-btn-sm" data-test="invite-again" [disabled]="busy()"
+                                (click)="submit(true)">Send a new invitation</button>
+                        <div class="cms-field-hint">The earlier link stops working.</div>
+                    }
                 }
                 <div class="iud-actions">
                     <button type="button" class="cms-btn" (click)="dialogRef.close(null)">Cancel</button>
@@ -97,6 +113,8 @@ export class InviteUserDialogComponent implements OnInit {
     protected readonly chosen      = signal<ReadonlySet<string>>(new Set<string>());
     protected readonly loadFailure = signal<string | null>(null);
     protected readonly refusal     = signal<string | null>(null);
+    /** The address the server says was invited before and has not accepted: a new invitation can be sent to it. */
+    protected readonly invitedBefore = signal<string | null>(null);
     protected readonly busy        = signal(false);
     /** An address, a section, and the modules known: a person is never invited without the sender seeing what they get. */
     protected readonly ready       = computed(() => this.spaces() !== null && this.section() !== '' && /^[^\s@]+@[^\s@]+$/.test(this.email().trim()));
@@ -128,17 +146,19 @@ export class InviteUserDialogComponent implements OnInit {
         this.chosen.set(next);
     }
 
-    protected submit(): void {
+    protected submit(again = false): void {
         if (!this.ready() || this.busy()) {
             return;
         }
         const email = this.email().trim();
         this.busy.set(true);
         this.refusal.set(null);
-        this.identityApi.invite(email, this.section(), [...this.chosen()]).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        this.invitedBefore.set(null);
+        this.identityApi.invite(email, this.section(), [...this.chosen()], again).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
             next: made => this.dialogRef.close({ email, mailed: made.mailed !== false }),
             error: (err: unknown) => {
                 this.busy.set(false);
+                if (problemType(err) === NOT_ACCEPTED_YET) this.invitedBefore.set(email);
                 this.refusal.set(this.errors.humanize(err));
             },
         });

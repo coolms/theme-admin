@@ -47,6 +47,8 @@ describe('IdentityApiService, invitations', () => {
         const sent = http.expectOne(URLS.invitationsUrl);
         expect(sent.request.method).toBe('POST');
         expect(sent.request.body).toEqual({ email: 'ann@example.test', section: 'workspace', groupIds: ['g-cal'] });
+        api.invite('ann@example.test', 'workspace', [], true).subscribe();
+        expect(http.expectOne(URLS.invitationsUrl).request.body).toEqual({ email: 'ann@example.test', section: 'workspace', groupIds: [], again: true });
     });
 
     it('takes invitations only from a server that sends all three addresses', () => {
