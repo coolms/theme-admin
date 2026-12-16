@@ -43,7 +43,7 @@ export interface InvitedPerson {
                 <div class="cms-field-hint" id="iud-hint">The invitation is sent here. The person chooses their own password.</div>
 
                 @if (loadFailure(); as words) {
-                    <div class="cms-field-error" role="alert" data-test="invite-load-failure">{{ words }}</div>
+                    <div class="iud-said" role="alert" data-test="invite-load-failure">{{ words }}</div>
                     <button type="button" class="cms-btn cms-btn-sm" data-test="invite-retry" (click)="load()">Try again</button>
                 } @else if (spaces() === null) {
                     <p class="cms-field-hint iud-space" role="status">Loading what can be given...</p>
@@ -76,7 +76,7 @@ export interface InvitedPerson {
                 }
 
                 @if (refusal(); as words) {
-                    <div class="cms-field-error" role="alert" data-test="invite-refusal">{{ words }}</div>
+                    <div class="iud-said" role="alert" data-test="invite-refusal">{{ words }}</div>
                     @if (invitedBefore() !== null && invitedBefore() === email().trim()) {
                         <button type="button" class="cms-btn cms-btn-sm" data-test="invite-again" [disabled]="busy()"
                                 (click)="submit(true)">Send a new invitation</button>
@@ -96,6 +96,7 @@ export interface InvitedPerson {
         .iud-module { display: flex; align-items: flex-start; gap: var(--cms-space-2, 8px); padding: var(--cms-space-1, 4px) 0; cursor: pointer; }
         .iud-module input { margin-top: 3px; }
         .iud-what { display: block; }
+        .iud-said { margin: var(--cms-space-4, 16px) 0 var(--cms-space-2, 8px); color: var(--cms-danger-text); overflow-wrap: anywhere; }
         .iud-actions { display: flex; justify-content: flex-end; gap: var(--cms-space-2, 8px); margin-top: var(--cms-space-4, 16px); }
     `],
 })
