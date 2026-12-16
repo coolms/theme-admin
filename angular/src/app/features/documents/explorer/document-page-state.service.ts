@@ -534,6 +534,18 @@ export class DocumentPageStateService {
     }
 
     /**
+     * Documents the server has confirmed deleted. A list drawn before the next read leaves them out, so a deleted file
+     * does not stay until the folder is read again. An id is never given twice, so none is ever taken out.
+     */
+    readonly deletedDocuments = signal<ReadonlySet<string>>(new Set<string>());
+
+    /** A document was deleted: it leaves the list at once, and the lists are read again. */
+    showDeleted(id: string): void {
+        this.deletedDocuments.update(ids => new Set(ids).add(id));
+        this.showOwnChange();
+    }
+
+    /**
      * A file this person made, uploaded, copied or deleted shows at once: the templates, the folder's documents and
      * its subfolders are each read again, so nothing waits for a reload.
      */

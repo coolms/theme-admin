@@ -101,6 +101,7 @@ describe('FolderContentComponent -- documents and templates in one list', () => 
             fileOpenRequested$: new Subject<NodeDto>(),
             newDocumentRequested$: new Subject<void>(),
             folderVersion: signal(0),
+            deletedDocuments: signal<ReadonlySet<string>>(new Set<string>()),
             selectedDocument: signal<unknown>(null),
             selectDocument: (n: NodeDto | null) => (state['selectedDocument'] as ReturnType<typeof signal<unknown>>).set(n === null ? null : documentOf(n)),
         };
@@ -129,6 +130,17 @@ describe('FolderContentComponent -- documents and templates in one list', () => 
         const f = opened();
         const root = f.nativeElement as HTMLElement;
         expect(root.querySelector('i.bi-file-word'), 'the Word document').not.toBeNull();
+    });
+
+    it('a document the server has confirmed deleted leaves the list before the folder is read again', () => {
+        const f = opened();
+        expect(text(f)).toContain('Offer.docx');
+        const reads = calls.length;
+        (state['deletedDocuments'] as ReturnType<typeof signal<ReadonlySet<string>>>).set(new Set(['d1']));
+        f.detectChanges();
+        expect(text(f)).not.toContain('Offer.docx');
+        expect(text(f), 'the others stay').toContain('Letter');
+        expect(calls.length, 'nothing was read for it').toBe(reads);
     });
 
     it('each document is drawn in the colour of its format: Word, spreadsheet and PDF apart, a plain file muted', () => {
