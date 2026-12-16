@@ -83,6 +83,17 @@ describe('DocumentPageStateService: a change in the open folder shows without a 
         expect(state.folderVersion()).toBe(folders + 1);
     });
 
+    it('the list has one selection, a template or a document, and the view on screen decides which one is acted on', () => {
+        const file = { id: 'd1', name: 'Plan.xlsx', path: '/docs/Plan.xlsx', extension: 'xlsx', mimeType: null } as unknown as Parameters<typeof state.selectDocument>[0];
+        state.selectTemplate('t1');
+        state.selectDocument(file);
+        expect(state.selectedId()).toBeNull();
+        expect(state.focusedInstance()).toMatchObject({ id: 'd1', generatedFileId: 'd1', vfsPath: '/docs/Plan.xlsx', outputFormat: 'xlsx', status: 'uploaded' });
+
+        state.selectTemplate('t1');
+        expect(state.focusedInstance()).toBeNull();
+    });
+
     it('an event about the open folder itself is not a change to what it holds', () => {
         state.currentFolderNode.set(folder('f1'));
         TestBed.tick();
