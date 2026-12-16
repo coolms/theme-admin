@@ -9,7 +9,7 @@ export const SIGNED_OUT = 'You are signed out.';
 export type PageOpening =
     | { readonly kind: 'refused-address'; readonly sentence: string }
     | { readonly kind: 'signed-out'; readonly sentence: string }
-    | { readonly kind: 'opened'; readonly address: EditorAddress; readonly state: EditorShellState; readonly mimeType: string };
+    | { readonly kind: 'opened'; readonly address: EditorAddress; readonly state: EditorShellState; readonly mimeType: string; readonly node?: unknown };
 
 /** What opening a page needs. */
 export interface OpenDeps {
@@ -51,5 +51,5 @@ export async function openPage(deps: OpenDeps): Promise<PageOpening> {
         });
         return { kind: 'opened', address: reading.address, state: refused, mimeType: '' };
     }
-    return { kind: 'opened', address: reading.address, state: openEditor(facts.facts), mimeType: facts.mimeType };
+    return { kind: 'opened', address: reading.address, state: openEditor(facts.facts), mimeType: facts.mimeType, node: facts.node };
 }

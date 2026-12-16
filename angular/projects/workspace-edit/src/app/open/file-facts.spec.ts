@@ -15,12 +15,14 @@ describe('the editors page reads a file\'s facts', () => {
     });
 
     it('the name, the rights the server gave, the version, and what opens it here', () => {
-        const read = factsOf('/home/u/Offer.docx', answer(200, {
+        const node = {
             name: 'Offer.docx', path: '/home/u/Offer.docx', mimeType: DOCX, contentHash: 'h1',
             permissions: { read: true, write: false, execute: false },
-        }), WITH_DOCUMENT);
+        };
+        const read = factsOf('/home/u/Offer.docx', answer(200, node), WITH_DOCUMENT);
+        // The node is kept as the server gave it: a kit editor is drawn with it.
         expect(read).toEqual({
-            kind: 'facts', mimeType: DOCX,
+            kind: 'facts', mimeType: DOCX, node,
             facts: {
                 path: '/home/u/Offer.docx', name: 'Offer.docx', rights: { read: true, write: false },
                 opensWith: { editor: 'document', viewer: null }, version: 'h1',
