@@ -30,7 +30,7 @@ import { AppConfigState, CmsLoaderComponent } from '@coolms/core-angular';
 import { NodeDto } from '../../vfs/vfs.types';
 import { VfsApiService } from '../../vfs/vfs-api.service';
 import { DocumentPageStateService } from './document-page-state.service';
-import { badgeOf, fileKindsOf, kindIconClass, templateBadgeOf } from '../shared/file-kinds';
+import { badgeOf, fileKindsOfConfig, kindIconClass, templateBadgeOf } from '../shared/file-kinds';
 import { FormatInfoService } from './format-info.service';
 import { filterTemplatesForFolder } from './vfs-tree.helpers';
 
@@ -370,7 +370,7 @@ export class FolderContentComponent implements OnDestroy {
     );
 
     /** The theme config's file-kind table: each file's icon and badge, by the kind the server named. */
-    private readonly kinds = fileKindsOf(this.store.selectSnapshot(AppConfigState.manifest));
+    private readonly kinds = fileKindsOfConfig(this.store.selectSnapshot(AppConfigState.config));
 
     /** The template badge as the catalogue words it ("{ }" and "Template"); null on a server that sends none. */
     protected readonly templateBadge = signal(templateBadgeOf(this.kinds));

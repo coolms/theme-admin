@@ -36,6 +36,17 @@ export function fileKindsOf(manifest: unknown): ReadonlyMap<string, FileKindRow>
     return rows;
 }
 
+/**
+ * The file-kind table as the server answers it: a property of the theme config itself (`fileKinds`, beside
+ * `manifest`), never inside the manifest. Read from the config first; the manifest only as a fallback.
+ */
+export function fileKindsOfConfig(config: unknown): ReadonlyMap<string, FileKindRow> {
+    const fromConfig = fileKindsOf(config);
+    if (fromConfig.size > 0) return fromConfig;
+    const manifest = config !== null && typeof config === 'object' ? (config as Record<string, unknown>)['manifest'] : null;
+    return fileKindsOf(manifest);
+}
+
 /** A kind's badge as drawn: the badge id and its words; null when the kind has none, or no words for it. */
 export function badgeOf(kinds: ReadonlyMap<string, FileKindRow>, kindId: string | null | undefined): { id: string; label: string } | null {
     const row = kindId ? kinds.get(kindId) : undefined;

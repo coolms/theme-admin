@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { Store } from '@ngxs/store';
 import { of, Subject } from 'rxjs';
 import { ContextMenuService, PageFooterService } from '@coolms/ui-angular';
+import { AppConfigState } from '@coolms/core-angular';
 import { FolderContentComponent } from './folder-content.component';
 import { DocumentPageStateService } from './document-page-state.service';
 import { VfsApiService } from '../../vfs/vfs-api.service';
@@ -39,11 +40,16 @@ describe('FolderContentComponent -- documents and templates in one list', () => 
         [k: string]: unknown;
     };
 
-    function opened(manifest: unknown = KINDS) {
+    // As the server answers it: the file-kind table is a property of the theme config, beside the manifest, and the
+    // manifest carries none.
+    function opened(config: object = KINDS) {
+        const manifest = { apiBase: '/api/v1' };
+        const answer = (selector: unknown): unknown =>
+            selector === AppConfigState.config ? { ...config, manifest } : selector === AppConfigState.manifest ? manifest : null;
         TestBed.configureTestingModule({
             imports: [FolderContentComponent],
             providers: [
-                { provide: Store, useValue: { selectSnapshot: () => manifest } },
+                { provide: Store, useValue: { selectSnapshot: answer } },
                 { provide: DocumentPageStateService, useValue: state },
                 {
                     provide: VfsApiService,
@@ -108,6 +114,13 @@ describe('FolderContentComponent -- documents and templates in one list', () => 
         expect(badges.length).toBe(1);
         expect(badges[0].textContent).toContain('{ }');
         expect(badges[0].textContent).toContain('Template');
+    });
+
+    it('each file draws its kind's icon from the theme config's table, not the plain file', () => {
+        const f = opened();
+        const root = f.nativeElement as HTMLElement;
+        expect(root.querySelector('i.bi-file-word'), 'the Word document').not.toBeNull();
+        expect(root.querySelector('i.bi-file-template'), 'the template').not.toBeNull();
     });
 
     it('no badge on a server whose catalogue has none', () => {
