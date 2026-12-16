@@ -25,6 +25,7 @@ import {
 } from '@coolms/ui-angular';
 import { loadKitEditor, pageEditorFor } from './editors/page-kit-editors';
 import { lacksDocumentEditor } from './editors/page-editor-profiles';
+import { PictureRefusal } from './editors/page-pictures';
 import { shellEditorHost } from './editors/shell-host';
 import { tellFrame } from './bar/frame-messages';
 import { TextEditorComponent } from './editors/text-editor.component';
@@ -77,6 +78,9 @@ export const NO_DOCUMENT_EDITOR = 'Documents cannot be edited here yet.';
                 @if (state()!.problem; as problem) {
                     <p class="we-problem" role="alert" data-test="we-problem">{{ problem.sentence }}</p>
                 }
+                @if (picture.sentence(); as said) {
+                    <p class="we-problem" role="alert" data-test="we-picture-refused">{{ said }}</p>
+                }
                 <main class="we-page">
                     @if (state()!.mode === 'refused') {
                         <p data-test="we-refused" role="alert">{{ state()!.reason }}</p>
@@ -108,6 +112,7 @@ export class AppComponent implements OnInit {
     protected readonly text = signal<string | null>(null);
     protected readonly mimeType = signal('text/plain');
     protected readonly loadRefusal = signal<string | null>(null);
+    protected readonly picture = inject(PictureRefusal);
     private readonly editor = viewChild(TextEditorComponent);
     private readonly hostedSlot = viewChild('hosted', { read: ViewContainerRef });
     /** The kit editor drawn, as it registered itself; the page saves through it. */
