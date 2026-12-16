@@ -27,7 +27,6 @@ import {
     type DataGridLoadRequest,
 } from '@coolms/ui-angular';
 import { ConsoleSettingsService } from '../settings/console-settings.service';
-import { DeleteUserDialogComponent, type DeleteUserDialogData } from './delete-user-dialog.component';
 import { InviteUserDialogComponent, type InvitedPerson } from './invite-user-dialog.component';
 import { UserEditDialogComponent } from './user-edit-dialog.component';
 
@@ -219,16 +218,20 @@ export class UsersListComponent implements OnInit {
             .subscribe(() => this.grid.reload());
     }
 
-    /** Delete asks why in its own dialog, which sends the reason and says a refusal under it. */
     private confirmDelete(user: IdentityUserDto): void {
         const name = user.fullName || user.identifier;
-        this.dialog.open<boolean, DeleteUserDialogData>(DeleteUserDialogComponent, {
-            data: { userId: user.id, accountLabel: name },
-        }).closed.pipe(filter(Boolean), takeUntilDestroyed(this.destroyRef))
-            .subscribe(() => {
+        this.confirmSvc.confirmDelete(name).pipe(
+            filter(Boolean),
+            switchMap(() => this.identityApi.deleteUser(user.id)),
+            takeUntilDestroyed(this.destroyRef),
+        ).subscribe({
+            next:  () => {
                 this.toast.success('User deleted');
                 this.grid.reload();
-            });
+            },
+            error: (e: { error?: { detail?: string } }) =>
+                this.toast.error(e?.error?.detail ?? 'Delete failed'),
+        });
     }
 
     /** Monotonically-increasing load counter; stale reset responses are discarded. */
