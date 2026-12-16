@@ -8,11 +8,12 @@ import {
     signal,
     type WritableSignal,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { Observable, switchMap, filter } from 'rxjs';
 
 import { CalendarItemDto, CalendarItemStatusCode, CalendarItemTypeCode, CalendarItemVisibilityCode, CreateCalendarItemDto, NonWorkingDayPolicy } from './calendars.types';
+import { CalendarColoursService } from './calendar-colours.service';
 import { calendarItemChangedSinceRead, CalendarItemNotReadError, CalendarsApiService } from './calendars-api.service';
 import { daysShown, daysStored } from './all-day-range.util';
 import { allEventsTimes, type StoredTimes } from './all-events-times.util';
@@ -169,7 +170,7 @@ const STATUSES: ReadonlyArray<{ value: CalendarItemStatusCode; label: string }> 
 
                 <div class="field-row">
                     <label class="field">Color
-                        <input type="color" [ngModel]="color ?? noColor" (ngModelChange)="color = $event" [disabled]="!editable" />
+                        <input type="color" [ngModel]="color ?? noColor()" (ngModelChange)="color = $event" [disabled]="!editable" />
                         @if (color === null) {
                             <small class="field__hint" data-test="event-no-color">Its calendar's color</small>
                         }
@@ -302,7 +303,7 @@ const STATUSES: ReadonlyArray<{ value: CalendarItemStatusCode; label: string }> 
     `],
 })
 export class CalendarEventEditorComponent {
-    /** What the color field shows while an event has no color of its own; never sent. */
+    /** What the color field shows until the calendar's color is read; never sent. */
     static readonly FALLBACK_COLOR = '#2563eb';
 
     readonly data: CalendarEventEditorData = inject(DIALOG_DATA);
@@ -338,7 +339,9 @@ export class CalendarEventEditorComponent {
     description:   string  = this.data.item?.description ?? '';
     /** The event's own color; null while nobody chose one, and it is then drawn in its calendar's. */
     color:         string | null = this.data.item?.color || null;
-    readonly noColor = CalendarEventEditorComponent.FALLBACK_COLOR;
+    private readonly colours = toSignal(inject(CalendarColoursService).all());
+    /** What the color field shows while an event has no color of its own: its calendar's; never sent. */
+    readonly noColor = computed(() => this.colours()?.get(this.data.calendarId ?? '') ?? CalendarEventEditorComponent.FALLBACK_COLOR);
     visibility:    CalendarItemVisibilityCode = (this.data.item?.visibility ?? 'default');
     status:        CalendarItemStatusCode     = (this.data.item?.status ?? 'confirmed');
     /**

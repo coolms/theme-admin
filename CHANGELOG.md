@@ -8,6 +8,10 @@ major number means here.
 
 ## Unreleased
 
+- **An event is drawn in its own color, else in its calendar's**, the same one the Workspace shows, in the calendar's grid,
+  the calendar panel and the event's color field, where the accent stood for every event. Saving or duplicating such an
+  event still gives it no color of its own.
+
 - **The Workspace's editors page opens documents**: it gives the document editor its actions, the profiles of the Workspace
   manifest, the document fonts and the admin's shared classes, and reads its state without code made from text, which the
   page's policy refuses. Without a profile a document is not opened, and says so, since the editor drops what it does not know.

@@ -74,6 +74,9 @@ describe('CalendarEventsCardComponent -- each write names the row and the versio
             'deleteFollowingCalendarItem',
             'getCalendarItem',
             'listCalendarItems',
+            'createCalendarItem',
+            'previewCalendarYear',
+            'listCalendarsPage',
         ]);
         for (const m of Object.keys(api) as (keyof CalendarsApiService)[]) {
             (api[m] as Mock).mockReturnValue(of({}));
@@ -111,6 +114,29 @@ describe('CalendarEventsCardComponent -- each write names the row and the versio
         await Promise.resolve();
         await Promise.resolve();
     }
+
+    it('a duplicate takes the event\'s own colour, never the calendar\'s it is drawn in', async () => {
+        api.createCalendarItem.mockReturnValue(of({}) as never);
+        const drawn = (ownColor: string | null) => ({ ...EDITED, color: '#4a90e8', extendedProps: { ...EDITED.extendedProps, ownColor } });
+        await fromTheMenu(drawn(null), () => card['onCmenuDuplicate']());
+        await fromTheMenu(drawn('#e84a6b'), () => card['onCmenuDuplicate']());
+
+        expect(api.createCalendarItem.mock.calls.map(([sent]) => sent.color)).toEqual([null, '#e84a6b']);
+    });
+
+    it('an event with no colour of its own is drawn in its calendar\'s, one with its own in that', () => {
+        const row = { ...EDITED.extendedProps, title: 'A', start: '2026-10-20T08:30:00Z', end: '2026-10-20T09:00:00Z', allDay: false, recurrence: null };
+        api.listCalendarItems.mockReturnValue(of([{ ...row, id: 'plain', color: null }, { ...row, id: 'own', color: '#123456' }]) as never);
+        api.previewCalendarYear.mockReturnValue(of({ items: [] }) as never);
+        api.listCalendarsPage.mockReturnValue(of({ items: [{ id: 'cal-1' }], totalItems: 1, page: 1, pageSize: 200 }) as never);
+        const drawn = vi.fn();
+        card['loadEvents'](new Date('2026-10-01T00:00:00Z'), new Date('2026-11-01T00:00:00Z'), drawn, vi.fn());
+
+        return vi.waitFor(() => expect(drawn.mock.calls[0][0]).toMatchObject([
+            { id: 'plain', color: '#4a90e8', extendedProps: { ownColor: null } },
+            { id: 'own', color: '#123456', extendedProps: { ownColor: '#123456' } },
+        ]));
+    });
 
     it('a status set on an edited occurrence changes its exception, naming the exception\'s version', async () => {
         await fromTheMenu(EDITED, () => card['onCmenuSetStatus']('tentative'));
