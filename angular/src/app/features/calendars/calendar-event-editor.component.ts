@@ -16,6 +16,7 @@ import { Observable, switchMap, filter } from 'rxjs';
 import { CalendarItemDto, CalendarItemStatusCode, CalendarItemTypeCode, CalendarItemVisibilityCode, CreateCalendarItemDto, NonWorkingDayPolicy } from './calendars.types';
 import { calendarItemChangedSinceRead, CalendarItemNotReadError, CalendarsApiService } from './calendars-api.service';
 import { IdentityApiService } from '../identity/identity-api.service';
+import { daysShown, daysStored } from './all-day-range.util';
 import { ErrorHandlerService } from '@coolms/core-angular';
 import {
     ConfirmDialogService,
@@ -49,7 +50,7 @@ export interface CalendarEventEditorData {
     calendarTz:    string;
     /** Edit-mode: the existing item. */
     item?:         CalendarItemDto;
-    /** Create-mode: prefill values from a date-select drag. */
+    /** Create-mode: prefill values from a date-select drag; all day, as dates with the end the day after the last. */
     defaultStart?: string;
     defaultEnd?:   string;
     defaultAllDay?: boolean;
@@ -479,35 +480,28 @@ export class CalendarEventEditorComponent {
      * an `end`, and the DB column is nullable). Returning `null` from
      * here strands the user with an empty "When" field they can't open
      * to inspect the original date. So we synthesise a default end:
-     *  - all-day -> same day (single-day event)
+     *  - all-day -> that day alone
      *  - timed   -> start + 1 hour (most-common event duration)
      * The user can still adjust the range in the picker; we just refuse
      * to render an empty placeholder when we know the start.
+     *
+     * All day, the picker holds the first and the LAST day, as a person reads them; the stored end is the day after.
      */
     private makeInitialRange(): DateTimeRangeValue | null {
         const allDay = this.data.item?.allDay ?? this.data.defaultAllDay ?? false;
         const start  = this.data.item?.start  ?? this.data.defaultStart ?? null;
         let   end    = this.data.item?.end    ?? this.data.defaultEnd   ?? null;
         if (!start) return null;
-        if (!end) end = this.synthesiseEnd(start, allDay);
+        if (allDay) return { ...daysShown(start, end), allDay };
+        if (!end) end = this.synthesiseEnd(start);
         return { start, end, allDay };
     }
 
     /**
-     * Derive an end value when the existing row doesn't carry one.
-     * For all-day events we return the same date (the picker renders
-     * a single-day range). For timed events we add one hour to the
-     * start so the picker shows the user a non-degenerate range they
-     * can drag to adjust.
+     * An end for a timed event whose row carries none: one hour after
+     * its start, so the picker shows a range the person can adjust.
      */
-    private synthesiseEnd(start: string, allDay: boolean): string {
-        if (allDay) {
-            // For all-day rows, `start` may be either a bare `YYYY-MM-DD`
-            // or an ISO-with-T. The picker only consumes the first 10
-            // chars for the date portion, so handing back the same string
-            // produces a single-day range without any TZ ambiguity.
-            return start;
-        }
+    private synthesiseEnd(start: string): string {
         const d = new Date(start);
         if (Number.isNaN(d.getTime())) return start; // pathological — return start so the picker still opens
         d.setHours(d.getHours() + 1);
@@ -528,11 +522,14 @@ export class CalendarEventEditorComponent {
             this.error.set('Title is required.');
             return;
         }
-        const range = this.rangeValue();
-        if (!range) {
+        const chosen = this.rangeValue();
+        if (!chosen) {
             this.error.set('Valid start + end date/time is required.');
             return;
         }
+        const range: DateTimeRangeValue = chosen.allDay
+            ? { ...daysStored(chosen.start, chosen.end), allDay: true }
+            : chosen;
         this.error.set(null);
 
         // Editing one occurrence of a recurring series:

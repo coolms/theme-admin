@@ -1,0 +1,79 @@
+import { NO_ERRORS_SCHEMA } from '@angular/core';
+import { TestBed, type ComponentFixture } from '@angular/core/testing';
+import { Dialog, DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
+import { FormsModule } from '@angular/forms';
+import { of } from 'rxjs';
+import { ErrorHandlerService } from '@coolms/core-angular';
+import { ConfirmDialogService, ToastService } from '@coolms/ui-angular';
+import { CalendarEventEditorComponent, type CalendarEventEditorData } from './calendar-event-editor.component';
+import { CalendarsApiService } from './calendars-api.service';
+import { IdentityApiService } from '../identity/identity-api.service';
+
+/**
+ * All day, the editor shows and takes the last day itself, and sends the day after it: opened and saved, an event keeps its
+ * days in every way it can be saved.
+ */
+describe('an all-day event in the editor', () => {
+    const ITEM = { id: 'i1', version: 3, title: 'Trip', start: '2026-11-09', end: '2026-11-12', allDay: true, status: 'confirmed' };
+    const written = { update: vi.fn(), create: vi.fn(), split: vi.fn(), exception: vi.fn() };
+
+    const open = (data: Partial<CalendarEventEditorData> & { item?: unknown }, scope?: string): ComponentFixture<CalendarEventEditorComponent> => {
+        for (const spy of Object.values(written)) spy.mockReset().mockReturnValue(of({}));
+        TestBed.configureTestingModule({
+            imports: [CalendarEventEditorComponent],
+            providers: [
+                { provide: DIALOG_DATA, useValue: { mode: 'edit', calendarId: 'c1', calendarTz: 'Europe/Berlin', canEdit: true, ...data } },
+                { provide: DialogRef, useValue: { close: vi.fn() } },
+                { provide: Dialog, useValue: { open: () => ({ closed: of(scope) }) } },
+                { provide: CalendarsApiService, useValue: {
+                    updateCalendarItem: written.update, createCalendarItem: written.create,
+                    splitCalendarItem: written.split, createCalendarItemException: written.exception,
+                } },
+                { provide: IdentityApiService, useValue: { getMe: () => of({}) } },
+                { provide: ToastService, useValue: { success: vi.fn(), error: vi.fn() } },
+                { provide: ErrorHandlerService, useValue: { humanize: () => 'refused' } },
+                { provide: ConfirmDialogService, useValue: { open: vi.fn() } },
+            ],
+        });
+        TestBed.overrideComponent(CalendarEventEditorComponent, { set: { imports: [FormsModule], schemas: [NO_ERRORS_SCHEMA] } });
+        const fixture = TestBed.createComponent(CalendarEventEditorComponent);
+        fixture.detectChanges();
+        return fixture;
+    };
+
+    it('shows its last day, not the day after', () => {
+        expect(open({ item: ITEM as never }).componentInstance.rangeValue()).toEqual({ start: '2026-11-09', end: '2026-11-11', allDay: true });
+    });
+
+    it('saved untouched, it is sent with the days it had', () => {
+        open({ item: ITEM as never }).componentInstance.onSave();
+        expect(written.update.mock.calls[0][1]).toMatchObject({ start: '2026-11-09', end: '2026-11-12', allDay: true });
+    });
+
+    it('one day chosen is sent ending the day after', () => {
+        const editor = open({ item: ITEM as never }).componentInstance;
+        editor.onRangeChange({ start: '2026-11-20', end: '2026-11-20', allDay: true });
+        editor.onSave();
+        expect(written.update.mock.calls[0][1]).toMatchObject({ start: '2026-11-20', end: '2026-11-21', allDay: true });
+    });
+
+    it('a new one over days dragged in the grid shows those days and is sent with the same end', () => {
+        const editor = open({ mode: 'create', defaultStart: '2026-11-09', defaultEnd: '2026-11-12', defaultAllDay: true }).componentInstance;
+        expect(editor.rangeValue()).toEqual({ start: '2026-11-09', end: '2026-11-11', allDay: true });
+        editor.title_ = 'Trip';
+        editor.onSave();
+        expect(written.create.mock.calls[0][0]).toMatchObject({ start: '2026-11-09', end: '2026-11-12', allDay: true });
+    });
+
+    it.each([['this', 'exception'], ['following', 'split']] as const)('one event of a series, "%s": the end is the day after too', async (scope, call) => {
+        open({ item: { ...ITEM, recurrence: 'RRULE:FREQ=WEEKLY' } as never, occurrenceInstant: '2026-11-09T00:00:00Z' }, scope).componentInstance.onSave();
+        await vi.waitFor(() => expect(written[call]).toHaveBeenCalled());
+        expect(written[call].mock.calls[0][1]).toMatchObject({ newStart: '2026-11-09', newEnd: '2026-11-12' });
+    });
+
+    it('a timed event is sent with the moments chosen', () => {
+        const editor = open({ item: { ...ITEM, start: '2026-11-09T10:00:00Z', end: '2026-11-09T11:00:00Z', allDay: false } as never }).componentInstance;
+        editor.onSave();
+        expect(written.update.mock.calls[0][1]).toMatchObject({ start: '2026-11-09T10:00:00Z', end: '2026-11-09T11:00:00Z', allDay: false });
+    });
+});

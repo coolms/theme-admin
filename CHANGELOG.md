@@ -8,6 +8,11 @@ major number means here.
 
 ## Unreleased
 
+- **An all-day event reads with its last day**: the editor showed the day after it, which is how the end is stored, and a
+  last day chosen there was sent as that end, so the event lost a day and a single day was refused. The editor now shows
+  and takes the last day itself and sends the day after. Days dragged in the grid open in the editor as those days, also
+  east of UTC.
+
 - **The calendar is built from `@coolms/calendar-client`**, the package every calendar client uses (0.1.0-alpha.7): its
   options, formats, time zone, events and look come from there, so the web workspace's calendar reads the same. With it,
   another person's private item reads Busy and an item with no title Untitled; an all-day item is on its days in the

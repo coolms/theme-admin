@@ -111,3 +111,4 @@ import '../../../ui-angular/src/ui/auto-grow/cms-auto-grow.directive.spec';
 import '../../../ui-angular/src/ui/range-picker/datetime-range-picker.period.spec';
 import '../../../ui-angular/src/ui/cms-detail-footer.split.spec';
 import '../../../ui-angular/src/dynamic-form/dynamic-layout-tab-ends.spec';
+import '../../../ui-angular/src/ui/range-picker/range-pickers-words.spec';
