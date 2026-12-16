@@ -630,6 +630,7 @@ export class CalendarEventsCardComponent implements OnInit, AfterViewInit, OnDes
         const target = openTarget({ id: arg.event.id, props: arg.event.extendedProps, start: arg.event.start });
         if (target === null) return;
         const { itemId: canonicalId, occurrenceInstant } = target;
+        const occurrenceTimes = { ...capturedRange(arg.event), allDay: arg.event.allDay };
 
         this.calendarsApi.getCalendarItem(canonicalId).pipe(
             takeUntilDestroyed(this.destroyRef),
@@ -641,6 +642,7 @@ export class CalendarEventsCardComponent implements OnInit, AfterViewInit, OnDes
                 item,
                 canEdit:    this.canEdit(),
                 occurrenceInstant,
+                occurrenceTimes,
             }),
             error: (err: unknown) => this.toast.error(this.errors.humanize(err)),
         });

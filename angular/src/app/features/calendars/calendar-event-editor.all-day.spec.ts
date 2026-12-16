@@ -80,6 +80,25 @@ describe('an all-day event in the editor', () => {
         expect(written[call].mock.calls[0][1]).toMatchObject({ newStart: '2026-11-09', newEnd: '2026-11-12' });
     });
 
+    describe('one event of a series', () => {
+        const THIRD = { item: { ...ITEM, start: '2026-12-01', end: '2026-12-02', recurrence: 'RRULE:FREQ=WEEKLY;COUNT=4' } as never,
+            occurrenceInstant: '2026-12-15T00:00:00Z', occurrenceTimes: { start: '2026-12-15', end: '2026-12-16', allDay: true } };
+
+        it('opens at its own day, and saved alone stays there', async () => {
+            const editor = open(THIRD, 'this').componentInstance;
+            expect(editor.rangeValue()).toEqual({ start: '2026-12-15', end: '2026-12-15', allDay: true });
+            editor.onSave();
+            await vi.waitFor(() => expect(written.exception).toHaveBeenCalled());
+            expect(written.exception.mock.calls[0][1]).toMatchObject({ newStart: '2026-12-15', newEnd: '2026-12-16' });
+        });
+
+        it('saved for all events untouched, the series keeps its first day and its rule', async () => {
+            open(THIRD, 'all').componentInstance.onSave();
+            await vi.waitFor(() => expect(written.update).toHaveBeenCalled());
+            expect(written.update.mock.calls[0][1]).toMatchObject({ start: '2026-12-01', end: '2026-12-02', recurrence: 'RRULE:FREQ=WEEKLY;COUNT=4' });
+        });
+    });
+
     it('a timed event is sent with the moments chosen', () => {
         const editor = open({ item: { ...ITEM, start: '2026-11-09T10:00:00Z', end: '2026-11-09T11:00:00Z', allDay: false } as never }).componentInstance;
         editor.onSave();
