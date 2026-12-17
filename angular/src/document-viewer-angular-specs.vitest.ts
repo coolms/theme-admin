@@ -10,3 +10,4 @@ import '../../../document-viewer-angular/src/file-download.service.spec';
 import '../../../document-viewer-angular/src/host-download.spec';
 import '../../../document-viewer-angular/src/media-player.component.spec';
 import '../../../document-viewer-angular/src/zoom-pan.directive.spec';
+import '../../../document-viewer-angular/src/docx-viewer.ground.spec';
