@@ -32,6 +32,7 @@ import { DynamicChatLiveEventsService } from './dynamic-chat-live-events.service
 import { DynamicChatService } from './dynamic-chat.service';
 import { AgentConversationDto, ChatAttachmentDto, ChatMessageDto, QueueAgentDto, RoomNudge } from './dynamic-chat.types';
 import { personLabel } from '../identity/person-label';
+import { SEND_TITLE, sendsMessage } from '../messages/composer-send';
 import { eventLine } from '../messages/event-line.util';
 import { callIcon, type CallNotice, callNoticeOf, callWentWrong, callWords } from '../messages/call-notice.util';
 
@@ -290,7 +291,7 @@ const QUEUE_POLL_MS = 12_000;
                                 <textarea
                                     class="lc-composer__input cms-field"
                                     rows="1"
-                                    placeholder="Type a reply…  (Enter to send, Shift+Enter for a new line, or drop a file)"
+                                    placeholder="Type a reply, or drop a file"
                                     [value]="draft()"
                                     [disabled]="conv.status !== 'active' || joining()"
                                     (input)="draft.set($any($event.target).value)"
@@ -299,6 +300,7 @@ const QUEUE_POLL_MS = 12_000;
                                 <button
                                     type="submit"
                                     class="cms-btn cms-btn-primary lc-composer__send"
+                                    [title]="sendTitle"
                                     [disabled]="!canSend()">
                                     <i class="bi bi-send"></i>
                                     <span>Send</span>
@@ -681,6 +683,7 @@ const QUEUE_POLL_MS = 12_000;
         .lc-composer__input {
             flex: 1;
             resize: none;
+            field-sizing: content;
             max-height: 140px;
             min-height: 38px;
             padding: 8px 12px;
@@ -691,6 +694,7 @@ const QUEUE_POLL_MS = 12_000;
             color: var(--cms-text);
             background: var(--cms-surface);
         }
+        @supports not (field-sizing: content) { .lc-composer__input { height: 4.5em; } }
         .lc-composer__input:disabled { background: var(--cms-bg); cursor: not-allowed; }
         .lc-composer__send { flex-shrink: 0; }
 
@@ -1099,8 +1103,11 @@ export class DynamicChatPageComponent implements OnInit {
             });
     }
 
+    protected readonly sendTitle = SEND_TITLE;
+
+    /** Ctrl or Cmd with Enter sends; Enter is a new line. */
     onComposerKeydown(event: KeyboardEvent): void {
-        if (event.key === 'Enter' && !event.shiftKey) {
+        if (sendsMessage(event)) {
             event.preventDefault();
             this.send();
         }
