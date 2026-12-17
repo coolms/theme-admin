@@ -168,7 +168,7 @@ const STATUSES: ReadonlyArray<{ value: CalendarItemStatusCode; label: string }> 
                               placeholder="(optional)" data-test="event-description"></textarea>
                 </label>
 
-                <div class="field-row">
+                <div class="field-row field-row--top">
                     <div class="field">
                         <label class="field">Color
                             <input #colorField type="color" [ngModel]="color ?? noColor()" (ngModelChange)="color = $event" [disabled]="!editable" />
@@ -268,6 +268,8 @@ const STATUSES: ReadonlyArray<{ value: CalendarItemStatusCode; label: string }> 
             gap: 8px;
             align-items: end;
         }
+        /* The color has words of its own under it: the three names stand on one line. */
+        .field-row--top { align-items: start; }
         input, select, textarea {
             border: 1px solid var(--cms-border, #e5e7eb);
             border-radius: var(--cms-radius-sm, 4px);
