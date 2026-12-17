@@ -1600,10 +1600,10 @@ const MAILBOX_TARGETED_ACTIONS: ReadonlySet<string> = new Set(['mailbox-settings
             }
             .mbx__compose-bar { width: auto; flex: 1 1 140px; }
         }
-        /* Docked: 600 px wide (560 to 640 as the screen allows), as tall as what is written, at most about 70% of the viewport. */
+        /* Docked: 600 px wide (560 to 640 as the screen allows), as tall as what is written, at most the window below the top bar. */
         .mbx__compose--dock {
             width: 600px; min-width: min(560px, calc(100vw - 48px)); max-width: min(640px, calc(100vw - 48px));
-            height: auto; max-height: 70vh;
+            height: auto; max-height: calc(100vh - var(--cms-topbar-height, 64px) - var(--cms-space-4, 16px));
             border-radius: 10px 10px 0 0; box-shadow: var(--cms-shadow-lg);
         }
         .mbx__compose--dock .mbx__compose-head { padding: 4px 4px 4px 16px; min-height: 44px; }

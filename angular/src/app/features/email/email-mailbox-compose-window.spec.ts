@@ -197,11 +197,11 @@ describe('EmailMailboxPageComponent -- the compose window', () => {
         expect(MAIL_EDITOR_PROFILE, 'until the mail profile is served').toBe('standard');
     });
 
-    it('docked: 600 px wide and at most about 70% of the viewport tall; header buttons at least 36 px', async () => {
+    it('docked: 600 px wide and no taller than the window below the top bar; header buttons at least 36 px', async () => {
         await compose([], '', '');
         const box = win()!.getBoundingClientRect();
         expect(box.width).toBeCloseTo(600, 0);
-        expect(box.height).toBeLessThanOrEqual(window.innerHeight * 0.7 + 1);
+        expect(box.height).toBeLessThanOrEqual(window.innerHeight - 64 - 16 + 1);
         for (const b of win()!.querySelectorAll<HTMLElement>('.mbx__compose-head-actions button')) {
             const r = b.getBoundingClientRect();
             expect(Math.min(r.width, r.height), b.getAttribute('aria-label')!).toBeGreaterThanOrEqual(36);
@@ -245,7 +245,7 @@ describe('EmailMailboxPageComponent -- the compose window', () => {
             expect(win()!.getBoundingClientRect().height, 'it grew with the text').toBeGreaterThan(short + 40);
 
             await write(90);
-            expect(win()!.getBoundingClientRect().height).toBeLessThanOrEqual(window.innerHeight * 0.7 + 1);
+            expect(win()!.getBoundingClientRect().height).toBeLessThanOrEqual(window.innerHeight - 64 - 16 + 1);
             const text = part(rich ? '.cms-editor__mount' : '.mbx__compose-text');
             expect(text.scrollHeight, 'the text scrolls in its own box').toBeGreaterThan(text.clientHeight + 100);
             const body = part('.mbx__compose-body');

@@ -8,8 +8,8 @@ major number means here.
 
 ## Unreleased
 
-- **A new mail opens a few lines tall and grows with its text**, up to about 70% of the screen; from there the text scrolls
-  under its tools. Maximized, and on a phone, it fills the window as before.
+- **A new mail opens a few lines tall and grows with its text**, up to the height of the window below the top bar, as the
+  Workspace's does; from there the text scrolls under its tools. Maximized, and on a phone, it fills the window as before.
 
 - **No row of its own under the header of an open document**: Word and PDF are in a Download menu beside Read, Edit and Save.
   On a phone one menu beside Close holds the downloads and the rest, and the formatting tools stand right under the header.
