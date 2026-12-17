@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { DIALOG_DATA } from '@angular/cdk/dialog';
 import { NgComponentOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, effect, inject, Injector, input, output, signal, type Type } from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, inject, Injector, input, output, signal, type Type } from '@angular/core';
 import { AppConfigState, CmsLoaderComponent } from '@coolms/core-angular';
 import { DocxViewerComponent, vfsPathOfUrl, type DocxProfileConfig } from '@coolms/document-viewer-angular';
 import { EDITOR_HOST, type EditorHost, type VfsNodeDto } from '@coolms/ui-angular';
@@ -61,9 +61,6 @@ export class WordPreviewComponent {
     private readonly http = inject(HttpClient);
     private readonly store = inject(Store);
     private readonly injector = inject(Injector);
-    /** The viewer dialog this stands in, which knows the file's path where its address does not say it. */
-    private readonly dialog = inject<{ readonly downloadPath?: string | null } | null>(DIALOG_DATA, { optional: true });
-    private readonly path = computed(() => this.dialog?.downloadPath || vfsPathOfUrl(this.url()));
 
     /** The editor's host while a file is read: nothing is edited, so nothing is told. */
     private readonly host: EditorHost = {
@@ -75,11 +72,11 @@ export class WordPreviewComponent {
 
     constructor() {
         effect((onCleanup) => {
-            const path = this.path();
+            const url = this.url();
             let over = false;
             onCleanup(() => { over = true; });
             this.shown.set('asking');
-            void this.decide(path).then(simplified => {
+            void this.decide(url).then(simplified => {
                 if (!over) this.shown.set(simplified ? 'simplified' : 'drawn');
                 if (!over && simplified) this.loaded.emit();
             });
@@ -87,11 +84,12 @@ export class WordPreviewComponent {
     }
 
     /** Whether the file is shown in our own way; the editor is ready then. */
-    private async decide(path: string | null): Promise<boolean> {
-        if (path === null || !/\.(docx|dotx)$/i.test(path)) return false;
+    private async decide(url: string): Promise<boolean> {
         const base = this.store.selectSnapshot(AppConfigState.manifest)?.apiBase ?? '/api/v1';
-        const at = encodeURIComponent(path);
         try {
+            const path = vfsPathOfUrl(url) ?? await this.pathById(base, url);
+            if (path === null || !/\.(docx|dotx)$/i.test(path)) return false;
+            const at = encodeURIComponent(path);
             const read = await firstValueFrom(this.http.get<{ placed?: unknown }>(`${base}/document/docx/content?path=${at}`));
             if (!Array.isArray(read?.placed) || !read.placed.includes('tables')) return false;
             const node = await firstValueFrom(this.http.get<VfsNodeDto>(`${base}/vfs/files?path=${at}`, { headers: { Accept: 'application/ld+json' } }));
@@ -105,5 +103,13 @@ export class WordPreviewComponent {
         } catch {
             return false;
         }
+    }
+
+    /** The path of the file an address names by its id, as the file's card says it; null where it names none. */
+    private async pathById(base: string, url: string): Promise<string | null> {
+        const id = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i.exec(url)?.[0];
+        if (id === undefined) return null;
+        const card = await firstValueFrom(this.http.get<{ path?: unknown }>(`${base}/vfs/nodes/${id}/card`));
+        return typeof card?.path === 'string' ? card.path : null;
     }
 }

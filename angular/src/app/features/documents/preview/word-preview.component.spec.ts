@@ -15,6 +15,7 @@ class DrawnComponent { readonly url = input(''); readonly profile = input({}); }
 describe('WordPreviewComponent', () => {
     const CONTENT = '/api/v1/document/docx/content?path=%2Fdocs%2Fa.docx';
     const NODE = '/api/v1/vfs/files?path=%2Fdocs%2Fa.docx';
+    const ID = '0b1f3c9e-1111-4222-8333-444455556666';
     let http: HttpTestingController;
     let given: { node: { path: string } } | null;
     let readOnly: boolean | null;
@@ -22,14 +23,13 @@ describe('WordPreviewComponent', () => {
     const settle = async (f: ComponentFixture<unknown>): Promise<void> => {
         for (let i = 0; i < 6; i++) { await new Promise(r => setTimeout(r, 10)); f.detectChanges(); }
     };
-    function open(downloadPath: string | null = '/docs/a.docx'): ComponentFixture<WordPreviewComponent> {
+    function open(url = '/api/v1/vfs/files/download?path=%2Fdocs%2Fa.docx'): ComponentFixture<WordPreviewComponent> {
         given = null;
         readOnly = null;
         TestBed.configureTestingModule({
             imports: [HttpClientTestingModule, WordPreviewComponent],
             providers: [
                 { provide: Store, useValue: { selectSnapshot: () => ({ apiBase: '/api/v1' }) } },
-                { provide: DIALOG_DATA, useValue: { downloadPath } },
             ],
         });
         TestBed.overrideComponent(WordPreviewComponent, { remove: { imports: [DocxViewerComponent] }, add: { imports: [DrawnComponent] } });
@@ -38,7 +38,7 @@ describe('WordPreviewComponent', () => {
         TestBed.overrideProvider(EDITOR_HOST, { useValue: null });
         http = TestBed.inject(HttpTestingController);
         const f = TestBed.createComponent(WordPreviewComponent);
-        f.componentRef.setInput('url', '/api/v1/vfs/nodes/n1/download');
+        f.componentRef.setInput('url', url);
         f.detectChanges();
         return f;
     }
@@ -67,10 +67,20 @@ describe('WordPreviewComponent', () => {
         await settle(refused);
         expect(text(refused)).toContain('drawn by the library');
         TestBed.resetTestingModule();
-        const unknown = open(null);
+        const unknown = open('/somewhere/else');
         await settle(unknown);
         http.expectNone(() => true);
         expect(text(unknown)).toContain('drawn by the library');
+    });
+
+    it('a file named by its id is asked for its path first', async () => {
+        const f = open(`/api/v1/document/instances/${ID}/preview`);
+        await settle(f);
+        http.expectOne(`/api/v1/vfs/nodes/${ID}/card`).flush({ path: '/docs/a.docx' });
+        await settle(f);
+        http.expectOne(CONTENT).flush({ placed: [] });
+        await settle(f);
+        expect(text(f)).toContain('drawn by the library');
     });
 
     it('a file with floating tables is our own rendering, read only, under the mark', async () => {
