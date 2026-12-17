@@ -8,6 +8,10 @@ major number means here.
 
 ## Unreleased
 
+- **The Workspace's editors page says its mode in its address**: `#edit` or `#view`, followed as the person switches, so a
+  reload opens the file the same way; the frame's host hears it too, and can ask the page to leave, with the question when
+  something is unsaved.
+
 - **A Word file with floating tables is previewed in our own rendering**, read only and marked "Simplified view": the drawing
   library keeps no table where the file places it. Every other Word file is drawn as before.
 - **Documents offers Edit** in the bar and the row menu for every file whose kind has an editor, as the server declares it.

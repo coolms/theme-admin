@@ -1,4 +1,4 @@
-import { CANNOT_OPEN, openEditor, parseEditorAddress, SessionEndedError, type EditorAddress, type EditorShellState, type Session } from '@coolms/ui-client';
+import { CANNOT_OPEN, openEditor, parseEditorAddress, SessionEndedError, switchMode, type EditorAddress, type EditorShellState, type Session } from '@coolms/ui-client';
 import { callApi, type FetchLike } from '../session/page-api';
 import { factsOf, factsPath, type PageEditors } from './file-facts';
 
@@ -26,8 +26,9 @@ export interface OpenDeps {
 
 /**
  * Opens the page: its address read as the editor shell reads it, Workspace's sign-in restored from the shared store,
- * the file's facts read as the signed-in person, and the editor shell opened on them. A read the server refuses opens
- * the shell refused with the server's sentence, so the bar and its Close still draw.
+ * the file's facts read as the signed-in person, and the editor shell opened on them, in the mode the address's fragment
+ * names; one that names none opens to edit, as far as the file's rights go. A read the server refuses opens the shell
+ * refused with the server's sentence, so the bar and its Close still draw.
  */
 export async function openPage(deps: OpenDeps): Promise<PageOpening> {
     const reading = parseEditorAddress(deps.href, deps.origin, deps.base, deps.editorPath);
@@ -51,5 +52,7 @@ export async function openPage(deps: OpenDeps): Promise<PageOpening> {
         });
         return { kind: 'opened', address: reading.address, state: refused, mimeType: '' };
     }
-    return { kind: 'opened', address: reading.address, state: openEditor(facts.facts), mimeType: facts.mimeType, node: facts.node };
+    const opened = openEditor(facts.facts);
+    const shell = reading.address.mode === 'view' ? switchMode(opened, 'view')[0] : opened;
+    return { kind: 'opened', address: reading.address, state: shell, mimeType: facts.mimeType, node: facts.node };
 }
