@@ -206,7 +206,7 @@ describe('EmailMailboxPageComponent -- the compose window', () => {
             const r = b.getBoundingClientRect();
             expect(Math.min(r.width, r.height), b.getAttribute('aria-label')!).toBeGreaterThanOrEqual(36);
         }
-        // The editor takes the height the lines and the foot leave: it grows with the window.
+        // Maximized, the editor takes the height the lines and the foot leave.
         const editor = (): number => win()!.querySelector<HTMLElement>('.mbx__compose-editor')!.getBoundingClientRect().height;
         const docked = editor();
         win()!.querySelector<HTMLButtonElement>('[data-testid="compose-maximize"]')!.click();
@@ -215,6 +215,44 @@ describe('EmailMailboxPageComponent -- the compose window', () => {
         expect(taller, 'Maximize gives more').toBeGreaterThan(0);
         expect(editor(), 'the editor takes it').toBeGreaterThan(docked);
     });
+
+    for (const rich of [true, false]) {
+        it(`${rich ? 'formatted' : 'plain'}: opens a few lines tall, grows with the text, and scrolls inside the text at its limit`, async () => {
+            const part = (selector: string): HTMLElement => win()!.querySelector<HTMLElement>(selector)!;
+            const height = (selector: string): number => part(selector).getBoundingClientRect().height;
+            const lines = (count: number): string[] => Array.from({ length: count }, (_, i) => `Line ${i}`);
+            async function write(count: number): Promise<void> {
+                page().composeRich.set(rich);
+                if (rich) {
+                    page().composeHtml.set(lines(count).map(l => `<p>${l}</p>`).join(''));
+                    page().composeKey.update(k => String(Number(k) + 1));
+                } else {
+                    await settle();
+                    const box = win()!.querySelector<HTMLTextAreaElement>('.mbx__compose-text')!;
+                    box.value = lines(count).join('\n');
+                    box.dispatchEvent(new Event('input', { bubbles: true }));
+                }
+                for (let i = 0; i < 4; i++) await settle();
+            }
+            await compose([], '', '');
+            await write(1);
+            const short = win()!.getBoundingClientRect().height;
+            expect(height('.mbx__compose-editor'), 'a few lines and the tools').toBeLessThan(230);
+            expect(part('.mbx__compose-foot--bar').getBoundingClientRect().top - part('.mbx__compose-editor').getBoundingClientRect().bottom,
+                'no empty space kept for a quote').toBeLessThan(40);
+
+            await write(12);
+            expect(win()!.getBoundingClientRect().height, 'it grew with the text').toBeGreaterThan(short + 40);
+
+            await write(90);
+            expect(win()!.getBoundingClientRect().height).toBeLessThanOrEqual(window.innerHeight * 0.7 + 1);
+            const text = part(rich ? '.cms-editor__mount' : '.mbx__compose-text');
+            expect(text.scrollHeight, 'the text scrolls in its own box').toBeGreaterThan(text.clientHeight + 100);
+            const body = part('.mbx__compose-body');
+            expect(body.scrollHeight - body.clientHeight, 'and the window around it does not').toBeLessThan(2);
+            expect(part('[data-testid="compose-send"]').getBoundingClientRect().bottom).toBeLessThanOrEqual(win()!.getBoundingClientRect().bottom + 1);
+        });
+    }
 
     it('From, To, Cc, Bcc and Subject are compact lines, their labels in one column at least 52 px wide', async () => {
         aliases = { canManage: true, aliases: [{ id: 'a1', address: 'sales@example.test', status: 'confirmed', requestedAt: '' }] };

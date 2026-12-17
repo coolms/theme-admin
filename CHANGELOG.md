@@ -8,6 +8,9 @@ major number means here.
 
 ## Unreleased
 
+- **A new mail opens a few lines tall and grows with its text**, up to about 70% of the screen; from there the text scrolls
+  under its tools. Maximized, and on a phone, it fills the window as before.
+
 - **A Word file with floating tables is previewed in our own rendering**, read only and marked "Simplified view": the drawing
   library keeps no table where the file places it. Every other Word file is drawn as before.
 - **Documents offers Edit** in the bar and the row menu for every file whose kind has an editor, as the server declares it.

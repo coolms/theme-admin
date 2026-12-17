@@ -860,7 +860,7 @@ const MAILBOX_TARGETED_ACTIONS: ReadonlySet<string> = new Set(['mailbox-settings
                                                [mountKey]="composeKey()"
                                                (contentChange)="composeHtml.set($event); onComposeChange()" />
                             } @else {
-                                <textarea class="mbx__compose-text" aria-label="Message" [(ngModel)]="composeText"
+                                <textarea class="mbx__compose-text" aria-label="Message" [(ngModel)]="composeText" [rows]="linesOf(composeText)"
                                           (ngModelChange)="onComposeChange()" placeholder="Write your message…"></textarea>
                             }
                         </div>
@@ -1600,13 +1600,12 @@ const MAILBOX_TARGETED_ACTIONS: ReadonlySet<string> = new Set(['mailbox-settings
             }
             .mbx__compose-bar { width: auto; flex: 1 1 140px; }
         }
-        /* Docked: 600 px wide (560 to 640 as the screen allows) and at most about 70% of the viewport tall. */
+        /* Docked: 600 px wide (560 to 640 as the screen allows), as tall as what is written, at most about 70% of the viewport. */
         .mbx__compose--dock {
             width: 600px; min-width: min(560px, calc(100vw - 48px)); max-width: min(640px, calc(100vw - 48px));
-            height: 70vh; max-height: 70vh;
+            height: auto; max-height: 70vh;
             border-radius: 10px 10px 0 0; box-shadow: var(--cms-shadow-lg);
         }
-        .mbx__compose--dock.mbx__compose--min { height: auto; }
         .mbx__compose--dock .mbx__compose-head { padding: 4px 4px 4px 16px; min-height: 44px; }
         .mbx__compose--dock .mbx__compose-close {
             display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0;
@@ -1614,7 +1613,7 @@ const MAILBOX_TARGETED_ACTIONS: ReadonlySet<string> = new Set(['mailbox-settings
         }
         .mbx__compose--dock .mbx__compose-close:hover { background: var(--cms-surface-hover); color: var(--cms-text); }
         .mbx__compose--dock .mbx__compose-close:focus-visible { outline: 2px solid var(--cms-focus-ring); outline-offset: -2px; }
-        /* The body: the lines, then the editor taking what height is left, then the quote and the files. */
+        /* The body: the lines, the editor, then the quote and the files. */
         .mbx__compose--dock .mbx__compose-body { flex: 1 1 auto; min-height: 0; padding: 0 16px 12px; gap: 10px; }
         /* The header fields: compact lines, each about 40 px with its label inside at the start and a thin divider
            below; the labels in one column as wide as the longest (at least 52 px). */
@@ -1643,10 +1642,15 @@ const MAILBOX_TARGETED_ACTIONS: ReadonlySet<string> = new Set(['mailbox-settings
         /* The address chip field drawn as a line: its own box gives way to the line's divider. */
         .mbx__line-tags ::ng-deep .tagin-wrap { border: 0; border-radius: 0; background: transparent; padding: 4px 0; min-height: 38px; }
         .mbx__line-tags ::ng-deep .tagin-wrap:focus-within { /* ring: on the line, .mbx__line:focus-within */ box-shadow: none; }
-        .mbx__compose-editor { flex: 1 1 auto; min-height: 120px; display: flex; flex-direction: column; }
-        .mbx__compose-editor .mbx__editor { flex: 1 1 auto; min-height: 0; }
+        /* The text opens a few lines tall and grows with what is written, up to the window's limit; from there it scrolls in
+           its own box, under its tools. Maximized, and full screen on a phone, it takes the height there is. */
+        .mbx__compose-editor { flex: 0 1 auto; min-height: 120px; display: flex; flex-direction: column; }
+        .mbx__compose-editor .mbx__editor { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+        .mbx__compose-editor .mbx__editor ::ng-deep .cms-editor__mount { min-height: 7.5rem; }
+        .mbx__compose--max .mbx__compose-editor { flex: 1 1 auto; }
+        @media (max-width: 599.98px) { .mbx__compose-editor { flex: 1 1 auto; } }
         .mbx__compose-text {
-            flex: 1 1 auto; min-height: 0; width: 100%; resize: none; padding: 10px 12px;
+            flex: 1 1 auto; min-height: 7.5rem; width: 100%; resize: none; padding: 10px 12px;
             border: 1px solid var(--cms-border); border-radius: var(--cms-radius);
             background: var(--cms-input-bg); color: var(--cms-text); font: inherit; line-height: 1.55;
         }
@@ -2641,6 +2645,11 @@ export class EmailMailboxPageComponent implements OnInit {
     readonly composeBccShown = computed(() => this.composeShowCcBcc() || this.composeAskedBcc());
     /** The quote below the editor is collapsed behind its button until asked for. */
     readonly composeQuoteOpen = signal<boolean>(false);
+
+    /** The rows a plain text is drawn with: its own lines, a long one counted as it wraps at about 80 characters. */
+    protected linesOf(text: string): number {
+        return Math.max(5, text.split('\n').reduce((rows, line) => rows + Math.max(1, Math.ceil(line.length / 80)), 0));
+    }
     /** The foot's More options menu. */
     readonly composeMoreOpen = signal<boolean>(false);
     /** Above the More button, its end edges aligned, below it where there is no room above. */
