@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, Injector, OnInit, ViewContainerRef, type Type, afterNextRender, effect, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, Injector, OnInit, ViewContainerRef, type Signal, type Type, afterNextRender, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { DIALOG_DATA } from '@angular/cdk/dialog';
 import {
     changed,
@@ -20,6 +20,7 @@ import {
     EDITOR_HOST,
     HostedSaveRefused,
     type EditorBarCommand,
+    type HostedCommand,
     type HostedEditor,
     type VfsNodeDto,
 } from '@coolms/ui-angular';
@@ -76,7 +77,7 @@ export const NO_DOCUMENT_EDITOR = 'Documents cannot be edited here yet.';
                 </main>
             }
             @case ('opened') {
-                <cms-editor-bar [state]="state()!" [saveAsReason]="saveAsReason" (pressed)="run($event)" />
+                <cms-editor-bar [state]="state()!" [commands]="commands()" [saveAsReason]="saveAsReason" (pressed)="run($event)" />
                 @if (state()!.problem; as problem) {
                     <p class="we-problem" role="alert" data-test="we-problem">{{ problem.sentence }}</p>
                 }
@@ -117,10 +118,13 @@ export class AppComponent implements OnInit {
     protected readonly picture = inject(PictureRefusal);
     protected readonly keepPage = keepPage;
     private readonly editor = viewChild(TextEditorComponent);
+    /** The commands of the editor drawn, for the bar. */
+    private readonly offered = signal<Signal<readonly HostedCommand[]> | null>(null);
+    protected readonly commands = computed(() => this.offered()?.() ?? []);
     private readonly hostedSlot = viewChild('hosted', { read: ViewContainerRef });
     /** The kit editor drawn, as it registered itself; the page saves through it. */
     private hosted: HostedEditor | null = null;
-    private readonly host = shellEditorHost(this.state, (editor) => (this.hosted = editor));
+    private readonly host = shellEditorHost(this.state, (editor) => (this.hosted = editor), (commands) => this.offered.set(commands));
     private readonly injector = inject(Injector);
     private readonly fetchFn = inject(PAGE_FETCH);
     private readonly session: Session = inject(PAGE_SESSION);
@@ -282,6 +286,7 @@ export class AppComponent implements OnInit {
             return;
         }
         this.hosted = null;
+        this.offered.set(null);
         slot.clear();
         slot.createComponent(component, {
             injector: Injector.create({
