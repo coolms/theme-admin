@@ -11,6 +11,14 @@ major number means here.
 - **A new mail opens a few lines tall and grows with its text**, up to about 70% of the screen; from there the text scrolls
   under its tools. Maximized, and on a phone, it fills the window as before.
 
+- **No row of its own under the header of an open document**: Word and PDF are in a Download menu beside Read, Edit and Save.
+  On a phone one menu beside Close holds the downloads and the rest, and the formatting tools stand right under the header.
+  The side by side preview is switched beside the zoom, on wide screens only.
+
+- **The Workspace's editors page says its mode in its address**: `#edit` or `#view`, followed as the person switches, so a
+  reload opens the file the same way; the frame's host hears it too, and can ask the page to leave, with the question when
+  something is unsaved.
+
 - **A Word file with floating tables is previewed in our own rendering**, read only and marked "Simplified view": the drawing
   library keeps no table where the file places it. Every other Word file is drawn as before.
 - **Documents offers Edit** in the bar and the row menu for every file whose kind has an editor, as the server declares it.

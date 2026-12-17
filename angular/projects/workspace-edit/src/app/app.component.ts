@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, Injector, OnInit, ViewContainerRef, type Type, afterNextRender, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, Injector, OnInit, ViewContainerRef, type Signal, type Type, afterNextRender, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { DIALOG_DATA } from '@angular/cdk/dialog';
 import {
     changed,
@@ -20,6 +20,7 @@ import {
     EDITOR_HOST,
     HostedSaveRefused,
     type EditorBarCommand,
+    type HostedCommand,
     type HostedEditor,
     type VfsNodeDto,
 } from '@coolms/ui-angular';
@@ -27,7 +28,7 @@ import { loadKitEditor, pageEditorFor } from './editors/page-kit-editors';
 import { lacksDocumentEditor } from './editors/page-editor-profiles';
 import { keepPage, PictureRefusal } from './editors/page-pictures';
 import { shellEditorHost } from './editors/shell-host';
-import { tellFrame } from './bar/frame-messages';
+import { asksToLeave, modeTeller, tellFrame } from './bar/frame-messages';
 import { TextEditorComponent } from './editors/text-editor.component';
 import { readText, saveText } from './editors/text-io';
 import type { PageEditors } from './open/file-facts';
@@ -54,8 +55,9 @@ export const NO_DOCUMENT_EDITOR = 'Documents cannot be edited here yet.';
 
 /**
  * The editors page: opens the file its address names as Workspace's signed-in person, draws the bar and the file's
- * editor, saves over the version it opened, tells the frame's host it is ready once the bar with its close is drawn,
- * and closes back to where the person came from.
+ * editor, saves over the version it opened, tells the frame's host it is ready once the bar with its close is drawn and
+ * which mode the file is open in, leaves when the host asks and the person agrees, and closes back to where the person
+ * came from.
  */
 @Component({
     selector: 'we-root',
@@ -75,7 +77,7 @@ export const NO_DOCUMENT_EDITOR = 'Documents cannot be edited here yet.';
                 </main>
             }
             @case ('opened') {
-                <cms-editor-bar [state]="state()!" [saveAsReason]="saveAsReason" (pressed)="run($event)" />
+                <cms-editor-bar [state]="state()!" [commands]="commands()" [saveAsReason]="saveAsReason" (pressed)="run($event)" />
                 @if (state()!.problem; as problem) {
                     <p class="we-problem" role="alert" data-test="we-problem">{{ problem.sentence }}</p>
                 }
@@ -116,14 +118,34 @@ export class AppComponent implements OnInit {
     protected readonly picture = inject(PictureRefusal);
     protected readonly keepPage = keepPage;
     private readonly editor = viewChild(TextEditorComponent);
+    /** The commands of the editor drawn, for the bar. */
+    private readonly offered = signal<Signal<readonly HostedCommand[]> | null>(null);
+    protected readonly commands = computed(() => this.offered()?.() ?? []);
     private readonly hostedSlot = viewChild('hosted', { read: ViewContainerRef });
     /** The kit editor drawn, as it registered itself; the page saves through it. */
     private hosted: HostedEditor | null = null;
-    private readonly host = shellEditorHost(this.state, (editor) => (this.hosted = editor));
+    private readonly host = shellEditorHost(this.state, (editor) => (this.hosted = editor), (commands) => this.offered.set(commands));
     private readonly injector = inject(Injector);
     private readonly fetchFn = inject(PAGE_FETCH);
     private readonly session: Session = inject(PAGE_SESSION);
     private readonly store = inject(Store);
+    /** The host has been told the page is ready: from then on it hears the mode. */
+    private readonly ready = signal(false);
+    private readonly tellMode = modeTeller(window);
+    /** Set when the page closed: what a leave the host asked for came to. */
+    private closed = false;
+
+    constructor() {
+        effect(() => {
+            const mode = this.state()?.mode;
+            if (this.ready() && (mode === 'edit' || mode === 'view')) this.tellMode(mode);
+        });
+        const heard = (event: MessageEvent): void => {
+            if (asksToLeave(event, window)) this.leave();
+        };
+        window.addEventListener('message', heard);
+        inject(DestroyRef).onDestroy(() => window.removeEventListener('message', heard));
+    }
 
     async ngOnInit(): Promise<void> {
         const opening = await openPage({
@@ -151,6 +173,7 @@ export class AppComponent implements OnInit {
         // Ready once the bar with its close is drawn: from then on the page alone closes the frame.
         afterNextRender(() => {
             tellFrame(window, { type: 'coolms.editor.ready', path: opening.address.path });
+            this.ready.set(true);
         }, { injector: this.injector });
         if (lacking) return;
         if (opening.state.editor === 'hosted') {
@@ -187,6 +210,18 @@ export class AppComponent implements OnInit {
             case 'save-as': return this.apply(saveAs(s));
             case 'close': return this.apply(closeEditor(s), 'close');
         }
+    }
+
+    /**
+     * The frame's host asks the page to close, as its Back does: what the bar's Close does, with the question when
+     * something is unsaved. The host hears `closed`, or `stays` when the file is still open.
+     */
+    private leave(): void {
+        const s = this.state();
+        if (s === null) return;
+        this.closed = false;
+        this.apply(closeEditor(s), 'close');
+        if (!this.closed) tellFrame(window, { type: 'coolms.editor.stays' });
     }
 
     /** The shell's answer carried out. */
@@ -251,6 +286,7 @@ export class AppComponent implements OnInit {
             return;
         }
         this.hosted = null;
+        this.offered.set(null);
         slot.clear();
         slot.createComponent(component, {
             injector: Injector.create({
@@ -302,6 +338,7 @@ export class AppComponent implements OnInit {
     private finish(saved: boolean): void {
         const o = this.opening();
         if (o === null || o.kind !== 'opened') return;
+        this.closed = true;
         if (tellFrame(window, { type: 'coolms.editor.closed', path: o.address.path, saved })) return;
         location.assign(o.address.returnTo ?? BASE);
     }

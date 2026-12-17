@@ -10,6 +10,7 @@ import {
     inject,
     signal,
     viewChild,
+    type Signal,
     type Type,
 } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
@@ -43,6 +44,7 @@ import {
     HostedSaveRefused,
     type EditorBarCommand,
     type EditorHost,
+    type HostedCommand,
     type HostedEditor,
     type VfsNodeDto,
 } from '@coolms/ui-angular';
@@ -101,7 +103,7 @@ export function routerReturn(returnTo: string | null, base: string): string {
             <div class="cms-page-body"><p role="alert" data-test="edit-refused">{{ sentence }}</p></div>
         }
         @if (state(); as s) {
-            <cms-editor-bar [state]="s" [saveAsReason]="saveAsReason" (pressed)="run($event)" />
+            <cms-editor-bar [state]="s" [commands]="commands()" [saveAsReason]="saveAsReason" (pressed)="run($event)" />
             @if (s.problem; as problem) {
                 <p class="edit-problem" role="alert" data-test="edit-problem">{{ problem.sentence }}</p>
             }
@@ -137,6 +139,10 @@ export class EditPage implements OnInit {
     private component: Type<unknown> | null = null;
     private hosted: HostedEditor | null = null;
 
+    /** The commands of the editor drawn, for the bar. */
+    private readonly offered = signal<Signal<readonly HostedCommand[]> | null>(null);
+    protected readonly commands = computed(() => this.offered()?.() ?? []);
+
     /** What a hosted editor tells the page, and the mode it follows. */
     private readonly host: EditorHost = {
         readOnly: computed(() => this.state()?.mode !== 'edit'),
@@ -151,6 +157,7 @@ export class EditPage implements OnInit {
         register: (editor) => {
             this.hosted = editor;
         },
+        offer: (commands) => this.offered.set(commands),
     };
 
     constructor() {
@@ -227,6 +234,7 @@ export class EditPage implements OnInit {
         if (this.node === null || this.component === null) return;
         this.drawnMode = this.state()?.mode ?? null;
         this.hosted = null;
+        this.offered.set(null);
         this.body().clear();
         this.body().createComponent(this.component, {
             injector: Injector.create({
