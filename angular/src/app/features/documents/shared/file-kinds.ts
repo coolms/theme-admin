@@ -61,8 +61,31 @@ export function templateBadgeOf(kinds: ReadonlyMap<string, FileKindRow>): { id: 
     return null;
 }
 
-/** The Bootstrap icon class for a kind's semantic icon id; the plain file icon when the kind names none. */
+/** The plain file: an icon id this admin does not know, or none. */
+const PLAIN_FILE = 'bi-file-earmark';
+
+/** The server's icon ids, each with the Bootstrap icon that draws it; the ids are names of their own, not Bootstrap's. */
+const DRAWN: Readonly<Record<string, string>> = {
+    'file':              PLAIN_FILE,
+    'file-image':        'bi-file-earmark-image',
+    'file-pdf':          'bi-file-earmark-pdf',
+    'file-word':         'bi-file-earmark-word',
+    'file-spreadsheet':  'bi-file-earmark-spreadsheet',
+    'file-presentation': 'bi-file-earmark-slides',
+    'file-document':     'bi-file-earmark-richtext',
+    'file-sheet':        'bi-file-earmark-ruled',
+    'file-template':     'bi-file-earmark-break',
+    'file-archive':      'bi-file-earmark-zip',
+    'file-text':         'bi-file-earmark-text',
+    'file-code':         'bi-file-earmark-code',
+    'file-audio':        'bi-file-earmark-music',
+    'file-video':        'bi-file-earmark-play',
+    'file-email':        'bi-envelope',
+    'file-web':          'bi-globe2',
+};
+
+/** The Bootstrap icon class that draws a kind, by the kind's icon id; the plain file for an id not known here. */
 export function kindIconClass(kinds: ReadonlyMap<string, FileKindRow>, kindId: string | null | undefined): string {
     const icon = kindId ? kinds.get(kindId)?.icon ?? '' : '';
-    return /^[a-z0-9-]+$/.test(icon) ? `bi-${icon}` : 'bi-file-earmark';
+    return Object.hasOwn(DRAWN, icon) ? DRAWN[icon] : PLAIN_FILE;
 }

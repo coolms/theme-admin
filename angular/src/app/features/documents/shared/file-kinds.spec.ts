@@ -38,8 +38,27 @@ describe('fileKindsOf -- the theme config\'s file-kind table', () => {
 
     it('a kind\'s icon as a Bootstrap class, the plain file icon otherwise', () => {
         const kinds = fileKindsOf(manifest);
-        expect(kindIconClass(kinds, 'word')).toBe('bi-file-word');
+        expect(kindIconClass(kinds, 'word')).toBe('bi-file-earmark-word');
         expect(kindIconClass(kinds, 'unknown')).toBe('bi-file-earmark');
         expect(kindIconClass(fileKindsOf({ fileKinds: { kinds: [{ id: 'x', icon: 'bad icon"' }] } }), 'x')).toBe('bi-file-earmark');
+    });
+
+    it('draws every icon id of the server with an icon that exists, each unlike the plain file', () => {
+        const ids = ['file-image', 'file-pdf', 'file-word', 'file-spreadsheet', 'file-presentation', 'file-document', 'file-sheet', 'file-template',
+            'file-archive', 'file-text', 'file-code', 'file-audio', 'file-video', 'file-email', 'file-web'];
+        const kinds = fileKindsOf({ fileKinds: { kinds: ids.map(icon => ({ id: icon, icon })) } });
+        const glyph = (name: string): string => {
+            const i = document.createElement('i');
+            i.className = `bi ${name}`;
+            document.body.appendChild(i);
+            const content = getComputedStyle(i, '::before').content;
+            i.remove();
+            return content;
+        };
+        expect(glyph('bi-file-no-such-icon'), 'the control: a name Bootstrap does not have').toBe(glyph(''));
+        const plain = glyph('bi-file-earmark');
+        const drawn = ids.map(id => glyph(kindIconClass(kinds, id)));
+        expect(drawn.filter(g => g === glyph('') || g === plain)).toEqual([]);
+        expect(new Set(drawn).size).toBe(ids.length);
     });
 });

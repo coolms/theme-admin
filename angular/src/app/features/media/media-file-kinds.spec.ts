@@ -14,8 +14,8 @@ describe('MediaService -- an asset\'s icon is its kind\'s', () => {
             providers: [provideHttpClient(), {
                 provide: Store,
                 useValue: { selectSnapshot: () => ({ fileKinds: { kinds: [
-                    { id: 'pdf', label: 'PDF document', icon: 'file-earmark-richtext', badge: null, badgeLabel: null },
-                    { id: 'raster-image', label: 'Image', icon: 'file-earmark-image', badge: null, badgeLabel: null },
+                    { id: 'pdf', label: 'PDF document', icon: 'file-document', badge: null, badgeLabel: null },
+                    { id: 'raster-image', label: 'Image', icon: 'file-image', badge: null, badgeLabel: null },
                 ] } }) },
             }],
         });
