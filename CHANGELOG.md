@@ -8,6 +8,9 @@ major number means here.
 
 ## Unreleased
 
+- **Documents and spreadsheets on a phone**: the editors page draws the tools in one row with a menu for the rest, two
+  fingers scale the page or the grid and not the bars, and why a file is read only is said once.
+
 - **A picture can be added to a document in the Workspace**: "Insert picture" takes a PNG, JPEG, GIF or WebP from the person's
   computer and puts it into the document itself; one pasted or dropped goes in the same way. It fits the page, a large one is made smaller, and a photograph leaves
   behind what the camera wrote beside it, such as the place it was taken at.

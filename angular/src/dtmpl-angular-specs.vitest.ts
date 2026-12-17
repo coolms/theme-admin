@@ -11,3 +11,4 @@ import '../../../dtmpl-angular/src/docx-read-only.spec';
 import '../../../dtmpl-angular/src/dtmpl-editor-dialog.component.spec';
 import '../../../dtmpl-angular/src/dtmpl-editor-dialog.hosted.spec';
 import '../../../dtmpl-angular/src/provide-dtmpl-editors.spec';
+import '../../../dtmpl-angular/src/placed-things.spec';
