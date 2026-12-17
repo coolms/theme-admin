@@ -23,6 +23,7 @@ import '../../../ui-angular/src/datagrid/column-chooser.component.spec';
 import '../../../ui-angular/src/datagrid/datagrid-dates-never-cut.spec';
 import '../../../ui-angular/src/datagrid/datagrid-declared-rows.spec';
 import '../../../ui-angular/src/datagrid/datagrid-empty-state.spec';
+import '../../../ui-angular/src/datagrid/datagrid-filter-kept.spec';
 import '../../../ui-angular/src/datagrid/datagrid-group-by.spec';
 import '../../../ui-angular/src/datagrid/datagrid-header-inset.spec';
 import '../../../ui-angular/src/datagrid/datagrid-keyboard-overlay.spec';
