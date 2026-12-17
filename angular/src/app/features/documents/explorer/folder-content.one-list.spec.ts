@@ -129,7 +129,7 @@ describe('FolderContentComponent -- documents and templates in one list', () => 
     it('each file draws the icon of its kind from the table of the theme config, not the plain file', () => {
         const f = opened();
         const root = f.nativeElement as HTMLElement;
-        expect(root.querySelector('i.bi-file-word'), 'the Word document').not.toBeNull();
+        expect(root.querySelector('i.bi-file-earmark-word'), 'the Word document').not.toBeNull();
     });
 
     it('a document the server has confirmed deleted leaves the list before the folder is read again', () => {
