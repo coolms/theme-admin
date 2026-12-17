@@ -55,7 +55,7 @@ describe('fileKindsOf -- the theme config\'s file-kind table', () => {
             i.remove();
             return content;
         };
-        expect(glyph('bi-file-no-such-icon'), 'the control: a name Bootstrap does not have').toBe(glyph(''));
+        expect(glyph(['bi', 'no-such-icon'].join('-')), 'the control: a name Bootstrap does not have').toBe(glyph(''));
         const plain = glyph('bi-file-earmark');
         const drawn = ids.map(id => glyph(kindIconClass(kinds, id)));
         expect(drawn.filter(g => g === glyph('') || g === plain)).toEqual([]);
