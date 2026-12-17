@@ -778,7 +778,7 @@ the elevation state; against one that does not, the admin behaves as before.
 
 - **The chat's Settings action opens the chat's own settings**, where the server declares it.
 
-- **Every kind of file has its icon in Documents**: presentations, archives, audio, video, mail and templates stood there
+- **Every kind of file has its icon in Documents and the media library**: presentations, archives, audio, video, mail and templates stood there
   without one, since the server's icon names were taken for Bootstrap's. A name not known here is the plain file.
 
 ## 2.0.0-alpha6 - 2026-10-07
