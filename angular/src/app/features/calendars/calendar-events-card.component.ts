@@ -19,9 +19,10 @@ import {
 } from '@angular/core';
 import type { EventApi } from 'fullcalendar';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { filter, forkJoin, of, throwError } from 'rxjs';
+import { filter, forkJoin, of, shareReplay, throwError } from 'rxjs';
 
 import { CalendarDto, CalendarHolidayPreviewDto, CalendarItemDto, CalendarItemStatusCode, CalendarItemTypeCode, CreateCalendarItemDto, HolidayPreviewItemDto } from './calendars.types';
+import { CalendarColoursService } from './calendar-colours.service';
 import { calendarItemChangedSinceRead, CalendarItemNotReadError, CalendarsApiService } from './calendars-api.service';
 import { leftBehindMessage } from './series-change.util';
 import { ErrorHandlerService } from '@coolms/core-angular';
@@ -314,6 +315,9 @@ export class CalendarEventsCardComponent implements OnInit, AfterViewInit, OnDes
 
     private fc: Calendar | null = null;
 
+    /** The calendars' colours, read once for as long as the grid is open. */
+    private readonly colours = inject(CalendarColoursService).all().pipe(shareReplay(1));
+
     /** Per-year holiday preview cache. Keyed by `${slug}|${year}`. */
     private readonly holidayCache = new Map<string, HolidayPreviewItemDto[]>();
     /** In-flight holiday year fetches we don't want to re-trigger. */
@@ -543,13 +547,22 @@ export class CalendarEventsCardComponent implements OnInit, AfterViewInit, OnDes
         forkJoin({
             items:    this.calendarsApi.listCalendarItems({ calendarSlug: slug, from: fromIso, to: toIso }),
             holidays: years.length === 0 ? of([] as HolidayPreviewItemDto[][]) : holidaysObs,
+            colours:  this.colours,
         }).pipe(
             takeUntilDestroyed(this.destroyRef),
         ).subscribe({
-            next: ({ items, holidays }) => {
+            next: ({ items, holidays, colours }) => {
                 // Another person's private item reads Busy; an all-day item's days are the calendar's, read in its zone.
-                const setup = { words: { busy: 'Busy', untitled: 'Untitled' }, calendarZone: this.calendar().tz ?? 'UTC' };
-                const out: EventInput[] = items.map(item => itemEvent(item, setup));
+                const setup = {
+                    words: { busy: 'Busy', untitled: 'Untitled' },
+                    calendarZone: this.calendar().tz ?? 'UTC',
+                    calendarColour: colours.get(this.calendar().id ?? ''),
+                };
+                // The event's own colour travels beside the one it is drawn in, which can be its calendar's.
+                const out: EventInput[] = items.map(item => {
+                    const event = itemEvent(item, setup);
+                    return { ...event, extendedProps: { ...event.extendedProps, ownColor: item.color } };
+                });
                 for (const yearItems of holidays) {
                     for (const h of yearItems) {
                         out.push(holidayEvent(h));
@@ -685,7 +698,7 @@ export class CalendarEventsCardComponent implements OnInit, AfterViewInit, OnDes
             allDay:      event.allDay,
             description: (event.extendedProps['description'] as string | null | undefined) ?? null,
             location:    (event.extendedProps['location']    as string | null | undefined) ?? null,
-            color:       event.color || null,
+            color:       (event.extendedProps['ownColor'] as string | null | undefined) || null,
             canonicalVersion: rowVersionOf(event.extendedProps),
             seriesVersion:    seriesVersionOf(event.extendedProps),
             seriesTargetId:   seriesTargetOf(event.extendedProps, canonicalId),
@@ -923,9 +936,9 @@ export class CalendarEventsCardComponent implements OnInit, AfterViewInit, OnDes
             if (scope === undefined) {
                 arg.revert();
             } else if (scope === 'this') {
-                this.persistOccurrenceMove(plan.targetId, plan.instant, plan.start, plan.end, plan.seriesVersion, arg);
+                this.persistOccurrenceMove(plan.targetId, plan.instant, plan.start, plan.end, plan.allDay, plan.seriesVersion, arg);
             } else if (scope === 'following') {
-                this.persistSeriesSplit(plan.targetId, plan.instant, plan.start, plan.end, plan.seriesVersion, arg);
+                this.persistSeriesSplit(plan.targetId, plan.instant, plan.start, plan.end, plan.allDay, plan.seriesVersion, arg);
             } else {
                 this.persistSeriesMove(plan.targetId, arg, 'move');
             }
@@ -947,7 +960,7 @@ export class CalendarEventsCardComponent implements OnInit, AfterViewInit, OnDes
             if (scope === undefined) {
                 arg.revert();
             } else if (scope === 'this') {
-                this.persistOccurrenceMove(plan.targetId, plan.instant, plan.start, plan.end, plan.seriesVersion, arg);
+                this.persistOccurrenceMove(plan.targetId, plan.instant, plan.start, plan.end, plan.allDay, plan.seriesVersion, arg);
             } else {
                 this.persistSeriesMove(plan.targetId, arg, 'stretch');
             }
@@ -971,6 +984,7 @@ export class CalendarEventsCardComponent implements OnInit, AfterViewInit, OnDes
         recurrenceInstant: string,
         newStart: string,
         newEnd: string | null,
+        allDay: boolean,
         seriesVersion: number | null,
         arg: { revert: () => void },
     ): void {
@@ -978,6 +992,7 @@ export class CalendarEventsCardComponent implements OnInit, AfterViewInit, OnDes
             recurrenceInstant,
             newStart,
             newEnd,
+            allDay,
         }, seriesVersion).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
             next: () => {
                 this.toast.success('This occurrence updated');
@@ -1006,6 +1021,7 @@ export class CalendarEventsCardComponent implements OnInit, AfterViewInit, OnDes
         recurrenceInstant: string,
         newStart: string,
         newEnd: string | null,
+        allDay: boolean,
         seriesVersion: number | null,
         arg: { revert: () => void },
     ): void {
@@ -1013,6 +1029,7 @@ export class CalendarEventsCardComponent implements OnInit, AfterViewInit, OnDes
             recurrenceInstant,
             newStart,
             newEnd,
+            allDay,
         }, seriesVersion).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
             next: () => {
                 this.toast.success('Series split at this occurrence');
@@ -1253,7 +1270,8 @@ export class CalendarEventsCardComponent implements OnInit, AfterViewInit, OnDes
 /** What the core reads of a drag or a stretch FullCalendar reports. */
 function draggedOf(arg: EventDropInfo | EventResizeDoneInfo): DraggedItem {
     return {
-        id: arg.event.id, props: arg.event.extendedProps, start: arg.event.start, end: arg.event.end, allDay: arg.event.allDay,
-        oldProps: arg.oldEvent.extendedProps, oldStart: arg.oldEvent.start,
+        id: arg.event.id, props: arg.event.extendedProps, start: arg.event.start, end: arg.event.end,
+        startStr: arg.event.startStr, endStr: arg.event.endStr, allDay: arg.event.allDay,
+        oldProps: arg.oldEvent.extendedProps, oldStart: arg.oldEvent.start, oldAllDay: arg.oldEvent.allDay,
     };
 }

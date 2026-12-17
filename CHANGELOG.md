@@ -8,6 +8,21 @@ major number means here.
 
 ## Unreleased
 
+- **The calendar shows which view is open**: the button of the Month, Week or Day shown is marked, and says so to a screen
+  reader.
+
+- **An all-day event dragged or stretched lands on the day it was dropped on**: it was written a day early where the person's
+  zone lies east of the calendar's. Dragged between the all-day row and the hours, an event is a day or an hour long, as it
+  is drawn, where it was left without an end.
+
+- **One event of a series keeps its own place, color, visibility and all day**, saved alone or with the following ones: they
+  were left out while the editor said it was updated. A changed type, repeat or choice for non-working days belongs to the
+  whole series, and the editor says so instead of dropping it.
+
+- **An event is drawn in its own color, else in its calendar's**, the same one the Workspace shows, in the calendar's grid,
+  the calendar panel and the event's color field, where the accent stood for every event. Saving or duplicating such an
+  event still gives it no color of its own, and "Use its calendar's color" in the editor takes an event's own away.
+
 - **The Workspace's editors page opens documents**: it gives the document editor its actions, the profiles of the Workspace
   manifest, the document fonts and the admin's shared classes, and reads its state without code made from text, which the
   page's policy refuses. Without a profile a document is not opened, and says so, since the editor drops what it does not know.

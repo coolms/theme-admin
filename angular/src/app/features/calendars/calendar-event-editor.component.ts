@@ -8,11 +8,12 @@ import {
     signal,
     type WritableSignal,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { Observable, switchMap, filter } from 'rxjs';
 
-import { CalendarItemDto, CalendarItemStatusCode, CalendarItemTypeCode, CalendarItemVisibilityCode, CreateCalendarItemDto, NonWorkingDayPolicy } from './calendars.types';
+import { CalendarItemDto, CalendarItemStatusCode, CalendarItemTypeCode, CalendarItemVisibilityCode, CreateCalendarItemDto, NonWorkingDayPolicy, type CalendarItemExceptionRequest } from './calendars.types';
+import { CalendarColoursService } from './calendar-colours.service';
 import { calendarItemChangedSinceRead, CalendarItemNotReadError, CalendarsApiService } from './calendars-api.service';
 import { daysShown, daysStored } from './all-day-range.util';
 import { allEventsTimes, type StoredTimes } from './all-events-times.util';
@@ -167,13 +168,18 @@ const STATUSES: ReadonlyArray<{ value: CalendarItemStatusCode; label: string }> 
                               placeholder="(optional)" data-test="event-description"></textarea>
                 </label>
 
-                <div class="field-row">
-                    <label class="field">Color
-                        <input type="color" [ngModel]="color ?? noColor" (ngModelChange)="color = $event" [disabled]="!editable" />
+                <div class="field-row field-row--top">
+                    <div class="field">
+                        <label class="field">Color
+                            <input #colorField type="color" [ngModel]="color ?? noColor()" (ngModelChange)="color = $event" [disabled]="!editable" />
+                        </label>
                         @if (color === null) {
                             <small class="field__hint" data-test="event-no-color">Its calendar's color</small>
+                        } @else if (editable) {
+                            <button type="button" class="cms-btn cms-btn-link field__clear" data-test="event-clear-color"
+                                    (click)="color = null; colorField.focus()">Use its calendar's color</button>
                         }
-                    </label>
+                    </div>
                     <label class="field">Visibility
                         <select [(ngModel)]="visibility" [disabled]="!editable">
                             @for (v of visibilities; track v.value) {
@@ -262,6 +268,8 @@ const STATUSES: ReadonlyArray<{ value: CalendarItemStatusCode; label: string }> 
             gap: 8px;
             align-items: end;
         }
+        /* The color has words of its own under it: the three names stand on one line. */
+        .field-row--top { align-items: start; }
         input, select, textarea {
             border: 1px solid var(--cms-border, #e5e7eb);
             border-radius: var(--cms-radius-sm, 4px);
@@ -271,6 +279,7 @@ const STATUSES: ReadonlyArray<{ value: CalendarItemStatusCode; label: string }> 
         }
         input[type="color"] { padding: 2px; height: 32px; }
         .field__hint { color: var(--cms-text-muted); }
+        .field__clear { align-self: flex-start; text-align: start; font-size: smaller; }
         textarea { font-family: var(--cms-font-mono, monospace); }
         textarea.mono { font-family: var(--cms-font-mono, monospace); }
         .mono { font-family: var(--cms-font-mono, monospace); }
@@ -302,7 +311,7 @@ const STATUSES: ReadonlyArray<{ value: CalendarItemStatusCode; label: string }> 
     `],
 })
 export class CalendarEventEditorComponent {
-    /** What the color field shows while an event has no color of its own; never sent. */
+    /** What the color field shows until the calendar's color is read; never sent. */
     static readonly FALLBACK_COLOR = '#2563eb';
 
     readonly data: CalendarEventEditorData = inject(DIALOG_DATA);
@@ -338,7 +347,9 @@ export class CalendarEventEditorComponent {
     description:   string  = this.data.item?.description ?? '';
     /** The event's own color; null while nobody chose one, and it is then drawn in its calendar's. */
     color:         string | null = this.data.item?.color || null;
-    readonly noColor = CalendarEventEditorComponent.FALLBACK_COLOR;
+    private readonly colours = toSignal(inject(CalendarColoursService).all());
+    /** What the color field shows while an event has no color of its own: its calendar's; never sent. */
+    readonly noColor = computed(() => this.colours()?.get(this.data.calendarId ?? '') ?? CalendarEventEditorComponent.FALLBACK_COLOR);
     visibility:    CalendarItemVisibilityCode = (this.data.item?.visibility ?? 'default');
     status:        CalendarItemStatusCode     = (this.data.item?.status ?? 'confirmed');
     /**
@@ -495,6 +506,10 @@ export class CalendarEventEditorComponent {
         if (this.isOccurrenceEdit()) {
             this.promptScope('edit').then(scope => {
                 if (scope === undefined) return; // user cancelled
+                if (scope !== 'all' && this.seriesFieldsChanged()) {
+                    this.error.set('The type, the repeat and the choice for non-working days are the same for the whole series. Save them for all events.');
+                    return;
+                }
                 if (scope === 'this') {
                     this.commitOccurrenceOverride(range);
                 } else if (scope === 'following') {
@@ -597,9 +612,7 @@ export class CalendarEventEditorComponent {
             recurrenceInstant: instant,
             newStart:          range.start,
             newEnd:            range.end,
-            title:             this.title_.trim(),
-            description:       this.description.trim() || null,
-            status:            this.status,
+            ...this.ownFields(range),
         }, series.version).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
             next: res => {
                 this.saving.set(false);
@@ -630,9 +643,7 @@ export class CalendarEventEditorComponent {
             recurrenceInstant: instant,
             newStart:          range.start,
             newEnd:            range.end,
-            title:             this.title_.trim(),
-            description:       this.description.trim() || null,
-            status:            this.status,
+            ...this.ownFields(range),
         }, series.version).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
             next: res => {
                 this.saving.set(false);
@@ -645,6 +656,28 @@ export class CalendarEventEditorComponent {
             },
             error: (err: unknown) => this.failed(err, this.saving),
         });
+    }
+
+    /** What one event of a series can have of its own, besides its times. */
+    private ownFields(range: DateTimeRangeValue): Omit<CalendarItemExceptionRequest, 'recurrenceInstant' | 'newStart' | 'newEnd'> {
+        return {
+            title:       this.title_.trim(),
+            // Empty, not null: null leaves the description the event has.
+            description: this.description.trim(),
+            status:      this.status,
+            location:    this.location.trim() || null,
+            color:       this.color,
+            visibility:  this.visibility,
+            allDay:      range.allDay,
+        };
+    }
+
+    /** Whether something was changed that only the whole series has: it cannot be saved for one of its events. */
+    private seriesFieldsChanged(): boolean {
+        const item = this.data.item!;
+        return this.type !== (item.type ?? 'event')
+            || this.recurrenceSpec() !== (item.recurrence ?? null)
+            || this.nwdPolicy !== (item.nwdPolicy ?? 'off');
     }
 
     /**

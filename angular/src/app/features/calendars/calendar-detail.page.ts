@@ -160,7 +160,8 @@ import { MiniCalendarComponent } from './mini-calendar.component';
                                 <div class="toolbar__views">
                                     @for (v of viewOptions; track v.value) {
                                         <button type="button" class="cms-btn cms-btn-ghost"
-                                                [class.btn-ghost--active]="currentView() === v.value"
+                                                [class.cms-btn-active]="currentView() === v.value"
+                                                [attr.aria-pressed]="currentView() === v.value"
                                                 (click)="setView(v.value)">
                                             {{ v.label }}
                                         </button>
