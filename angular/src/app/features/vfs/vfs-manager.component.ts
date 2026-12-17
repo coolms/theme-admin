@@ -32,6 +32,8 @@ import {
     ToastService,
 } from '@coolms/ui-angular';
 import { ConsoleSettingsService } from '../settings/console-settings.service';
+import { FILES_PATH } from './files-address';
+import { FilesAddressSync, FOLDER_PAGE, type FolderPage } from './files-address-sync';
 import { VfsPageStateService } from './vfs-page-state.service';
 
 @Component({
@@ -40,7 +42,16 @@ import { VfsPageStateService } from './vfs-page-state.service';
     changeDetection: ChangeDetectionStrategy.OnPush,
     // Focusable, so the keys can follow focus here (see the constructor).
     host: { tabindex: '-1' },
-    providers: [VfsPageStateService, VfsActionsService, VfsClipboardService, VfsUploadService, PageFooterService],
+    providers: [
+        {
+            provide: FOLDER_PAGE,
+            useFactory: (): FolderPage => {
+                const state = inject(VfsPageStateService);
+                return { base: FILES_PATH, currentPath: state.currentPath, open: path => state.navigateTo(path) };
+            },
+        },
+        VfsPageStateService, FilesAddressSync, VfsActionsService, VfsClipboardService, VfsUploadService, PageFooterService,
+    ],
     imports: [
         NgClass,
         PageToolbarComponent,
@@ -122,6 +133,7 @@ export class VfsManagerComponent implements OnInit, OnDestroy {
     protected readonly vfsActions   = inject(VfsActionsService);
     protected readonly clipboard    = inject(VfsClipboardService);
     readonly state                  = inject(VfsPageStateService);
+    private  readonly address       = inject(FilesAddressSync);
     private  readonly footer        = inject(PageFooterService);
     private readonly editorRegistry = inject(FileEditorRegistry);
 
@@ -407,6 +419,30 @@ export class VfsManagerComponent implements OnInit, OnDestroy {
                     return;
                 }
                 this.state.revealInDirectory(folder, name);
+                this.address.follow();
+            },
+            error: () => this.notThere(otherwise),
+        });
+    }
+
+    /**
+     * Opens the folder an address names, with the file selected that was open there before (Close says its name). An
+     * address that names a file, and not how it is open, opens the file's folder with it selected.
+     */
+    private openFolderOrFile(path: string, otherwise: string): void {
+        const { select } = (window.history.state ?? {}) as { select?: unknown };
+        if (typeof select === 'string' && select !== '') {
+            this.state.revealInDirectory(path, select);
+            this.address.follow();
+            return;
+        }
+        const base = this.store.selectSnapshot(AppConfigState.manifest)?.apiBase ?? '/api/v1';
+        this.http.get<{ type?: unknown }>(`${base}/vfs/files?path=${encodeURIComponent(path)}`).subscribe({
+            next: node => {
+                const cut = path.lastIndexOf('/');
+                if (node?.type === 'file') this.state.revealInDirectory(path.slice(0, cut) || '/', path.slice(cut + 1));
+                else this.state.navigateTo(path);
+                this.address.follow();
             },
             error: () => this.notThere(otherwise),
         });
@@ -415,11 +451,12 @@ export class VfsManagerComponent implements OnInit, OnDestroy {
     private notThere(otherwise: string): void {
         this.toast.error('This file is not there, or you may not open it.');
         this.state.navigateTo(otherwise);
+        this.address.follow();
     }
 
     ngOnInit(): void {
-        // A `?path=` query param (e.g. the Site detail "Browse files" deep-link)
-        // wins over the restored last path -- open the explorer at that folder.
+        // The folder the address names wins. Else a `?path=` query param (the address before folders had one, as mails and
+        // notifications hold it), else the last folder open.
         const saved     = this.prefs.getPageState<{ lastPath?: string; viewMode?: VfsViewMode }>('vfs');
         const queryPath = this.route.snapshot.queryParamMap.get('path');
         const startPath = (queryPath !== null && queryPath !== '') ? queryPath : (saved?.lastPath ?? '/');
@@ -431,12 +468,21 @@ export class VfsManagerComponent implements OnInit, OnDestroy {
         const select = this.route.snapshot.queryParamMap.get('select');
         // `?node=` names a file by its id (a shared file link leads here): its card says where it is.
         const nodeId = this.route.snapshot.queryParamMap.get('node');
-        if (nodeId !== null && nodeId !== '') {
+        const asked = this.address.asked();
+        if (asked !== null) {
+            asked.subscribe(path => {
+                if (path === null) {
+                    this.notThere(startPath);
+                    return;
+                }
+                this.openFolderOrFile(path, startPath);
+            });
+        } else if (nodeId !== null && nodeId !== '') {
             this.openById(nodeId, startPath);
-        } else if (select !== null && select !== '') {
-            this.state.revealInDirectory(startPath, select);
         } else {
-            this.state.navigateTo(startPath);
+            if (select !== null && select !== '') this.state.revealInDirectory(startPath, select);
+            else this.state.navigateTo(startPath);
+            this.address.follow();
         }
         const viewMode = saved?.viewMode ?? this.consoleSettings.vfsView();
         if (null !== viewMode) {

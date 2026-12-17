@@ -16,6 +16,7 @@ import {
 import { VfsManagerComponent } from './vfs-manager.component';
 import { VfsActionsService } from './vfs-actions.service';
 import { VfsClipboardService } from './vfs-clipboard.service';
+import { FilesAddressSync } from './files-address-sync';
 import { VfsPageStateService } from './vfs-page-state.service';
 import { VfsUploadService } from './vfs-upload.service';
 import { RtcCallOverlayComponent } from '../rtc/rtc-call-overlay.component';
@@ -85,6 +86,7 @@ describe('VfsManagerComponent -- no shortcut reaches it while a surface is open 
             providers: [
                 { provide: ElementRef, useValue: new ElementRef(host) },
                 { provide: Store, useValue: { selectSnapshot: () => null } },
+                { provide: FilesAddressSync, useValue: { asked: () => null, follow: (): void => {} } },
                 { provide: ActivatedRoute, useValue: {} },
                 { provide: NaviGraphService, useValue: {} },
                 { provide: UserPreferencesService, useValue: { setPageState: (): void => {} } },

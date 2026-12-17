@@ -15,7 +15,8 @@ import {
 import { DOCUMENT } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { DIALOG_DATA, Dialog, type DialogRef } from '@angular/cdk/dialog';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Store } from '@ngxs/store';
 import { firstValueFrom } from 'rxjs';
 import {
@@ -50,9 +51,16 @@ import { DtmplEditorDialogComponent } from '@coolms/dtmpl-angular';
 import { SheetEditorDialogComponent } from '@coolms/sheet-editor-angular';
 import { DesignerEditorDialogComponent } from '../designer/designer-editor-dialog.component';
 import { failureWords } from '../../shared/failure-words';
+import { FILES_PATH, filesCommands, filesPath } from '../vfs/files-address';
+import { FilesSpaces } from '../vfs/files-spaces.service';
+import { EditAddress } from './edit-address';
+import type { FolderState, OpenFileState } from './open-file.route';
 
 /** The admin's editors address, under its base. */
 export const EDIT_ROUTE = 'edit';
+
+/** What the edit page says when its address names no file. */
+export const NO_FILE = 'This address names no file.';
 
 /** What the edit page says when it opens nothing. */
 export const NO_EDITOR = 'No editor is installed for this kind of file.';
@@ -132,7 +140,12 @@ export class EditPage implements OnInit {
     private drawnMode: string | null = null;
     private ref: DialogRef<unknown, unknown> | null = null;
     private left = false;
-    private back = '/dashboard';
+    private readonly route = inject(ActivatedRoute);
+    private readonly spaces = inject(FilesSpaces);
+    private readonly address = inject(EditAddress);
+    private readonly destroyRef = inject(DestroyRef);
+    /** Where Close goes: the page the file was opened from, else the file's folder with it selected. */
+    private back: () => void = () => void this.router.navigateByUrl('/dashboard');
     private node: VfsNodeDto | null = null;
     private component: Type<unknown> | null = null;
     private hosted: HostedEditor | null = null;
@@ -162,18 +175,28 @@ export class EditPage implements OnInit {
     }
 
     async ngOnInit(): Promise<void> {
-        const location = this.document.location;
-        const base = new URL('.', this.document.baseURI).pathname;
-        const reading = parseEditorAddress(location.href, location.origin, base, base + EDIT_ROUTE);
-        if (reading.kind === 'refused') {
-            this.said.set(reading.reason);
+        const names = this.route.snapshot.url.map(segment => segment.path);
+        const under = this.route.snapshot.data['openFileBase'] as string | undefined;
+        if (under === undefined) {
+            this.leadOn();
             return;
         }
+        const spaces = await firstValueFrom(this.spaces.all());
+        const path = filesPath(names, spaces);
+        if (path === null || path === '/') {
+            this.said.set(NO_FILE);
+            return;
+        }
+        const { returnTo } = (this.document.defaultView?.history.state ?? {}) as OpenFileState;
+        this.back = () => {
+            if (typeof returnTo === 'string' && returnTo.startsWith('/') && !returnTo.startsWith('//')) void this.router.navigateByUrl(returnTo);
+            else void this.router.navigate(filesCommands(path.slice(0, path.lastIndexOf('/')) || '/', spaces, under), { state: { select: names.at(-1) } satisfies FolderState });
+        };
         const apiBase = this.store.selectSnapshot(AppConfigState.manifest)?.apiBase ?? '';
         let node: VfsNodeDto;
         try {
             node = await firstValueFrom(this.http.get<VfsNodeDto>(
-                `${apiBase}/vfs/files?path=${encodeURIComponent(reading.address.path)}`,
+                `${apiBase}/vfs/files?path=${encodeURIComponent(path)}`,
                 { headers: { Accept: 'application/ld+json' } },
             ));
         } catch (err: unknown) {
@@ -186,10 +209,9 @@ export class EditPage implements OnInit {
             this.said.set(NO_EDITOR);
             return;
         }
-        this.back = routerReturn(reading.address.returnTo, base);
         if ((descriptor.mode ?? 'dialog') === 'drawer') {
             this.registry.openFor(node);
-            void this.router.navigateByUrl(this.back, { replaceUrl: true });
+            this.back();
             return;
         }
         if (this.hostedEditors.has(descriptor.component)) {
@@ -199,7 +221,7 @@ export class EditPage implements OnInit {
         this.ref = this.dialog.open(descriptor.component, { data: { node }, panelClass: 'cms-editor-dialog' });
         this.ref.closed.subscribe(() => {
             this.ref = null;
-            if (!this.left) void this.router.navigateByUrl(this.back);
+            if (!this.left) this.back();
         });
     }
 
@@ -218,8 +240,34 @@ export class EditPage implements OnInit {
         }
         this.node = node;
         this.component = component;
-        this.state.set(state);
+        this.state.set(this.route.snapshot.fragment === 'view' ? switchMode(state, 'view')[0] : state);
         this.draw();
+        this.tellAddress();
+        // The address changed by hand: the file follows, as if the bar were pressed.
+        this.route.fragment.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(fragment => {
+            const s = this.state();
+            if (s !== null && s.canEdit && (fragment === 'edit' || fragment === 'view') && fragment !== s.mode) this.run({ mode: fragment });
+        });
+    }
+
+    /** The address says how the file is open, in place: switching makes no entry of the history. */
+    private tellAddress(): void {
+        const mode = this.state()?.mode;
+        if ((mode !== 'edit' && mode !== 'view') || mode === this.route.snapshot.fragment) return;
+        void this.router.navigate([], { relativeTo: this.route, fragment: mode, replaceUrl: true, state: this.document.defaultView?.history.state as OpenFileState });
+    }
+
+    /** The address before files had one of their own (`edit?path=&return=`, in bookmarks): it leads to the file's. */
+    private leadOn(): void {
+        const location = this.document.location;
+        const base = new URL('.', this.document.baseURI).pathname;
+        const reading = parseEditorAddress(location.href, location.origin, base, base + EDIT_ROUTE);
+        if (reading.kind === 'refused') {
+            this.said.set(reading.reason);
+            return;
+        }
+        const { path, returnTo } = reading.address;
+        this.address.go(path, FILES_PATH, 'edit', returnTo === null ? {} : { returnTo: routerReturn(returnTo, base) }, true);
     }
 
     /** The editor drawn (again) in the page, at the file as stored. */
@@ -265,9 +313,10 @@ export class EditPage implements OnInit {
                 if (then.kind === 'close') this.finish();
                 if (then.kind === 'revert') this.draw();
                 else this.followMode();
+                this.tellAddress();
                 return;
             }
-            default: return;
+            default: this.tellAddress(); return;
         }
     }
 
@@ -307,6 +356,6 @@ export class EditPage implements OnInit {
     private finish(): void {
         this.body().clear();
         this.state.set(null);
-        void this.router.navigateByUrl(this.back);
+        this.back();
     }
 }

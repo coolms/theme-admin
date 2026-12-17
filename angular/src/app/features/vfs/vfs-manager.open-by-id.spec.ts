@@ -11,6 +11,7 @@ import { ConsoleSettingsService } from '../settings/console-settings.service';
 import { VfsManagerComponent } from './vfs-manager.component';
 import { VfsActionsService } from './vfs-actions.service';
 import { VfsClipboardService } from './vfs-clipboard.service';
+import { FilesAddressSync } from './files-address-sync';
 import { VfsPageStateService } from './vfs-page-state.service';
 import { VfsUploadService } from './vfs-upload.service';
 
@@ -40,6 +41,7 @@ describe('VfsManagerComponent -- a file opened by its id', () => {
                 provideHttpClientTesting(),
                 { provide: ElementRef, useValue: new ElementRef(host) },
                 { provide: Store, useValue: { selectSnapshot: (sel: unknown) => (sel === AppConfigState.manifest ? { apiBase: '/api/v1' } : null) } },
+                { provide: FilesAddressSync, useValue: { asked: () => null, follow: (): void => {} } },
                 { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: convertToParamMap(query) } } },
                 { provide: NaviGraphService, useValue: { loadTree: vi.fn() } },
                 { provide: UserPreferencesService, useValue: { setPageState: (): void => {}, getPageState: () => ({ lastPath: '/home/u1' }) } },

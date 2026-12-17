@@ -8,6 +8,10 @@ major number means here.
 
 ## Unreleased
 
+- **Every folder and file has an address of its own** in File System and Documents: Back and Forward go through the folders, a
+  reload stays where it was, and a link opens the same place. A file opens at its own address, to read (`#view`) or to edit
+  (`#edit`); Close returns to where it was opened from, else to its folder with it selected. Earlier addresses lead on.
+
 - **A Word file with floating tables is previewed in our own rendering**, read only and marked "Simplified view": the drawing
   library keeps no table where the file places it. Every other Word file is drawn as before.
 - **Documents offers Edit** in the bar and the row menu for every file whose kind has an editor, as the server declares it.
