@@ -36,6 +36,8 @@ import { downloadRefusal } from '../../vfs/download-refusal';
 import { VfsDownloadService } from '../../vfs/vfs-download.service';
 import { WordTemplateService } from '../word/word-template.service';
 import { DocumentAggregatorService } from './document-aggregator.service';
+import { DOCUMENTS_PATH } from '../../vfs/files-address';
+import { FilesAddressSync, FOLDER_PAGE, type FolderPage } from '../../vfs/files-address-sync';
 import { DocumentPageStateService } from './document-page-state.service';
 import type { NodeDto } from '../../vfs/vfs.types';
 import { opensInEditor } from './document-open.helpers';
@@ -122,7 +124,16 @@ function isTemplateNameConflict(err: unknown): err is { status: 409; error: Temp
     // it here, ExplorerLayoutComponent's <cms-page-footer /> can't
     // resolve its dependency and the route fails to mount with a
     // NullInjectorError.
-    providers: [DocumentPageStateService, PageFooterService],
+    providers: [
+        {
+            provide: FOLDER_PAGE,
+            useFactory: (): FolderPage => {
+                const state = inject(DocumentPageStateService);
+                return { base: DOCUMENTS_PATH, currentPath: state.currentPath, open: path => state.selectFolder(path) };
+            },
+        },
+        DocumentPageStateService, FilesAddressSync, PageFooterService,
+    ],
     imports: [
     FormsModule,
     CmsPageHeaderComponent,
@@ -262,6 +273,7 @@ export class DocumentLibraryPage implements OnInit {
     private readonly router = inject(Router);
 
     protected readonly state = inject(DocumentPageStateService);
+    private readonly address = inject(FilesAddressSync);
 
     /**
      * Header-bar actions sourced from the navi.toolbar.document tree
@@ -355,6 +367,17 @@ export class DocumentLibraryPage implements OnInit {
             }
             this.state.setRightPanelMode('properties');
         });
+
+        // The folder the address names wins over the last one open; a name that is none leaves that one.
+        const asked = this.address.asked();
+        if (asked === null) {
+            this.address.follow();
+        } else {
+            asked.pipe(takeUntilDestroyed()).subscribe(path => {
+                if (path !== null) this.state.selectFolder(path);
+                this.address.follow();
+            });
+        }
     }
 
     /**

@@ -3,9 +3,11 @@ import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { DIALOG_DATA, Dialog } from '@angular/cdk/dialog';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router, UrlSegment } from '@angular/router';
+import { BehaviorSubject, of } from 'rxjs';
 import { Store } from '@ngxs/store';
 import { EDITOR_HOST, FileEditorRegistry, HostedSaveRefused, type EditorHost } from '@coolms/ui-angular';
+import { FilesSpaces } from '../vfs/files-spaces.service';
 import { EditPage, HOSTED_EDITORS, REDRAWN_ON_MODE } from './edit.page';
 
 /** Stands in for a hosted editor: holds the host it was given and the save it registers. */
@@ -31,7 +33,13 @@ class FakeHostedEditor {
 describe('the admin edit address draws a hosted editor', () => {
     const redrawn = new Set<unknown>();
     let http: HttpTestingController;
-    let router: { navigateByUrl: ReturnType<typeof vi.fn> };
+    let router: { navigateByUrl: ReturnType<typeof vi.fn>; navigate: ReturnType<typeof vi.fn>; url: string };
+    /** The address the page stands at: the names after its base, how the file is open, and the base itself. */
+    let route: { snapshot: { url: UrlSegment[]; data: Record<string, unknown>; fragment: string | null }; fragment: BehaviorSubject<string | null> };
+    function stand(names: string[], fragment: string | null = 'edit', data: Record<string, unknown> = { openFileBase: '/files' }): void {
+        route.snapshot = { url: names.map(name => new UrlSegment(name, {})), data, fragment };
+        route.fragment.next(fragment);
+    }
     let dialog: { open: ReturnType<typeof vi.fn> };
     const base = new URL('.', document.baseURI).pathname;
 
@@ -39,7 +47,8 @@ describe('the admin edit address draws a hosted editor', () => {
         FakeHostedEditor.last = null;
         FakeHostedEditor.drawn = 0;
         redrawn.clear();
-        router = { navigateByUrl: vi.fn(async () => true) };
+        router = { navigateByUrl: vi.fn(async () => true), navigate: vi.fn(async () => true), url: '/' };
+        route = { snapshot: { url: [], data: {}, fragment: null }, fragment: new BehaviorSubject<string | null>(null) };
         dialog = { open: vi.fn() };
         TestBed.configureTestingModule({
             imports: [EditPage],
@@ -48,6 +57,8 @@ describe('the admin edit address draws a hosted editor', () => {
                 provideHttpClientTesting(),
                 { provide: Dialog, useValue: dialog },
                 { provide: Router, useValue: router },
+                { provide: ActivatedRoute, useValue: route },
+                { provide: FilesSpaces, useValue: { all: () => of([{ key: 'personal', rootPath: '/home/u1' }]) } },
                 { provide: Store, useValue: { selectSnapshot: () => ({ apiBase: '/api/v1' }) } },
                 { provide: FileEditorRegistry, useValue: { resolve: () => ({ component: FakeHostedEditor }), openFor: vi.fn() } },
                 { provide: HOSTED_EDITORS, useValue: new Set([FakeHostedEditor]) },
@@ -55,13 +66,16 @@ describe('the admin edit address draws a hosted editor', () => {
             ],
         });
         http = TestBed.inject(HttpTestingController);
-        history.pushState(null, '', `${base}edit?path=${encodeURIComponent('/notes/a.txt')}&return=${encodeURIComponent(base + 'vfs?path=%2Fnotes')}`);
+        stand(['notes', 'a.txt']);
+        history.pushState({ returnTo: '/files/notes' }, '', `${base}files/notes/a.txt#edit`);
     });
     afterEach(() => history.pushState(null, '', base));
 
     async function open(write = true): Promise<ComponentFixture<EditPage>> {
         const fixture = TestBed.createComponent(EditPage);
         fixture.detectChanges();
+        // The spaces are asked first: the file itself is asked for once they have answered.
+        await new Promise(resolve => setTimeout(resolve, 0));
         http.expectOne('/api/v1/vfs/files?path=%2Fnotes%2Fa.txt').flush({
             path: '/notes/a.txt', name: 'a.txt', mimeType: 'text/plain', type: 'file', contentHash: 'h1',
             permissions: { read: true, write, execute: false },
@@ -133,13 +147,36 @@ describe('the admin edit address draws a hosted editor', () => {
         (q(f, 'cms-editor-bar-close') as HTMLButtonElement).click();
         f.detectChanges();
         expect(q(f, 'fake-editor')).toBeNull();
-        expect(router.navigateByUrl).toHaveBeenCalledWith('/vfs?path=%2Fnotes');
+        expect(router.navigateByUrl).toHaveBeenCalledWith('/files/notes');
     });
 
     const pressMode = (f: ComponentFixture<EditPage>, mode: 'read' | 'edit'): void => {
         (q(f, `cms-editor-bar-${mode}`) as HTMLButtonElement).click();
         f.detectChanges();
     };
+
+    it('the address says the mode, in its own place: switching makes no entry of the history', async () => {
+        const f = await open();
+        expect(router.navigate).not.toHaveBeenCalled();
+        pressMode(f, 'read');
+        expect(router.navigate).toHaveBeenCalledTimes(1);
+        expect(router.navigate).toHaveBeenCalledWith([], expect.objectContaining({ fragment: 'view', replaceUrl: true }));
+    });
+
+    it('#view opens for reading, with Edit at hand; an address changed by hand is followed', async () => {
+        stand(['notes', 'a.txt'], 'view');
+        const f = await open();
+        expect(host().readOnly()).toBe(true);
+        expect(q(f, 'cms-editor-bar-edit')).not.toBeNull();
+        route.fragment.next('edit');
+        f.detectChanges();
+        expect(host().readOnly()).toBe(false);
+    });
+
+    it('#edit without the right to write is reading, and the address says so', async () => {
+        await open(false);
+        expect(router.navigate).toHaveBeenCalledWith([], expect.objectContaining({ fragment: 'view', replaceUrl: true }));
+    });
 
     it('an editor that switches in place is not drawn again when the mode changes', async () => {
         const f = await open();
