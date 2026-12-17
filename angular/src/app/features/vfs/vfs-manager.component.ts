@@ -32,6 +32,7 @@ import {
     ToastService,
 } from '@coolms/ui-angular';
 import { ConsoleSettingsService } from '../settings/console-settings.service';
+import { EditAddress } from '../edit/edit-address';
 import { FILES_PATH } from './files-address';
 import { FilesAddressSync, FOLDER_PAGE, type FolderPage } from './files-address-sync';
 import { VfsPageStateService } from './vfs-page-state.service';
@@ -136,6 +137,7 @@ export class VfsManagerComponent implements OnInit, OnDestroy {
     private  readonly address       = inject(FilesAddressSync);
     private  readonly footer        = inject(PageFooterService);
     private readonly editorRegistry = inject(FileEditorRegistry);
+    private readonly editAddress    = inject(EditAddress);
 
     viewMode      = this.state.viewMode;
     selectedNodes = this.state.selectedNodes;
@@ -401,24 +403,28 @@ export class VfsManagerComponent implements OnInit, OnDestroy {
     }
 
     /**
-     * Opens the folder of the file with this id and selects it, read with the person's token. A file that is not there
-     * and one they may not open get the same answer, and the page opens where it would have.
+     * Where a link by id leads (`GET /vfs/files/{id}/place`): a file's folder with it selected, or the file itself where
+     * the link says how it opens (`#view`, `#edit`); a folder is opened. What is not there and what the person may not
+     * see get the same answer, and the page opens where it would have.
      */
     private openById(nodeId: string, otherwise: string): void {
         const base = this.store.selectSnapshot(AppConfigState.manifest)?.apiBase ?? '/api/v1';
-        this.http.get<{ name?: unknown; path?: unknown; folderPath?: unknown }>(`${base}/vfs/nodes/${encodeURIComponent(nodeId)}/card`).subscribe({
-            next: card => {
-                // The card says the folder and the name; a card that says only the path is read from it.
-                const path = typeof card?.path === 'string' ? card.path : '';
-                const cut = path.lastIndexOf('/');
-                const folder = typeof card?.folderPath === 'string' && card.folderPath !== '' ? card.folderPath
-                    : cut > 0 ? path.slice(0, cut) : cut === 0 ? '/' : '';
-                const name = typeof card?.name === 'string' && card.name !== '' ? card.name : cut >= 0 ? path.slice(cut + 1) : '';
-                if (folder === '' || name === '') {
+        this.http.get<{ folder?: unknown; entry?: { name?: unknown; path?: unknown; type?: unknown } }>(
+            `${base}/vfs/files/${encodeURIComponent(nodeId)}/place`,
+        ).subscribe({
+            next: place => {
+                const { name, path, type } = place?.entry ?? {};
+                if (typeof path !== 'string' || typeof name !== 'string') {
                     this.notThere(otherwise);
                     return;
                 }
-                this.state.revealInDirectory(folder, name);
+                const mode = this.route.snapshot.fragment;
+                if (type === 'file' && (mode === 'edit' || mode === 'view')) {
+                    this.editAddress.go(path, FILES_PATH, mode, {}, true);
+                    return;
+                }
+                if (type === 'file' && typeof place.folder === 'string') this.state.revealInDirectory(place.folder, name);
+                else this.state.navigateTo(path);
                 this.address.follow();
             },
             error: () => this.notThere(otherwise),
@@ -466,8 +472,8 @@ export class VfsManagerComponent implements OnInit, OnDestroy {
         // file -- a notification announcing a generated document -- splits it
         // into folder + name rather than passing the file path itself.
         const select = this.route.snapshot.queryParamMap.get('select');
-        // `?node=` names a file by its id (a shared file link leads here): its card says where it is.
-        const nodeId = this.route.snapshot.queryParamMap.get('node');
+        // `?file=` names a file or a folder by its id, as Copy link writes it (`?node=` before): asked where it is now.
+        const nodeId = this.route.snapshot.queryParamMap.get('file') ?? this.route.snapshot.queryParamMap.get('node');
         const asked = this.address.asked();
         if (asked !== null) {
             asked.subscribe(path => {
