@@ -1,12 +1,13 @@
 import { inject, provideAppInitializer } from '@angular/core';
 import { consoleEntry } from '@coolms/core-angular';
-import { DocxViewerComponent, ViewerComponentRegistry } from '@coolms/document-viewer-angular';
+import { ViewerComponentRegistry } from '@coolms/document-viewer-angular';
 import { provideCoolmsEditorDocument } from '../../document-widget/providers/provide-coolms-editor-document';
 import { DocumentSpaceAccordionComponent } from '../document-space-accordion.component';
 import { DocumentDetailComponent } from '../explorer/document-detail.component';
 import { DocumentFoldersTreeComponent } from '../explorer/document-folders-tree.component';
 import { DocumentGridComponent } from '../explorer/document-grid.component';
 import { DocumentLibraryPage } from '../explorer/document-library.page';
+import { WordPreviewComponent } from '../preview/word-preview.component';
 import { DocumentStatusBarComponent } from '../explorer/document-status-bar.component';
 import { provideCoolmsEditorFonts } from '../providers/provide-coolms-editor-fonts';
 import { registerWordComponents } from '../word/word-detail-registration';
@@ -53,7 +54,7 @@ export default consoleEntry({
         ...provideCoolmsEditorDocument(),
         // The docx viewer, until the Word frontend package registers itself.
         provideAppInitializer(() => {
-            inject(ViewerComponentRegistry).register('app-docx-viewer', DocxViewerComponent);
+            inject(ViewerComponentRegistry).register('app-docx-viewer', WordPreviewComponent);
         }),
         // The per-format detail components, under document-detail-{format}.
         provideAppInitializer(() => registerWordComponents()),

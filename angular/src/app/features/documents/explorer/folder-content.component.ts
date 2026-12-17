@@ -1,6 +1,6 @@
 
 import { failureWords } from '../../../shared/failure-words';
-import { StateComponent, CmsDropzoneDirective, CmsItemInteractionsDirective, ContextMenuService, DataGridComponent, DataGridData, FileEditorRegistry, PageFooterService, type CmsDropzoneConfig, type CmsSelectionChange } from '@coolms/ui-angular';
+import { capabilityContext, StateComponent, CmsDropzoneDirective, CmsItemInteractionsDirective, ContextMenuService, DataGridComponent, DataGridData, FileEditorRegistry, PageFooterService, type CmsDropzoneConfig, type CmsSelectionChange } from '@coolms/ui-angular';
 import { type DocumentTemplate } from '../shared/document-explorer.types';
 
 /** Whether a name holds the search's words, whatever their case; an empty search holds every name. */
@@ -630,7 +630,13 @@ export class FolderContentComponent implements OnDestroy {
         this.contextMenu.openFromNodes(
             payload.event,
             this.state.toolbarNodes(),
-            { _kind: 'instance', _status: this.state.selectedDocument()?.status ?? 'uploaded', _surface: 'context' },
+            {
+                _kind: 'instance',
+                _status: this.state.selectedDocument()?.status ?? 'uploaded',
+                _surface: 'context',
+                _editable: FileEditorRegistry.hasEditorForMime(payload.item.mimeType ?? null),
+                ...capabilityContext([payload.item]),
+            },
             (action) => this.state.dispatchAction(action),
         );
     }

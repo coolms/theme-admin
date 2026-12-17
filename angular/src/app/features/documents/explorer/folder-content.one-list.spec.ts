@@ -2,7 +2,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Store } from '@ngxs/store';
 import { of, Subject } from 'rxjs';
-import { ContextMenuService, PageFooterService } from '@coolms/ui-angular';
+import { ContextMenuService, FileEditorRegistry, PageFooterService } from '@coolms/ui-angular';
 import { AppConfigState } from '@coolms/core-angular';
 import { FolderContentComponent } from './folder-content.component';
 import { documentOf, DocumentPageStateService } from './document-page-state.service';
@@ -118,6 +118,19 @@ describe('FolderContentComponent -- documents and templates in one list', () => 
         expect(text(f), 'a template that lies in another folder is not here').not.toContain('Elsewhere');
     });
 
+    it('the menu of a document is told whether its kind has an editor here, and what its row answers', () => {
+        FileEditorRegistry.register('application/x-test-words', { component: class {} as never });
+        const f = opened();
+        const list = f.componentInstance as unknown as { onDocumentContextMenu(p: { item: NodeDto; event: MouseEvent }): void };
+        const row = (mimeType: string): NodeDto => ({
+            ...node('d1', '/docs/hr/Offer.docx', 'word'), mimeType, capabilities: { 'vfs.node.write': 'elevate', 'document.instance.delete': 'denied' },
+        }) as NodeDto;
+        list.onDocumentContextMenu({ item: row('application/x-test-words'), event: new MouseEvent('contextmenu') });
+        list.onDocumentContextMenu({ item: row('application/x-test-nothing'), event: new MouseEvent('contextmenu') });
+        expect(menus.map(m => m['_editable'])).toEqual([true, false]);
+        expect(menus[0]['_capabilities']).toEqual({ 'vfs.node.write': 'elevate', 'document.instance.delete': 'denied' });
+    });
+
     it('a template says so beside its name in the catalogue\'s words; a document does not', () => {
         const f = opened();
         const badges = (f.nativeElement as HTMLElement).querySelectorAll('[data-test="template-badge"]');
@@ -174,7 +187,7 @@ describe('FolderContentComponent -- documents and templates in one list', () => 
         const f = opened();
         tile(f).dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
         expect(selected()?.id).toBe('d1');
-        expect(menus).toEqual([{ _kind: 'instance', _status: 'uploaded', _surface: 'context' }]);
+        expect(menus).toEqual([expect.objectContaining({ _kind: 'instance', _status: 'uploaded', _surface: 'context' })]);
     });
 
     it('a click on a document selects it, and it is drawn selected', async () => {

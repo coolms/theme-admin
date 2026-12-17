@@ -8,6 +8,11 @@ major number means here.
 
 ## Unreleased
 
+- **A Word file with floating tables is previewed in our own rendering**, read only and marked "Simplified view": the drawing
+  library keeps no table where the file places it. Every other Word file is drawn as before.
+- **Documents offers Edit** in the bar and the row menu for every file whose kind has an editor, as the server declares it.
+  Where editing or deleting waits for elevation the button stays, with a lock, and goes on once elevation is given.
+
 - **Documents and spreadsheets on a phone**: the editors page draws the tools in one row with a menu for the rest, two
   fingers scale the page or the grid and not the bars, and why a file is read only is said once.
 

@@ -31,6 +31,10 @@ export interface NodeDto {
      * file the viewer may not read; absent altogether on a server that sends none. Never saved.
      */
     displayUrls?:  Record<string, string> | readonly never[];
+    /** What this person may do with it, by the action's declared name (`allowed`, `elevate`, `denied`); absent where the server does not say. */
+    capabilities?: Record<string, string> | readonly never[];
+    /** Why not, in the server's words, by the same names. */
+    capabilityReasons?: Record<string, string> | readonly never[];
     template?: string | null;
     pageTitle?:    string | null;
     /** For resource nodes: { route, routeParams? } */

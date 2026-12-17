@@ -382,6 +382,13 @@ export class DocumentPageStateService {
      */
     readonly selectedDocument = signal<DocumentInstance | null>(null);
 
+    /** The selected document's row as the list read it: its `capabilities` say what this person may do with it. */
+    private readonly selectedRow = signal<NodeDto | null>(null);
+    readonly selectedNode = computed<NodeDto | null>(() => {
+        const row = this.selectedRow();
+        return row !== null && row.id === this.selectedDocument()?.id ? row : null;
+    });
+
     /** The document the view on screen acts on: the generated one in that view, the selected file in the folder's list. */
     readonly focusedInstance = computed<DocumentInstance | null>(() =>
         this.rightPanelMode() === 'instances' ? this.selectedInstance() : this.selectedDocument());
@@ -530,6 +537,7 @@ export class DocumentPageStateService {
             return;
         }
         this.selectedId.set(null);
+        this.selectedRow.set(node);
         this.selectedDocument.set(documentOf(node));
     }
 

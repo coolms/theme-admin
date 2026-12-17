@@ -27,9 +27,9 @@ import {
 
 import { HttpClient } from '@angular/common/http';
 import { Store } from '@ngxs/store';
-import { AppConfigState } from '@coolms/core-angular';
+import { AppConfigState, ElevationService } from '@coolms/core-angular';
 import { EditAddress } from '../../edit/edit-address';
-import { capabilityContext, CmsPageHeaderComponent, ConfirmDialogService, ContextMenuService, EscCoordinatorService, ExplorerLayoutComponent, ExplorerViewMode, ExplorerViewSwitcherComponent, FileEditorRegistry, NativeDialogService, PageFooterService, PageToolbarComponent, ToastService, ToolbarAction, type VfsNodeDto } from '@coolms/ui-angular';
+import { capabilityContext, leastCapabilities, CmsPageHeaderComponent, ConfirmDialogService, ContextMenuService, EscCoordinatorService, ExplorerLayoutComponent, ExplorerViewMode, ExplorerViewSwitcherComponent, FileEditorRegistry, NativeDialogService, PageFooterService, PageToolbarComponent, ToastService, ToolbarAction, type VfsNodeDto } from '@coolms/ui-angular';
 import { type DocumentTemplate } from '../shared/document-explorer.types';
 import { VfsApiService } from '../../vfs/vfs-api.service';
 import { downloadRefusal } from '../../vfs/download-refusal';
@@ -252,6 +252,7 @@ export class DocumentLibraryPage implements OnInit {
     private readonly store = inject(Store);
     private readonly editorRegistry = inject(FileEditorRegistry);
     private readonly editAddress = inject(EditAddress);
+    private readonly elevation = inject(ElevationService);
     private readonly nativeDialog = inject(NativeDialogService);
     // -- VFS mkdir + binary upload for the Documents view.
     private readonly vfsApi = inject(VfsApiService);
@@ -414,6 +415,7 @@ export class DocumentLibraryPage implements OnInit {
             ? (selectedInst ? 'instance' : 'background')
             : (selectedTpl ? 'template' : selectedInst ? 'instance' : 'background');
         const folder = this.state.currentFolderNode();
+        const selectedNode = inInstancesMode ? null : this.state.selectedNode();
         return {
             _surface: 'toolbar',
             _kind: kind,
@@ -434,6 +436,8 @@ export class DocumentLibraryPage implements OnInit {
             _instancesViewMode: this.state.instancesViewMode(),
             _instanceCount: this.state.instanceCount(),
             _status: selectedInst?.status ?? '',
+            // Edit is offered on every file whose kind has an editor here.
+            _editable: kind === 'instance' && this.editorRegistry.hasEditorForMime(selectedInst?.mimeType ?? null),
             // hotfix #4: drives the mode-properties button's
             // pressed/active styling -- it's now a true visibility toggle.
             _propertiesPanelOpen: this.state.propertiesPanelOpen(),
@@ -441,6 +445,9 @@ export class DocumentLibraryPage implements OnInit {
             // capabilities say whether this person may use them (a node naming a `capability` is disabled on
             // `denied`, locked on `elevate`). A selection's buttons are the selection's.
             ...(kind === 'background' ? capabilityContext(folder === null ? [] : [folder]) : {}),
+            // A selected document's buttons follow its own row: refused ones are disabled with the reason, and those
+            // that wait for elevation keep their place with a lock.
+            ...(kind === 'instance' ? capabilityContext(selectedNode === null ? [] : [selectedNode]) : {}),
         };
     });
 
@@ -609,6 +616,14 @@ export class DocumentLibraryPage implements OnInit {
                 }
                 break;
             }
+            case 'edit-instance': {
+                const i = this.state.focusedInstance();
+                if (i?.vfsPath) {
+                    const path = i.vfsPath;
+                    this.onceAllowed('vfs.node.write', () => this.openInRegisteredEditor(path, 'No editor is installed for this kind of file.'));
+                }
+                break;
+            }
             case 'view-instance': {
                 const i = this.state.focusedInstance();
                 if (i) {
@@ -642,7 +657,7 @@ export class DocumentLibraryPage implements OnInit {
             case 'delete-instance': {
                 const i = this.state.focusedInstance();
                 if (i) {
-                    this.runDeleteInstance(i);
+                    this.onceAllowed('document.instance.delete', () => this.runDeleteInstance(i));
                 }
                 break;
             }
@@ -1253,6 +1268,24 @@ export class DocumentLibraryPage implements OnInit {
             title: node.name,
         };
         this.dialog.open<void, ViewerModalData>(ViewerModalComponent, { data, hasBackdrop: true });
+    }
+
+    /**
+     * Runs an action on the selected document as its row answers for it: a refused one does nothing (it is drawn
+     * disabled, with the reason), one that waits for elevation asks for it first and goes on once it is given. A row
+     * without an answer leaves the refusal to the server.
+     */
+    private onceAllowed(action: string, act: () => void): void {
+        const row = this.state.rightPanelMode() === 'instances' ? null : this.state.selectedNode();
+        const state = row === null ? undefined : leastCapabilities([row])?.[action];
+        if (state === 'denied') return;
+        if (state !== 'elevate') {
+            act();
+            return;
+        }
+        this.elevation.offerFor().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(granted => {
+            if (granted || this.elevation.elevated()) act();
+        });
     }
 
     private openInRegisteredEditor(path: string, missMessage: string): void {
