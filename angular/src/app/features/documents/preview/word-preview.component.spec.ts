@@ -76,7 +76,7 @@ describe('WordPreviewComponent', () => {
     it('a file named by its id is asked for its path first', async () => {
         const f = open(`/api/v1/document/instances/${ID}/preview`);
         await settle(f);
-        http.expectOne(`/api/v1/vfs/nodes/${ID}/card`).flush({ path: '/docs/a.docx' });
+        http.expectOne(`/api/v1/document/instances/${ID}`).flush({ vfsPath: '/docs/a.docx' });
         await settle(f);
         http.expectOne(CONTENT).flush({ placed: [] });
         await settle(f);

@@ -105,11 +105,11 @@ export class WordPreviewComponent {
         }
     }
 
-    /** The path of the file an address names by its id, as the file's card says it; null where it names none. */
+    /** The path of the document an address names by its id, as the server says it; null where it names none. */
     private async pathById(base: string, url: string): Promise<string | null> {
         const id = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i.exec(url)?.[0];
         if (id === undefined) return null;
-        const card = await firstValueFrom(this.http.get<{ path?: unknown }>(`${base}/vfs/nodes/${id}/card`));
-        return typeof card?.path === 'string' ? card.path : null;
+        const made = await firstValueFrom(this.http.get<{ vfsPath?: unknown }>(`${base}/document/instances/${id}`));
+        return typeof made?.vfsPath === 'string' ? made.vfsPath : null;
     }
 }
