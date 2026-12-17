@@ -8,6 +8,10 @@ major number means here.
 
 ## Unreleased
 
+- **A picture can be added to a document in the Workspace**: "Insert picture" takes a PNG, JPEG, GIF or WebP from the person's
+  computer and puts it into the document itself; one pasted or dropped goes in the same way. It fits the page, a large one is made smaller, and a photograph leaves
+  behind what the camera wrote beside it, such as the place it was taken at.
+
 - **The calendar shows which view is open**: the button of the Month, Week or Day shown is marked, and says so to a screen
   reader.
 
