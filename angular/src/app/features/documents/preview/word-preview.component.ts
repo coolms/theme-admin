@@ -68,6 +68,7 @@ export class WordPreviewComponent {
         changed: () => undefined,
         refused: () => undefined,
         register: () => undefined,
+        offer: () => undefined,
     };
 
     constructor() {

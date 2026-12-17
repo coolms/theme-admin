@@ -51,6 +51,21 @@ describe('the editors page opens a file', () => {
         expect(await open(`${ORIGIN}/workspace/edit/?path=/a.docx`, fetchAnswering(200, {}))).toEqual({ kind: 'signed-out', sentence: SIGNED_OUT });
     });
 
+    it('opens in the mode the address names; none edits as far as the rights go, and edit without the right is reading', async () => {
+        const file = (write: boolean) => fetchAnswering(200, {
+            name: 'Offer.docx', path: '/home/u/Offer.docx', mimeType: DOCX, contentHash: 'h1', permissions: { read: true, write },
+        });
+        const modeOf = async (hash: string, write: boolean) => {
+            signedIn();
+            const opening = await open(`${ORIGIN}/workspace/edit/?path=/home/u/Offer.docx${hash}`, file(write));
+            return opening.kind === 'opened' ? [opening.state.mode, opening.state.canEdit] : opening.kind;
+        };
+        expect(await modeOf('#view', true)).toEqual(['view', true]);
+        expect(await modeOf('#edit', true)).toEqual(['edit', true]);
+        expect(await modeOf('', true)).toEqual(['edit', true]);
+        expect(await modeOf('#edit', false)).toEqual(['view', false]);
+    });
+
     it('signed in: the shell opens on the file\'s facts, with a safe return kept', async () => {
         signedIn();
         const opening = await open(`${ORIGIN}/workspace/edit/?path=/home/u/Offer.docx&return=/workspace/drive/`, fetchAnswering(200, {
