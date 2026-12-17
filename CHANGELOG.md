@@ -11,6 +11,11 @@ major number means here.
 - **A new mail opens a few lines tall and grows with its text**, up to the height of the window below the top bar, as the
   Workspace's does; from there the text scrolls under its tools. Maximized, and on a phone, it fills the window as before.
 
+- **Every folder and file has an address of its own** in File System and Documents: Back and Forward go through the folders, a
+  reload stays where it was, and a link opens the same place. A file opens at its own address, to read (`#view`) or to edit
+  (`#edit`); Close returns to where it was opened from, else to its folder with it selected. Earlier addresses lead on.
+  A link by a file's id (`?file=`) finds it where it is now, after a rename or a move too.
+
 - **No row of its own under the header of an open document**: Word and PDF are in a Download menu beside Read, Edit and Save.
   On a phone one menu beside Close holds the downloads and the rest, and the formatting tools stand right under the header.
   The side by side preview is switched beside the zoom, on wide screens only.

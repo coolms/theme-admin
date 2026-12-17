@@ -15,10 +15,13 @@ export default consoleEntry({
     range:    '^1.0',
     routes: [
         {
-            path:     'vfs',
+            path:     'files',
             children: () => import('../vfs.routes').then(m => m.VFS_ROUTES),
-            nav:      { fullHeight: true },
+            // The menu's item, as the server names it.
+            nav:      { activeNav: '/vfs', fullHeight: true },
         },
+        // The address before folders had one of their own, its query kept: the menu, mails and notifications lead here.
+        { path: 'vfs', redirectTo: 'files' },
     ],
     bindings: [
         { name: 'VfsTree',       component: VfsTreeSlotComponent },

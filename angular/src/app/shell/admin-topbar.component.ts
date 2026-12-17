@@ -302,7 +302,8 @@ function matchedChain(root: ActivatedRouteSnapshot): {
         if (r.url.length > 0) {
             segments.push(...r.url.map(s => s.path));
             const crumb = r.routeConfig?.data?.['crumb'];
-            levels.push({ end: segments.length, ...(typeof crumb === 'string' ? { label: crumb } : {}) });
+            const nav = r.routeConfig?.data?.['activeNav'];
+            levels.push({ end: segments.length, ...(typeof crumb === 'string' ? { label: crumb } : {}), ...(typeof nav === 'string' ? { nav } : {}) });
         }
         if (!r.firstChild) {
             intermediate = r.data['breadcrumb'] as { label: string; routerLink: string } | undefined;

@@ -32,6 +32,9 @@ import {
     ToastService,
 } from '@coolms/ui-angular';
 import { ConsoleSettingsService } from '../settings/console-settings.service';
+import { EditAddress } from '../edit/edit-address';
+import { FILES_PATH } from './files-address';
+import { FilesAddressSync, FOLDER_PAGE, type FolderPage } from './files-address-sync';
 import { VfsPageStateService } from './vfs-page-state.service';
 
 @Component({
@@ -40,7 +43,16 @@ import { VfsPageStateService } from './vfs-page-state.service';
     changeDetection: ChangeDetectionStrategy.OnPush,
     // Focusable, so the keys can follow focus here (see the constructor).
     host: { tabindex: '-1' },
-    providers: [VfsPageStateService, VfsActionsService, VfsClipboardService, VfsUploadService, PageFooterService],
+    providers: [
+        {
+            provide: FOLDER_PAGE,
+            useFactory: (): FolderPage => {
+                const state = inject(VfsPageStateService);
+                return { base: FILES_PATH, currentPath: state.currentPath, open: path => state.navigateTo(path) };
+            },
+        },
+        VfsPageStateService, FilesAddressSync, VfsActionsService, VfsClipboardService, VfsUploadService, PageFooterService,
+    ],
     imports: [
         NgClass,
         PageToolbarComponent,
@@ -122,8 +134,10 @@ export class VfsManagerComponent implements OnInit, OnDestroy {
     protected readonly vfsActions   = inject(VfsActionsService);
     protected readonly clipboard    = inject(VfsClipboardService);
     readonly state                  = inject(VfsPageStateService);
+    private  readonly address       = inject(FilesAddressSync);
     private  readonly footer        = inject(PageFooterService);
     private readonly editorRegistry = inject(FileEditorRegistry);
+    private readonly editAddress    = inject(EditAddress);
 
     viewMode      = this.state.viewMode;
     selectedNodes = this.state.selectedNodes;
@@ -389,24 +403,52 @@ export class VfsManagerComponent implements OnInit, OnDestroy {
     }
 
     /**
-     * Opens the folder of the file with this id and selects it, read with the person's token. A file that is not there
-     * and one they may not open get the same answer, and the page opens where it would have.
+     * Where a link by id leads (`GET /vfs/files/{id}/place`): a file's folder with it selected, or the file itself where
+     * the link says how it opens (`#view`, `#edit`); a folder is opened. What is not there and what the person may not
+     * see get the same answer, and the page opens where it would have.
      */
     private openById(nodeId: string, otherwise: string): void {
         const base = this.store.selectSnapshot(AppConfigState.manifest)?.apiBase ?? '/api/v1';
-        this.http.get<{ name?: unknown; path?: unknown; folderPath?: unknown }>(`${base}/vfs/nodes/${encodeURIComponent(nodeId)}/card`).subscribe({
-            next: card => {
-                // The card says the folder and the name; a card that says only the path is read from it.
-                const path = typeof card?.path === 'string' ? card.path : '';
-                const cut = path.lastIndexOf('/');
-                const folder = typeof card?.folderPath === 'string' && card.folderPath !== '' ? card.folderPath
-                    : cut > 0 ? path.slice(0, cut) : cut === 0 ? '/' : '';
-                const name = typeof card?.name === 'string' && card.name !== '' ? card.name : cut >= 0 ? path.slice(cut + 1) : '';
-                if (folder === '' || name === '') {
+        this.http.get<{ folder?: unknown; entry?: { name?: unknown; path?: unknown; type?: unknown } }>(
+            `${base}/vfs/files/${encodeURIComponent(nodeId)}/place`,
+        ).subscribe({
+            next: place => {
+                const { name, path, type } = place?.entry ?? {};
+                if (typeof path !== 'string' || typeof name !== 'string') {
                     this.notThere(otherwise);
                     return;
                 }
-                this.state.revealInDirectory(folder, name);
+                const mode = this.route.snapshot.fragment;
+                if (type === 'file' && (mode === 'edit' || mode === 'view')) {
+                    this.editAddress.go(path, FILES_PATH, mode, {}, true);
+                    return;
+                }
+                if (type === 'file' && typeof place.folder === 'string') this.state.revealInDirectory(place.folder, name);
+                else this.state.navigateTo(path);
+                this.address.follow();
+            },
+            error: () => this.notThere(otherwise),
+        });
+    }
+
+    /**
+     * Opens the folder an address names, with the file selected that was open there before (Close says its name). An
+     * address that names a file, and not how it is open, opens the file's folder with it selected.
+     */
+    private openFolderOrFile(path: string, otherwise: string): void {
+        const { select } = (window.history.state ?? {}) as { select?: unknown };
+        if (typeof select === 'string' && select !== '') {
+            this.state.revealInDirectory(path, select);
+            this.address.follow();
+            return;
+        }
+        const base = this.store.selectSnapshot(AppConfigState.manifest)?.apiBase ?? '/api/v1';
+        this.http.get<{ type?: unknown }>(`${base}/vfs/files?path=${encodeURIComponent(path)}`).subscribe({
+            next: node => {
+                const cut = path.lastIndexOf('/');
+                if (node?.type === 'file') this.state.revealInDirectory(path.slice(0, cut) || '/', path.slice(cut + 1));
+                else this.state.navigateTo(path);
+                this.address.follow();
             },
             error: () => this.notThere(otherwise),
         });
@@ -415,11 +457,12 @@ export class VfsManagerComponent implements OnInit, OnDestroy {
     private notThere(otherwise: string): void {
         this.toast.error('This file is not there, or you may not open it.');
         this.state.navigateTo(otherwise);
+        this.address.follow();
     }
 
     ngOnInit(): void {
-        // A `?path=` query param (e.g. the Site detail "Browse files" deep-link)
-        // wins over the restored last path -- open the explorer at that folder.
+        // The folder the address names wins. Else a `?path=` query param (the address before folders had one, as mails and
+        // notifications hold it), else the last folder open.
         const saved     = this.prefs.getPageState<{ lastPath?: string; viewMode?: VfsViewMode }>('vfs');
         const queryPath = this.route.snapshot.queryParamMap.get('path');
         const startPath = (queryPath !== null && queryPath !== '') ? queryPath : (saved?.lastPath ?? '/');
@@ -429,14 +472,23 @@ export class VfsManagerComponent implements OnInit, OnDestroy {
         // file -- a notification announcing a generated document -- splits it
         // into folder + name rather than passing the file path itself.
         const select = this.route.snapshot.queryParamMap.get('select');
-        // `?node=` names a file by its id (a shared file link leads here): its card says where it is.
-        const nodeId = this.route.snapshot.queryParamMap.get('node');
-        if (nodeId !== null && nodeId !== '') {
+        // `?file=` names a file or a folder by its id, as Copy link writes it (`?node=` before): asked where it is now.
+        const nodeId = this.route.snapshot.queryParamMap.get('file') ?? this.route.snapshot.queryParamMap.get('node');
+        const asked = this.address.asked();
+        if (asked !== null) {
+            asked.subscribe(path => {
+                if (path === null) {
+                    this.notThere(startPath);
+                    return;
+                }
+                this.openFolderOrFile(path, startPath);
+            });
+        } else if (nodeId !== null && nodeId !== '') {
             this.openById(nodeId, startPath);
-        } else if (select !== null && select !== '') {
-            this.state.revealInDirectory(startPath, select);
         } else {
-            this.state.navigateTo(startPath);
+            if (select !== null && select !== '') this.state.revealInDirectory(startPath, select);
+            else this.state.navigateTo(startPath);
+            this.address.follow();
         }
         const viewMode = saved?.viewMode ?? this.consoleSettings.vfsView();
         if (null !== viewMode) {

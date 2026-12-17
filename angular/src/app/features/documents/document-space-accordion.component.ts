@@ -187,6 +187,19 @@ export class DocumentSpaceAccordionComponent implements OnInit {
                 // A restored folder below the space root is the same one list as any other: nothing to switch.
             });
         });
+        // A folder opened by its address, or by Back, may lie in another space: that space becomes the
+        // open one, and the folder stays.
+        effect(() => {
+            const path = this.state.currentPath();
+            const spaces = this.store.spaces();
+            untracked(() => {
+                const within = (root: string): boolean => path === root || path.startsWith(root + '/');
+                const active = this.store.activeRootPath();
+                if (active === null || within(active)) return;
+                const own = spaces.filter(s => within(s.rootPath)).sort((a, b) => b.rootPath.length - a.rootPath.length)[0];
+                if (own !== undefined) this.store.select(own.key);
+            });
+        });
     }
 
     ngOnInit(): void {

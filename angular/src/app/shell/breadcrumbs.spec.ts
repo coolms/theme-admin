@@ -25,6 +25,12 @@ describe('resolveCrumbs', () => {
         expect(crumbs.map(c => c.label)).not.toContain('Mailboxes');
     });
 
+    it('names a page by the menu item its route says it belongs to, where its address is not the item\'s', () => {
+        const files = { '/vfs': 'File System' } as Record<string, string>;
+        const got = labels(['files', 'personal', 'docs'], [{ end: 1, nav: '/vfs' } as { end: number }, { end: 3 }], sources({ navTitle: p => files[p] }));
+        expect(got).toEqual(['Home', 'File System']);
+    });
+
     it('leaves an id out when nothing names it, never showing it raw', () => {
         const got = labels(['email', 'mailboxes', ID, 'settings'], [{ end: 1 }, { end: 4, label: 'Settings' }], sources());
         expect(got).toEqual(['Home', 'Email', 'Settings']);

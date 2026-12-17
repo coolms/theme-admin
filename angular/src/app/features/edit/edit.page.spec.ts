@@ -3,11 +3,12 @@ import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Dialog } from '@angular/cdk/dialog';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router, UrlSegment } from '@angular/router';
 import { Store } from '@ngxs/store';
-import { Subject } from 'rxjs';
+import { BehaviorSubject, of, Subject } from 'rxjs';
 import { FileEditorRegistry } from '@coolms/ui-angular';
-import { EditPage, NO_EDITOR, routerReturn } from './edit.page';
+import { FilesSpaces } from '../vfs/files-spaces.service';
+import { EditPage, NO_EDITOR, NO_FILE, routerReturn } from './edit.page';
 
 @Component({ standalone: true, template: '' })
 class FakeEditor {}
@@ -20,7 +21,13 @@ describe('the admin edit address', () => {
     let closed: Subject<unknown>;
     let ref: { closed: Subject<unknown>; close: ReturnType<typeof vi.fn> };
     let dialog: { open: ReturnType<typeof vi.fn> };
-    let router: { navigateByUrl: ReturnType<typeof vi.fn> };
+    let router: { navigateByUrl: ReturnType<typeof vi.fn>; navigate: ReturnType<typeof vi.fn>; url: string };
+    /** The address the page stands at: the names after its base, how the file is open, and the base itself. */
+    let route: { snapshot: { url: UrlSegment[]; data: Record<string, unknown>; fragment: string | null }; fragment: BehaviorSubject<string | null> };
+    function stand(names: string[], fragment: string | null = 'edit', data: Record<string, unknown> = { openFileBase: '/files' }): void {
+        route.snapshot = { url: names.map(name => new UrlSegment(name, {})), data, fragment };
+        route.fragment.next(fragment);
+    }
     let registry: { resolve: ReturnType<typeof vi.fn>; openFor: ReturnType<typeof vi.fn> };
     let http: HttpTestingController;
     const base = new URL('.', document.baseURI).pathname;
@@ -33,7 +40,8 @@ describe('the admin edit address', () => {
         closed = new Subject();
         ref = { closed, close: vi.fn(() => closed.next(undefined)) };
         dialog = { open: vi.fn(() => ref) };
-        router = { navigateByUrl: vi.fn(async () => true) };
+        router = { navigateByUrl: vi.fn(async () => true), navigate: vi.fn(async () => true), url: '/' };
+        route = { snapshot: { url: [], data: {}, fragment: null }, fragment: new BehaviorSubject<string | null>(null) };
         registry = { resolve: vi.fn(() => ({ component: FakeEditor })), openFor: vi.fn(() => true) };
         TestBed.configureTestingModule({
             imports: [EditPage],
@@ -42,6 +50,8 @@ describe('the admin edit address', () => {
                 provideHttpClientTesting(),
                 { provide: Dialog, useValue: dialog },
                 { provide: Router, useValue: router },
+                { provide: ActivatedRoute, useValue: route },
+                { provide: FilesSpaces, useValue: { all: () => of([{ key: 'personal', rootPath: '/home/u1' }]) } },
                 { provide: Store, useValue: { selectSnapshot: () => ({ apiBase: '/api/v1' }) } },
                 { provide: FileEditorRegistry, useValue: registry },
             ],
@@ -53,6 +63,8 @@ describe('the admin edit address', () => {
     async function open(answer: object = { path: '/notes/a b.txt', mimeType: 'text/plain', type: 'file' }) {
         const fixture = TestBed.createComponent(EditPage);
         fixture.detectChanges();
+        // The spaces are asked first: the file itself is asked for once they have answered.
+        await new Promise(resolve => setTimeout(resolve, 0));
         const req = http.expectOne('/api/v1/vfs/files?path=%2Fnotes%2Fa%20b.txt');
         if (answer instanceof Error) req.flush({ detail: 'You may not open this file.' }, { status: 403, statusText: 'Forbidden' });
         else req.flush(answer);
@@ -67,41 +79,57 @@ describe('the admin edit address', () => {
         expect(routerReturn('/site/', '/admin/')).toBe('/dashboard');
     });
 
-    it('opens the registered editor with the file, and Close returns where the person came from', async () => {
-        at(`?path=${encodeURIComponent('/notes/a b.txt')}&return=${encodeURIComponent(base + 'documents?folder=x')}`);
+    it('opens the registered editor with the file its path names, and Close returns to the page it was opened from', async () => {
+        stand(['notes', 'a b.txt']);
+        history.pushState({ returnTo: '/content/documents?folder=x' }, '', `${base}files/notes/a%20b.txt#edit`);
         await open();
         expect(dialog.open).toHaveBeenCalledWith(FakeEditor, expect.objectContaining({ data: { node: expect.objectContaining({ path: '/notes/a b.txt' }) } }));
         expect(router.navigateByUrl).not.toHaveBeenCalled();
         closed.next(undefined);
-        expect(router.navigateByUrl).toHaveBeenCalledWith('/documents?folder=x');
+        expect(router.navigateByUrl).toHaveBeenCalledWith('/content/documents?folder=x');
     });
 
-    it('a return off the admin is not followed', async () => {
-        at(`?path=${encodeURIComponent('/notes/a b.txt')}&return=${encodeURIComponent('https://elsewhere.test/')}`);
-        await open();
-        closed.next(undefined);
-        expect(router.navigateByUrl).toHaveBeenCalledWith('/dashboard');
+    it('opened by a link, Close goes to the file\'s folder with it selected; a way back off the admin is not followed', async () => {
+        for (const kept of [null, { returnTo: 'https://elsewhere.test/' }, { returnTo: '//elsewhere.test/' }]) {
+            stand(['notes', 'a b.txt']);
+            history.pushState(kept, '', `${base}files/notes/a%20b.txt#edit`);
+            await open();
+            router.navigate.mockClear();
+            closed.next(undefined);
+            expect(router.navigate).toHaveBeenCalledWith(['/files', 'notes'], { state: { select: 'a b.txt' } });
+            expect(router.navigateByUrl).not.toHaveBeenCalled();
+        }
+    });
+
+    it('the address before files had one of their own leads to the file\'s, in its place, with its return', async () => {
+        stand([], null, {});
+        at(`?path=${encodeURIComponent('/home/u1/a.txt')}&return=${encodeURIComponent(base + 'content/documents')}`);
+        TestBed.createComponent(EditPage).detectChanges();
+        await Promise.resolve();
+        http.expectNone(() => true);
+        expect(router.navigate).toHaveBeenCalledWith(['/files', 'personal', 'a.txt'], { fragment: 'edit', state: { returnTo: '/content/documents' }, replaceUrl: true });
     });
 
     it('leaving the address closes the editor and goes nowhere else', async () => {
-        at(`?path=${encodeURIComponent('/notes/a b.txt')}`);
+        stand(['notes', 'a b.txt']);
         const fixture = await open();
         fixture.destroy();
         expect(ref.close).toHaveBeenCalled();
         expect(router.navigateByUrl).not.toHaveBeenCalled();
+        expect(router.navigate).not.toHaveBeenCalled();
     });
 
     it('says why when the address names no file, the server refuses, or no editor is installed', async () => {
-        at('');
+        stand(['notes', '..']);
         const none = TestBed.createComponent(EditPage);
         none.detectChanges();
         await none.whenStable();
         none.detectChanges();
         http.expectNone(() => true);
-        expect((none.nativeElement as HTMLElement).querySelector('[data-test="edit-refused"]')?.textContent?.trim()).not.toBe('');
+        expect((none.nativeElement as HTMLElement).querySelector('[data-test="edit-refused"]')?.textContent?.trim()).toBe(NO_FILE);
         expect(dialog.open).not.toHaveBeenCalled();
 
-        at(`?path=${encodeURIComponent('/notes/a b.txt')}`);
+        stand(['notes', 'a b.txt']);
         const refused = await open(new Error('403'));
         expect((refused.nativeElement as HTMLElement).querySelector('[data-test="edit-refused"]')).not.toBeNull();
 

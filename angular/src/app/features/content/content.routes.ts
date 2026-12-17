@@ -1,5 +1,7 @@
 import { type Routes } from '@angular/router';
 import { FileEditorRegistry } from '@coolms/ui-angular';
+import { openFileRoute } from '../edit/open-file.route';
+import { DOCUMENTS_PATH } from '../vfs/files-address';
 import { PageEditorComponent } from './page-editor.component';
 
 FileEditorRegistry.register('package', { component: PageEditorComponent, mode: 'dialog' });
@@ -17,11 +19,19 @@ export const CONTENT_ROUTES: Routes = [
     },
  // Document Library lives under /content/documents to match
     // its sidebar placement in the Content group.
+    // Documents and every folder in it are one route, so the page stays drawn while the folder changes.
     {
         path: 'documents',
-        loadComponent: () =>
-            import('../documents/explorer/document-library.page').then(m => m.DocumentLibraryPage),
         data: { fullHeight: true, activeNav: '/admin/content/documents' },
+        children: [
+            openFileRoute(DOCUMENTS_PATH),
+            {
+                matcher: segments => ({ consumed: segments }),
+                loadComponent: () =>
+                    import('../documents/explorer/document-library.page').then(m => m.DocumentLibraryPage),
+                data: { fullHeight: true, activeNav: '/admin/content/documents' },
+            },
+        ],
     },
     // (d), -- the `articles` route is GONE. Pages absorbed it:
     // same Packages, same mime, and now the same spaces, per-space creation,

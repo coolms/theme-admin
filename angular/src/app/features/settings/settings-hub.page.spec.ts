@@ -9,6 +9,7 @@ import { NEVER, of } from 'rxjs';
 import {
     AppInitService,
     ComponentRegistry,
+    AuthState,
     ConsoleAccessService,
     ConsoleActivation,
     ErrorHandlerService,
@@ -61,7 +62,14 @@ describe('SettingsHubPageComponent -- the route chooses the scope', () => {
                 { provide: ModuleSettingsService, useValue: { list: () => of(BLOCKS), get: () => NEVER, save: (key: string) => of(BLOCKS.find(b => b.key === key)) } },
                 { provide: FormRenderService, useValue: { fetch: () => NEVER } },
                 { provide: NaviGraphService, useValue: { loadTree: () => NEVER, isVisible: () => true, matchesShowWhen: () => true } },
-                { provide: Store, useValue: { select: () => of([]), selectSnapshot: () => undefined } },
+                // Signed in: a module's mount is then asked of the console, as the test means.
+                {
+                    provide: Store,
+                    useValue: {
+                        select: () => of([]),
+                        selectSnapshot: (s: unknown) => (s === AuthState.isAuthenticated || undefined),
+                    },
+                },
                 { provide: UserPreferencesService, useValue: { getPageState: () => null, setPageState: () => undefined } },
                 { provide: ConfirmDialogService, useValue: { confirmDiscard: () => of(true), confirm: () => of(true) } },
                 { provide: ToastService, useValue: createSpyObj('ToastService', ['success', 'error']) },

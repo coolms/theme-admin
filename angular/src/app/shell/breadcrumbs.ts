@@ -19,6 +19,8 @@ export interface Crumb {
 export interface CrumbLevel {
     readonly end: number;
     readonly label?: string;
+    /** The menu item the route says it belongs to (`data.activeNav`): its title names the crumb where nothing else does. */
+    readonly nav?: string;
 }
 
 export interface CrumbSources {
@@ -37,7 +39,8 @@ export function resolveCrumbs(segments: readonly string[], levels: readonly Crum
             crumbs.push({ path, label: named.label, ...(named.link ? { link: named.link } : {}) });
             continue;
         }
-        const declared = levels.find(l => l.end === i)?.label ?? sources.navTitle(path);
+        const level = levels.find(l => l.end === i);
+        const declared = level?.label ?? sources.navTitle(path) ?? (level?.nav ? sources.navTitle(level.nav) : undefined);
         if (declared) {
             crumbs.push({ path, label: declared });
         }
