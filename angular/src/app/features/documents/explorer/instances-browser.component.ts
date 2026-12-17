@@ -1,6 +1,6 @@
 import { failureWords } from '../../../shared/failure-words';
 import { CommonModule } from '@angular/common';
-import { CmsDropzoneDirective, CmsItemInteractionsDirective, ContextMenuService, DataGridComponent, DataGridData, PageFooterService, type CmsDropzoneConfig, type CmsSelectionChange } from '@coolms/ui-angular';
+import { CmsDropzoneDirective, CmsItemInteractionsDirective, ContextMenuService, DataGridComponent, DataGridData, FileEditorRegistry, PageFooterService, type CmsDropzoneConfig, type CmsSelectionChange } from '@coolms/ui-angular';
 import { type DocumentTemplate } from '../shared/document-explorer.types';
 import {
     AfterViewInit,
@@ -886,7 +886,7 @@ export class InstancesBrowserComponent implements AfterViewInit, OnDestroy {
         this.contextMenu.openFromNodes(
             payload.event,
             this.state.toolbarNodes(),
-            { _kind: 'instance', _status: payload.item.status, _surface: 'context' },
+            { _kind: 'instance', _status: payload.item.status, _surface: 'context', _editable: FileEditorRegistry.hasEditorForMime(payload.item.mimeType ?? null) },
             (action) => this.state.dispatchAction(action),
         );
     }
