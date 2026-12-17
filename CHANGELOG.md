@@ -769,6 +769,11 @@ the elevation state; against one that does not, the admin behaves as before.
   **Terminal**, now asks for elevation like any other locked item. Before, it
   showed the lock, but a click opened the terminal without asking.
 
+- **In chat Enter is a new line, and Ctrl+Enter (Cmd+Enter on a Mac) sends**: in a conversation, a thread, the quick panel
+  and the agents' chat; Send names its key under the pointer. The thread's and the panel's fields grow with their lines.
+
+- **The chat's Settings action opens the chat's own settings**, where the server declares it.
+
 ## 2.0.0-alpha6 - 2026-10-07
 
 ### Deprecated

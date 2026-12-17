@@ -27,6 +27,7 @@ import { ChatRoomNudge, MessagesLiveEventsService } from './messages-live-events
 import { ChatConversationDto, ChatMessageDto } from './messages.types';
 import { type ClosedBecause, closedBecause, closedWords } from './conversation-closed.util';
 import { draftKey } from '@coolms/ui-client';
+import { SEND_TITLE, sendsMessage } from './composer-send';
 import { TextDrafts } from './conversation-drafts';
 
 /**
@@ -98,7 +99,7 @@ import { TextDrafts } from './conversation-drafts';
                               [value]="composerText()"
                               (input)="composerText.set(asValue($event))"
                               (keydown)="onComposerKeydown($event)"></textarea>
-                    <button type="button" class="mqp__send" [disabled]="!canSend()" (click)="sendReply()" aria-label="Send">
+                    <button type="button" class="mqp__send" [disabled]="!canSend()" (click)="sendReply()" aria-label="Send" [title]="sendTitle">
                         <i class="bi bi-send"></i>
                     </button>
                 </div>
@@ -201,7 +202,8 @@ import { TextDrafts } from './conversation-drafts';
         .mqp__hint--older { text-align: center; padding: .3rem; }
         .mqp__closed { flex-shrink: 0; margin: 0; padding: .6rem .2rem 0; border-top: 1px solid var(--cms-border, #e5e7eb); color: var(--cms-text-secondary); font-size: .85rem; }
         .mqp__composer { flex-shrink: 0; display: flex; align-items: flex-end; gap: .4rem; padding-top: .5rem; border-top: 1px solid var(--cms-border, #e5e7eb); }
-        .mqp__input { flex: 1 1 auto; resize: none; max-height: 110px; min-height: 38px; border: 1px solid var(--cms-border-input); border-radius: var(--cms-radius-md, 8px); padding: .45rem .6rem; font: inherit; font-size: .85rem; }
+        .mqp__input { flex: 1 1 auto; resize: none; field-sizing: content; max-height: 110px; min-height: 38px; border: 1px solid var(--cms-border-input); border-radius: var(--cms-radius-md, 8px); padding: .45rem .6rem; font: inherit; font-size: .85rem; }
+        @supports not (field-sizing: content) { .mqp__input { height: 4.5em; } }
         .mqp__send { flex: 0 0 auto; border: 0; background: var(--cms-primary, #2563eb); color: var(--cms-text-inverse); border-radius: var(--cms-radius-md, 8px); width: 38px; height: 38px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
         .mqp__send:disabled { opacity: .5; cursor: default; }
     `],
@@ -514,9 +516,11 @@ export class MessagesQuickPanelComponent implements OnInit {
         return (event.target as HTMLTextAreaElement).value;
     }
 
-    /** Enter sends; Shift+Enter / IME composition fall through to a newline. */
+    protected readonly sendTitle = SEND_TITLE;
+
+    /** Ctrl or Cmd with Enter sends; Enter is a new line. */
     onComposerKeydown(event: KeyboardEvent): void {
-        if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+        if (sendsMessage(event)) {
             event.preventDefault();
             this.sendReply();
         }

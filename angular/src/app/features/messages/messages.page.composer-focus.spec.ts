@@ -3,6 +3,7 @@ import { signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { Router } from '@angular/router';
 import { Store } from '@ngxs/store';
 import { NEVER, of } from 'rxjs';
 import { AppConfigState, AuthState, NaviGraphService, type NaviGraphNode } from '@coolms/core-angular';
@@ -160,20 +161,49 @@ describe('MessagesPageComponent -- the composer\'s focus', () => {
         }
     }
 
-    it('Enter sends what is written in a conversation opened after the page was drawn; Shift+Enter does not', async () => {
+    it('Ctrl+Enter and Cmd+Enter send what is written in a conversation opened after the page was drawn; Enter does not', async () => {
         posted.length = 0;
         await show();
         const text = el().querySelector<HTMLElement>('.msg__composer-shell [contenteditable="true"]')!;
         text.focus();
-        const press = (shiftKey: boolean): void => {
+        const press = (held: KeyboardEventInit): void => {
             fixture.componentInstance.composerHtml.set('<p>Hello</p>');
-            text.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', shiftKey, bubbles: true, cancelable: true }));
+            text.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ...held, bubbles: true, cancelable: true }));
         };
-        press(true);
+        press({});
+        expect(posted.length, 'Enter').toBe(0);
+        press({ shiftKey: true });
         expect(posted.length, 'Shift+Enter').toBe(0);
-        press(false);
-        expect(posted.length, 'Enter').toBe(1);
+        press({ ctrlKey: true, isComposing: true });
+        expect(posted.length, 'an input method composing').toBe(0);
+        press({ ctrlKey: true });
+        expect(posted.length, 'Ctrl+Enter').toBe(1);
         expect(posted[0].slice(0, 2)).toEqual(['d1', '<p>Hello</p>']);
+        expect(el().querySelector('.msg__send')?.getAttribute('title')).toBe('Send (Ctrl+Enter)');
+    });
+
+    it('Enter is one new line in the text, and twice an empty one between', async () => {
+        await show();
+        const text = el().querySelector<HTMLElement>('.msg__composer-shell [contenteditable="true"]')!;
+        const enter = (): boolean => text.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true }));
+        text.focus();
+        document.execCommand('insertText', false, 'one');
+        await settled();
+        enter();
+        document.execCommand('insertText', false, 'two');
+        await settled();
+        enter();
+        enter();
+        document.execCommand('insertText', false, 'three');
+        await settled();
+        expect(fixture.componentInstance.composerHtml()).toBe('<p>one<br>two<br><br>three</p>');
+    });
+
+    it('the Settings action opens the chat\'s own settings', async () => {
+        await show();
+        const to = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+        fixture.componentInstance.onHeaderAction('settings');
+        expect(to).toHaveBeenCalledExactlyOnceWith(['/chat', 'settings']);
     });
 
     it('typing in the composer draws its line above stronger and no ring; a button in it, and the search field, draw theirs', async () => {

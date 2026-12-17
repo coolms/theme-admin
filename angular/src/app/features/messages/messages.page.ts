@@ -57,6 +57,7 @@ import { CHAT_FILE_MAX_BYTES, CHAT_FILES_MAX, filesNotRefused, filesRefusedWords
 import { FilesPickerSource } from '../vfs/files-picker-source';
 import { rangeOfText } from './quote-range';
 import { failureWords } from '../../shared/failure-words';
+import { SEND_TITLE, sendsMessage } from './composer-send';
 import { compactTime, messageLayoutOf, startsRun as startsRunOf } from './message-layout.util';
 import {
     type PlaySource, createSender, createTyping, draftKey, heardTyping, isImageFile, messageSent, nextLapse, sentTyping, shouldSendTyping, stoppedTyping, typingLine, typingNow, type TypingSender, type TypingState,
@@ -67,6 +68,8 @@ import { MediaPlayerComponent } from '@coolms/document-viewer-angular';
 
 /** The header node id that opens the public channels list (the Chat tree's /browse-channels). */
 const BROWSE_CHANNELS = 'browse-channels';
+/** The header node id that opens the chat's own settings, in the module's scope. */
+const SETTINGS = 'settings';
 
 /**
  * Internal chat (`/admin/chat`, shell - rich composer
@@ -84,13 +87,12 @@ const BROWSE_CHANNELS = 'browse-channels';
  * is kept as a safety net for when realtime is unavailable (e.g. the Messenger
  * worker is down); both feed the same dedupe-by-id merge.
  *
- * The composer is the `comment`-profile `<coolms-editor>` (bold/italic/strike/
- * sup/sub/link) and posts `bodyFormat:html` -- the backend sanitises the HTML to
- * the comment allow-list on write, so nothing unsafe ever persists.
+ * The composer is the `chat`-profile `<coolms-editor>` (bold/italic/strike/
+ * link/code) and posts `bodyFormat:html` -- the backend sanitises the HTML to
+ * the profile's allow-list on write, so nothing unsafe ever persists.
  * Messages render html via Angular's auto-sanitised `[innerHTML]` (plain bodies
- * still escape through `{{ }}`). Enter sends; Shift+Enter inserts a newline
- * (a capture-phase intercept stops ProseMirror from splitting the paragraph on
- * a bare Enter).
+ * still escape through `{{ }}`). Enter is a line break; Ctrl or
+ * Cmd with Enter sends ({@link sendsMessage}), caught before the editor's keys.
  *
  * Attachments: a 📎 button uploads each picked file to the user's private
  * chat-uploads store (`POST /chat/attachments`, multipart) -> pending chips ->
@@ -709,7 +711,7 @@ const BROWSE_CHANNELS = 'browse-channels';
                                         <i class="bi bi-folder2-open"></i>
                                     </button>
                                 </div>
-                                <button type="button" class="msg__send"
+                                <button type="button" class="msg__send" [title]="sendTitle"
                                         [disabled]="!canSend()"
                                         (click)="doSend()">
                                     <i class="bi bi-send-fill"></i>
@@ -753,7 +755,7 @@ const BROWSE_CHANNELS = 'browse-channels';
                                   (keydown)="onThreadKeydown($event)"></textarea>
                         <button type="button" class="msg__tp-send"
                                 [disabled]="sendingThreadReply() || !threadReply().trim()"
-                                (click)="sendThreadReply()" title="Send reply"><i class="bi bi-send-fill"></i></button>
+                                (click)="sendThreadReply()" aria-label="Send reply" [title]="sendTitle"><i class="bi bi-send-fill"></i></button>
                     </div>
                     }
                 </aside>
@@ -1073,7 +1075,8 @@ const BROWSE_CHANNELS = 'browse-channels';
         .msg__tp-body { flex: 1 1 auto; overflow-y: auto; padding: 2.25rem 1rem .7rem; display: flex; flex-direction: column; gap: .5rem; }
         .msg__tp-empty { color: var(--cms-text-secondary, #525a66); font-size: .8rem; font-style: italic; margin: .2rem 0; }
         .msg__tp-composer { flex-shrink: 0; display: flex; align-items: flex-end; gap: .4rem; padding: .6rem .8rem; border-top: 1px solid var(--cms-border, #e5e7eb); background: var(--cms-surface); }
-        .msg__tp-input { flex: 1 1 auto; resize: none; border: 1px solid var(--cms-border-input); border-radius: var(--cms-radius-lg, 10px); padding: .5rem .7rem; font: inherit; font-size: .85rem; min-height: 38px; max-height: 140px; }
+        .msg__tp-input { flex: 1 1 auto; resize: none; field-sizing: content; border: 1px solid var(--cms-border-input); border-radius: var(--cms-radius-lg, 10px); padding: .5rem .7rem; font: inherit; font-size: .85rem; min-height: 38px; max-height: 140px; }
+        @supports not (field-sizing: content) { .msg__tp-input { height: 4.5em; } }
         .msg__tp-send { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; border: 0; border-radius: var(--cms-radius-lg, 10px); background: var(--cms-primary, #2563eb); color: var(--cms-text-inverse); cursor: pointer; font-size: 1rem; }
         .msg__tp-send:disabled { background: var(--cms-text-muted); cursor: default; }
         /* Error strip on the palette's own danger pair. The text was #b91c1c and
@@ -1899,6 +1902,8 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
     /** Client-side conversation-list filter query (matches the counterpart name / group title). */
     readonly convQuery = signal('');
 
+    protected readonly sendTitle = SEND_TITLE;
+
     /** The conversation list's tree: the page's title, its header actions and the list's filters. */
     readonly listTree = 'navi.toolbar.chat.list';
     private readonly naviGraph = inject(NaviGraphService);
@@ -1942,12 +1947,17 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
         this.convRows()?.nativeElement.scrollTo({ top: 0 });
     }
 
-    /** A header node chosen: New chat opens the new-conversation picker; browsing channels opens the channels list. */
+    /**
+     * A header node chosen: New chat opens the new-conversation picker; browsing channels opens the channels list;
+     * Settings opens the chat's settings.
+     */
     onHeaderAction(id: string): void {
         if (id === 'new-conversation') {
             this.toggleNew();
         } else if (id === BROWSE_CHANNELS) {
             this.toggleChannels();
+        } else if (id === SETTINGS) {
+            void this.router.navigate(['/chat', 'settings']);
         }
     }
 
@@ -2309,10 +2319,11 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
 
 
     /**
-     * Enter-to-send: a bare Enter in the composer, caught in the CAPTURE phase before the editor's own keymap (bound on
-     * the inner contenteditable) can split the paragraph. Shift+Enter and IME composition fall through to the editor.
+     * The composer's keys, caught in the CAPTURE phase before the editor's own keymap (bound on the inner
+     * contenteditable): an open suggestion list takes the arrows, Enter, Tab and Escape; Ctrl or Cmd with Enter sends;
+     * Enter alone is a line break. Every other key is the editor's.
      */
-    private readonly enterHandler = (ev: KeyboardEvent): void => {
+    private readonly composerKeys = (ev: KeyboardEvent): void => {
         // The #-channel popover takes the same priority as the @ one -- only
         // one of the two can be open, since their triggers are different
         // characters at the caret.
@@ -2364,12 +2375,19 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
                 return;
             }
         }
-        if (ev.key !== 'Enter' || ev.shiftKey || ev.isComposing) {
+        if (sendsMessage(ev)) {
+            ev.preventDefault();
+            ev.stopPropagation();
+            this.doSend();
             return;
         }
-        ev.preventDefault();
-        ev.stopPropagation();
-        this.doSend();
+        // Enter alone is a new line. The editor would start a paragraph, which a message draws one empty line apart;
+        // its own key for a line break is Shift+Enter.
+        if (ev.key === 'Enter' && !ev.shiftKey && !ev.altKey && !ev.isComposing && ev.keyCode !== 229) {
+            ev.preventDefault();
+            ev.stopPropagation();
+            ev.target?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', shiftKey: true, bubbles: true, cancelable: true }));
+        }
     };
 
     /**
@@ -2377,11 +2395,11 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
      * and the person may write in it, so it is bound each time it appears and unbound as it goes. The editor re-mounts
      * inside it without a new binding.
      */
-    private readonly enterToSend = effect(onCleanup => {
+    private readonly composerKeysBound = effect(onCleanup => {
         const el = this.composerEl()?.nativeElement;
         if (el === undefined) return;
-        el.addEventListener('keydown', this.enterHandler, true);
-        onCleanup(() => el.removeEventListener('keydown', this.enterHandler, true));
+        el.addEventListener('keydown', this.composerKeys, true);
+        onCleanup(() => el.removeEventListener('keydown', this.composerKeys, true));
     });
 
     ngOnDestroy(): void {
@@ -4035,7 +4053,7 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
 
     /** Enter sends the reply; Shift+Enter inserts a newline. */
     onThreadKeydown(ev: KeyboardEvent): void {
-        if ('Enter' === ev.key && !ev.shiftKey) {
+        if (sendsMessage(ev)) {
             ev.preventDefault();
             this.sendThreadReply();
         }
