@@ -11,12 +11,13 @@ import {
     signal,
     untracked,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { forkJoin, of } from 'rxjs';
 import { filter } from 'rxjs/operators';
 
 import { CalendarDto, CalendarItemDto } from './calendars.types';
+import { CalendarColoursService } from './calendar-colours.service';
 import { CalendarsApiService } from './calendars-api.service';
 import { ErrorHandlerService } from '@coolms/core-angular';
 import { DateTimeFormatService, DrawerService, ToastService, UserCalendarPreferencesService } from '@coolms/ui-angular';
@@ -99,7 +100,7 @@ const LOOKAHEAD_DAYS = 14;
                                         [class.ev--tentative]="item.status === 'tentative'"
                                         (click)="openEditor(item)">
                                         <span class="ev__dot"
-                                              [style.background]="item.color || defaultColor"></span>
+                                              [style.background]="item.color || calendarColor()"></span>
                                         <span class="ev__title">{{ item.title }}</span>
                                         <span class="ev__time">{{ formatTime(item) }}</span>
                                     </li>
@@ -270,11 +271,13 @@ export class CalendarQuickPanelComponent implements OnInit {
     private readonly destroyRef = inject(DestroyRef);
 
     readonly lookaheadDays = LOOKAHEAD_DAYS;
-    readonly defaultColor  = 'var(--cms-accent, #F5A623)';
 
     readonly items   = signal<CalendarItemDto[]>([]);
     /** The calendar the list shows: its zone places all-day items and seeds a new event. Loaded once per slug. */
     readonly calendar = signal<CalendarDto | null>(null);
+    private readonly colours = toSignal(inject(CalendarColoursService).all());
+    /** What an event with no colour of its own is marked in: its calendar's, the accent until that is read. */
+    readonly calendarColor = computed(() => this.colours()?.get(this.calendar()?.id ?? '') ?? 'var(--cms-accent, #F5A623)');
     readonly loading = signal<boolean>(true);
     readonly error   = signal<string | null>(null);
     /**

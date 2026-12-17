@@ -240,6 +240,13 @@ export interface CalendarItemExceptionRequest {
     readonly title?:            string | null;
     readonly description?:      string | null;
     readonly status?:           CalendarItemStatusCode | null;
+    /** Left out, what the event has stays; null clears it. */
+    readonly location?:         string | null;
+    /** Left out, what the event has stays; null clears it, and the event is drawn in its calendar's. */
+    readonly color?:            string | null;
+    readonly visibility?:       CalendarItemVisibilityCode;
+    /** With true, `newStart` and `newEnd` are bare dates, the end the day after the last. */
+    readonly allDay?:           boolean;
 }
 
 export interface CalendarItemExceptionResponse {
@@ -284,6 +291,13 @@ export interface CalendarItemSplitRequest {
     readonly title?:            string | null;
     readonly description?:      string | null;
     readonly status?:           CalendarItemStatusCode | null;
+    /** Left out, what the event has stays; null clears it. */
+    readonly location?:         string | null;
+    /** Left out, what the event has stays; null clears it, and the event is drawn in its calendar's. */
+    readonly color?:            string | null;
+    readonly visibility?:       CalendarItemVisibilityCode;
+    /** With true, `newStart` and `newEnd` are bare dates, the end the day after the last. */
+    readonly allDay?:           boolean;
 }
 
 export interface CalendarItemSplitResponse {

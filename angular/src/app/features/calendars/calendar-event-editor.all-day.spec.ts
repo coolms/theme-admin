@@ -70,6 +70,23 @@ describe('an all-day event in the editor', () => {
         expect(written.create.mock.calls.map((c) => c[0].color)).toEqual([null, '#2563eb']);
     });
 
+    it('a colour of its own is given up for its calendar\'s, and only by one who may change the event', () => {
+        const button = (fixture: ComponentFixture<CalendarEventEditorComponent>) =>
+            (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('[data-test=event-clear-color]');
+        const fixture = open({ item: { ...ITEM, color: '#4a90e8' } as never });
+        button(fixture)!.click();
+        fixture.detectChanges();
+
+        expect(button(fixture)).toBeNull();
+        expect((fixture.nativeElement as HTMLElement).querySelector('[data-test=event-no-color]')).not.toBeNull();
+        expect(document.activeElement, 'the button is gone, so the field keeps the focus').toBe((fixture.nativeElement as HTMLElement).querySelector('input[type=color]'));
+        fixture.componentInstance.onSave();
+        expect(written.update.mock.calls[0][1]).toMatchObject({ color: null });
+
+        TestBed.resetTestingModule();
+        expect(button(open({ canEdit: false, item: { ...ITEM, color: '#4a90e8' } as never }))).toBeNull();
+    });
+
     it('one day chosen is sent ending the day after', () => {
         const editor = open({ item: ITEM as never }).componentInstance;
         editor.onRangeChange({ start: '2026-11-20', end: '2026-11-20', allDay: true });
@@ -89,6 +106,35 @@ describe('an all-day event in the editor', () => {
         open({ item: { ...ITEM, recurrence: 'RRULE:FREQ=WEEKLY' } as never, occurrenceInstant: '2026-11-09T00:00:00Z' }, scope).componentInstance.onSave();
         await vi.waitFor(() => expect(written[call]).toHaveBeenCalled());
         expect(written[call].mock.calls[0][1]).toMatchObject({ newStart: '2026-11-09', newEnd: '2026-11-12' });
+    });
+
+    describe.each([['this', 'exception'], ['following', 'split']] as const)('of a series, saved for "%s"', (scope, call) => {
+        const SERIES = { item: { ...ITEM, type: 'event', location: 'Room 1', color: '#4a90e8', visibility: 'default', recurrence: 'RRULE:FREQ=WEEKLY' } as never,
+            occurrenceInstant: '2026-11-09T00:00:00Z' };
+
+        it('its place, colour, visibility and all day are sent with it', async () => {
+            const editor = open(SERIES, scope).componentInstance;
+            editor.location = ' Room 2 ';
+            editor.description = ' ';
+            editor.color = null;
+            editor.visibility = 'private';
+            editor.onRangeChange({ start: '2026-11-09T10:00:00Z', end: '2026-11-09T11:00:00Z', allDay: false });
+            editor.onSave();
+            await vi.waitFor(() => expect(written[call]).toHaveBeenCalled());
+            expect(written[call].mock.calls[0][1]).toMatchObject({ location: 'Room 2', description: '', color: null, visibility: 'private', allDay: false, newStart: '2026-11-09T10:00:00Z' });
+        });
+
+        it.each([
+            ['repeat', (e: CalendarEventEditorComponent) => e.recurrenceSpec.set('RRULE:FREQ=DAILY')],
+            ['type', (e: CalendarEventEditorComponent) => { e.type = 'task'; }],
+            ['days off', (e: CalendarEventEditorComponent) => { e.nwdPolicy = 'skip'; }],
+        ])('a changed %s is the whole series\' and is refused in words, never dropped', async (_what, change) => {
+            const editor = open(SERIES, scope).componentInstance;
+            change(editor);
+            editor.onSave();
+            await vi.waitFor(() => expect(editor.error()).toContain('Save them for all events'));
+            expect(written[call]).not.toHaveBeenCalled();
+        });
     });
 
     describe('one event of a series', () => {

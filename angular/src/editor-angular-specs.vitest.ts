@@ -21,3 +21,4 @@ import '../../../editor-angular/src/lib/pagination/pagination-extension.spec';
 import '../../../editor-angular/src/lib/pagination/repeated-headers.spec';
 import '../../../editor-angular/src/lib/extensions/table/table-tools-row.spec';
 import '../../../editor-angular/src/lib/inherited-run-values.spec';
+import '../../../editor-angular/src/lib/extensions/image/document-image-view.spec';

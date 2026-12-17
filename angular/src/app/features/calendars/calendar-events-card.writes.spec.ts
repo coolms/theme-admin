@@ -74,6 +74,9 @@ describe('CalendarEventsCardComponent -- each write names the row and the versio
             'deleteFollowingCalendarItem',
             'getCalendarItem',
             'listCalendarItems',
+            'createCalendarItem',
+            'previewCalendarYear',
+            'listCalendarsPage',
         ]);
         for (const m of Object.keys(api) as (keyof CalendarsApiService)[]) {
             (api[m] as Mock).mockReturnValue(of({}));
@@ -111,6 +114,53 @@ describe('CalendarEventsCardComponent -- each write names the row and the versio
         await Promise.resolve();
         await Promise.resolve();
     }
+
+    it('a duplicate takes the event\'s own colour, never the calendar\'s it is drawn in', async () => {
+        api.createCalendarItem.mockReturnValue(of({}) as never);
+        const drawn = (ownColor: string | null) => ({ ...EDITED, color: '#4a90e8', extendedProps: { ...EDITED.extendedProps, ownColor } });
+        await fromTheMenu(drawn(null), () => card['onCmenuDuplicate']());
+        await fromTheMenu(drawn('#e84a6b'), () => card['onCmenuDuplicate']());
+
+        expect(api.createCalendarItem.mock.calls.map(([sent]) => sent.color)).toEqual([null, '#e84a6b']);
+    });
+
+    it('an event with no colour of its own is drawn in its calendar\'s, one with its own in that', () => {
+        const row = { ...EDITED.extendedProps, title: 'A', start: '2026-10-20T08:30:00Z', end: '2026-10-20T09:00:00Z', allDay: false, recurrence: null };
+        api.listCalendarItems.mockReturnValue(of([{ ...row, id: 'plain', color: null }, { ...row, id: 'own', color: '#123456' }]) as never);
+        api.previewCalendarYear.mockReturnValue(of({ items: [] }) as never);
+        api.listCalendarsPage.mockReturnValue(of({ items: [{ id: 'cal-1' }], totalItems: 1, page: 1, pageSize: 200 }) as never);
+        const drawn = vi.fn();
+        card['loadEvents'](new Date('2026-10-01T00:00:00Z'), new Date('2026-11-01T00:00:00Z'), drawn, vi.fn());
+
+        return vi.waitFor(() => expect(drawn.mock.calls[0][0]).toMatchObject([
+            { id: 'plain', color: '#4a90e8', extendedProps: { ownColor: null } },
+            { id: 'own', color: '#123456', extendedProps: { ownColor: '#123456' } },
+        ]));
+    });
+
+    it.each([['this', 'createCalendarItemException'], ['following', 'splitCalendarItem']] as const)(
+        'an all-day event of a series dragged, for "%s", is sent with its dates, whatever the zone it is drawn in', async (answer, call) => {
+            scope = answer;
+            // Drawn in Moscow: the midnight of 22 October there is the evening of the 21st in UTC.
+            const day = { ...SHIFTED, allDay: true, start: new Date('2026-10-20T21:00:00Z'), end: new Date('2026-10-21T21:00:00Z'), startStr: '2026-10-21', endStr: '2026-10-22' };
+            const moved = { ...day, start: new Date('2026-10-21T21:00:00Z'), end: new Date('2026-10-22T21:00:00Z'), startStr: '2026-10-22', endStr: '2026-10-23' };
+            card['onEventDrop']({ event: moved, oldEvent: day, revert: vi.fn() });
+            await vi.waitFor(() => expect(api[call]).toHaveBeenCalled());
+
+            expect((api[call] as Mock).mock.calls[0][1]).toEqual({
+                recurrenceInstant: '2026-10-20T07:00:00+00:00', newStart: '2026-10-22', newEnd: '2026-10-23', allDay: true,
+            });
+        });
+
+    it('an event dragged from the all-day row into the hours is an hour long, not without an end', () => {
+        const single = { ...EDITED.extendedProps, seriesId: null, parentItemId: null };
+        const day = { ...EDITED, extendedProps: single, allDay: true, startStr: '2026-10-20', endStr: '2026-10-21' };
+        const moved = { ...day, allDay: false, start: new Date('2026-10-20T10:00:00Z'), end: null, startStr: '2026-10-20T10:00:00Z', endStr: '' };
+        card['onEventDrop']({ event: moved, oldEvent: day, revert: vi.fn() });
+
+        expect(api.updateCalendarItem).toHaveBeenCalledExactlyOnceWith('exception-1',
+            { start: '2026-10-20T10:00:00.000Z', end: '2026-10-20T11:00:00.000Z', allDay: false }, 9);
+    });
 
     it('a status set on an edited occurrence changes its exception, naming the exception\'s version', async () => {
         await fromTheMenu(EDITED, () => card['onCmenuSetStatus']('tentative'));
@@ -158,6 +208,7 @@ describe('CalendarEventsCardComponent -- each write names the row and the versio
             recurrenceInstant: '2026-10-20T07:00:00+00:00',
             newStart: '2026-10-20T10:00:00.000Z',
             newEnd: '2026-10-20T10:30:00.000Z',
+            allDay: false,
         }, 3);
     });
 
@@ -173,6 +224,7 @@ describe('CalendarEventsCardComponent -- each write names the row and the versio
             recurrenceInstant: '2026-10-20T07:00:00+00:00',
             newStart: '2026-10-20T10:00:00.000Z',
             newEnd: '2026-10-20T10:30:00.000Z',
+            allDay: false,
         }, 3);
     });
 
