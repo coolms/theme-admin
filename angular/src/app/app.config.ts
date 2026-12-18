@@ -17,6 +17,7 @@ import { provideImageEditorRailMode } from './features/image-editor/image-editor
 import { provideImageEditorSideWidth } from './features/image-editor/image-editor-side-width.provider';
 import { SHEET_DOCUMENT_MIME, SheetEditorDialogComponent, XLSX_MIME, XLTX_MIME } from '@coolms/sheet-editor-angular';
 import { provideDtmplEditors } from '@coolms/dtmpl-angular';
+import { CoolmsImageEditorHostComponent, IMAGE_EDITOR_MIMES } from '@coolms/image-editor-angular';
 import { routes } from './app.routes';
 import { CONSOLE_ENTRIES } from './console.registry';
 import { AUTH_AUDIENCE, AuthState, AppConfigState, CURRENT_SECTION, type CurrentSectionPort, authInterceptor, elevationInterceptor, passwordChangeInterceptor, sectionInterceptor, AppInitService, ComponentRegistry, provideConsole } from '@coolms/core-angular';
@@ -58,6 +59,9 @@ FileEditorRegistry.register(SHEET_DOCUMENT_MIME, { component: SheetEditorDialogC
 // endpoints.
 FileEditorRegistry.register(XLSX_MIME, { component: SheetEditorDialogComponent });
 FileEditorRegistry.register(XLTX_MIME, { component: SheetEditorDialogComponent });
+// An image opened at its own address (`/files/.../photo.jpg#edit`) is drawn in the page; File System's double click
+// still opens its dialog.
+for (const mime of IMAGE_EDITOR_MIMES) FileEditorRegistry.register(mime, { component: CoolmsImageEditorHostComponent });
 
 
 

@@ -24,6 +24,10 @@ export const PAGE_KIT_EDITORS: ReadonlyArray<{ readonly mimes: readonly string[]
         ],
         load: () => import('@coolms/sheet-editor-angular').then((kit) => kit.SheetEditorDialogComponent),
     },
+    {
+        mimes: ['image/png', 'image/jpeg'],
+        load: () => import('@coolms/image-editor-angular').then((kit) => kit.CoolmsImageEditorHostComponent),
+    },
 ];
 
 /** Whether a MIME type opens in the document editor, which needs a profile of the server's. */

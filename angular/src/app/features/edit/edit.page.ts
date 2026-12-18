@@ -51,6 +51,7 @@ import {
 } from '@coolms/ui-angular';
 import { DtmplEditorDialogComponent } from '@coolms/dtmpl-angular';
 import { SheetEditorDialogComponent } from '@coolms/sheet-editor-angular';
+import { CoolmsImageEditorHostComponent } from '@coolms/image-editor-angular';
 import { DesignerEditorDialogComponent } from '../designer/designer-editor-dialog.component';
 import { failureWords } from '../../shared/failure-words';
 import { FILES_PATH, filesCommands, filesPath } from '../vfs/files-address';
@@ -70,7 +71,10 @@ export const NO_EDITOR = 'No editor is installed for this kind of file.';
 /** The editors drawn in the page under the bar; every other editor opens as its dialog over the page. */
 export const HOSTED_EDITORS = new InjectionToken<ReadonlySet<Type<unknown>>>('HOSTED_EDITORS', {
     providedIn: 'root',
-    factory: () => new Set<Type<unknown>>([CodeEditorComponent, DtmplEditorDialogComponent, SheetEditorDialogComponent, DesignerEditorDialogComponent]),
+    factory: () => new Set<Type<unknown>>([
+        CodeEditorComponent, DtmplEditorDialogComponent, SheetEditorDialogComponent, DesignerEditorDialogComponent,
+        CoolmsImageEditorHostComponent,
+    ]),
 });
 
 /**

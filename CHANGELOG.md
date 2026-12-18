@@ -8,6 +8,10 @@ major number means here.
 
 ## Unreleased
 
+- **A picture opens in the image editor on the editors page**, as documents and spreadsheets do: a PNG or a JPEG at its own
+  address with `#edit`, the page's bar saving it. In the admin, at the picture's address; File System's double click still
+  opens the editor's window.
+
 - **A new mail opens a few lines tall and grows with its text**, up to the height of the window below the top bar, as the
   Workspace's does; from there the text scrolls under its tools. Maximized, and on a phone, it fills the window as before.
 
