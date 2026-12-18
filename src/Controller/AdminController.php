@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace CoolMS\ThemeAdmin\Controller;
 
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 
@@ -139,7 +140,7 @@ final class AdminController
         $this->fontsDir = $fontsDir ?? dirname(__DIR__, 3) . '/document-engine/assets/fonts';
     }
 
-    public function __invoke(string $path = ''): Response
+    public function __invoke(string $path = '', ?Request $request = null): Response
     {
         $filePath = '' === $path ? null : $this->resolve($path);
 
@@ -169,7 +170,11 @@ final class AdminController
         // An Angular route never carries a file extension; every build asset
         // does. That is the whole test, and it needs no list to stay current
         // beyond the mime map this class already has to keep.
-        if ('' !== $path && isset(self::MIME_TYPES[$this->extension($path)])) {
+        //
+        // Except a page the person opens: a file's own address (`/admin/files/docs/note.txt#view`) carries the
+        // file's extension, and a reload or a link to it is a navigation, which the browser says. A script or a
+        // style asked for by a stale index.html is no navigation, so it still gets the 404.
+        if ('' !== $path && isset(self::MIME_TYPES[$this->extension($path)]) && !self::isNavigation($request)) {
             return new Response(
                 'Not found in the admin build output.',
                 Response::HTTP_NOT_FOUND,
@@ -209,6 +214,23 @@ final class AdminController
                 'Cache-Control' => 'no-store',
             ],
         );
+    }
+
+    /**
+     * Whether the browser opens a page: it says so in Sec-Fetch-Mode, and a browser that does not send it asks a
+     * page for HTML. A script, a style, a font or an image is fetched with neither.
+     */
+    private static function isNavigation(?Request $request): bool
+    {
+        if (null === $request) {
+            return false;
+        }
+        $mode = $request->headers->get('Sec-Fetch-Mode');
+        if (null !== $mode) {
+            return 'navigate' === $mode;
+        }
+
+        return str_contains((string) $request->headers->get('Accept'), 'text/html');
     }
 
     /**
