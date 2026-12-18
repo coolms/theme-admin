@@ -8,6 +8,10 @@ major number means here.
 
 ## Unreleased
 
+- **A file's own address opens as a page**, also on a reload and from a link: an address under the admin that ends in a file's
+  extension (`/admin/files/docs/note.txt#view`) got the 404 meant for a missing script. A navigation now gets the admin; a
+  script or a style a stale page asks for still gets the 404.
+
 - **A picture opens in the image editor on the editors page**, as documents and spreadsheets do: a PNG or a JPEG at its own
   address with `#edit`, the page's bar saving it. In the admin, at the picture's address; File System's double click still
   opens the editor's window.

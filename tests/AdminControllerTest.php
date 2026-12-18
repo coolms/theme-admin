@@ -8,6 +8,7 @@ use CoolMS\ThemeAdmin\Controller\AdminController;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 
@@ -51,6 +52,31 @@ final class AdminControllerTest extends TestCase
             '<html',
             (string) $response->getContent(),
         );
+    }
+
+    #[Test]
+    public function aFileAddressOpenedAsAPageGetsTheShellAndAMissingScriptStill404(): void
+    {
+        $controller = new AdminController($this->dir);
+        $page = Request::create('/admin/files/docs/note.txt', 'GET', [], [], [], [
+            'HTTP_SEC_FETCH_MODE' => 'navigate', 'HTTP_ACCEPT' => 'text/html,application/xhtml+xml,*/*;q=0.8',
+        ]);
+        $opened = $controller('files/docs/note.txt', $page);
+        self::assertSame(Response::HTTP_OK, $opened->getStatusCode());
+        self::assertStringContainsString('shell', (string) $opened->getContent());
+
+        // A browser without Sec-Fetch-Mode: the page asks for HTML.
+        $older = Request::create('/admin/files/docs/photo.png', 'GET', [], [], [], ['HTTP_ACCEPT' => 'text/html']);
+        self::assertSame(Response::HTTP_OK, $controller('files/docs/photo.png', $older)->getStatusCode());
+
+        // The control: a script a stale page asks for is no navigation, and is still 404.
+        $script = Request::create('/admin/chunk-Gone.js', 'GET', [], [], [], [
+            'HTTP_SEC_FETCH_MODE' => 'no-cors', 'HTTP_ACCEPT' => '*/*',
+        ]);
+        self::assertSame(Response::HTTP_NOT_FOUND, $controller('chunk-Gone.js', $script)->getStatusCode());
+        $noHeaders = Request::create('/admin/chunk-Gone.js');
+        $noHeaders->headers->remove('Accept');
+        self::assertSame(Response::HTTP_NOT_FOUND, $controller('chunk-Gone.js', $noHeaders)->getStatusCode());
     }
 
     #[Test]
