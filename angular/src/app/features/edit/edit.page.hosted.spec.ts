@@ -1,4 +1,6 @@
 import { Component, inject } from '@angular/core';
+import { EDITOR_KINDS, EditorOpenings, type EditorKind } from './editor-opening';
+import { CrumbNamesService } from '../../shell/crumb-names.service';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -30,6 +32,9 @@ class FakeHostedEditor {
  * answered, its changes enable Save, Save goes through the editor over the version held and takes the new one, a
  * refusal is said under the bar, read only follows the mode, and Close removes the editor before returning.
  */
+const kinds = new Map<unknown, EditorKind>();
+const openings = { chosen: {} as Record<string, unknown>, read: async function (this: { chosen: Record<string, unknown> }) { return openings.chosen; }, choose: vi.fn(async () => undefined) };
+
 describe('the admin edit address draws a hosted editor', () => {
     const redrawn = new Set<unknown>();
     let http: HttpTestingController;
@@ -46,6 +51,9 @@ describe('the admin edit address draws a hosted editor', () => {
     beforeEach(() => {
         FakeHostedEditor.last = null;
         FakeHostedEditor.drawn = 0;
+        kinds.clear();
+        openings.chosen = {};
+        openings.choose.mockClear();
         redrawn.clear();
         router = { navigateByUrl: vi.fn(async () => true), navigate: vi.fn(async () => true), url: '/' };
         route = { snapshot: { url: [], data: {}, fragment: null }, fragment: new BehaviorSubject<string | null>(null) };
@@ -57,6 +65,9 @@ describe('the admin edit address draws a hosted editor', () => {
                 provideHttpClientTesting(),
                 { provide: Dialog, useValue: dialog },
                 { provide: Router, useValue: router },
+                { provide: CrumbNamesService, useValue: { name: () => undefined } },
+                { provide: EditorOpenings, useValue: openings },
+                { provide: EDITOR_KINDS, useValue: kinds },
                 { provide: ActivatedRoute, useValue: route },
                 { provide: FilesSpaces, useValue: { all: () => of([{ key: 'personal', rootPath: '/home/u1' }]) } },
                 { provide: Store, useValue: { selectSnapshot: () => ({ apiBase: '/api/v1' }) } },
@@ -70,6 +81,31 @@ describe('the admin edit address draws a hosted editor', () => {
         history.pushState({ returnTo: '/files/notes' }, '', `${base}files/notes/a.txt#edit`);
     });
     afterEach(() => history.pushState(null, '', base));
+
+    it('opens where the person last put its kind, else where its kind does, and moves in place, keeping the choice', async () => {
+        kinds.set(FakeHostedEditor, { kind: 'text', opening: 'window' });
+        let f = await open();
+        await f.whenStable(); f.detectChanges();
+        expect((f.nativeElement as HTMLElement).classList.contains('edit--window')).toBe(true);
+        (q(f, 'cms-editor-bar-opening') as HTMLButtonElement).click();
+        f.detectChanges();
+        expect((f.nativeElement as HTMLElement).classList.contains('edit--window')).toBe(false);
+        expect(openings.choose).toHaveBeenCalledWith('text', 'content');
+        expect(FakeHostedEditor.drawn).toBe(1);
+        f.destroy();
+
+        openings.chosen = { text: 'content' };
+        f = await open();
+        await f.whenStable(); f.detectChanges();
+        expect((f.nativeElement as HTMLElement).classList.contains('edit--window')).toBe(false);
+        expect(q(f, 'cms-editor-bar-opening')!.getAttribute('aria-pressed')).toBe('false');
+    });
+
+    it('an editor whose kind is not known has no button and stays in the page', async () => {
+        const f = await open();
+        expect(q(f, 'cms-editor-bar-opening')).toBeNull();
+        expect((f.nativeElement as HTMLElement).classList.contains('edit--window')).toBe(false);
+    });
 
     async function open(write = true): Promise<ComponentFixture<EditPage>> {
         const fixture = TestBed.createComponent(EditPage);
@@ -108,13 +144,18 @@ describe('the admin edit address draws a hosted editor', () => {
         expect(host().readOnly()).toBe(true);
     });
 
-    it('a change enables Save; Save goes through the editor over the version held and takes the new one', async () => {
+    it('a change enables Save; Save goes through the editor over the version held, ends in Read, and takes the new one', async () => {
         const f = await open();
         host().changed();
         f.detectChanges();
         save(f);
         await f.whenStable();
+        f.detectChanges();
         expect(FakeHostedEditor.last!.save).toHaveBeenCalledWith('h1');
+        // A save that succeeds ends in Read with what was saved (Dmitry 12-19); Edit again for the next change.
+        expect(host().readOnly()).toBe(true);
+        (q(f, 'cms-editor-bar-edit') as HTMLButtonElement).click();
+        f.detectChanges();
         host().changed();
         f.detectChanges();
         save(f);

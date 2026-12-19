@@ -46,13 +46,17 @@ import type { ListboxItem } from '@coolms/ui-client';
                 @if (tickedGroups().length > 0) {
                     <label class="mbf__primary-pick">
                         <span class="mbf__primary-label">Primary group</span>
-                        <select class="cms-select form-select form-select-sm" data-test="memberships-primary"
-                                [disabled]="disabled()" (change)="choosePrimary($any($event.target).value)">
-                            <option value="" disabled [selected]="!primaryChosen()">Choose one</option>
-                            @for (g of tickedGroups(); track g.id) {
-                                <option [value]="g.id" [selected]="primary() === g.id">{{ nameOf(g) }}</option>
-                            }
-                        </select>
+                        <!-- The admin's usual select: its own chevron, so it never reads as a text field. -->
+                        <span class="cms-select-wrap mbf__primary-wrap">
+                            <select class="cms-select-native" data-test="memberships-primary"
+                                    [disabled]="disabled()" (change)="choosePrimary($any($event.target).value)">
+                                <option value="" disabled [selected]="!primaryChosen()">Choose one</option>
+                                @for (g of tickedGroups(); track g.id) {
+                                    <option [value]="g.id" [selected]="primary() === g.id">{{ nameOf(g) }}</option>
+                                }
+                            </select>
+                            <span class="cms-select-arrow" aria-hidden="true"><i class="bi bi-chevron-down"></i></span>
+                        </span>
                     </label>
                 }
                 @if (primaryMissing()) {
@@ -104,7 +108,7 @@ import type { ListboxItem } from '@coolms/ui-client';
         .mbf__note { font-size: .75rem; color: var(--cms-warning-text, var(--cms-text-secondary)); margin-top: 2px; }
         .mbf__primary-pick { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
         .mbf__primary-label { font-size: .8125rem; color: var(--cms-text); white-space: nowrap; }
-        .mbf__primary-pick select { max-width: 320px; }
+        .mbf__primary-wrap { max-width: 320px; }
         .mbf__admin {
             margin-top: 8px;
             padding: 4px;

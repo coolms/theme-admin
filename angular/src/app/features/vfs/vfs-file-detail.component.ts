@@ -5,6 +5,7 @@ import {
     inject,
     input,
 } from '@angular/core';
+import { previewAddress } from './preview-address';
 import { Store } from '@ngxs/store';
 import { AppConfigState } from '@coolms/core-angular';
 import { VfsActionsService } from './vfs-actions.service';
@@ -206,7 +207,7 @@ export class VfsFileDetailComponent {
 
     previewUrl = computed(() => {
         const base = this.store.selectSnapshot(AppConfigState.manifest)?.apiBase ?? '';
-        return `${base}/vfs/files/preview?path=${encodeURIComponent(this.node().path)}`;
+        return previewAddress(base, this.node().path, this.node().contentHash);
     });
 
     // A file is "public" if the others-read bit (o+r = 0o004) is set.

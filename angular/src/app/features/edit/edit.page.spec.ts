@@ -1,4 +1,6 @@
 import { Component } from '@angular/core';
+import { EditorOpenings } from './editor-opening';
+import { CrumbNamesService } from '../../shell/crumb-names.service';
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -50,6 +52,8 @@ describe('the admin edit address', () => {
                 provideHttpClientTesting(),
                 { provide: Dialog, useValue: dialog },
                 { provide: Router, useValue: router },
+                { provide: CrumbNamesService, useValue: { name: () => undefined } },
+                { provide: EditorOpenings, useValue: { read: async () => ({}), choose: async () => undefined } },
                 { provide: ActivatedRoute, useValue: route },
                 { provide: FilesSpaces, useValue: { all: () => of([{ key: 'personal', rootPath: '/home/u1' }]) } },
                 { provide: Store, useValue: { selectSnapshot: () => ({ apiBase: '/api/v1' }) } },

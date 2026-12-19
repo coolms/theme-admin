@@ -15,7 +15,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
-import { EMPTY, firstValueFrom } from 'rxjs';
+import { EMPTY, firstValueFrom, of } from 'rxjs';
 import { catchError, distinctUntilChanged, filter, map, switchMap } from 'rxjs/operators';
 
 import { DocumentInstanceService } from '@coolms/document-angular';
@@ -40,7 +40,8 @@ import { DOCUMENTS_PATH } from '../../vfs/files-address';
 import { FilesAddressSync, FOLDER_PAGE, type FolderPage } from '../../vfs/files-address-sync';
 import { DocumentPageStateService } from './document-page-state.service';
 import type { NodeDto } from '../../vfs/vfs.types';
-import { opensInEditor } from './document-open.helpers';
+import { withVersion } from '../../vfs/preview-address';
+import { isWordFile, opensInEditor } from './document-open.helpers';
 import { filenameOf } from './vfs-location.helpers';
 import { DocumentUploadDialog, DocumentUploadDialogData } from './document-upload.dialog';
 import { isNameAlreadyTaken, UploadClashDialogComponent, type UploadClashDialogData, type UploadClashResult } from '../../vfs/dialogs/upload-clash-dialog.component';
@@ -649,7 +650,10 @@ export class DocumentLibraryPage implements OnInit {
             }
             case 'view-instance': {
                 const i = this.state.focusedInstance();
-                if (i) {
+                if (i?.vfsPath && isWordFile(i.vfsPath)) {
+                    // A Word document is read in the editor's own page, in Read: one place for reading and editing.
+                    this.readInEditor(i.vfsPath, () => this.openPreview(this.state.selectedTemplate(), i));
+                } else if (i) {
                     // -- the template is only a source of NAMES here,
                     // and the space-scoped Documents view has none
                     // selected. Requiring one made View and double-click
@@ -1282,7 +1286,7 @@ export class DocumentLibraryPage implements OnInit {
             return;
         }
         const data: ViewerModalData = {
-            fileUrl: this.instances.previewUrl(node.id, format)
+            fileUrl: withVersion(this.instances.previewUrl(node.id, format), node.contentHash)
                 ?? this.instances.getDownloadUrl(node.id, { disposition: 'inline' }),
             downloadUrl: this.instances.getDownloadUrl(node.id, { disposition: 'attachment', filename: node.name }),
             downloadPath: node.path,
@@ -1309,6 +1313,26 @@ export class DocumentLibraryPage implements OnInit {
         this.elevation.offerFor().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(granted => {
             if (granted || this.elevation.elevated()) act();
         });
+    }
+
+    /**
+     * Opens a Word document in the editor's page in Read. A file whose read keeps parts the editor cannot show (a chart,
+     * a drawing) is shown by `otherwise`, the viewer that draws them, until our own view shows them too.
+     */
+    private readInEditor(path: string, otherwise: () => void): void {
+        const base = this.store.selectSnapshot(AppConfigState.manifest)?.apiBase ?? '';
+        const at = encodeURIComponent(path);
+        this.http.get<{ losses?: readonly { kept?: unknown }[] }>(`${base}/document/docx/content?path=${at}`)
+            .pipe(
+                switchMap(read => (read.losses ?? []).some(loss => loss.kept === true)
+                    ? of(null)
+                    : this.http.get<VfsNodeDto>(`${base}/vfs/files?path=${at}`, { headers: { Accept: 'application/ld+json' } })),
+                takeUntilDestroyed(this.destroyRef),
+            )
+            .subscribe({
+                next: node => { if (node === null || !this.editAddress.openFromHere(node, 'view')) otherwise(); },
+                error: () => otherwise(),
+            });
     }
 
     private openInRegisteredEditor(path: string, missMessage: string): void {

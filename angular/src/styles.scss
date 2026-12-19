@@ -1019,6 +1019,9 @@ html .cms-message-input:has(:is(textarea, [contenteditable="true"]):focus) {
     flex-direction: column;
     max-height: min(90vh, calc(100vh - 32px));
 }
+// The sizes a form's server definition gives its dialog (`dialog: medium | wide`): each lifts the cap above.
+.cdk-overlay-container .cms-dialog.cms-dialog--medium { width: min(760px, calc(100vw - 32px)); max-width: none; }
+.cdk-overlay-container .cms-dialog.cms-dialog--wide { width: min(1100px, 92vw); max-width: none; }
 // A wrapper between the dialog and its body (a form, most often) passes the column on.
 .cdk-overlay-container .cms-dialog > :is(form, div):has(> .cms-dialog-body) {
     display: flex;

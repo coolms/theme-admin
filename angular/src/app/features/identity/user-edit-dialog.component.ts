@@ -23,7 +23,7 @@ import { forkJoin } from 'rxjs';
 import { IdentityApiService } from './identity-api.service';
 import { readValue } from './memberships-field.component';
 import { CreateUserDto, IdentityUserDto, type MembershipsValue } from './identity.types';
-import { AppConfigState, CmsLoaderComponent, ErrorHandlerService, isElevationRefusal } from '@coolms/core-angular';
+import { AppConfigState, CmsLoaderComponent, ElevatedWindows, ErrorHandlerService, isElevationRefusal } from '@coolms/core-angular';
 import { UserDeletionPanelComponent } from './user-deletion-panel.component';
 
 interface UserEditDialogData {
@@ -38,7 +38,7 @@ interface UserEditDialogData {
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [CmsLoaderComponent, DynamicFormComponent, ElevationRequiredComponent, UserDeletionPanelComponent],
     template: `
-        <div class="cms-dialog ued-dialog">
+        <div class="cms-dialog ued-dialog" [class.cms-dialog--wide]="wide()" [class.cms-dialog--medium]="!wide()" data-test="user-edit-dialog">
             <div class="cms-dialog-header">
                 <span>
                     <i class="bi bi-{{ triggerIcon }} me-1"></i>
@@ -86,6 +86,7 @@ interface UserEditDialogData {
                         [submitLabel]="isCreateMode ? 'Create' : 'Save'"
                         [showActions]="false"
                         [tabEnds]="tabEnds()"
+                        (formChanged)="dirty.set(true)"
                         (submitted)="onSubmit($event)" />
 
                     <!-- The pending deletion and this person's legal holds, with cancel / place / release: one section,
@@ -108,7 +109,7 @@ interface UserEditDialogData {
                     <button type="button" class="cms-btn" (click)="close()">Cancel</button>
                     <button type="button" class="cms-btn cms-btn-primary" data-test="user-dialog-save"
                             [disabled]="!canSave()" (click)="form()?.submit()">
-                        {{ form()?.saving() ? 'Saving…' : (isCreateMode ? 'Create' : 'Save') }}
+                        {{ form()?.saving() ? 'Saving…' : (isCreateMode ? 'Create' : windows.saveLabel()) }}
                     </button>
                 </div>
             }
@@ -117,7 +118,8 @@ interface UserEditDialogData {
     styles: [`
         :host { display: block; }
         /* Wide enough for the Groups field's two lists side by side; never wider than the screen. */
-        .ued-dialog { width: min(760px, calc(100vw - 32px)); max-height: 90vh; display: flex; flex-direction: column; }
+        /* How wide: the form's server definition says (dialog: wide), drawn by the global cms-dialog--wide; else medium. */
+        .ued-dialog { max-height: 90vh; display: flex; flex-direction: column; }
         .ued-loading-user { display: flex; justify-content: center; align-items: center; padding: 60px; }
         .ued-body { overflow-y: auto; flex: 1; min-height: 0; padding: 20px; }
         .ued-deletion { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--cms-border, #e5e7eb); }
@@ -128,6 +130,8 @@ export class UserEditDialogComponent implements OnInit {
     @ViewChild('dynamicForm') dynamicForm!: DynamicFormComponent;
     /** The form, for the footer that saves it: none before it is drawn. */
     protected readonly form = viewChild(DynamicFormComponent);
+    /** Whether the rendered form asks for a wide dialog (`dialog` of the form's definition, per context). */
+    protected readonly wide = computed(() => (this.form()?.definition() as { dialog?: unknown } | null | undefined)?.dialog === 'wide');
     /** The Account status section, drawn at the end of the Profile tab rather than under every tab. */
     private readonly accountStatus = viewChild<TemplateRef<unknown>>('accountStatus');
     protected readonly tabEnds = computed((): Record<string, TemplateRef<unknown>> => {
@@ -141,6 +145,10 @@ export class UserEditDialogComponent implements OnInit {
     }
 
     private readonly dialogRef  = inject(DialogRef);
+    /** The rule for an elevated window: closed with its page when the elevation ends, unless it holds changes. */
+    protected readonly windows = inject(ElevatedWindows);
+    /** Whether the form holds changes not saved yet. */
+    protected readonly dirty = signal(false);
     private readonly dialogData = inject(DIALOG_DATA) as UserEditDialogData;
     private readonly identityApi = inject(IdentityApiService);
     private readonly toast      = inject(ToastService);
@@ -202,6 +210,9 @@ export class UserEditDialogComponent implements OnInit {
     });
 
     ngOnInit(): void {
+        // An account is read and changed in an elevated session only: the window follows the elevation's end.
+        const off = this.windows.register({ dirty: () => this.dirty(), close: () => this.dialogRef.close(this.deletionChanged ? true : null) });
+        this.destroyRef.onDestroy(off);
         if (this.isCreateMode) {
             this.loadingUser.set(false);
             return;
@@ -326,7 +337,11 @@ export class UserEditDialogComponent implements OnInit {
     /** A cancel, a hold or a release happened in the panel: the list behind the dialog reloads on close. */
     deletionChanged = false;
 
-    close(): void { this.dialogRef.close(this.deletionChanged ? true : null); }
+    /** Close, or Cancel: changes not saved yet are not dropped without asking. */
+    close(): void {
+        if (this.dirty() && !window.confirm('Discard the changes?')) return;
+        this.dialogRef.close(this.deletionChanged ? true : null);
+    }
 
     private groupsChangedFromValue(u: IdentityUserDto, submittedValue: MembershipsValue): boolean {
         if ((u.primaryGroup?.id ?? null) !== submittedValue.primaryGroupId) return true;

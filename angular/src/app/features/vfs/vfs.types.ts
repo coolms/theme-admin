@@ -16,6 +16,8 @@ export interface NodeDto {
     extension:     string | null;
     /** The file's kind, an id in the theme config's `fileKinds` table, as the server resolved it. */
     fileKind?:     string | null;
+    /** The version of the file's bytes; `v` on its preview addresses. Null for a folder. */
+    contentHash?:  string | null;
     uid:           string;
     gid:           string;
     createdAt:     string;

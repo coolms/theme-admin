@@ -12,3 +12,8 @@ export function opensInEditor(
 ): boolean {
     return hasEditorForMime(node.mimeType);
 }
+
+/** Whether a path names a Word document or template, which is read in the editor's own page. */
+export function isWordFile(path: string): boolean {
+    return /\.(docx|dotx)$/i.test(path);
+}
