@@ -18,14 +18,17 @@ export class EditAddress {
         return this.open(node, FILES_PATH, {});
     }
 
-    /** Opens a file of Documents in its editor, Close returning to the page it was opened from; false when it has none. */
-    openFromHere(node: VfsNodeDto): boolean {
-        return this.open(node, DOCUMENTS_PATH, { returnTo: this.router.url });
+    /**
+     * Opens a file of Documents in its editor, in Edit or in Read, Close returning to the page it was opened from; false
+     * when it has none.
+     */
+    openFromHere(node: VfsNodeDto, mode: EditorMode = 'edit'): boolean {
+        return this.open(node, DOCUMENTS_PATH, { returnTo: this.router.url }, mode);
     }
 
-    private open(node: VfsNodeDto, base: string, state: OpenFileState): boolean {
+    private open(node: VfsNodeDto, base: string, state: OpenFileState, mode: EditorMode = 'edit'): boolean {
         if (this.registry.resolve(node) === null) return false;
-        this.go(node.path, base, 'edit', state);
+        this.go(node.path, base, mode, state);
         return true;
     }
 

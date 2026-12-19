@@ -8,6 +8,7 @@ import {
     signal,
     ViewChild,
 } from '@angular/core';
+import { previewAddress } from './preview-address';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { HttpClient } from '@angular/common/http';
 import { capabilityContext, CmsDropzoneDirective, CmsItemInteractionsDirective, ContextMenuService, DateTimePipe, DrawerService, FileEditorRegistry, ToastService, VfsNodeDto, type CmsRangeSelectionRequest, type CmsSelectionChange } from '@coolms/ui-angular';
@@ -745,7 +746,7 @@ export class VfsFilesComponent {
 
     thumbnailUrl(node: VfsNodeDto): string {
         const base = this.store.selectSnapshot(AppConfigState.manifest)?.apiBase ?? '';
-        return `${base}/vfs/files/preview?path=${encodeURIComponent(node.path)}`;
+        return previewAddress(base, node.path, node.contentHash);
     }
 
     /**

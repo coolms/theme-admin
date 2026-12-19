@@ -8,6 +8,30 @@ major number means here.
 
 ## Unreleased
 
+- **When an elevation ends with Edit User open**: the last minute shows a bar with Extend; without changes the dialog
+  closes with its page; with changes it stays, its Save reads "Elevate and save", and Cancel asks before the changes go.
+
+- **Edit User is as wide as its form says**: a form whose definition asks for a wide dialog (`dialog: wide`) is drawn
+  min(1100px, 92vw) wide, so the Groups tab's lists stand side by side; a form that asks for nothing keeps the medium
+  width.
+- **Primary group has the select's chevron**, like the admin's other selects, so it never reads as a text field.
+
+- **Each editor opens where its kind does, or where the person last put it**: a document and a workbook in the content
+  area, a picture, a diagram and a text file in a window over the admin; the button beside Close moves it in place, and
+  the choice is kept for that kind in the person's settings (`editors`). Where the settings cannot be read, the defaults
+  hold.
+
+- **An open file's breadcrumb names its folders and itself**: Home / Documents / folder / file (or File System), each
+  folder leading to itself; the space's key in the address is not shown.
+
+- **View of a Word document opens the editor's own page in Read**, where Edit and a double click open it in Edit: one
+  place for reading and editing, at the file's address with `#view`. A document holding parts the editor cannot show yet
+  (kept as locked blocks) is still shown in the viewer that draws them.
+
+- **A preview names the version it shows**: the file list's pictures, a file's preview and the PDF preview of a workbook
+  or a deck carry the file's content hash (`v`), so a saved file is a new address and no old copy is shown. The image
+  editor still reads the newest bytes without one.
+
 - **A file's own address opens as a page**, also on a reload and from a link: an address under the admin that ends in a file's
   extension (`/admin/files/docs/note.txt#view`) got the 404 meant for a missing script. A navigation now gets the admin; a
   script or a style a stale page asks for still gets the 404.

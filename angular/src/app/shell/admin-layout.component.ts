@@ -4,7 +4,7 @@ import { NgClass, NgComponentOutlet } from '@angular/common';
 import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { filter, tap } from 'rxjs';
 import { Store } from '@ngxs/store';
-import { AppConfigState, ConsoleActivation, ConsolePanelHost, ElevationService, NaviGraphService, NaviGraphNode, UserPreferencesService, ThemeService, SidebarStateService } from '@coolms/core-angular';
+import { AppConfigState, ConsoleActivation, ElevationEndingBarComponent, ConsolePanelHost, ElevationService, NaviGraphService, NaviGraphNode, UserPreferencesService, ThemeService, SidebarStateService } from '@coolms/core-angular';
 import {
     bindKeys,
     BottomDrawerService,
@@ -51,7 +51,7 @@ import { ShellPageClosure } from './shell-page-closure';
     ],
     imports: [
         RouterOutlet, NgClass, NgComponentOutlet, AdminTopbarComponent, ToastOutletComponent, ContextMenuComponent,
-        SidebarNavItemComponent, ElevationRequiredComponent, InstallationBannerComponent,
+        SidebarNavItemComponent, ElevationRequiredComponent, InstallationBannerComponent, ElevationEndingBarComponent,
     ],
     styles: [`
         /* The shell takes the height the document leaves it; only its panes scroll (styles.scss, body). */
@@ -359,6 +359,8 @@ import { ShellPageClosure } from './shell-page-closure';
                 <app-admin-topbar (panelToggle)="requestPanel($event)" />
             </header>
 
+            <!-- The last minute of an elevation, with Extend: one bar for every page and window. -->
+            <cms-elevation-ending-bar />
             <app-installation-banner />
 
             <!-- Body: sidebar + main — collapses when terminal is maximized -->

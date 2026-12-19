@@ -44,6 +44,7 @@ import {
     FileEditorRegistry,
     HostedSaveRefused,
     type EditorBarCommand,
+    type EditorOpening,
     type EditorHost,
     type HostedCommand,
     type HostedEditor,
@@ -57,6 +58,9 @@ import { failureWords } from '../../shared/failure-words';
 import { FILES_PATH, filesCommands, filesPath } from '../vfs/files-address';
 import { FilesSpaces } from '../vfs/files-spaces.service';
 import { EditAddress } from './edit-address';
+import { fileCrumbs } from './file-crumbs';
+import { EDITOR_KINDS, EditorOpenings, openingOf, type EditorKind } from './editor-opening';
+import { CrumbNamesService } from '../../shell/crumb-names.service';
 import type { FolderState, OpenFileState } from './open-file.route';
 
 /** The admin's editors address, under its base. */
@@ -76,6 +80,15 @@ export const HOSTED_EDITORS = new InjectionToken<ReadonlySet<Type<unknown>>>('HO
         CoolmsImageEditorHostComponent,
     ]),
 });
+
+/** Each hosted editor's kind for the person's settings, and where it opens when the person chose nothing. */
+export const HOSTED_EDITOR_KINDS = (): ReadonlyMap<Type<unknown>, EditorKind> => new Map<Type<unknown>, EditorKind>([
+    [DtmplEditorDialogComponent, { kind: 'document', opening: 'content' }],
+    [SheetEditorDialogComponent, { kind: 'sheet', opening: 'content' }],
+    [CoolmsImageEditorHostComponent, { kind: 'image', opening: 'window' }],
+    [DesignerEditorDialogComponent, { kind: 'designer', opening: 'window' }],
+    [CodeEditorComponent, { kind: 'text', opening: 'window' }],
+]);
 
 /**
  * The hosted editors that take their mode when they are drawn and cannot switch it afterwards: the page draws them
@@ -107,6 +120,7 @@ export function routerReturn(returnTo: string | null, base: string): string {
  */
 @Component({
     selector: 'app-edit-page',
+    host: { '[class.edit--window]': "opening() === 'window'" },
     standalone: true,
     imports: [CmsEditorBarComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -115,7 +129,7 @@ export function routerReturn(returnTo: string | null, base: string): string {
             <div class="cms-page-body"><p role="alert" data-test="edit-refused">{{ sentence }}</p></div>
         }
         @if (state(); as s) {
-            <cms-editor-bar [state]="s" [commands]="commands()" [saveAsReason]="saveAsReason" (pressed)="run($event)" />
+            <cms-editor-bar [state]="s" [commands]="commands()" [saveAsReason]="saveAsReason" [opening]="opening()" (pressed)="run($event)" />
             @if (s.problem; as problem) {
                 <p class="edit-problem" role="alert" data-test="edit-problem">{{ problem.sentence }}</p>
             }
@@ -124,12 +138,18 @@ export function routerReturn(returnTo: string | null, base: string): string {
     `,
     styles: [`
         :host { display: flex; flex-direction: column; height: 100%; }
+        /* In a window: over the whole admin, under its menus and dialogs (the overlay layer starts at 1000). */
+        :host(.edit--window) { position: fixed; inset: 0; z-index: 990; height: auto; background: var(--cms-surface); }
         .edit-body { flex: 1; min-height: 0; }
         .edit-problem { margin: 0; padding: 8px 12px; color: var(--cms-danger); border-bottom: 1px solid var(--cms-border); }
     `],
 })
 export class EditPage implements OnInit {
     protected readonly said = signal<string | null>(null);
+    /** Where the hosted editor is open, a window or the content area; null until a hosted editor is drawn. */
+    protected readonly opening = signal<EditorOpening | null>(null);
+    private readonly kinds = inject(EDITOR_KINDS, { optional: true }) ?? HOSTED_EDITOR_KINDS();
+    private readonly openings = inject(EditorOpenings);
     protected readonly state = signal<EditorShellState | null>(null);
     protected readonly saveAsReason = SAVE_AS_REASON;
     private readonly body = viewChild.required('body', { read: ViewContainerRef });
@@ -150,6 +170,7 @@ export class EditPage implements OnInit {
     private readonly spaces = inject(FilesSpaces);
     private readonly address = inject(EditAddress);
     private readonly destroyRef = inject(DestroyRef);
+    private readonly crumbs = inject(CrumbNamesService);
     /** Where Close goes: the page the file was opened from, else the file's folder with it selected. */
     private back: () => void = () => void this.router.navigateByUrl('/dashboard');
     private node: VfsNodeDto | null = null;
@@ -198,6 +219,10 @@ export class EditPage implements OnInit {
             this.said.set(NO_FILE);
             return;
         }
+        // Home / Documents / folder / file. A navigation clears the names (a mode switch moves the fragment), so they
+        // are given again after each.
+        const nameCrumbs = (): void => { for (const c of fileCrumbs(under, names)) this.crumbs.name(c.path, c.label); };
+        this.route.fragment.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(nameCrumbs);
         const { returnTo } = (this.document.defaultView?.history.state ?? {}) as OpenFileState;
         this.back = () => {
             if (typeof returnTo === 'string' && returnTo.startsWith('/') && !returnTo.startsWith('//')) void this.router.navigateByUrl(returnTo);
@@ -251,6 +276,8 @@ export class EditPage implements OnInit {
         }
         this.node = node;
         this.component = component;
+        const kind = this.kinds.get(component);
+        if (kind !== undefined) void this.openings.read().then(chosen => this.opening.set(openingOf(kind, chosen)));
         this.state.set(this.route.snapshot.fragment === 'view' ? switchMode(state, 'view')[0] : state);
         this.draw();
         this.tellAddress();
@@ -308,7 +335,18 @@ export class EditPage implements OnInit {
             case 'save-and-close': return this.apply(saveAndClose(s));
             case 'save-as': return this.apply(saveAs(s));
             case 'close': return this.apply(closeEditor(s), 'close');
+            case 'toggle-opening': return this.toggleOpening();
         }
+    }
+
+    /** Moves the editor between a window and the page, in place, and keeps the choice for its kind. */
+    private toggleOpening(): void {
+        const now = this.opening();
+        const kind = this.component === null ? undefined : this.kinds.get(this.component);
+        if (now === null || kind === undefined) return;
+        const next: EditorOpening = now === 'window' ? 'content' : 'window';
+        this.opening.set(next);
+        void this.openings.choose(kind.kind, next);
     }
 
     /** The shell's answer carried out. */

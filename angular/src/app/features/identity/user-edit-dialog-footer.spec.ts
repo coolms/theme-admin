@@ -1,4 +1,5 @@
 import { NO_ERRORS_SCHEMA } from '@angular/core';
+import { ElevatedWindows } from '@coolms/core-angular';
 import { TestBed } from '@angular/core/testing';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { Store } from '@ngxs/store';
@@ -25,6 +26,8 @@ describe('UserEditDialogComponent -- Save and Cancel in the footer', () => {
         TestBed.resetTestingModule();
         TestBed.configureTestingModule({
             providers: [
+                // An account is read in an elevated session: its Save reads Save.
+                { provide: ElevatedWindows, useValue: { register: () => () => undefined, saveLabel: (label = 'Save') => label } },
                 { provide: DIALOG_DATA, useValue: userId === undefined ? {} : { userId } },
                 { provide: DialogRef, useValue: { close: (): void => {} } },
                 { provide: Store, useValue: { selectSnapshot: () => null } },

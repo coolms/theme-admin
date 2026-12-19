@@ -12,6 +12,7 @@
  * devDependencies). Until then, this file is what keeps them honest -- if you
  * add a spec to the package, add it here.
  */
+import '../../../core-angular/src/auth/elevated-windows.spec';
 import '../../../core-angular/src/interceptors/section.interceptor.spec';
 import '../../../core-angular/src/loader/cms-loader.component.spec';
 import '../../../core-angular/src/auth/auth-refresh.coordinator.spec';
