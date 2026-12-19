@@ -144,13 +144,18 @@ describe('the admin edit address draws a hosted editor', () => {
         expect(host().readOnly()).toBe(true);
     });
 
-    it('a change enables Save; Save goes through the editor over the version held and takes the new one', async () => {
+    it('a change enables Save; Save goes through the editor over the version held, ends in Read, and takes the new one', async () => {
         const f = await open();
         host().changed();
         f.detectChanges();
         save(f);
         await f.whenStable();
+        f.detectChanges();
         expect(FakeHostedEditor.last!.save).toHaveBeenCalledWith('h1');
+        // A save that succeeds ends in Read with what was saved (Dmitry 12-19); Edit again for the next change.
+        expect(host().readOnly()).toBe(true);
+        (q(f, 'cms-editor-bar-edit') as HTMLButtonElement).click();
+        f.detectChanges();
         host().changed();
         f.detectChanges();
         save(f);
