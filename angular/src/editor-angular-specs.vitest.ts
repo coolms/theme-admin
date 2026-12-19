@@ -25,3 +25,7 @@ import '../../../editor-angular/src/lib/inherited-run-values.spec';
 import '../../../editor-angular/src/lib/extensions/image/document-image-view.spec';
 import '../../../editor-angular/src/lib/narrow-toolbar.spec';
 import '../../../editor-angular/src/lib/narrow-editor.spec';
+import '../../../editor-angular/src/lib/extensions/image/picture-tools.spec';
+import '../../../editor-angular/src/lib/extensions/paragraph-format/paragraph-format-extension.spec';
+import '../../../editor-angular/src/lib/extensions/table/cell-borders.spec';
+import '../../../editor-angular/src/lib/paragraph-style-select.spec';
