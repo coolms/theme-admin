@@ -20,6 +20,7 @@ import '../../../editor-angular/src/lib/pagination/flow-blocks.spec';
 import '../../../editor-angular/src/lib/extensions/table/table-float.spec';
 import '../../../editor-angular/src/lib/pagination/pagination-extension.spec';
 import '../../../editor-angular/src/lib/pagination/repeated-headers.spec';
+import '../../../editor-angular/src/lib/pagination/zoomed-pages.spec';
 import '../../../editor-angular/src/lib/extensions/table/table-lines.spec';
 import '../../../editor-angular/src/lib/extensions/paragraph-format/paragraph-format-extension.spec';
 import '../../../editor-angular/src/lib/paragraph-style-select.spec';
