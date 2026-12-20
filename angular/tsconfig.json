@@ -43,10 +43,8 @@
             "@coolms/document-viewer-angular": ["../../document-viewer-angular/src/public-api.ts"],
             "@coolms/document-angular": ["../../document-angular/src/public-api.ts"],
             "@coolms/pdf-angular": ["../../pdf-angular/src/public-api.ts"],
-            "@coolms/document-engine": [
-            "../../document-engine/src/index.ts"
-        ],
-        "@coolms/designer": ["../../designer/src/index.ts"],
+            "@coolms/document-engine": ["../../document-engine/src/index.ts"],
+            "@coolms/designer": ["../../designer/src/index.ts"],
             "@coolms/designer/dmn-table": ["../../designer/src/dmn/table/index.ts"],
             "@coolms/designer/bpmn-lite": ["../../designer/src/bpmn-lite/index.ts"],
             "@coolms/designer/state-machine": ["../../designer/src/state-machine/index.ts"],

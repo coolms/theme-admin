@@ -8,6 +8,9 @@ major number means here.
 
 ## Unreleased
 
+- **The document engine's path is on one line in the tsconfig**, like every other package's, so a tool that lists the
+  packages line by line finds it too.
+
 - **When an elevation ends with Edit User open**: the last minute shows a bar with Extend; without changes the dialog
   closes with its page; with changes it stays, its Save reads "Elevate and save", and Cancel asks before the changes go.
 
