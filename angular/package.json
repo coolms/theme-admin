@@ -57,7 +57,7 @@
     "@coolms/calendar-client": "0.1.0-alpha.18",
     "@coolms/ddoc": "0.1.0-alpha.1",
     "@coolms/editor-client": "0.1.0-alpha.8",
-    "@coolms/ui-client": "0.1.0-alpha.29",
+    "@coolms/ui-client": "0.1.0-alpha.30",
     "@fullcalendar/angular": "^7.0.2",
     "@ngxs/store": "^22.0.0",
     "@tiptap/core": "^3.33.1",
@@ -126,7 +126,10 @@
     "vitest": "5.1.2"
   },
   "overrides": {
-    "vite": { ".": "8.3.7", "postcss": "8.5.34" },
+    "vite": {
+      ".": "8.3.7",
+      "postcss": "8.5.34"
+    },
     "http-proxy-middleware": "4.2.2",
     "terser": "5.51.4",
     "ws": "8.23.1",
