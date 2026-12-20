@@ -8,6 +8,12 @@ major number means here.
 
 ## Unreleased
 
+- **The invitation form for many spaces and modules**: a group preset to start from (a tick changed afterwards marks it
+  changed; only groups are sent), each space as a chip that opens its modules with a count of the ticked ones, the
+  modules of no space in a block of their own, and under the choices what the person will get in the server's words,
+  with what the inviter may not give held back. A list longer than eight sits in a box with a search; the form scrolls
+  inside the dialog, never taller than the screen. Presets and the summary appear once the server offers them.
+
 - **The editors page in Workspace's window shows where the file lives**: Home / Documents (or Drive) / each folder, as
   links before the file's name. A link closes the editor as Close does, asking first about unsaved changes, and asks
   the window to go there (`coolms.editor.go`, @coolms/ui-client 0.1.0-alpha.29).

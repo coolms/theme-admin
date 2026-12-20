@@ -23,6 +23,8 @@ import {
     type InvitationDto,
     type InvitationSectionDto,
     type InvitationSpaceDto,
+    type GroupPresetDto,
+    type InvitationSummaryDto,
     type GroupMemberCandidateDto,
     type GroupMemberDto,
 } from './identity.types';
@@ -33,6 +35,8 @@ type IdentityUrls = NonNullable<ApiManifest['identity']> & {
     readonly invitationsUrl?: string;
     readonly invitationSpacesUrl?: string;
     readonly invitationSectionsUrl?: string;
+    readonly groupPresetsUrl?: string;
+    readonly invitationSummaryUrl?: string;
 };
 
 @Injectable({ providedIn: 'root' })
@@ -200,6 +204,20 @@ export class IdentityApiService {
      * Invites an address to a section; the person joins the groups when they accept. `again` sends a new invitation to
      * an address invited before and not accepted yet: the earlier link stops working.
      */
+    /** The group presets an invitation may start from; none where the server offers none. */
+    getGroupPresets(): Observable<GroupPresetDto[]> {
+        const url = this.identityUrls?.groupPresetsUrl;
+        if (!url) return of([]);
+        return this.http.get<HydraCollection<GroupPresetDto>>(url, this.collectionHeaders).pipe(map(r => r['member']));
+    }
+
+    /** What these groups give in this section, in the server's words; null where the server offers no summary. */
+    invitationSummary(section: string, groupIds: readonly string[]): Observable<InvitationSummaryDto | null> {
+        const url = this.identityUrls?.invitationSummaryUrl;
+        if (!url) return of(null);
+        return this.http.post<InvitationSummaryDto>(url, { section, groupIds });
+    }
+
     invite(email: string, section: string, groupIds: readonly string[], again = false): Observable<InvitationDto> {
         return this.http.post<InvitationDto>(this.identityUrls!.invitationsUrl!, { email, section, groupIds, ...(again ? { again } : {}) });
     }
