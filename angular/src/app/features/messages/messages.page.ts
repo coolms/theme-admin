@@ -57,7 +57,8 @@ import { CHAT_FILE_MAX_BYTES, CHAT_FILES_MAX, filesNotRefused, filesRefusedWords
 import { FilesPickerSource } from '../vfs/files-picker-source';
 import { rangeOfText } from './quote-range';
 import { failureWords } from '../../shared/failure-words';
-import { SEND_TITLE, sendsMessage } from './composer-send';
+import { composerAction, sendTitle, sendsMessage } from './composer-send';
+import { ChatFormatBar } from './chat-format-bar.service';
 import { compactTime, messageLayoutOf, startsRun as startsRunOf } from './message-layout.util';
 import {
     type PlaySource, createSender, createTyping, draftKey, heardTyping, isImageFile, messageSent, nextLapse, sentTyping, shouldSendTyping, stoppedTyping, typingLine, typingNow, type TypingSender, type TypingState,
@@ -91,8 +92,8 @@ const SETTINGS = 'settings';
  * link/code) and posts `bodyFormat:html` -- the backend sanitises the HTML to
  * the profile's allow-list on write, so nothing unsafe ever persists.
  * Messages render html via Angular's auto-sanitised `[innerHTML]` (plain bodies
- * still escape through `{{ }}`). Enter is a line break; Ctrl or
- * Cmd with Enter sends ({@link sendsMessage}), caught before the editor's keys.
+ * still escape through `{{ }}`). The keys follow the chat input's rule ({@link composerAction}),
+ * caught before the editor's keys: the bar closed, Enter sends; the bar open (Aa), Ctrl or Cmd with Enter sends.
  *
  * Attachments: a 📎 button uploads each picked file to the user's private
  * chat-uploads store (`POST /chat/attachments`, multipart) -> pending chips ->
@@ -565,6 +566,7 @@ const SETTINGS = 'settings';
                         <p class="msg__closed" data-test="chat-closed">{{ closedLine(why) }}</p>
                     } @else {
                     <div class="msg__composer cms-message-input" #composer cdkOverlayOrigin #composerAnchor="cdkOverlayOrigin"
+                         [class.msg__composer--bar]="formatBar.open()"
                          [style.--msg-editor-h]="composerH() === null ? null : composerH() + 'px'">
                         <div class="msg__composer-grip"
                              [class.msg__composer-grip--active]="resizing()"
@@ -687,13 +689,29 @@ const SETTINGS = 'settings';
                             </div>
                         }
                         <div class="msg__composer-shell" (msgPastedFiles)="attachFiles($event)">
-                            <coolms-editor class="msg__editor"
-                                           profile="chat"
-                                           [content]="composerHtml()"
-                                           [mountKey]="composerKey()"
-                                           (contentChange)="onComposerInput($event)" />
+                            <!-- The field, with Send inside it at its end; the editor's own toolbar shows only with the bar open. -->
+                            <div class="msg__field">
+                                <coolms-editor class="msg__editor"
+                                               profile="chat"
+                                               [content]="composerHtml()"
+                                               [mountKey]="composerKey()"
+                                               (contentChange)="onComposerInput($event)" />
+                                <button type="button" class="msg__send" [title]="sendTitle()" aria-label="Send"
+                                        data-test="chat-send"
+                                        [disabled]="!canSend()"
+                                        (click)="doSend()">
+                                    <i class="bi bi-send-fill"></i>
+                                </button>
+                            </div>
                             <div class="msg__composer-bar">
                                 <div class="msg__composer-tools">
+                                    <button type="button" class="msg__tool msg__format" title="Formatting" aria-label="Formatting"
+                                            data-test="chat-format-bar"
+                                            [class.msg__tool--on]="formatBar.open()"
+                                            [attr.aria-pressed]="formatBar.open()"
+                                            (click)="formatBar.toggle()">
+                                        <i class="bi bi-fonts"></i>
+                                    </button>
                                     <button type="button" class="msg__tool msg__emoji-btn" title="Emoji" aria-label="Emoji"
                                             cdkOverlayOrigin #emojiAnchor="cdkOverlayOrigin"
                                             [class.msg__tool--on]="showEmoji()"
@@ -711,12 +729,6 @@ const SETTINGS = 'settings';
                                         <i class="bi bi-folder2-open"></i>
                                     </button>
                                 </div>
-                                <button type="button" class="msg__send" [title]="sendTitle"
-                                        [disabled]="!canSend()"
-                                        (click)="doSend()">
-                                    <i class="bi bi-send-fill"></i>
-                                    <span>Send</span>
-                                </button>
                             </div>
                         </div>
                     </div>
@@ -1256,6 +1268,13 @@ const SETTINGS = 'settings';
         .msg__tool:hover:not(:disabled) { background: var(--cms-hover, #f3f4f6); color: var(--cms-text, #111827); }
         .msg__tool--on { background: var(--cms-selected-light); color: var(--cms-selected-text); }
         .msg__tool:disabled { opacity: .5; cursor: default; }
+        /* The editor's toolbar shows only with the formatting bar open (Aa). */
+        .msg__composer:not(.msg__composer--bar) .cms-editor__toolbar { display: none; }
+        /* Send is an arrow inside the field, at its end; the text keeps clear of it. */
+        .msg__field { position: relative; }
+        .msg__field .msg__send { position: absolute; right: 8px; bottom: 7px; z-index: 2; width: 32px; height: 32px; padding: 0; justify-content: center; border-radius: 50%; }
+        .msg__composer .msg__field .cms-editor__mount,
+        .msg__composer .msg__field .cms-editor__source { padding-right: 48px; }
         .msg__send { display: inline-flex; align-items: center; gap: .4rem; border: 0; border-radius: var(--cms-radius-md, 8px); background: var(--cms-accent); color: var(--cms-accent-fg); padding: .4rem .85rem; font: inherit; font-size: .85rem; font-weight: 600; cursor: pointer; }
         .msg__send:hover:not(:disabled) { background: var(--cms-accent-hover); }
         .msg__send:disabled { background: var(--cms-text-muted); cursor: default; }
@@ -1902,7 +1921,11 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
     /** Client-side conversation-list filter query (matches the counterpart name / group title). */
     readonly convQuery = signal('');
 
-    protected readonly sendTitle = SEND_TITLE;
+    /** Whether the formatting bar is open: the person's, for every client. */
+    protected readonly formatBar = inject(ChatFormatBar);
+
+    /** What Send says under the pointer: the key that sends with the bar as it is. */
+    protected readonly sendTitle = computed(() => sendTitle(this.formatBar.open()));
 
     /** The conversation list's tree: the page's title, its header actions and the list's filters. */
     readonly listTree = 'navi.toolbar.chat.list';
@@ -2170,6 +2193,7 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
     }
 
     ngOnInit(): void {
+        void this.formatBar.read();
         // The list's filters come from the tree the header reads (one request: the tree is cached by its address).
         const pattern = this.store.selectSnapshot(AppConfigState.manifest)?.navi?.graphBySlug;
         if (pattern) {
@@ -2320,8 +2344,8 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
 
     /**
      * The composer's keys, caught in the CAPTURE phase before the editor's own keymap (bound on the inner
-     * contenteditable): an open suggestion list takes the arrows, Enter, Tab and Escape; Ctrl or Cmd with Enter sends;
-     * Enter alone is a line break. Every other key is the editor's.
+     * contenteditable): an open suggestion list takes the arrows, Enter, Tab and Escape; then the chat input's rule
+     * says whether Enter sends or makes a new line. Every other key is the editor's.
      */
     private readonly composerKeys = (ev: KeyboardEvent): void => {
         // The #-channel popover takes the same priority as the @ one -- only
@@ -2375,20 +2399,29 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
                 return;
             }
         }
-        if (sendsMessage(ev)) {
+        if (this.ownKeys.has(ev)) return;
+        const action = composerAction(ev, this.formatBar.open());
+        if (action === 'send') {
             ev.preventDefault();
             ev.stopPropagation();
             this.doSend();
             return;
         }
-        // Enter alone is a new line. The editor would start a paragraph, which a message draws one empty line apart;
-        // its own key for a line break is Shift+Enter.
-        if (ev.key === 'Enter' && !ev.shiftKey && !ev.altKey && !ev.isComposing && ev.keyCode !== 229) {
-            ev.preventDefault();
-            ev.stopPropagation();
-            ev.target?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', shiftKey: true, bubbles: true, cancelable: true }));
-        }
+        if (action !== 'newline') return;
+        // A new line in a list is its next item, the editor's Enter; elsewhere a line break, the editor's Shift+Enter
+        // (a paragraph, which a message draws one empty line apart, would be Enter).
+        const at = globalThis.getSelection?.()?.anchorNode ?? null;
+        const inList = (at instanceof Element ? at : at?.parentElement ?? null)?.closest('li') != null;
+        if (ev.shiftKey === !inList) return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        const own = new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', shiftKey: !inList, bubbles: true, cancelable: true });
+        this.ownKeys.add(own);
+        ev.target?.dispatchEvent(own);
     };
+
+    /** The keys this page sent the editor itself: passed through as they are. */
+    private readonly ownKeys = new WeakSet<Event>();
 
     /**
      * The handler on the composer's wrapper while it is drawn: the wrapper is there only while a conversation is open

@@ -2,7 +2,7 @@ import { vi } from 'vitest';
 import { signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Router } from '@angular/router';
 import { Store } from '@ngxs/store';
 import { NEVER, of } from 'rxjs';
@@ -17,6 +17,7 @@ import { ChatAddressFake } from './chat-address.fake';
 import { MessagesPageComponent } from './messages.page';
 import { MessagesQuickPanelComponent } from './messages-quick-panel.component';
 import { MessagesService } from './messages.service';
+import { ChatFormatBar } from './chat-format-bar.service';
 import type { ChatConversationDto, ChatMessageDto } from './messages.types';
 
 const person = (userId: string, displayName: string) => ({ participantId: 'p-' + userId, userId, displayName, kind: 'human', role: 'member' });
@@ -161,7 +162,7 @@ describe('MessagesPageComponent -- the composer\'s focus', () => {
         }
     }
 
-    it('Ctrl+Enter and Cmd+Enter send what is written in a conversation opened after the page was drawn; Enter does not', async () => {
+    it('with the bar closed, Enter sends what is written in a conversation opened after the page was drawn; Shift+Enter does not', async () => {
         posted.length = 0;
         await show();
         const text = el().querySelector<HTMLElement>('.msg__composer-shell [contenteditable="true"]')!;
@@ -170,22 +171,47 @@ describe('MessagesPageComponent -- the composer\'s focus', () => {
             fixture.componentInstance.composerHtml.set('<p>Hello</p>');
             text.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ...held, bubbles: true, cancelable: true }));
         };
-        press({});
-        expect(posted.length, 'Enter').toBe(0);
         press({ shiftKey: true });
         expect(posted.length, 'Shift+Enter').toBe(0);
-        press({ ctrlKey: true, isComposing: true });
+        press({ isComposing: true });
         expect(posted.length, 'an input method composing').toBe(0);
-        press({ ctrlKey: true });
-        expect(posted.length, 'Ctrl+Enter').toBe(1);
+        press({});
+        expect(posted.length, 'Enter').toBe(1);
         expect(posted[0].slice(0, 2)).toEqual(['d1', '<p>Hello</p>']);
-        expect(el().querySelector('.msg__send')?.getAttribute('title')).toBe('Send (Ctrl+Enter)');
+        expect(el().querySelector('.msg__send')?.getAttribute('title')).toBe('Send (Enter)');
     });
 
-    it('Enter is one new line in the text, and twice an empty one between', async () => {
+    it('with the bar open, Enter is a new line and Ctrl+Enter or Cmd+Enter sends', async () => {
+        posted.length = 0;
+        await show();
+        TestBed.inject(ChatFormatBar).open.set(true);
+        fixture.detectChanges();
+        const text = el().querySelector<HTMLElement>('.msg__composer-shell [contenteditable="true"]')!;
+        text.focus();
+        const press = (held: KeyboardEventInit): void => {
+            fixture.componentInstance.composerHtml.set('<p>Hello</p>');
+            text.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ...held, bubbles: true, cancelable: true }));
+        };
+        press({});
+        expect(posted.length, 'Enter').toBe(0);
+        press({ ctrlKey: true });
+        expect(posted.length, 'Ctrl+Enter').toBe(1);
+        expect(el().querySelector('.msg__send')?.getAttribute('title')).toBe('Send (Ctrl+Enter)');
+
+        // A send still under way takes no other: Cmd+Enter on the conversation opened anew.
+        fixture.destroy();
+        await show();
+        const again = el().querySelector<HTMLElement>('.msg__composer-shell [contenteditable="true"]')!;
+        again.focus();
+        fixture.componentInstance.composerHtml.set('<p>Hello</p>');
+        again.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', metaKey: true, bubbles: true, cancelable: true }));
+        expect(posted.length, 'Cmd+Enter').toBe(2);
+    });
+
+    it('Shift+Enter is one new line in the text, and twice an empty one between', async () => {
         await show();
         const text = el().querySelector<HTMLElement>('.msg__composer-shell [contenteditable="true"]')!;
-        const enter = (): boolean => text.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true }));
+        const enter = (): boolean => text.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', shiftKey: true, bubbles: true, cancelable: true }));
         text.focus();
         document.execCommand('insertText', false, 'one');
         await settled();
@@ -197,6 +223,58 @@ describe('MessagesPageComponent -- the composer\'s focus', () => {
         document.execCommand('insertText', false, 'three');
         await settled();
         expect(fixture.componentInstance.composerHtml()).toBe('<p>one<br>two<br><br>three</p>');
+    });
+
+    it('with the bar open, Enter is one new line too', async () => {
+        await show();
+        TestBed.inject(ChatFormatBar).open.set(true);
+        fixture.detectChanges();
+        const text = el().querySelector<HTMLElement>('.msg__composer-shell [contenteditable="true"]')!;
+        text.focus();
+        document.execCommand('insertText', false, 'one');
+        await settled();
+        text.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true }));
+        document.execCommand('insertText', false, 'two');
+        await settled();
+        expect(fixture.componentInstance.composerHtml()).toBe('<p>one<br>two</p>');
+    });
+
+    it('Aa shows the editor\'s toolbar and hides it again, and keeps the choice in the person\'s settings', async () => {
+        await show();
+        const http = TestBed.inject(HttpTestingController);
+        const toolbar = (): HTMLElement => el().querySelector<HTMLElement>('.msg__composer .cms-editor__toolbar')!;
+        const aa = el().querySelector<HTMLButtonElement>('[data-test=chat-format-bar]')!;
+        expect(getComputedStyle(toolbar()).display, 'closed at first').toBe('none');
+        expect(aa.getAttribute('aria-pressed')).toBe('false');
+
+        aa.click();
+        fixture.detectChanges();
+        expect(getComputedStyle(toolbar()).display, 'open').not.toBe('none');
+        expect(aa.getAttribute('aria-pressed')).toBe('true');
+        const saved = http.expectOne(r => r.method === 'PATCH' && r.url === '/api/v1/auth/me/settings/chat');
+        expect(saved.request.body).toEqual({ formatBar: true });
+        saved.flush({});
+
+        aa.click();
+        fixture.detectChanges();
+        expect(getComputedStyle(toolbar()).display, 'closed again').toBe('none');
+        expect(http.expectOne(r => r.method === 'PATCH').request.body).toEqual({ formatBar: false });
+    });
+
+    it('Send is an arrow inside the field, at its end, pressable only with something written', async () => {
+        await show();
+        const field = el().querySelector<HTMLElement>('.msg__field')!;
+        const send = field.querySelector<HTMLButtonElement>('.msg__send')!;
+        expect(send, 'inside the field').not.toBeNull();
+        expect(send.textContent?.trim(), 'an arrow, no word').toBe('');
+        expect(send.getAttribute('aria-label')).toBe('Send');
+        expect(send.disabled, 'nothing written').toBe(true);
+        fixture.componentInstance.composerHtml.set('<p>Hello</p>');
+        fixture.detectChanges();
+        expect(send.disabled, 'something written').toBe(false);
+        const box = field.getBoundingClientRect();
+        const arrow = send.getBoundingClientRect();
+        expect(arrow.right <= box.right && arrow.bottom <= box.bottom && arrow.left > box.left + box.width / 2, 'at the field\'s end').toBe(true);
     });
 
     it('the Settings action opens the chat\'s own settings', async () => {

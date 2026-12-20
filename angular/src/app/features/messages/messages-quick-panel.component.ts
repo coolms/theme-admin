@@ -518,7 +518,7 @@ export class MessagesQuickPanelComponent implements OnInit {
 
     protected readonly sendTitle = SEND_TITLE;
 
-    /** Ctrl or Cmd with Enter sends; Enter is a new line. */
+    /** Enter sends; Shift+Enter is a new line (on a phone Enter is always a new line, and the button sends). */
     onComposerKeydown(event: KeyboardEvent): void {
         if (sendsMessage(event)) {
             event.preventDefault();

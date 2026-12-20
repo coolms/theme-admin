@@ -8,6 +8,12 @@ major number means here.
 
 ## Unreleased
 
+- **The chat's message input follows the chat input's rule** (@coolms/editor-client 0.1.0-alpha.8, its `chat-input`
+  entry): with the formatting bar closed, Enter sends and Shift+Enter makes a new line; with it open (Aa), Enter makes
+  a new line and Ctrl+Enter sends; on a phone Enter is always a new line. Aa shows the editor's toolbar and is kept per
+  person (`chat.formatBar`). Send is an arrow inside the field, pressable once something is written. A thread's reply
+  and the quick panel send by Enter too.
+
 - **The document engine's path is on one line in the tsconfig**, like every other package's, so a tool that lists the
   packages line by line finds it too.
 
