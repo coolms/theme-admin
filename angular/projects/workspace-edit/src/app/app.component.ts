@@ -10,6 +10,7 @@ import {
     saveAs,
     saved,
     saveFailed,
+    siteAddress,
     switchMode,
     type EditorShellState,
     type Session,
@@ -29,6 +30,7 @@ import { lacksDocumentEditor } from './editors/page-editor-profiles';
 import { keepPage, PictureRefusal } from './editors/page-pictures';
 import { shellEditorHost } from './editors/shell-host';
 import { asksToLeave, modeTeller, tellFrame } from './bar/frame-messages';
+import { editorTrail } from './bar/editor-trail';
 import { TextEditorComponent } from './editors/text-editor.component';
 import { readText, saveText } from './editors/text-io';
 import type { PageEditors } from './open/file-facts';
@@ -77,7 +79,8 @@ export const NO_DOCUMENT_EDITOR = 'Documents cannot be edited here yet.';
                 </main>
             }
             @case ('opened') {
-                <cms-editor-bar [state]="state()!" [commands]="commands()" [saveAsReason]="saveAsReason" (pressed)="run($event)" />
+                <cms-editor-bar [state]="state()!" [commands]="commands()" [saveAsReason]="saveAsReason" [trail]="trail()"
+                                (pressed)="run($event)" (trailChosen)="go($event)" />
                 @if (state()!.problem; as problem) {
                     <p class="we-problem" role="alert" data-test="we-problem">{{ problem.sentence }}</p>
                 }
@@ -134,6 +137,26 @@ export class AppComponent implements OnInit {
     private readonly tellMode = modeTeller(window);
     /** Set when the page closed: what a leave the host asked for came to. */
     private closed = false;
+    /** Where a chosen trail link leads, while the page closes to go there. */
+    private goingTo: string | null = null;
+
+    /** Where the file lives, from the folder address the host passed: Home / section / folders. */
+    protected readonly trail = computed(() => {
+        const o = this.opening();
+        return o !== null && o.kind === 'opened' ? editorTrail(o.address.returnTo, BASE) : [];
+    });
+
+    /** A trail link: the page closes as Close does, asking first if something is unsaved, then goes there. */
+    protected go(href: string): void {
+        const s = this.state();
+        if (s === null || !siteAddress(href)) return;
+        this.goingTo = href;
+        try {
+            this.apply(closeEditor(s), 'close');
+        } finally {
+            this.goingTo = null;
+        }
+    }
 
     constructor() {
         effect(() => {
@@ -339,6 +362,12 @@ export class AppComponent implements OnInit {
         const o = this.opening();
         if (o === null || o.kind !== 'opened') return;
         this.closed = true;
+        const to = this.goingTo;
+        if (to !== null) {
+            if (tellFrame(window, { type: 'coolms.editor.go', href: to })) return;
+            location.assign(to);
+            return;
+        }
         if (tellFrame(window, { type: 'coolms.editor.closed', path: o.address.path, saved })) return;
         location.assign(o.address.returnTo ?? BASE);
     }
