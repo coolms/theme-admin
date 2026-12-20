@@ -57,7 +57,7 @@ import { CHAT_FILE_MAX_BYTES, CHAT_FILES_MAX, filesNotRefused, filesRefusedWords
 import { FilesPickerSource } from '../vfs/files-picker-source';
 import { rangeOfText } from './quote-range';
 import { failureWords } from '../../shared/failure-words';
-import { composerAction, sendTitle, sendsMessage } from './composer-send';
+import { composerAction, SEND_TITLE, sendTitle, sendsMessage } from './composer-send';
 import { ChatFormatBar } from './chat-format-bar.service';
 import { compactTime, messageLayoutOf, startsRun as startsRunOf } from './message-layout.util';
 import {
@@ -767,7 +767,7 @@ const SETTINGS = 'settings';
                                   (keydown)="onThreadKeydown($event)"></textarea>
                         <button type="button" class="msg__tp-send"
                                 [disabled]="sendingThreadReply() || !threadReply().trim()"
-                                (click)="sendThreadReply()" aria-label="Send reply" [title]="sendTitle"><i class="bi bi-send-fill"></i></button>
+                                (click)="sendThreadReply()" aria-label="Send reply" [title]="threadSendTitle"><i class="bi bi-send-fill"></i></button>
                     </div>
                     }
                 </aside>
@@ -1926,6 +1926,8 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
 
     /** What Send says under the pointer: the key that sends with the bar as it is. */
     protected readonly sendTitle = computed(() => sendTitle(this.formatBar.open()));
+    /** The thread reply has no formatting bar: it sends as the closed bar does. */
+    protected readonly threadSendTitle = SEND_TITLE;
 
     /** The conversation list's tree: the page's title, its header actions and the list's filters. */
     readonly listTree = 'navi.toolbar.chat.list';
