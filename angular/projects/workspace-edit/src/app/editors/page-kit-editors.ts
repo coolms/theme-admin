@@ -10,7 +10,6 @@ export const PAGE_KIT_EDITORS: ReadonlyArray<{ readonly mimes: readonly string[]
     {
         mimes: [
             'text/x-dtmpl',
-            'application/x-coolms-document+json',
             'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
             'application/vnd.openxmlformats-officedocument.wordprocessingml.template',
         ],

@@ -1,4 +1,4 @@
-import { DDOC_DOCUMENT_MIME, DOCX_MIME, DOTX_MIME, DtmplEditorDialogComponent } from '@coolms/dtmpl-angular';
+import { DOCX_MIME, DOTX_MIME, DtmplEditorDialogComponent } from '@coolms/dtmpl-angular';
 import { SHEET_DOCUMENT_MIME, SheetEditorDialogComponent, XLSX_MIME, XLTX_MIME } from '@coolms/sheet-editor-angular';
 import { CoolmsImageEditorHostComponent, IMAGE_EDITOR_MIMES } from '@coolms/image-editor-angular';
 import { loadKitEditor, PAGE_KIT_EDITORS, pageEditorFor } from './page-kit-editors';
@@ -44,7 +44,7 @@ describe('the editors page chooses an editor by MIME type', () => {
     // The kinds the document kit registers its editor for (provideDtmplEditors), and the admin the spreadsheet for.
     it('lists exactly the kinds the kits register their editors for', () => {
         const kinds = PAGE_KIT_EDITORS.flatMap((kit) => kit.mimes).sort();
-        expect(kinds).toEqual(['text/x-dtmpl', DDOC_DOCUMENT_MIME, DOCX_MIME, DOTX_MIME, SHEET_DOCUMENT_MIME, XLSX_MIME, XLTX_MIME,
+        expect(kinds).toEqual(['text/x-dtmpl', DOCX_MIME, DOTX_MIME, SHEET_DOCUMENT_MIME, XLSX_MIME, XLTX_MIME,
             ...IMAGE_EDITOR_MIMES].sort());
     });
 });

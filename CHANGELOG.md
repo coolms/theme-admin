@@ -8,6 +8,9 @@ major number means here.
 
 ## Unreleased
 
+- **The editors page no longer opens a .ddoc** (decided 2026-12-18): the document kit stopped reading the format; a
+  .ddoc left in a folder opens as a file nothing edits (download only).
+
 - **The editors page in Workspace's window shows where the file lives**: Home / Documents (or Drive) / each folder, as
   links before the file's name. A link closes the editor as Close does, asking first about unsaved changes, and asks
   the window to go there (`coolms.editor.go`, @coolms/ui-client 0.1.0-alpha.29).
