@@ -8,6 +8,8 @@ major number means here.
 
 ## Unreleased
 
+- **The thread reply button has its title again**: it showed the program text of a function instead of "Send", which also stopped the served build (it refuses a build that warns).
+
 - **The invitation form for many spaces and modules**: a group preset to start from (a tick changed afterwards marks it
   changed; only groups are sent), each space as a chip that opens its modules with a count of the ticked ones, the
   modules of no space in a block of their own, and under the choices what the person will get in the server's words,
