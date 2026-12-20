@@ -185,6 +185,22 @@ export interface InvitationSpaceDto {
     key:     string;
     label:   string;
     modules: InvitationModuleDto[];
+    /** `services`: the modules that belong to no space (mail, chat, calls), drawn as a block of their own. */
+    kind?:   'space' | 'services';
+}
+
+/** A named starting point for an invitation: picking it ticks exactly its groups. The invitation stores groups. */
+export interface GroupPresetDto {
+    id:          string;
+    name:        string;
+    description: string | null;
+    groupIds:    string[];
+}
+
+/** What a choice gives, in the server's words, and the groups the person inviting may not give, with why. */
+export interface InvitationSummaryDto {
+    lines:   string[];
+    refused: { groupId: string; reason: string }[];
 }
 
 /** A section a person can be invited to: where they sign in. */

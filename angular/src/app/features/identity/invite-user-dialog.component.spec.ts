@@ -1,13 +1,14 @@
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { DialogRef } from '@angular/cdk/dialog';
 import { HttpErrorResponse } from '@angular/common/http';
 import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { ErrorHandlerService } from '@coolms/core-angular';
-import { InviteUserDialogComponent } from './invite-user-dialog.component';
+import { InviteUserDialogComponent, SUMMARY_WAIT_MS } from './invite-user-dialog.component';
 import { IdentityApiService } from './identity-api.service';
-import type { InvitationSectionDto, InvitationSpaceDto } from './identity.types';
+import type { GroupPresetDto, InvitationSectionDto, InvitationSpaceDto, InvitationSummaryDto } from './identity.types';
 
 /** An invitation names the address, the section and the groups of the ticked modules, as the server offers them. */
 describe('InviteUserDialogComponent', () => {
@@ -25,6 +26,8 @@ describe('InviteUserDialogComponent', () => {
     let getInvitationSpaces: ReturnType<typeof vi.fn>;
     let getInvitationSections: ReturnType<typeof vi.fn>;
     let close: ReturnType<typeof vi.fn>;
+    let getGroupPresets: ReturnType<typeof vi.fn>;
+    let invitationSummary: ReturnType<typeof vi.fn>;
 
     const refused = (status: number) => throwError(() => new HttpErrorResponse({ status }));
 
@@ -33,19 +36,24 @@ describe('InviteUserDialogComponent', () => {
         TestBed.configureTestingModule({
             providers: [
                 { provide: DialogRef, useValue: { close } },
-                { provide: IdentityApiService, useValue: { invite, getInvitationSpaces, getInvitationSections } },
+                { provide: IdentityApiService, useValue: { invite, getInvitationSpaces, getInvitationSections, getGroupPresets, invitationSummary } },
                 { provide: ErrorHandlerService, useValue: { humanize: (e: HttpErrorResponse) => `refused ${e.status}` } },
             ],
         });
-        TestBed.overrideComponent(InviteUserDialogComponent, { set: { imports: [], schemas: [NO_ERRORS_SCHEMA] } });
+        TestBed.overrideComponent(InviteUserDialogComponent, { set: { imports: [NgTemplateOutlet], schemas: [NO_ERRORS_SCHEMA] } });
         fixture = TestBed.createComponent(InviteUserDialogComponent);
         fixture.detectChanges();
+        // The space's modules open under its chip.
+        const chip = el().querySelector<HTMLButtonElement>('[data-space="shared"]');
+        if (chip !== null) { chip.click(); fixture.detectChanges(); }
     }
 
     beforeEach(() => {
         invite = vi.fn().mockReturnValue(of({ id: 'i1' }));
         getInvitationSpaces = vi.fn().mockReturnValue(of(SPACES));
         getInvitationSections = vi.fn().mockReturnValue(of(SECTIONS));
+        getGroupPresets = vi.fn().mockReturnValue(of([]));
+        invitationSummary = vi.fn().mockReturnValue(of(null));
     });
 
     const el = (): HTMLElement => fixture.nativeElement as HTMLElement;
@@ -59,11 +67,95 @@ describe('InviteUserDialogComponent', () => {
         fixture.detectChanges();
     };
 
-    it('lists the spaces that offer a module, ticked as the server suggests', () => {
+    it('lists the spaces that offer a module as chips, each opening its modules, ticked as the server suggests', () => {
         mount();
-        expect([...el().querySelectorAll('legend')].map(l => l.textContent)).toEqual(['Shared']);
+        const chips = [...el().querySelectorAll<HTMLButtonElement>('[data-space]')];
+        expect(chips.map(c => c.getAttribute('data-space'))).toEqual(['shared']);
+        expect(chips[0]!.getAttribute('aria-expanded')).toBe('true');
+        expect(chips[0]!.textContent!.replace(/\s+/g, ' ').trim()).toBe('Shared 2/3');
         expect(['calendar', 'document', 'media_library'].map(k => box(k).checked)).toEqual([true, true, false]);
         expect(el().textContent).toContain('Can use Calendar.');
+        chips[0]!.click();
+        fixture.detectChanges();
+        expect(q('[data-module="calendar"]'), 'closed again').toBeNull();
+    });
+
+    it('a preset ticks exactly its offered groups, and a tick changed afterwards marks it changed', () => {
+        const PRESETS: GroupPresetDto[] = [{ id: 'p1', name: 'Staff', description: 'Most people', groupIds: ['g-med', 'g-gone'] }];
+        getGroupPresets = vi.fn().mockReturnValue(of(PRESETS));
+        mount();
+        const chip = q<HTMLButtonElement>('[data-preset="p1"]')!;
+        chip.click();
+        fixture.detectChanges();
+        expect(['calendar', 'document', 'media_library'].map(k => box(k).checked), 'g-gone is not offered').toEqual([false, false, true]);
+        expect(chip.getAttribute('aria-pressed')).toBe('true');
+        expect(chip.textContent).not.toContain('changed');
+        box('calendar').click();
+        fixture.detectChanges();
+        expect(chip.textContent).toContain('(changed)');
+        write('ann@example.test');
+        send().click();
+        expect(invite, 'groups only, no preset id').toHaveBeenCalledWith('ann@example.test', 'workspace', ['g-med', 'g-cal'], false);
+    });
+
+    it('no presets row where the server offers none', () => {
+        mount();
+        expect(q('[data-test="invite-presets"]')).toBeNull();
+    });
+
+    it('the modules of no space are a block of their own, and their groups are sent like any other', () => {
+        getInvitationSpaces = vi.fn().mockReturnValue(of([...SPACES,
+            { key: 'services', label: 'Services', kind: 'services', modules: [{ key: 'chat', label: 'Chat', description: null, groupId: 'g-chat', on: false }] }]));
+        mount();
+        expect([...el().querySelectorAll('[data-space]')].map(c => c.getAttribute('data-space')), 'not a chip').toEqual(['shared']);
+        expect(q('[data-test="invite-services"] legend')!.textContent).toBe('Services');
+        box('chat').click();
+        write('ann@example.test');
+        send().click();
+        expect(invite).toHaveBeenCalledWith('ann@example.test', 'workspace', ['g-cal', 'g-doc', 'g-chat'], false);
+    });
+
+    it("says under the choices what the person will get, asked again after each change, and holds back what may not be given", () => {
+        vi.useFakeTimers();
+        try {
+            const said: InvitationSummaryDto = { lines: ['Shared: Calendar and Documents'], refused: [] };
+            invitationSummary = vi.fn().mockReturnValue(of(said));
+            mount();
+            vi.advanceTimersByTime(SUMMARY_WAIT_MS);
+            fixture.detectChanges();
+            expect(invitationSummary).toHaveBeenLastCalledWith('workspace', ['g-cal', 'g-doc']);
+            expect(q('[data-test="invite-summary"]')!.textContent).toContain('Shared: Calendar and Documents');
+
+            invitationSummary.mockReturnValue(of({ lines: ['Shared: all three'], refused: [{ groupId: 'g-med', reason: 'Only an administrator gives this.' }] }));
+            box('media_library').click();
+            fixture.detectChanges();
+            vi.advanceTimersByTime(SUMMARY_WAIT_MS - 1);
+            expect(invitationSummary, 'waits for the changes to settle').toHaveBeenCalledTimes(1);
+            vi.advanceTimersByTime(1);
+            fixture.detectChanges();
+            expect(invitationSummary).toHaveBeenLastCalledWith('workspace', ['g-cal', 'g-doc', 'g-med']);
+            expect(q('[data-test="invite-refused"]')!.textContent).toBe('Only an administrator gives this.');
+            write('ann@example.test');
+            expect(send().disabled, 'a ticked group that may not be given').toBe(true);
+            box('media_library').click();
+            fixture.detectChanges();
+            expect(send().disabled).toBe(false);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('a list longer than eight sits in a box with a search', () => {
+        const many = Array.from({ length: 10 }, (_, i) => ({ key: `m${i}`, label: i === 7 ? 'Wiki' : `Module ${i}`, description: null, groupId: `g${i}`, on: false }));
+        getInvitationSpaces = vi.fn().mockReturnValue(of([{ key: 'shared', label: 'Shared', modules: many }]));
+        mount();
+        const search = q<HTMLInputElement>('[data-search="shared"]')!;
+        expect(search).not.toBeNull();
+        expect(el().querySelectorAll('[data-module]').length).toBe(10);
+        search.value = 'wik';
+        search.dispatchEvent(new Event('input'));
+        fixture.detectChanges();
+        expect([...el().querySelectorAll('[data-module]')].map(b => b.getAttribute('data-module'))).toEqual(['m7']);
     });
 
     it('sends the trimmed address with the groups of the ticked modules only, and closes with the address', () => {
@@ -170,6 +262,8 @@ describe('InviteUserDialogComponent', () => {
         expect(q('[data-test="invite-load-failure"]')!.textContent).toBe('refused 503');
         expect(send().disabled).toBe(true);
         q<HTMLButtonElement>('[data-test="invite-retry"]')!.click();
+        fixture.detectChanges();
+        q<HTMLButtonElement>('[data-space="shared"]')!.click();
         fixture.detectChanges();
         expect(box('calendar').checked).toBe(true);
         expect(send().disabled).toBe(false);
