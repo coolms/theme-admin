@@ -8,6 +8,10 @@ major number means here.
 
 ## Unreleased
 
+- **The editors page in Workspace's window shows where the file lives**: Home / Documents (or Drive) / each folder, as
+  links before the file's name. A link closes the editor as Close does, asking first about unsaved changes, and asks
+  the window to go there (`coolms.editor.go`, @coolms/ui-client 0.1.0-alpha.29).
+
 - **The chat's message input follows the chat input's rule** (@coolms/editor-client 0.1.0-alpha.8, its `chat-input`
   entry): with the formatting bar closed, Enter sends and Shift+Enter makes a new line; with it open (Aa), Enter makes
   a new line and Ctrl+Enter sends; on a phone Enter is always a new line. Aa shows the editor's toolbar and is kept per
