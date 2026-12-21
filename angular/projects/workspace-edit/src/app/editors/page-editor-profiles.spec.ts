@@ -5,7 +5,7 @@ import { CoolmsEditorComponent } from '@coolms/editor-angular';
 import { SetAppConfig } from '@coolms/core-angular';
 import { kitConfigOf } from '../session/editors-config';
 import { providePage } from '../session/page-providers';
-import { DOCUMENT_PROFILE, lacksDocumentEditor, pageProfile } from './page-editor-profiles';
+import { DOCUMENT_PROFILE, WORD_PROFILE, documentProfileFor, lacksDocumentEditor, pageProfile } from './page-editor-profiles';
 
 describe('an editor profile on the page', () => {
     const button = (id: string, actionType: string, extensions: string[]): EditorToolbarNodeManifest =>
@@ -34,8 +34,16 @@ describe('an editor profile on the page', () => {
 
     it('without it a document is not opened, a workbook and text are', () => {
         const none = { apiBase: '/api/v1', vfs: VFS };
-        expect([lacksDocumentEditor(DOCX, none), lacksDocumentEditor(DOCX, null), lacksDocumentEditor(DOCX, { ...none, profiles: { [DOCUMENT_PROFILE]: PROFILE } })]).toEqual([true, true, false]);
+        expect([lacksDocumentEditor(DOCX, none), lacksDocumentEditor(DOCX, null), lacksDocumentEditor(DOCX, { ...none, profiles: { [WORD_PROFILE]: PROFILE } })]).toEqual([true, true, false]);
         expect([lacksDocumentEditor('text/plain', none), lacksDocumentEditor('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', none)]).toEqual([false, false]);
+    });
+
+    it('opens a Word file with Word\'s tools and a template with the document builder\'s', () => {
+        const none = { apiBase: '/api/v1', vfs: VFS };
+        expect(documentProfileFor(DOCX)).toBe(WORD_PROFILE);
+        expect(documentProfileFor('text/x-dtmpl')).toBe(DOCUMENT_PROFILE);
+        // A Word file is not opened with the builder's tools when the manifest has no Word profile.
+        expect(lacksDocumentEditor(DOCX, { ...none, profiles: { [DOCUMENT_PROFILE]: PROFILE } })).toBe(true);
     });
 
     it('with what the page provides, the document editor draws its toolbar and keeps a table it is given', async () => {
