@@ -10,12 +10,26 @@ import type { EditorsPart } from '../session/editors-config';
 import { isDocumentKind } from './page-kit-editors';
 import { InsertPictureHandler, PICTURE_ACTION, PICTURES_TAKEN, takesPictures } from './page-pictures';
 
-/** The profile the document editor edits a document in; without it no document is opened here. */
+/** The profile the document editor edits a template or a page document in. */
 export const DOCUMENT_PROFILE = 'document-builder';
+
+/** The profile a Word file is edited in: only what Word has, so no code, callouts, calculator or HTML source. */
+export const WORD_PROFILE = 'word';
+
+/** Word's own kinds, which the document editor opens with Word's tools. */
+const WORD_MIMES: ReadonlySet<string> = new Set([
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.template',
+]);
+
+/** The profile the document editor needs for a file of this kind. */
+export function documentProfileFor(mimeType: string): string {
+    return WORD_MIMES.has(mimeType) ? WORD_PROFILE : DOCUMENT_PROFILE;
+}
 
 /** Whether a file is a document the page has no editor profile for: it is then not opened, see {@link pageProfile}. */
 export function lacksDocumentEditor(mimeType: string, editors: EditorsPart | null): boolean {
-    return isDocumentKind(mimeType) && !editors?.profiles?.[DOCUMENT_PROFILE];
+    return isDocumentKind(mimeType) && !editors?.profiles?.[documentProfileFor(mimeType)];
 }
 
 /** Toolbar actions that open what only the admin has: a form's fields, and a Markdown file to read in. */
