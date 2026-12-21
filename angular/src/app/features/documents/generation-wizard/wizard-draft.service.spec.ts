@@ -152,6 +152,8 @@ describe('WizardDraftService', () => {
     it('keeps no draft while no one is signed in', () => {
         me = null;
         service.save(TEMPLATE_ID, sampleInput());
-        expect(localStorage.length).toBe(0);
+        // Its own keys only: the browser the suite runs in is shared, and another spec's late write may land in between.
+        const drafts = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i)).filter((k) => k?.startsWith('wizard-draft'));
+        expect(drafts).toEqual([]);
     });
 });
