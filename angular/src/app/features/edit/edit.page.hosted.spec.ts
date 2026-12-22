@@ -152,7 +152,7 @@ describe('the admin edit address draws a hosted editor', () => {
         await f.whenStable();
         f.detectChanges();
         expect(FakeHostedEditor.last!.save).toHaveBeenCalledWith('h1');
-        // A save that succeeds ends in Read with what was saved (Dmitry 12-19); Edit again for the next change.
+        // A save that succeeds ends in Read with what was saved; Edit again for the next change.
         expect(host().readOnly()).toBe(true);
         (q(f, 'cms-editor-bar-edit') as HTMLButtonElement).click();
         f.detectChanges();

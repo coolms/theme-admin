@@ -9,7 +9,7 @@
 A theme is not a module. It owns no domain and no storage: it implements a small
 provider port, ships templates and assets, and wires them into the container.
 That is why this package extends Symfony's `Bundle` rather than
-`AbstractCoolmsBundle`, and why it requires `coolms/core` -- the contract -- and
+`AbstractCoolmsBundle`, and why it requires `coolms/core`, the contract, and
 not `coolms/coolms`, which is a deployment.
 
 ## Installation
@@ -40,8 +40,7 @@ bin/console coolms:theme:activate coolms-admin
 
 - `CoolMS\Core\Theme\ThemeProviderInterface`
 
-Both live in `coolms/core` as of. Before that they were application
-classes, which is what made a theme unpublishable.
+Both live in `coolms/core`, so a theme depends on the contract alone.
 
 ## Building the libraries it compiles
 
@@ -53,10 +52,9 @@ dependency order:
 - `npm run kits:watch`: every library in watch mode, each started after the ones it imports, so an edit to a kit
   rebuilds its `dist/` in a few seconds.
 
-The admin itself still compiles the libraries from source for now. Consuming their built output is the next step.
+The admin itself compiles the libraries from source, through the paths in `angular/tsconfig.json`.
 
 ## Branches
 
-`develop` is the default and where work lands; `main` carries releases. The
-package is not tagged yet -- the platform generation ships as `2.0.0-alpha.N`
-first, and the lockstep set is tagged together.
+`develop` is the default and where work lands; `main` carries releases. Releases
+are tagged as `v2.0.0-alphaN` pre-releases.

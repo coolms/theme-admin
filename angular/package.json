@@ -145,6 +145,9 @@
     },
     "@angular/cli": {
       "semver": "7.8.6"
+    },
+    "fabric": {
+      "jsdom": "27.4.0"
     }
   }
 }
