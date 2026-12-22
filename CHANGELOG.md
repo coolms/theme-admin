@@ -8,6 +8,9 @@ major number means here.
 
 ## Unreleased
 
+- **The page editor says why a save was refused**, in the server's words, such as an address a link may not lead to:
+  it said only "Save failed".
+
 - **The Inbox toolbar follows the list**: after a task was claimed it left the list, and the toolbar still offered
   Claim for it, a button that did nothing.
 

@@ -47,7 +47,7 @@ import { EditorCollabService } from './editor-collab.service';
 import { EditorPresenceBarComponent } from './editor-presence-bar.component';
 import { DrawnByNoticeComponent, type DrawnByDto } from './drawn-by-notice.component';
 import { PagePropertiesPanelComponent } from './page-properties-panel.component';
-import { AppConfigState } from '@coolms/core-angular';
+import { AppConfigState, SOMETHING_WENT_WRONG } from '@coolms/core-angular';
 import { personInSentence } from '../identity/person-label';
 import { withDisplayUrls } from '../media/display-urls';
 import { HiddenFromVisitorsFile, hiddenFromVisitorsMessage, hiddenFromVisitorsOf } from './hidden-from-visitors';
@@ -1978,7 +1978,8 @@ export class PageEditorComponent implements OnInit {
         } else if (status === 404) {
             this.toast.error('This page was deleted since you opened it', 'Nothing was made again; your edits are kept here');
         } else {
-            this.toast.error('Save failed');
+            const why = failureWords(err);
+            this.toast.error('Save failed', why === SOMETHING_WENT_WRONG ? undefined : why);
         }
     }
 
@@ -2052,7 +2053,11 @@ export class PageEditorComponent implements OnInit {
                         },
                         error: () => this.reviewError('Submit failed'),
                     }),
-                error: () => this.reviewError('Save failed'),
+                error: (err: unknown) => {
+                    this.saving.set(false);
+                    this.saveFailed(err);
+                    this.cdr.markForCheck();
+                },
             });
     }
 
