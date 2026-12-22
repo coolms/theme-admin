@@ -8,6 +8,10 @@ major number means here.
 
 ## Unreleased
 
+- **Home folders of deleted accounts can be told apart**: each is labelled "Deleted user", so when a list holds
+  several, the folder's own name stands under the label, where the owner's identifier stands for two people with one
+  name.
+
 - **The thread reply button has its title again**: it showed the program text of a function instead of "Send", which also stopped the served build (it refuses a build that warns).
 
 - **The invitation form for many spaces and modules**: a group preset to start from (a tick changed afterwards marks it
