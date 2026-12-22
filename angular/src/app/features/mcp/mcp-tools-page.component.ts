@@ -11,8 +11,9 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Store } from '@ngxs/store';
 
+import { accessInWords } from './mcp-access';
 import { McpApiService } from './mcp-api.service';
-import type { McpToolCatalogDto, McpToolGovernanceDto } from './mcp.types';
+import type { McpToolCatalogDto } from './mcp.types';
 import { AppConfigState } from '@coolms/core-angular';
 import { CmsListPageComponent, DataGridComponent, type DataGridData } from '@coolms/ui-angular';
 
@@ -21,12 +22,10 @@ import { CmsListPageComponent, DataGridComponent, type DataGridData } from '@coo
  * `GET /api/mcp/tools` (`McpToolCatalogController`, ROLE_ADMIN). It lists
  * every tool an external AI agent can call through the governed JSON-RPC
  * endpoint (`POST /api/mcp/rpc`) and, crucially, the AUTHORIZATION GATE on
- * each one -- so an admin can see at a glance which tools are public
- * (authenticated-only), which require an elevated role, and which resolve
- * per-user permissions at call time.
+ * each one -- so an admin can see at a glance which tools any signed-in
+ * account may use, and which ask for what an API call or a permission asks.
  *
- * Read-only. The gate is defined in code (the tool's `requiredRole()` +
- * runtime governance shape); this screen is the single auditable inventory
+ * Read-only. The gate is defined in code (the tool's `access()`); this screen is the single auditable inventory
  * mandates ("tools stay centralized in src/Mcp ... auditable in one
  * place"). Lives under /admin/--system next to the Centrifugo dashboard --
  * both are platform-plumbing operator surfaces.
@@ -79,9 +78,8 @@ export class McpToolsPageComponent implements OnInit {
      * `id` is the tool NAME -- datagrid selection is keyed on `row['id']`, and
      * tool names are unique within the registry.
      *
-     * `access` is projected to the DISPLAY label rather than the raw
-     * `authenticated` / `role:ROLE_X` wire value, so the badge text, the sort
-     * order and the filter all operate on what the operator actually sees.
+     * `access` is given in words rather than as the server's own value, so the sort order and the filter operate on
+     * what the operator actually sees.
      */
     protected readonly gridData = computed((): DataGridData => {
         const tools = this.catalog()?.tools ?? [];
@@ -90,7 +88,7 @@ export class McpToolsPageComponent implements OnInit {
             name:        t.name,
             title:       t.title,
             description: t.description,
-            access:      accessLabel(t),
+            access:      accessInWords(t.access),
         }));
 
         return {
@@ -138,19 +136,4 @@ export class McpToolsPageComponent implements OnInit {
                 },
             });
     }
-}
-
-/**
- * The gate as a human label: an explicit role name when one is demanded,
- * otherwise `Authenticated`. Mirrors the badge the hand-rolled table rendered.
- */
-function accessLabel(tool: McpToolGovernanceDto): string {
-    if (tool.requiredRole !== null) {
-        return tool.requiredRole;
-    }
-    if (tool.access.startsWith('role:')) {
-        return tool.access.slice('role:'.length);
-    }
-
-    return 'Authenticated';
 }
