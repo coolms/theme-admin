@@ -24,10 +24,14 @@ function task(fields: Partial<InboxTaskDto>): InboxTaskDto {
  * group they are in, and the page cannot tell the second from a group id alone.
  */
 describe('InboxListComponent -- Claim', () => {
+    /** What the server lists, read again at each load. */
+    let list: InboxTaskDto[];
+
     function build(tab: InboxTab, listed: InboxTaskDto): InboxListComponent {
+        list = [listed];
         TestBed.configureTestingModule({
             providers: [
-                { provide: InboxService, useValue: { listTasks: () => of({ items: [listed], totalItems: 1 }) } },
+                { provide: InboxService, useValue: { listTasks: () => of({ items: list, totalItems: list.length }) } },
                 { provide: InboxLiveEventsService, useValue: {} },
                 {
                     provide: Store,
@@ -44,10 +48,14 @@ describe('InboxListComponent -- Claim', () => {
         });
         const page = TestBed.runInInjectionContext(() => new InboxListComponent());
         page.tab.set(tab);
-        page.onLoadMore({ offset: 0, sort: null, reset: true, columnFilters: [] });
+        load(page);
         page.onRowSelected(listed as unknown as Record<string, unknown>);
 
         return page;
+    }
+
+    function load(page: InboxListComponent): void {
+        page.onLoadMore({ offset: 0, sort: null, reset: true, columnFilters: [] });
     }
 
     function claimOffered(page: InboxListComponent): { toolbar: unknown; row: unknown } {
@@ -64,6 +72,14 @@ describe('InboxListComponent -- Claim', () => {
         const page = build('claimable', task({ candidateUserIds: [ME] }));
 
         expect(claimOffered(page)).toEqual({ toolbar: true, row: true });
+    });
+
+    it('is offered no longer once the task has left the list, though the grid keeps it selected', () => {
+        const page = build('claimable', task({ candidateGroupIds: [EDITORS] }));
+        list = [];
+        load(page);
+
+        expect(page.toolbarContext()).toEqual({ _selected: false, _canClaim: false, _ownedByMe: false });
     });
 
     it('is not offered for a task somebody has, nor on a tab of the person\'s own tasks', () => {
