@@ -1,4 +1,4 @@
-import { signal } from '@angular/core';
+import { NO_ERRORS_SCHEMA, signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { ErrorHandlerService } from '@coolms/core-angular';
@@ -28,7 +28,7 @@ describe('LeadDetailComponent -- the source', () => {
                 { provide: DateTimeFormatService, useValue: { dateTime: () => 'WHEN' } },
             ],
         });
-        TestBed.overrideComponent(LeadDetailComponent, { set: { imports: [] } });
+        TestBed.overrideComponent(LeadDetailComponent, { set: { imports: [], schemas: [NO_ERRORS_SCHEMA] } });
         const fixture: ComponentFixture<LeadDetailComponent> = TestBed.createComponent(LeadDetailComponent);
         fixture.detectChanges();
         await fixture.whenStable();

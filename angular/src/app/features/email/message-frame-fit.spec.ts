@@ -75,6 +75,20 @@ describe('MessageFrameComponent', () => {
         return written();
     };
     const frames = () => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+    /**
+     * The frame's height once it holds for ten animation frames: a fit follows its change by a frame or by
+     * FIT_FALLBACK_MS, and on a busy machine later than a test that counts frames expects.
+     */
+    const heightAtRest = async (frame: HTMLIFrameElement): Promise<number> => {
+        let height = -1;
+        for (let i = 0, held = 0; i < 300 && held < 10; i++) {
+            await new Promise(resolve => requestAnimationFrame(resolve));
+            const now = frame.getBoundingClientRect().height;
+            held = now === height ? held + 1 : 0;
+            height = now;
+        }
+        return height;
+    };
     const click = (frame: HTMLIFrameElement, id: string): boolean => {
         const doc = frame.contentDocument!;
         const event = new MouseEvent('click', { bubbles: true, cancelable: true });
@@ -216,32 +230,26 @@ describe('MessageFrameComponent', () => {
 
     it('grows again when its width narrows and the text wraps taller', async () => {
         const frame = await loaded();
-        const wide = frame.getBoundingClientRect().height;
+        const wide = await heightAtRest(frame);
 
         f.componentInstance.width.set(200);
         f.detectChanges();
-        await frames();
-        await frames();
 
-        expect(frame.getBoundingClientRect().height).toBeGreaterThan(wide);
+        expect(await heightAtRest(frame)).toBeGreaterThan(wide);
         expect(frame.contentDocument!.documentElement.scrollHeight).toBeLessThanOrEqual(frame.clientHeight);
     });
 
     it('falls back when the pane widens again, and a short message takes a short frame', async () => {
         const frame = await loaded();
-        const wide = frame.getBoundingClientRect().height;
+        const wide = await heightAtRest(frame);
         f.componentInstance.width.set(200);
         f.detectChanges();
-        await frames();
-        await frames();
-        const narrow = frame.getBoundingClientRect().height;
+        const narrow = await heightAtRest(frame);
         expect(narrow).toBeGreaterThan(wide);
 
         f.componentInstance.width.set(400);
         f.detectChanges();
-        await frames();
-        await frames();
-        expect(Math.abs(frame.getBoundingClientRect().height - wide), 'back to the wide height').toBeLessThanOrEqual(2);
+        expect(Math.abs(await heightAtRest(frame) - wide), 'back to the wide height').toBeLessThanOrEqual(2);
 
         f.componentInstance.html.set('<p id="short">Short.</p>');
         await written('short');
