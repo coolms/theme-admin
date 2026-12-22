@@ -154,9 +154,8 @@ describe('MessageFrameComponent', () => {
         expect(frame.getBoundingClientRect().height, 'nothing has refitted yet').toBeCloseTo(fitted, 0);
 
         img.dispatchEvent(new Event('error'));
-        await frames();
 
-        expect(frame.getBoundingClientRect().height).toBeGreaterThan(fitted + 300);
+        expect(await heightAtRest(frame)).toBeGreaterThan(fitted + 300);
         expect(doc.documentElement.scrollHeight).toBeLessThanOrEqual(frame.clientHeight);
         fit.stop();
     });
@@ -192,6 +191,7 @@ describe('MessageFrameComponent', () => {
 
     it('is as tall as its document, so it never scrolls itself', async () => {
         const frame = await loaded();
+        await heightAtRest(frame);
         const doc = frame.contentDocument!;
 
         expect(frame.getBoundingClientRect().height).toBeGreaterThan(600);
@@ -217,8 +217,7 @@ describe('MessageFrameComponent', () => {
                 block.style.height = (round % 2 === 0 ? 400 + round * 37 : 3) + 'px';
                 doc.getElementById('grown')?.remove();
                 doc.body.appendChild(block);
-                await frames();
-                await frames();
+                await heightAtRest(frame);
                 expect(Math.abs(frame.clientHeight - frameContentHeight(doc)), 'round ' + round).toBeLessThanOrEqual(2);
                 expect(doc.documentElement.scrollHeight, 'round ' + round).toBeLessThanOrEqual(frame.clientHeight);
             }
@@ -253,8 +252,7 @@ describe('MessageFrameComponent', () => {
 
         f.componentInstance.html.set('<p id="short">Short.</p>');
         await written('short');
-        await frames();
-        expect(frame.getBoundingClientRect().height, 'a short message').toBeLessThan(100);
+        expect(await heightAtRest(frame), 'a short message').toBeLessThan(100);
     });
 
     // An invented marketing letter laid out in a fixed 640 px table: a picture, a heading and a button.
@@ -271,7 +269,7 @@ describe('MessageFrameComponent', () => {
     it('zooms a fixed layout wider than the frame whole, so nothing is cut off at the side', async () => {
         f.componentInstance.html.set(LAYOUT);
         const frame = await written();
-        await frames();
+        await heightAtRest(frame);
         const doc = frame.contentDocument!;
 
         expect(Number(doc.documentElement.style.getPropertyValue('zoom')), 'zoomed whole').toBeLessThan(1);
@@ -283,7 +281,7 @@ describe('MessageFrameComponent', () => {
     it('puts a wide data table in a box that scrolls sideways, and leaves the text around it at full size', async () => {
         f.componentInstance.html.set(DATA);
         const frame = await written();
-        await frames();
+        await heightAtRest(frame);
         const doc = frame.contentDocument!;
         const box = doc.querySelector<HTMLElement>('.cms-mail-wide');
 
@@ -298,7 +296,7 @@ describe('MessageFrameComponent', () => {
         f.componentInstance.width.set(1000);
         f.componentInstance.html.set('<table id="last" align="center" width="600" style="width:600px"><tr><td>A centred letter.</td></tr></table>');
         const frame = await written();
-        await frames();
+        await heightAtRest(frame);
         const doc = frame.contentDocument!;
         const table = doc.getElementById('last')!.getBoundingClientRect();
         const view = doc.documentElement.clientWidth;
@@ -309,11 +307,10 @@ describe('MessageFrameComponent', () => {
     it('fits a second message shown in the same frame again, at the same width', async () => {
         f.componentInstance.html.set(LAYOUT);
         const frame = await written();
-        await frames();
+        await heightAtRest(frame);
         f.componentInstance.html.set(DATA);
         f.detectChanges();
-        await frames();
-        await frames();
+        await heightAtRest(frame);
         const doc = frame.contentDocument!;
 
         expect(doc.documentElement.style.getPropertyValue('zoom'), 'the layout\'s zoom is undone').toBe('');
