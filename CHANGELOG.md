@@ -8,6 +8,10 @@ major number means here.
 
 ## Unreleased
 
+- **The MCP tools page says what each tool asks for**: every tool read "Authenticated", as the page knew only roles,
+  which the server no longer names. It shows "Any signed-in account", the API call whose rule the tool follows, or the
+  permission it asks for.
+
 - **The thread reply button has its title again**: it showed the program text of a function instead of "Send", which also stopped the served build (it refuses a build that warns).
 
 - **The invitation form for many spaces and modules**: a group preset to start from (a tick changed afterwards marks it

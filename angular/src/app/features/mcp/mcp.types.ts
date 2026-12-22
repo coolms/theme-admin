@@ -5,9 +5,9 @@ export interface McpToolGovernanceDto {
     readonly name: string;
     readonly title: string;
     readonly description: string;
-    /** The role a caller must hold, or null when any authenticated caller may use it. */
+    /** Always null: a tool asks what its API counterpart asks, which `access` says. */
     readonly requiredRole: string | null;
-    /** Derived human-readable gate: `authenticated` or `role:ROLE_X`. */
+    /** What is required: `authenticated`, `route:GET /api/v1/contacts` or `permission:<name>`. */
     readonly access: string;
 }
 
