@@ -14,6 +14,7 @@ import { SectionsApiService } from '../sections/sections-api.service';
 import { PageService } from '../content/page.service';
 import { PageDto } from '../content/page.types';
 import { VfsDirectoryPage, VfsNodeDto } from '@coolms/ui-angular';
+import { externalAddressError } from './external-address';
 import { pickerListing } from './link-picker-listing';
 import { LinkPickerRecentService } from './services/link-picker-recent.service';
 import type { LinkTargetType } from './types/link-widget.types';
@@ -23,9 +24,6 @@ import type {
 
 type Tab = 'internal' | 'external' | 'recent';
 type InternalSubTab = 'pages' | 'sections' | 'vfs';
-
-const URL_SCHEME_RE = /^([a-z][a-z0-9+.-]*):/i;
-const ALLOWED_EXTERNAL_SCHEMES = new Set(['http', 'https', 'mailto', 'tel']);
 
 /**
  * 3-tab CDK Dialog for picking link targets. Mirrors MediaPickerHostComponent's
@@ -109,21 +107,7 @@ export class LinkPickerHostComponent {
     private userTouchedLabel = false;
 
     /** External-URL validity message (null = valid; string = error to display). */
-    readonly externalError = computed<string | null>(() => {
-        const url = this.externalUrl().trim();
-        if (url === '') return 'Enter a URL';
-
-        if (url.startsWith('#')) return null; // anchor
-
-        const m = URL_SCHEME_RE.exec(url);
-        if (!m) return null; // relative path
-
-        const scheme = m[1].toLowerCase();
-        if (!ALLOWED_EXTERNAL_SCHEMES.has(scheme)) {
-            return `Scheme "${scheme}:" is not allowed`;
-        }
-        return null;
-    });
+    readonly externalError = computed<string | null>(() => externalAddressError(this.externalUrl()));
 
     readonly isExternalValid = computed(() => this.externalError() === null);
 

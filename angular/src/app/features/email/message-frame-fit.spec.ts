@@ -1,7 +1,8 @@
 import { vi } from 'vitest';
 import { Component, signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import { FIT_FALLBACK_MS, frameContentHeight, MessageFrameFit, openableUrl } from './message-frame-fit';
+import { REFUSED_ADDRESSES } from '../../../testing/refused-addresses';
+import { FIT_FALLBACK_MS, frameContentHeight, MessageFrameFit } from './message-frame-fit';
 import { MAIL_FRAME_IMAGES_PAGE, MAIL_FRAME_PAGE, MessageFrameComponent } from './message-frame.component';
 
 const BODY = '<p>First line.</p>'
@@ -34,7 +35,7 @@ class HostComponent {
 /**
  * The message frame: sandboxed to same-origin alone, as tall as its document so it never scrolls itself, measured
  * from outside; no script from the mail runs; its links open through the page, in a new tab with no opener and no
- * referrer, http(s) and mailto only. Rendered: a real frame in the test page.
+ * referrer, http(s), mailto and tel only. Rendered: a real frame in the test page.
  */
 describe('MessageFrameComponent', () => {
     let f: ComponentFixture<HostComponent>;
@@ -74,6 +75,20 @@ describe('MessageFrameComponent', () => {
         return written();
     };
     const frames = () => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+    /**
+     * The frame's height once it holds for ten animation frames: a fit follows its change by a frame or by
+     * FIT_FALLBACK_MS, and on a busy machine later than a test that counts frames expects.
+     */
+    const heightAtRest = async (frame: HTMLIFrameElement): Promise<number> => {
+        let height = -1;
+        for (let i = 0, held = 0; i < 300 && held < 10; i++) {
+            await new Promise(resolve => requestAnimationFrame(resolve));
+            const now = frame.getBoundingClientRect().height;
+            held = now === height ? held + 1 : 0;
+            height = now;
+        }
+        return height;
+    };
     const click = (frame: HTMLIFrameElement, id: string): boolean => {
         const doc = frame.contentDocument!;
         const event = new MouseEvent('click', { bubbles: true, cancelable: true });
@@ -215,32 +230,26 @@ describe('MessageFrameComponent', () => {
 
     it('grows again when its width narrows and the text wraps taller', async () => {
         const frame = await loaded();
-        const wide = frame.getBoundingClientRect().height;
+        const wide = await heightAtRest(frame);
 
         f.componentInstance.width.set(200);
         f.detectChanges();
-        await frames();
-        await frames();
 
-        expect(frame.getBoundingClientRect().height).toBeGreaterThan(wide);
+        expect(await heightAtRest(frame)).toBeGreaterThan(wide);
         expect(frame.contentDocument!.documentElement.scrollHeight).toBeLessThanOrEqual(frame.clientHeight);
     });
 
     it('falls back when the pane widens again, and a short message takes a short frame', async () => {
         const frame = await loaded();
-        const wide = frame.getBoundingClientRect().height;
+        const wide = await heightAtRest(frame);
         f.componentInstance.width.set(200);
         f.detectChanges();
-        await frames();
-        await frames();
-        const narrow = frame.getBoundingClientRect().height;
+        const narrow = await heightAtRest(frame);
         expect(narrow).toBeGreaterThan(wide);
 
         f.componentInstance.width.set(400);
         f.detectChanges();
-        await frames();
-        await frames();
-        expect(Math.abs(frame.getBoundingClientRect().height - wide), 'back to the wide height').toBeLessThanOrEqual(2);
+        expect(Math.abs(await heightAtRest(frame) - wide), 'back to the wide height').toBeLessThanOrEqual(2);
 
         f.componentInstance.html.set('<p id="short">Short.</p>');
         await written('short');
@@ -360,13 +369,18 @@ describe('MessageFrameComponent', () => {
         expect((window as unknown as Record<string, unknown>)['__mailScriptRan']).toBeUndefined();
     });
 
-    it('opens http(s) and mailto only', () => {
-        expect(openableUrl('https://example.com/')).toBe('https://example.com/');
-        expect(openableUrl('http://example.com/')).toBe('http://example.com/');
-        expect(openableUrl('mailto:a@example.com')).toBe('mailto:a@example.com');
-        expect(openableUrl('javascript:alert(1)')).toBeNull();
-        expect(openableUrl('data:text/html,x')).toBeNull();
-        expect(openableUrl('file:///etc/passwd')).toBeNull();
-        expect(openableUrl('not a url')).toBeNull();
+    it('opens a phone link the same way', async () => {
+        const frame = await loaded();
+        frame.contentDocument!.getElementById('mail')!.setAttribute('href', 'tel:+15550100');
+        click(frame, 'mail');
+        expect(opened).toEqual([['tel:+15550100', '_blank', 'noopener,noreferrer']]);
+    });
+
+    it.each(REFUSED_ADDRESSES)('does nothing for %s', async (_name, address) => {
+        const frame = await loaded();
+        frame.contentDocument!.getElementById('web')!.setAttribute('href', address);
+
+        expect(click(frame, 'web'), 'not followed').toBe(false);
+        expect(opened).toEqual([]);
     });
 });

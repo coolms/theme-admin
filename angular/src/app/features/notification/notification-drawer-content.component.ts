@@ -29,6 +29,7 @@ import {
     type NotificationDto,
     type NotificationLink,
 } from './notification-api.service';
+import { linkMayLead } from '@coolms/ui-client';
 import { type NotificationActionTarget, notificationActionTarget } from './notification-action';
 import { NotificationPollingService } from './notification-polling.service';
 import { NotificationSoundService } from './notification-sound.service';
@@ -732,6 +733,10 @@ export class NotificationDrawerContentComponent {
     private navigateLink(link: NotificationLink): void {
         if (link.kind === 'route') {
             void this.router.navigateByUrl(link.href);
+            return;
+        }
+        if (!linkMayLead(link.href)) {
+            this.toast.error('This link cannot be opened: it is not a web, mail or phone address.');
             return;
         }
         const target = link.target ?? '_blank';

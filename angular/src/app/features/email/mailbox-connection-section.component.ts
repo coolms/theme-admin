@@ -10,6 +10,7 @@ import { sentenceOf } from './server-words';
 import { HttpErrorResponse } from '@angular/common/http';
 import { NO_MAILBOX, afterAccess, rebaseDraft, saveFailed } from './mailbox-section-save';
 import { sendViaChoices, sendViaHint } from './send-via';
+import { signInAddress } from './sign-in-address';
 import { oauthProviderName } from './oauth-provider-name';
 
 /** The connection fields this section edits, as they are read and as they are saved. */
@@ -455,9 +456,8 @@ export class MailboxConnectionSectionComponent {
         afterAccess(this.authorizeAccess(), this.elevation, () => {
             this.email.authorizeMailbox(this.mailbox().id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
                 next: result => {
-                    // Only a web address is followed: a script URL or a bare word is no address to sign in at.
-                    const address = result.authorizationUrl;
-                    if (typeof address === 'string' && /^https?:\/\//i.test(address)) {
+                    const address = signInAddress(result.authorizationUrl);
+                    if (address !== null) {
                         window.location.assign(address);
                     } else {
                         this.toast.error('The sign-in could not be started: the server gave no address to sign in at.');
