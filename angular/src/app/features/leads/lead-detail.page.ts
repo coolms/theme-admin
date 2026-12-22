@@ -11,6 +11,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { filter, switchMap } from 'rxjs';
 import { ErrorHandlerService } from '@coolms/core-angular';
+import { wholeLink } from '@coolms/ui-client';
 import {
     CmsPageHeaderComponent,
     ConfirmDialogService,
@@ -134,10 +135,10 @@ const CHANNEL_LABELS: Record<LeadChannel, string> = {
                             <dt>Form</dt>
                             <dd class="mono">{{ l.formId || '—' }}</dd>
                             <dt>Source</dt>
-                            @if (l.source) {
-                                <dd><a [href]="l.source" target="_blank" rel="noopener noreferrer">{{ l.source }}</a></dd>
+                            @if (sourceLink(); as href) {
+                                <dd><a [href]="href" target="_blank" rel="noopener noreferrer">{{ l.source }}</a></dd>
                             } @else {
-                                <dd>—</dd>
+                                <dd>{{ l.source || '—' }}</dd>
                             }
                             <dt>Received</dt>
                             <dd>{{ formatDateTime(l.createdAt) }}</dd>
@@ -244,6 +245,9 @@ export class LeadDetailComponent implements OnInit {
         if (!l?.phone) return null;
         return { e164: l.phone, display: l.phoneDisplay || l.phone };
     });
+
+    /** The page the form was sent from, when a link may lead there; the sender chose the address. Its text shows anyway. */
+    readonly sourceLink = computed(() => wholeLink(this.lead()?.source ?? ''));
 
     readonly contactId = computed(() => this.lead()?.contactId ?? null);
 

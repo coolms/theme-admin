@@ -30,6 +30,7 @@ import { listFilterInForce, listFiltersOf } from '../tree-list-filters';
 import { MAIL_LIST_FILTER_VALUES, mailListFilterOf, mailRowsShown } from './mail-list-filter';
 import { loadsRemoteImagesAtOnce, openingMailbox } from './mail-opening';
 import { OAUTH_CONNECTED, sayOAuthReturn } from './oauth-return';
+import { signInAddress } from './sign-in-address';
 import { plainTextRuns } from '@coolms/editor-client/plain-text';
 import { mailboxMenuNodes } from './mailbox-menu';
 import { sendFailureText } from './send-via';
@@ -5628,9 +5629,8 @@ export class EmailMailboxPageComponent implements OnInit {
     private startReGrant(mailboxId: string): void {
         this.email.authorizeMailbox(mailboxId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
             next: result => {
-                // Only a web address is followed: a script URL or a bare word is no address to sign in at.
-                const address = result.authorizationUrl;
-                if (typeof address === 'string' && /^https?:\/\//i.test(address)) {
+                const address = signInAddress(result.authorizationUrl);
+                if (address !== null) {
                     window.location.assign(address);
                 } else {
                     this.toast.error('The sign-in could not be started: the server gave no address to sign in at.');
@@ -5766,9 +5766,9 @@ export class EmailMailboxPageComponent implements OnInit {
         this.connecting.set(true);
         this.email.connectMailboxDraft(draftRequestFromForm(this.mbForm)).subscribe({
             next: res => {
-                const url = res.authorizationUrl;
-                if (url !== undefined && url !== '') {
-                    window.location.href = url; // leave the SPA for the provider's consent screen
+                const address = signInAddress(res.authorizationUrl);
+                if (address !== null) {
+                    window.location.assign(address); // leave the SPA for the provider's consent screen
                 } else {
                     this.connecting.set(false);
                     this.toast.error(`Could not start the ${provider} connection.`);

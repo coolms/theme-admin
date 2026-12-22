@@ -4,6 +4,7 @@ import { NO_ERRORS_SCHEMA, type WritableSignal, computed, signal } from '@angula
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { Subject, of } from 'rxjs';
+import { REFUSED_ADDRESSES } from '../../../testing/refused-addresses';
 import { ConfirmDialogService, ContextMenuService, DrawerService, ToastService, DateTimeFormatService, DateTimePipe } from '@coolms/ui-angular';
 
 import { notificationActionTarget } from './notification-action';
@@ -88,6 +89,7 @@ describe('NotificationDrawerContentComponent -- a notification\'s action', () =>
         let navigate: Mock;
         let navigateByUrl: Mock;
         let close: Mock;
+        let refused: Mock;
 
         function render(list: NotificationDto[]): HTMLElement {
             rows = signal(list);
@@ -98,6 +100,7 @@ describe('NotificationDrawerContentComponent -- a notification\'s action', () =>
             navigate = vi.fn().mockResolvedValue(true);
             navigateByUrl = vi.fn().mockResolvedValue(true);
             close = vi.fn();
+            refused = vi.fn();
             const store = {
                 notifications: rows.asReadonly(),
                 selectedIds: signal<ReadonlySet<string>>(new Set()).asReadonly(),
@@ -130,7 +133,7 @@ describe('NotificationDrawerContentComponent -- a notification\'s action', () =>
                     { provide: NotificationPollingService, useValue: { fetchNow: () => {} } },
                     { provide: ContextMenuService, useValue: {} },
                     { provide: ConfirmDialogService, useValue: {} },
-                    { provide: ToastService, useValue: {} },
+                    { provide: ToastService, useValue: { error: refused } },
                     { provide: DrawerService, useValue: { close } },
                     { provide: Router, useValue: { navigate, navigateByUrl } },
                 ],
@@ -317,6 +320,26 @@ describe('NotificationDrawerContentComponent -- a notification\'s action', () =>
             expect(navigateByUrl).toHaveBeenCalledExactlyOnceWith('/content/report');
             expect(close).toHaveBeenCalledTimes(1);
             expect(navigate).not.toHaveBeenCalled();
+        });
+
+        it('an external link opens in a new tab', () => {
+            const opened = vi.spyOn(window, 'open').mockReturnValue(null);
+            const host = render([row({ extras: { title: 'Report ready' }, link: { kind: 'external', href: 'https://example.test/report', target: null } })]);
+
+            openLinkButton(host)?.click();
+
+            expect(opened).toHaveBeenCalledExactlyOnceWith('https://example.test/report', '_blank', 'noopener');
+            expect(refused).not.toHaveBeenCalled();
+        });
+
+        it.each(REFUSED_ADDRESSES)('an external link never opens %s, and says so', (_name, address) => {
+            const opened = vi.spyOn(window, 'open').mockReturnValue(null);
+            const host = render([row({ extras: { title: 'Report ready' }, link: { kind: 'external', href: address, target: null } })]);
+
+            openLinkButton(host)?.click();
+
+            expect(opened).not.toHaveBeenCalled();
+            expect(refused).toHaveBeenCalledExactlyOnceWith('This link cannot be opened: it is not a web, mail or phone address.');
         });
 
         it('a row with a link and a body: the chevron only expands, and the Open button is what goes to the link', () => {

@@ -1,7 +1,8 @@
 import { vi } from 'vitest';
 import { Component, signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
-import { FIT_FALLBACK_MS, frameContentHeight, MessageFrameFit, openableUrl } from './message-frame-fit';
+import { REFUSED_ADDRESSES } from '../../../testing/refused-addresses';
+import { FIT_FALLBACK_MS, frameContentHeight, MessageFrameFit } from './message-frame-fit';
 import { MAIL_FRAME_IMAGES_PAGE, MAIL_FRAME_PAGE, MessageFrameComponent } from './message-frame.component';
 
 const BODY = '<p>First line.</p>'
@@ -34,7 +35,7 @@ class HostComponent {
 /**
  * The message frame: sandboxed to same-origin alone, as tall as its document so it never scrolls itself, measured
  * from outside; no script from the mail runs; its links open through the page, in a new tab with no opener and no
- * referrer, http(s) and mailto only. Rendered: a real frame in the test page.
+ * referrer, http(s), mailto and tel only. Rendered: a real frame in the test page.
  */
 describe('MessageFrameComponent', () => {
     let f: ComponentFixture<HostComponent>;
@@ -360,13 +361,18 @@ describe('MessageFrameComponent', () => {
         expect((window as unknown as Record<string, unknown>)['__mailScriptRan']).toBeUndefined();
     });
 
-    it('opens http(s) and mailto only', () => {
-        expect(openableUrl('https://example.com/')).toBe('https://example.com/');
-        expect(openableUrl('http://example.com/')).toBe('http://example.com/');
-        expect(openableUrl('mailto:a@example.com')).toBe('mailto:a@example.com');
-        expect(openableUrl('javascript:alert(1)')).toBeNull();
-        expect(openableUrl('data:text/html,x')).toBeNull();
-        expect(openableUrl('file:///etc/passwd')).toBeNull();
-        expect(openableUrl('not a url')).toBeNull();
+    it('opens a phone link the same way', async () => {
+        const frame = await loaded();
+        frame.contentDocument!.getElementById('mail')!.setAttribute('href', 'tel:+15550100');
+        click(frame, 'mail');
+        expect(opened).toEqual([['tel:+15550100', '_blank', 'noopener,noreferrer']]);
+    });
+
+    it.each(REFUSED_ADDRESSES)('does nothing for %s', async (_name, address) => {
+        const frame = await loaded();
+        frame.contentDocument!.getElementById('web')!.setAttribute('href', address);
+
+        expect(click(frame, 'web'), 'not followed').toBe(false);
+        expect(opened).toEqual([]);
     });
 });

@@ -8,6 +8,11 @@ major number means here.
 
 ## Unreleased
 
+- **One rule for where a link may lead**: a lead's source, a link in a mail message, a notification's link, an address
+  typed in the link picker and the address a mailbox signs in at are all asked of the same rule, `@coolms/ui-client`'s:
+  `http`, `https`, `mailto`, `tel`, or no scheme. A phone link in a mail opens now; a lead's source that is no address
+  reads as text; a mailbox signs in at an https address only (http on this machine).
+
 - **The Inbox toolbar follows the list**: after a task was claimed it left the list, and the toolbar still offered
   Claim for it, a button that did nothing.
 

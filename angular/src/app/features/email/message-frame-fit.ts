@@ -16,9 +16,10 @@
  * marks its frame at once.
  *
  * Links: the frame may open nothing itself, so the host listens for clicks on its links, keeps the frame from
- * following them, and opens an http(s) or mailto address in a new tab with no opener and no referrer. Any other
+ * following them, and opens an http(s), mailto or tel address in a new tab with no opener and no referrer. Any other
  * scheme (javascript:, data:, file:, ...) does nothing.
  */
+import { wholeLink } from '@coolms/ui-client';
 import { MAIL_WIDE_BOX, fitWideMail, markWideBox } from '../../../vendor/design-tokens/dist/mail-frame.js';
 
 /** How long a change waits for an animation frame before the frame is measured without one. */
@@ -101,7 +102,7 @@ export class MessageFrameFit {
                 return;
             }
             event.preventDefault();
-            const url = openableUrl(link.href);
+            const url = wholeLink(link.href);
             if (url !== null) {
                 this.open(url);
             }
@@ -144,18 +145,6 @@ function linkOf(target: EventTarget | null): { href: string } | null {
     const link = node.closest('a[href], area[href]') as { href?: unknown } | null;
 
     return link !== null && typeof link.href === 'string' ? { href: link.href } : null;
-}
-
-/** The address a message link may open: http(s) and mailto only, as written; anything else is null. */
-export function openableUrl(href: string): string | null {
-    let url: URL;
-    try {
-        url = new URL(href);
-    } catch {
-        return null;
-    }
-
-    return url.protocol === 'http:' || url.protocol === 'https:' || url.protocol === 'mailto:' ? url.href : null;
 }
 
 /**
