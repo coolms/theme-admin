@@ -115,3 +115,5 @@ import '../../../ui-angular/src/dynamic-form/dynamic-layout-tab-ends.spec';
 import '../../../ui-angular/src/ui/range-picker/range-pickers-words.spec';
 import '../../../ui-angular/src/ui/range-picker/datetime-range-picker.choose.spec';
 import '../../../ui-angular/src/ui/dialog/confirm-question.spec';
+import '../../../ui-angular/src/ui/editor-statusbar/cms-editor-statusbar.component.spec';
+import '../../../ui-angular/src/ui/toolbar-row/cms-toolbar-row.component.spec';
