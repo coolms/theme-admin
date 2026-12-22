@@ -158,14 +158,10 @@ export class InboxListComponent implements OnInit {
         }
         const state = row['state'] as TaskState;
         const assigneeId = row['assigneeId'] as string | null;
-        const candidateUserIds = (row['candidateUserIds'] as ReadonlyArray<string>) ?? [];
         const ownedByMe = uid !== null && assigneeId === uid;
-        const canClaim  = state === 'pending'
-            && uid !== null
-            && candidateUserIds.includes(uid);
         return {
             _selected:  true,
-            _canClaim:  canClaim,
+            _canClaim:  this.mayClaim(state),
             _ownedByMe: ownedByMe,
         };
     });
@@ -176,9 +172,7 @@ export class InboxListComponent implements OnInit {
         const items = this.tasks().map(t => ({
             ...t,
             _ownedByMe: uid !== null && t.assigneeId === uid,
-            _canClaim:  t.state === 'pending'
-                && uid !== null
-                && t.candidateUserIds.includes(uid),
+            _canClaim:  this.mayClaim(t.state),
         })) as unknown as ReadonlyArray<Record<string, unknown>>;
         return {
             items,
@@ -303,6 +297,14 @@ export class InboxListComponent implements OnInit {
             case 'delegate': this.openDelegate(task); break;
             case 'complete': this.openComplete(task); break;
         }
+    }
+
+    /**
+     * The Claimable tab lists only what the server lets this person claim, by their own name or through a group they
+     * are in. The page asks no more than that: it knows a task's groups by id, not which of them the person is in.
+     */
+    private mayClaim(state: TaskState): boolean {
+        return this.tab() === 'claimable' && state === 'pending';
     }
 
     /** Lightweight "Open" -- shows the activity + form info as a toast for MVP. */

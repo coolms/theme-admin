@@ -8,6 +8,10 @@ major number means here.
 
 ## Unreleased
 
+- **A task given to a group can be claimed in the Inbox**: Claim was offered only for a task given to the person by
+  name, so nobody could take one of a group's tasks here. It is offered now for every pending task of the Claimable
+  tab, which lists what the person may claim, by name or through a group.
+
 - **The thread reply button has its title again**: it showed the program text of a function instead of "Send", which also stopped the served build (it refuses a build that warns).
 
 - **The invitation form for many spaces and modules**: a group preset to start from (a tick changed afterwards marks it
