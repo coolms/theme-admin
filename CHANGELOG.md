@@ -8,6 +8,9 @@ major number means here.
 
 ## Unreleased
 
+- **The Inbox toolbar follows the list**: after a task was claimed it left the list, and the toolbar still offered
+  Claim for it, a button that did nothing.
+
 - **The MCP tools page says what each tool asks for**: every tool read "Authenticated", as the page knew only roles,
   which the server no longer names. It shows "Any signed-in account", the API call whose rule the tool follows, or the
   permission it asks for.

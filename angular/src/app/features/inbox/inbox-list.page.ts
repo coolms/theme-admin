@@ -148,21 +148,24 @@ export class InboxListComponent implements OnInit {
     );
     readonly selectedRow = signal<Record<string, unknown> | null>(null);
 
+    /** The selected task as the list has it now: one that left the list, as a claimed one does, is not selected. */
+    private readonly selectedTask = computed((): InboxTaskDto | null => {
+        const id = this.selectedRow()?.['id'];
+        return this.tasks().find(t => t.id === id) ?? null;
+    });
+
     private _loadEpoch = 0;
 
     readonly toolbarContext = computed((): Record<string, unknown> => {
-        const row = this.selectedRow();
+        const task = this.selectedTask();
         const uid = this.currentUserId();
-        if (row === null) {
+        if (task === null) {
             return { _selected: false, _canClaim: false, _ownedByMe: false };
         }
-        const state = row['state'] as TaskState;
-        const assigneeId = row['assigneeId'] as string | null;
-        const ownedByMe = uid !== null && assigneeId === uid;
         return {
             _selected:  true,
-            _canClaim:  this.mayClaim(state),
-            _ownedByMe: ownedByMe,
+            _canClaim:  this.mayClaim(task.state),
+            _ownedByMe: uid !== null && task.assigneeId === uid,
         };
     });
 
@@ -282,10 +285,8 @@ export class InboxListComponent implements OnInit {
 
     onToolbarAction(id: string): void {
         if (id === 'reload') { this.grid?.reload(); return; }
-        const row = this.selectedRow();
-        if (!row) return;
-        const t = this.tasks().find(x => x.id === (row['id'] as string));
-        if (!t) return;
+        const t = this.selectedTask();
+        if (t === null) return;
         this.dispatchAction(id, t);
     }
 
