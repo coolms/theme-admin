@@ -12,6 +12,14 @@ major number means here.
   which the server no longer names. It shows "Any signed-in account", the API call whose rule the tool follows, or the
   permission it asks for.
 
+- **A task given to a group can be claimed in the Inbox**: Claim was offered only for a task given to the person by
+  name, so nobody could take one of a group's tasks here. It is offered now for every pending task of the Claimable
+  tab, which lists what the person may claim, by name or through a group.
+
+- **Home folders of deleted accounts can be told apart**: each is labelled "Deleted user", so when a list holds
+  several, the folder's own name stands under the label, where the owner's identifier stands for two people with one
+  name.
+
 - **The thread reply button has its title again**: it showed the program text of a function instead of "Send", which also stopped the served build (it refuses a build that warns).
 
 - **The invitation form for many spaces and modules**: a group preset to start from (a tick changed afterwards marks it

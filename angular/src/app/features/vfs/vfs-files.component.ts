@@ -47,6 +47,11 @@ import {
 import { ViewerModalComponent, type ViewerModalData } from '@coolms/document-viewer-angular';
 import { EditAddress } from '../edit/edit-address';
 
+/** The values that occur more than once. */
+function repeated(values: readonly string[]): ReadonlySet<string> {
+    return new Set(values.filter((value, index) => values.indexOf(value) !== index));
+}
+
 @Component({
     selector: 'app-vfs-files',
     standalone: true,
@@ -1018,35 +1023,34 @@ export class VfsFilesComponent {
     }
 
     /**
-     * The owner's identifier under a home folder's label, when another home in this listing shows the same label: two
-     * people with one name stay apart. `uname` is the owner's primary identifier as the server lists it,
-     * and only someone allowed to list /home sees these folders at all. Null for every other node, and for a home
-     * whose label is unique here or already is the identifier.
+     * What tells a home folder apart when another home in this listing shows the same label: the owner's identifier,
+     * as the server lists it in `uname`, or the folder's own name when several homes here have that owner too (every
+     * deleted account is named alike). Only someone allowed to list /home sees these folders at all. Null for every
+     * other node, and for a home whose label is unique here or already is its owner's identifier.
      */
     nodeSecondaryLabel(node: VfsNodeDto): string | null {
         if (!VfsHomeLabelService.isHomeDir(node) || !node.uname) {
             return null;
         }
         const label = this.nodeLabel(node);
-        if (node.uname === label) {
+        if (!this.sharedHomeLabels().has(label)) {
             return null;
         }
-
-        return this.sharedHomeLabels().has(label) ? node.uname : null;
-    }
-
-    /** The home-folder labels shown by more than one home in the current listing. */
-    private readonly sharedHomeLabels = computed(() => {
-        const counts = new Map<string, number>();
-        for (const node of this.nodes()) {
-            if (VfsHomeLabelService.isHomeDir(node)) {
-                const label = this.nodeLabel(node);
-                counts.set(label, (counts.get(label) ?? 0) + 1);
-            }
+        if (this.sharedHomeOwners().has(node.uname)) {
+            return node.name;
         }
 
-        return new Set([...counts].filter(([, count]) => count > 1).map(([label]) => label));
-    });
+        return node.uname === label ? null : node.uname;
+    }
+
+    /** The home folders of the current listing. */
+    private readonly homes = computed(() => this.nodes().filter(node => VfsHomeLabelService.isHomeDir(node)));
+
+    /** The labels shown by more than one of them. */
+    private readonly sharedHomeLabels = computed(() => repeated(this.homes().map(node => this.nodeLabel(node))));
+
+    /** The owners' identifiers more than one of them has. */
+    private readonly sharedHomeOwners = computed(() => repeated(this.homes().map(node => node.uname)));
 
     nodeIcon(node: VfsNodeDto):      string        { return this.icons.nodeIcon(node); }
     nodeIconClass(node: VfsNodeDto): string        { return this.icons.nodeIconClass(node); }

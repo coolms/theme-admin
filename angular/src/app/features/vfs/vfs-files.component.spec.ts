@@ -394,6 +394,22 @@ describe('VfsFilesComponent -- two homes with one name show their owners', () =>
         expect(component.nodeSecondaryLabel(probeA)).toBeNull();
     });
 
+    it('shows the folder itself where the owners are named alike too, as every deleted account is', () => {
+        const goneA = { ...probeA, title: 'Deleted user', uname: 'Deleted user' };
+        const goneB = { ...probeB, title: 'Deleted user', uname: 'Deleted user' };
+        const component = build([goneA, goneB, dzmitry]);
+
+        expect(component.nodeSecondaryLabel(goneA)).toBe(goneA.name);
+        expect(component.nodeSecondaryLabel(goneB)).toBe(goneB.name);
+        expect(component.nodeSecondaryLabel(dzmitry)).toBeNull();
+    });
+
+    it('shows nothing under the one home of a deleted account', () => {
+        const gone = { ...probeA, title: 'Deleted user', uname: 'Deleted user' };
+
+        expect(build([gone, probeB, dzmitry]).nodeSecondaryLabel(gone)).toBeNull();
+    });
+
     it('shows nothing for a node that is not a home, nor for a label that already is the identifier', () => {
         const file: VfsNodeDto = { ...probeA, id: 'f', name: 'a.txt', path: '/docs/a.txt', type: 'file' };
         const component = build([probeA, probeB, untitled, file]);
