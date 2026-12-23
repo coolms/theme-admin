@@ -505,11 +505,13 @@ export class MailboxConnectionSectionComponent {
     private send(): void {
         const mailbox = this.mailbox();
         const patch = this.patch();
+        const password = this.password();
         this.saving.set(true);
         this.email.saveMailboxSection(mailbox.id, patch, mailbox.version).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
             next: answer => {
                 this.saving.set(false);
-                if ('connection' === this.part()) {
+                // Another password typed while the save ran was not sent: it stays.
+                if ('connection' === this.part() && this.password() === password) {
                     this.password.set('');
                 }
                 this.toast.success('connection' === this.part() ? 'Connection saved' : 'Sync saved');

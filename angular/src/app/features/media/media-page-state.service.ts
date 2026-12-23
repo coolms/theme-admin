@@ -1,7 +1,7 @@
 import { computed, effect, inject, Injectable, signal, untracked } from '@angular/core';
 import { Subject } from 'rxjs';
 import { MediaAssetDto, CollectionNode, MediaViewMode } from './media.types';
-import { toExplorerViewMode } from '@coolms/ui-angular';
+import { toExplorerViewMode, UnsavedChangesService } from '@coolms/ui-angular';
 import { NaviGraphNode, UserPreferencesService } from '@coolms/core-angular';
 import { ConsoleSettingsService } from '../settings/console-settings.service';
 /**
@@ -22,6 +22,7 @@ export class MediaPageStateService {
 
     private readonly prefs = inject(UserPreferencesService);
     private readonly consoleSettings = inject(ConsoleSettingsService);
+    private readonly unsaved = inject(UnsavedChangesService);
 
     // -- Navigation & selection ------------------------------------------------
 
@@ -117,7 +118,55 @@ export class MediaPageStateService {
     /** Grid scroll sentinel intersects -- page loads next page. */
     readonly loadNextPageRequested$      = new Subject<void>();
 
+    /** The question about the panel's unsaved words is open. */
+    private asking = false;
+
+    /**
+     * Shows a file or a collection in the right panel, or closes it (null). Words not saved there are asked about
+     * first; false when the person keeps editing, and the panel stays as it is.
+     */
+    async showPanel(next: { asset: MediaAssetDto } | { collection: { path: string; name: string } } | null): Promise<boolean> {
+        if (this.asking) return false;
+        if (this.unsaved.anyDirty()) {
+            this.asking = true;
+            try {
+                if (!await this.unsaved.mayLeave()) return false;
+            } finally {
+                this.asking = false;
+            }
+        }
+        this.activeAsset.set(next !== null && 'asset' in next ? next.asset : null);
+        this.activeCollection.set(next !== null && 'collection' in next ? next.collection : null);
+        return true;
+    }
+
+    /** The panel follows the selection away from the file it shows: to the one file selected now, else it closes. */
+    private async leaveFile(open: MediaAssetDto): Promise<void> {
+        const ids = this.selectedIds();
+        const next = ids.length === 1 ? this.assets().find(a => a.id === ids[0]) : undefined;
+        if (await this.showPanel(next ? { asset: next } : null)) return;
+        // Kept open for its words: it is the selected file again, when it is in the folder shown.
+        if (this.assets().some(a => a.id === open.id)) this.selectedIds.set([open.id]);
+    }
+
     constructor() {
+        // The file shown is left when the person selects others, never because the list is read again: a file added
+        // to the folder by anybody reads it again, and the words being typed would go with the panel.
+        effect(() => {
+            const ids = this.selectedIds();
+            const open = this.activeAsset();
+            if (!open || ids.includes(open.id)) return;
+            untracked(() => { if (!this.asking) void this.leaveFile(open); });
+        });
+
+        // Another folder starts with nothing selected.
+        let shownDir: string | null = null;
+        effect(() => {
+            const dir = this.currentDir();
+            if (shownDir !== null && shownDir !== dir) untracked(() => this.selectedIds.set([]));
+            shownDir = dir;
+        });
+
         // Restore last session state
         const saved = this.prefs.getPageState<{ lastDir?: string; viewMode?: string }>('media');
         if (saved?.lastDir)  this.currentDir.set(saved.lastDir);

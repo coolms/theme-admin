@@ -93,7 +93,7 @@ export const NO_DOCUMENT_EDITOR = 'Documents cannot be edited here yet.';
                     } @else if (loadRefusal(); as said) {
                         <p data-test="we-refused" role="alert">{{ said }}</p>
                     } @else if (text() !== null && state()!.editor === 'text') {
-                        <we-text-editor [content]="text()!" [readOnly]="state()!.mode !== 'edit'" [mimeType]="mimeType()"
+                        <we-text-editor [content]="text()!" [readOnly]="state()!.mode !== 'edit' || state()!.saving" [mimeType]="mimeType()"
                                         (changed)="onChanged()" />
                     } @else if (state()!.editor === 'hosted') {
                         <div class="we-hosted" data-test="we-hosted"><ng-container #hosted /></div>

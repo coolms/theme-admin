@@ -20,7 +20,7 @@ import { firstValueFrom } from 'rxjs';
 import { MediaService } from './media.service';
 import { MediaAssetDto, mediaAssetSourceUrl } from './media.types';
 import { CoolmsEditorComponent } from '@coolms/editor-angular';
-import { LocaleSwitcherComponent, TagInputComponent, ToastService } from '@coolms/ui-angular';
+import { LocaleSwitcherComponent, TagInputComponent, ToastService, UnsavedChangesService } from '@coolms/ui-angular';
 import { AppConfigState } from '@coolms/core-angular';
 import { MediaPageStateService } from './media-page-state.service';
 import {
@@ -78,6 +78,7 @@ import {
                     <!-- Merged media model: Title IS the alt text, Description IS
                          the caption — one localized field each (resolved for the
                          active locale), shown with dual labels. -->
+                    <div [attr.inert]="localeLoading() ? '' : null" data-test="words">
                     <label class="form-label small fw-semibold mb-1">Title <span class="text-muted fw-normal">/ Alt text</span></label>
                     <input type="text"
                            class="form-control form-control-sm"
@@ -105,6 +106,7 @@ import {
                             [formControl]="tagsControl"
                             [suggestions]="tagSuggestions()"
                             placeholder="Add tag…" />
+                    </div>
                     </div>
 
                     <!-- File info -->
@@ -250,12 +252,23 @@ export class MediaDetailComponent {
         // (default-locale) payload the parent already loaded.
         effect(() => {
             const a = this.asset();
-            if (!a) return;
             untracked(() => {
+                const again = a?.id === this.shownId;
+                this.shownId = a?.id;
+                // The file already open, handed back by its own save or read again. Words not saved yet stay; and in
+                // another language than the default one it names that language's words, never the default one's.
+                if (!a || (again && (this.dirty() || this.activeLocale() !== this.defaultLocale()))) return;
+                this.localeLoading.set(false);
                 this.activeLocale.set(this.defaultLocale());
                 this.populate(a);
             });
         });
+
+        // Asked about before the panel shows something else, the page is left or the tab is closed.
+        this.destroyRef.onDestroy(inject(UnsavedChangesService).watch(this, () => this.unsaved(), {
+            save: () => this.save(),
+            name: () => this.asset()?.title || this.asset()?.originalFilename,
+        }));
 
         // Any edit to a locale-scoped or shared field marks the active locale dirty.
         const tracked: AbstractControl[] = [
@@ -264,8 +277,27 @@ export class MediaDetailComponent {
         for (const ctrl of tracked) {
             ctrl.valueChanges
                 .pipe(takeUntilDestroyed(this.destroyRef))
-                .subscribe(() => this.dirty.set(true));
+                .subscribe(() => this.edited());
         }
+    }
+
+    /**
+     * Words to ask about. While another language loads there are none: those shown were let go, and nothing can be typed.
+     * They count again when that language cannot be read and the one before stays.
+     */
+    private unsaved(): boolean {
+        return this.dirty() && !this.localeLoading();
+    }
+
+    /** The file whose words the form holds. */
+    private shownId: string | undefined;
+
+    /** How many changes were made, so a save can tell whether one came after it was sent. */
+    private changes = 0;
+
+    private edited(): void {
+        this.changes++;
+        this.dirty.set(true);
     }
 
     /** Load the form controls from an asset payload (no dirty flag, no value events). */
@@ -293,13 +325,25 @@ export class MediaDetailComponent {
         const a = this.asset();
         if (!a) return;
 
+        const before = this.activeLocale();
+        const here = (): boolean => this.asset()?.id === a.id && this.activeLocale() === locale;
         this.activeLocale.set(locale);
         this.localeLoading.set(true);
         this.svc.get(a.id, locale)
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe({
-                next: reloaded => { this.localeLoading.set(false); this.populate(reloaded); },
-                error: ()       => { this.localeLoading.set(false); },
+                next: reloaded => {
+                    if (!here()) return;
+                    this.localeLoading.set(false);
+                    this.populate(reloaded);
+                },
+                // The words shown are still those of the language before: a save must not write them into this one.
+                error: () => {
+                    if (!here()) return;
+                    this.localeLoading.set(false);
+                    this.descriptionHtml.set(this.descriptionControl.value);
+                    this.activeLocale.set(before);
+                },
             });
     }
 
@@ -351,11 +395,12 @@ export class MediaDetailComponent {
 
     startFocalDrag(event: MouseEvent, wrap: HTMLElement): void {
         event.preventDefault();
+        if (this.localeLoading()) return;
         const move = (e: MouseEvent) => {
             const rect = wrap.getBoundingClientRect();
             this.focalX.set(Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width)));
             this.focalY.set(Math.max(0, Math.min(1, (e.clientY - rect.top)  / rect.height)));
-            this.dirty.set(true);
+            this.edited();
         };
         const up = () => {
             document.removeEventListener('mousemove', move);
@@ -365,26 +410,42 @@ export class MediaDetailComponent {
         document.addEventListener('mouseup', up);
     }
 
-    save(): void {
+    /** Saves the words shown; true once saved. */
+    save(): Promise<boolean> {
         const a = this.asset();
-        if (!a) return;
+        // While a language loads, the words shown are those of the one before.
+        if (!a || this.localeLoading()) return Promise.resolve(false);
         this.saving.set(true);
+        const sent = this.changes;
+        const locale = this.activeLocale();
 
-        this.svc.update(a.id, {
+        return new Promise(done => this.svc.update(a.id, {
             title:       this.titleControl.value,
             description: this.descriptionControl.value,
             tags:        this.tagsControl.value ?? [],
             focalPoint:  [this.focalX(), this.focalY()],
-        }, this.activeLocale()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        }, locale).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
             next: updated => {
                 this.saving.set(false);
                 // Re-seed from the resolved response so the form reflects what was
-                // persisted (and clears dirty).
-                this.populate(updated);
-                this.saved.emit(updated);
+                // persisted (and clears dirty). Not over words typed while the save
+                // ran, nor over another file or language opened meanwhile.
+                if (this.changes === sent && this.asset()?.id === a.id && this.activeLocale() === locale) this.populate(updated);
+                // The page and its list hold a file in the main language: saved in another, it keeps its main words
+                // there, or it would open next with the other language's words as its own.
+                const file = locale === this.defaultLocale()
+                    ? updated
+                    : { ...updated, title: a.title, description: a.description, alt: a.alt, caption: a.caption };
+                // Another file opened meanwhile stays open; the list hears of this one all the same.
+                if (this.asset()?.id === a.id) this.saved.emit(file);
+                else this.pageState.assetSaved$.next(file);
+                done(true);
             },
-            error: () => this.saving.set(false),
-        });
+            error: () => {
+                this.saving.set(false);
+                done(false);
+            },
+        }));
     }
 
     regenerate(): void {

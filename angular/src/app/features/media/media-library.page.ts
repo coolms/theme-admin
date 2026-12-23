@@ -346,23 +346,7 @@ export class MediaLibraryPage implements OnInit {
             takeUntilDestroyed(this.destroyRef),
         ).subscribe(() => this.resetAndLoad());
 
-        // Keep the right detail panel in sync with selection:
-        //   - panel showing an asset that's no longer selected:
-        //     either follow to the new focused asset (single-select
-        //     replacement) or close the panel (selection cleared,
-        //     asset deleted, or multi-select).
-        //   - panel showing an asset that's still selected: leave it
-        //     open; the user opened it explicitly via Properties.
-        effect(() => {
-            const selected = this.selectedAssets();
-            const active   = this.state.activeAsset();
-            if (!active) return;
-            if (selected.some((a) => a.id === active.id)) return;
-            // Active asset left the selection. If exactly one other
-            // asset is now selected, follow it; otherwise close.
-            const next = selected.length === 1 ? selected[0] : null;
-            untracked(() => this.state.activeAsset.set(next));
-        });
+        // The right panel follows the selection in MediaPageStateService.
     }
 
     // -- Lifecycle -----------------------------------------------------------
@@ -514,12 +498,7 @@ export class MediaLibraryPage implements OnInit {
      * context-menu Properties action.
      */
     private togglePropertiesPanel(asset: MediaAssetDto): void {
-        if (this.state.activeAsset()?.id === asset.id) {
-            this.state.activeAsset.set(null);
-        } else {
-            this.state.activeCollection.set(null); // mutually exclusive with the collection panel
-            this.state.activeAsset.set(asset);
-        }
+        void this.state.showPanel(this.state.activeAsset()?.id === asset.id ? null : { asset });
     }
 
     /**
@@ -527,12 +506,7 @@ export class MediaLibraryPage implements OnInit {
      * for the given directory path. Mutually exclusive with the asset panel.
      */
     private toggleCollectionProperties(path: string, name: string): void {
-        if (this.state.activeCollection()?.path === path) {
-            this.state.activeCollection.set(null);
-        } else {
-            this.state.activeAsset.set(null);
-            this.state.activeCollection.set({ path, name });
-        }
+        void this.state.showPanel(this.state.activeCollection()?.path === path ? null : { collection: { path, name } });
     }
 
     // -- File upload ---------------------------------------------------------
@@ -839,14 +813,16 @@ export class MediaLibraryPage implements OnInit {
 
     /** Bound through the keyboard scope (the constructor); true when it acted on the key. */
     onKeydown(event: KeyboardEvent): boolean {
+        // A dialog that this key has just closed took it: Escape on the question about unsaved words must not ask it again.
+        if (event.defaultPrevented) return false;
         if (event.key === 'Delete' && this.state.selectedIds().length > 0) {
             this.deleteAssets(this.selectedAssets());
             return true;
         }
         if (event.key === 'Escape') {
-            // Clears the selection and lets the key go on: ESC still closes whatever else it closes.
+            // Clears the selection, which closes the file's panel, and lets the key go on: ESC still closes whatever
+            // else it closes.
             this.state.selectedIds.set([]);
-            this.state.activeAsset.set(null);
             return false;
         }
         if ((event.ctrlKey || event.metaKey) && event.key === 'a') {

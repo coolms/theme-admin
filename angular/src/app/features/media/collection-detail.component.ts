@@ -17,7 +17,7 @@ import { Store } from '@ngxs/store';
 import { CoolmsEditorComponent } from '@coolms/editor-angular';
 import { MediaService } from './media.service';
 import { NodeMetaDto } from './media.types';
-import { LocaleSwitcherComponent } from '@coolms/ui-angular';
+import { LocaleSwitcherComponent, UnsavedChangesService } from '@coolms/ui-angular';
 import { AppConfigState } from '@coolms/core-angular';
 /**
  * Properties panel for a media COLLECTION (directory). Edits the directory
@@ -46,6 +46,7 @@ import { AppConfigState } from '@coolms/core-angular';
                 [loading]="loading()"
                 (localeChange)="switchLocale($event)" />
 
+            <div [attr.inert]="loading() ? '' : null" data-test="words">
             <label class="form-label small fw-semibold mb-1">Title</label>
             <input type="text"
                    class="form-control form-control-sm"
@@ -69,12 +70,19 @@ import { AppConfigState } from '@coolms/core-angular';
                 } @else if (descriptionHtml()) {
                     <div class="cms-desc-readonly form-control form-control-sm bg-light"
                          [innerHTML]="descriptionHtml()"></div>
-                } @else {
+                } @else if (known()) {
                     <div class="small text-muted fst-italic">No description.</div>
                 }
             </div>
+            </div>
 
-            @if (!canWrite()) {
+            @if (!known() && !loading()) {
+                <div class="cms-field-error mt-2" role="alert">
+                    The title and description could not be read, so they cannot be changed here.
+                </div>
+            }
+
+            @if (known() && !canWrite()) {
                 <div class="small text-muted mt-2">
                     <i class="bi bi-lock-fill me-1"></i>You don't have permission to edit this collection.
                 </div>
@@ -107,6 +115,8 @@ export class CollectionDetailComponent {
     readonly dirty        = signal(false);
     /** Whether the current user may write this directory Node (from the load). */
     readonly canWrite     = signal(true);
+    /** Whether this collection's own words have been read. */
+    readonly known        = signal(false);
 
     readonly titleControl       = new FormControl<string>('', { nonNullable: true });
     readonly descriptionControl = new FormControl<string>('', { nonNullable: true });
@@ -141,31 +151,64 @@ export class CollectionDetailComponent {
             if (!p) return;
             untracked(() => {
                 this.activeLocale.set(this.defaultLocale());
+                // Nothing to save until its own words are here: another collection's must never be written into it.
+                this.known.set(false);
+                this.populate({ title: null, description: null, canWrite: false });
                 this.load(this.defaultLocale(), /* isCanonical */ true);
             });
         });
 
+        // Asked about before the panel shows something else, the page is left or the tab is closed.
+        this.destroyRef.onDestroy(inject(UnsavedChangesService).watch(this, () => this.unsaved(), {
+            save: () => this.save(),
+            name: () => this.name() || undefined,
+        }));
+
         for (const ctrl of [this.titleControl, this.descriptionControl]) {
             ctrl.valueChanges
                 .pipe(takeUntilDestroyed(this.destroyRef))
-                .subscribe(() => this.dirty.set(true));
+                .subscribe(() => {
+                    this.changes++;
+                    this.dirty.set(true);
+                });
         }
     }
 
+    /**
+     * Words to ask about. While another language loads there are none: those shown were let go, and nothing can be typed.
+     * They count again when that language cannot be read and the one before stays.
+     */
+    private unsaved(): boolean {
+        return this.dirty() && !this.loading();
+    }
+
     /** Load the node meta for a locale and populate the controls. */
-    private load(locale: string, isCanonical = false): void {
+    private load(locale: string, isCanonical = false, before = locale): void {
+        const path = this.path();
+        const here = (): boolean => this.path() === path && this.activeLocale() === locale;
         this.loading.set(true);
-        this.svc.getNodeMeta(this.path(), locale)
+        this.svc.getNodeMeta(path, locale)
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe({
                 next: meta => {
+                    if (!here()) return;
                     this.loading.set(false);
+                    this.known.set(true);
                     if (isCanonical) this.canonical.set(meta);
                     this.populate(meta);
                 },
-                error: () => this.loading.set(false),
+                // The words shown are still those of the language before: a save must not write them into this one.
+                error: () => {
+                    if (!here()) return;
+                    this.loading.set(false);
+                    this.descriptionHtml.set(this.descriptionControl.value);
+                    this.activeLocale.set(before);
+                },
             });
     }
+
+    /** How many changes were made, so a save can tell whether one came after it was sent. */
+    private changes = 0;
 
     private populate(meta: NodeMetaDto): void {
         this.titleControl.setValue(meta.title ?? '', { emitEvent: false });
@@ -187,23 +230,36 @@ export class CollectionDetailComponent {
             && !confirm(`Discard unsaved changes for ${this.activeLocale().toUpperCase()}?`)) {
             return;
         }
+        const before = this.activeLocale();
         this.activeLocale.set(locale);
-        this.load(locale, locale === this.defaultLocale());
+        this.load(locale, locale === this.defaultLocale(), before);
     }
 
-    save(): void {
+    /** Saves the words shown; true once saved. */
+    save(): Promise<boolean> {
+        // While a language loads, the words shown are those of the one before.
+        if (this.loading()) return Promise.resolve(false);
         this.saving.set(true);
-        this.svc.updateNodeMeta(this.path(), {
+        const sent = this.changes;
+        const path = this.path();
+        const locale = this.activeLocale();
+        return new Promise(done => this.svc.updateNodeMeta(path, {
             title:       this.titleControl.value,
             description: this.descriptionControl.value,
-        }, this.activeLocale()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        }, locale).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
             next: meta => {
                 this.saving.set(false);
-                if (this.activeLocale() === this.defaultLocale()) this.canonical.set(meta);
-                this.populate(meta);
+                const here = this.path() === path;
+                if (here && locale === this.defaultLocale()) this.canonical.set(meta);
+                // Not over words typed while the save ran, nor over another collection or language opened meanwhile.
+                if (here && this.changes === sent && this.activeLocale() === locale) this.populate(meta);
                 this.saved.emit();
+                done(true);
             },
-            error: () => this.saving.set(false),
-        });
+            error: () => {
+                this.saving.set(false);
+                done(false);
+            },
+        }));
     }
 }

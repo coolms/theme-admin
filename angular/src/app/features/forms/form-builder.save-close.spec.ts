@@ -3,7 +3,7 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { Store } from '@ngxs/store';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { FormBuilderPageComponent } from './form-builder.page';
 import { FormService } from './form.service';
 
@@ -54,5 +54,27 @@ describe('the form builder\'s Save and close', () => {
         createForm.mockReturnValueOnce(throwError(() => new Error('refused')) as never);
         fixture.componentInstance.onHeaderAction('save_close');
         expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('a field added while the save ran stays unsaved: nothing closes, and the next save replaces the form just made', () => {
+        const page = fixture.componentInstance;
+        const answer = new Subject<{ source: string }>();
+        createForm.mockReturnValueOnce(answer as never);
+        const updateForm = vi.spyOn(TestBed.inject(FormService), 'updateForm').mockReturnValue(of({ source: 'database' }) as never);
+
+        page.onHeaderAction('save_close');
+        page.fields.set([...page.fields(), { name: 'phone', type: 'text' } as never]);
+        answer.next({ source: 'database' });
+        answer.complete();
+
+        expect(page.dirty()).toBe(true);
+        expect(navigate).not.toHaveBeenCalled();
+
+        page.onHeaderAction('save_close');
+        expect(createForm, 'the form is not made a second time').toHaveBeenCalledTimes(1);
+        expect(updateForm).toHaveBeenCalledExactlyOnceWith('contact_us', expect.objectContaining({ replace: true }));
+        expect(JSON.stringify(updateForm.mock.calls[0]![1])).toContain('phone');
+        expect(page.dirty()).toBe(false);
+        expect(navigate).toHaveBeenCalledExactlyOnceWith(['/forms']);
     });
 });

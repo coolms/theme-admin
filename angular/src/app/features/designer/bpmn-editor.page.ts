@@ -19,7 +19,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 
-import { createEditor, XRefs, type Editor } from '@coolms/designer';
+import { createEditor, XRefs, type Editor, type SavePoint } from '@coolms/designer';
 import {
     BpmnLiteEditor,
     BpmnLiteKeyboardController,
@@ -837,11 +837,12 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
      */
     async saveOver(version: string): Promise<string> {
         if (!this.bpmnEditor || this.draftUnread()) throw new HostedSaveRefused(0, null);
+        const sent = this.shellEditor?.commands.savePoint();
         try {
             const result = await firstValueFrom(
                 this.designer.saveWorkflowDraft(this.definitionKey, bpmnLiteModelToJson(this.bpmnEditor.state), version),
             );
-            this.savedDraft(result);
+            this.savedDraft(result, sent);
             return result.contentHash ?? version;
         } catch (err) {
             const status = err instanceof HttpErrorResponse ? err.status : 0;
@@ -850,13 +851,18 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
     }
 
     /** A save answered: the version the draft is at, and the workflow at its saved point (its undo history kept). */
-    private savedDraft(result: { contentHash?: string | null; lastModifiedAt: string }): void {
+    private savedDraft(result: { contentHash?: string | null; lastModifiedAt: string }, sent: SavePoint | undefined): void {
         this.draftVersion = result.contentHash ?? null;
         this.lastSavedAt.set(result.lastModifiedAt);
         this.readCatalogRow();
-        this.dirtyState.set(false);
-        this.shellEditor?.commands.markSaved();
+        this.markSaved(sent);
         this.toast.success(`Saved draft for "${this.definitionKey}".`);
+    }
+
+    /** The state a save sent is the saved one: what was changed while it ran stays unsaved. */
+    private markSaved(sent: SavePoint | undefined): void {
+        this.shellEditor?.commands.markSaved(sent);
+        this.dirtyState.set(this.shellEditor !== undefined && !this.shellEditor.commands.atSavedPoint);
     }
 
     /**
@@ -1443,6 +1449,7 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
     protected async onSave(): Promise<void> {
         if (!this.bpmnEditor || this.draftUnread() || this.conflict() !== null) return;
         const body = bpmnLiteModelToJson(this.bpmnEditor.state);
+        const sent = this.shellEditor?.commands.savePoint();
         try {
             // The save that makes the workflow (no version read) names it; a later one keeps its name.
             const name = this.draftVersion === null && this.givenName() !== '' ? this.givenName() : undefined;
@@ -1451,7 +1458,7 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
                 : this.designer.saveWorkflowDraft(this.definitionKey, body, this.draftVersion, name));
             // Saved IS the clean point. The undo history is deliberately left intact -- clearing the stack to reset
             // the flag would cost the user every undo they had earned.
-            this.savedDraft(result);
+            this.savedDraft(result, sent);
         } catch (err) {
             const conflict = draftConflictOf(err);
             if (conflict !== null) {

@@ -195,8 +195,12 @@ export class ContentFieldPanelsComponent {
         return fn;
     }
 
+    /** How many changes were made, so a save can tell whether one came after it was sent. */
+    private changes = 0;
+
     onChange(name: string, value: unknown): void {
         this.model.update(m => ({ ...m, [name]: value === '' ? null : value }));
+        this.changes++;
         this.dirty.set(true);
     }
 
@@ -216,6 +220,7 @@ export class ContentFieldPanelsComponent {
         if (!this.dirty() || this.saving()) return EMPTY;
         // `defer` so the flag flips and the model is read at SUBSCRIBE time --
         // in a sequential chain this op starts long after it was built.
+        let sent = 0;
         return defer(() => {
             // Only over the details at the version they were read at (or last saved), and never after a refusal.
             const version = this.details.forSave();
@@ -223,6 +228,7 @@ export class ContentFieldPanelsComponent {
                 return throwError(() => new Error('The fields cannot be saved over: reload the page.'));
             }
             this.saving.set(true);
+            sent = this.changes;
             return this.svc.save(this.loadedPath, this.model(), version).pipe(
                 tap(v => this.details.wrote(v)),
                 catchError((err: unknown) => {
@@ -234,7 +240,8 @@ export class ContentFieldPanelsComponent {
             tap({
                 next: () => {
                     this.saving.set(false);
-                    this.dirty.set(false);
+                    // A field changed while the save ran is in no answer: it stays unsaved.
+                    if (this.changes === sent) this.dirty.set(false);
                     this.saved.emit();
                     this.cdr.markForCheck();
                 },

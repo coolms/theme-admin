@@ -32,7 +32,7 @@ import {
  * override is still pristine (not dirty), cleared input + server
  * override is dirty (revert this row), etc.
  */
-interface EditorRow {
+export interface EditorRow {
     readonly key:            string;
     readonly baseline:       string;
     /** Server-returned override; null means baseline-only. */
@@ -40,6 +40,34 @@ interface EditorRow {
     /** Current input value. Empty string = "no override" (cleared). */
     override:                string;
     dirty:                   boolean;
+}
+
+/** Whether a typed override differs from the stored one; an empty field is no override. */
+function overrideChanged(typed: string, stored: string | null): boolean {
+    return typed.trim() === '' ? stored !== null : typed !== stored;
+}
+
+/**
+ * The rows as the server answered. After a save, `sent` says what each row held when it was sent: a row typed in since
+ * keeps those words, unsaved, over the ones just stored.
+ */
+export function answeredRows(
+    entries: readonly TranslationCatalogueEntryDto[],
+    shown: readonly EditorRow[],
+    sent: ReadonlyMap<string, string> | null,
+): EditorRow[] {
+    const typed = new Map(shown.map(r => [r.key, r.override]));
+    return entries.map(e => {
+        const now = typed.get(e.key);
+        const override = sent !== null && now !== undefined && now !== sent.get(e.key) ? now : e.override ?? '';
+        return {
+            key: e.key,
+            baseline: e.baseline,
+            serverOverride: e.override,
+            override,
+            dirty: overrideChanged(override, e.override),
+        };
+    });
 }
 
 /**
@@ -219,15 +247,7 @@ export class TranslationDetailComponent implements OnInit {
     }
 
     onRowChange(row: EditorRow): void {
-        const cleared       = row.override.trim() === '';
-        const wasOverridden = row.serverOverride !== null;
-        if (cleared && !wasOverridden) {
-            row.dirty = false;
-        } else if (cleared && wasOverridden) {
-            row.dirty = true;
-        } else {
-            row.dirty = row.override !== row.serverOverride;
-        }
+        row.dirty = overrideChanged(row.override, row.serverOverride);
         // Force a recompute of dirtyCount (signal-equality on array reference).
         this.rows.set([...this.rows()]);
     }
@@ -263,12 +283,13 @@ export class TranslationDetailComponent implements OnInit {
             // Empty input -> null override (revert this row to baseline).
             override: r.override.trim() === '' ? null : r.override,
         }));
+        const sent = new Map(this.rows().map(r => [r.key, r.override]));
 
         this.translationsApi.saveTranslationCatalogue(cat.id, entries)
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe({
                 next: updated => {
-                    this.applyServerState(updated);
+                    this.applyServerState(updated, sent);
                     this.toast.success(`Saved ${cat.domain}:${cat.locale}.`);
                 },
                 error: (err: unknown) => {
@@ -322,16 +343,9 @@ export class TranslationDetailComponent implements OnInit {
             });
     }
 
-    private applyServerState(cat: TranslationCatalogueDto): void {
+    private applyServerState(cat: TranslationCatalogueDto, sent: ReadonlyMap<string, string> | null = null): void {
         this.catalogue.set(cat);
-        const editorRows: EditorRow[] = (cat.entries ?? []).map(e => ({
-            key:            e.key,
-            baseline:       e.baseline,
-            serverOverride: e.override,
-            override:       e.override ?? '',
-            dirty:          false,
-        }));
-        this.rows.set(editorRows);
+        this.rows.set(answeredRows(cat.entries ?? [], this.rows(), sent));
         this.saving.set(false);
 
         const stateLabel = cat.hasOverride ? 'VFS override' : 'Baseline';

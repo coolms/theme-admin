@@ -159,7 +159,7 @@ export const SETTINGS_PANE_SLOT = 'settings.pane';
                                 [initialValue]="b.effective"
                                 [readonlyFields]="lockedAliases(b)"
                                 [showActions]="false"
-                                (formChanged)="dirty.set(true)"
+                                (formChanged)="edited()"
                                 (submitted)="save($event)" />
                         }
                         @if (lockedAliases(b).length) {
@@ -430,7 +430,16 @@ export class SettingsHubPageComponent implements OnInit, HasUnsavedChanges {
         return Object.entries(block.locked ?? {}).map(([alias, variable]) => ({ alias, variable }));
     }
 
+    /** How many changes were made, so a save can tell whether one came after it was sent. */
+    private changes = 0;
+
+    protected edited(): void {
+        this.changes++;
+        this.dirty.set(true);
+    }
+
     save(value: Record<string, unknown>): void {
+        const sent = this.changes;
         const key = this.selectedKey();
         if (null === key) {
             return;
@@ -448,7 +457,8 @@ export class SettingsHubPageComponent implements OnInit, HasUnsavedChanges {
                     this.scopedBlock.set(scoped);
                 }
                 this.form()?.resetSaving();
-                this.dirty.set(false);
+                // A setting changed while the save ran is in no answer: it stays unsaved.
+                if (this.changes === sent) this.dirty.set(false);
                 this.storedRevision.update(r => r + 1);
                 this.toast.success('Settings saved.');
             },

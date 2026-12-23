@@ -15,7 +15,7 @@ import {
 import { ActivatedRoute } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 
-import { createEditor, type Editor } from '@coolms/designer';
+import { createEditor, type Editor, type SavePoint } from '@coolms/designer';
 import {
     DmnDrdEditor,
     DmnDrdPropertyPanel,
@@ -396,9 +396,10 @@ export class DecisionDrdEditorPage implements AfterViewInit, OnDestroy {
      */
     async saveOver(version: string): Promise<string> {
         if (this.drdEditor === undefined || this.draftUnread()) throw new HostedSaveRefused(0, null);
+        const sent = this.shellEditor?.commands.savePoint();
         try {
             const next = await firstValueFrom(this.designer.saveDraft(this.definitionKey, writeDrdXml(this.drdEditor.state), version));
-            this.savedDraft(next);
+            this.savedDraft(next, sent);
             return next ?? version;
         } catch (err) {
             const status = err instanceof HttpErrorResponse ? err.status : 0;
@@ -407,13 +408,18 @@ export class DecisionDrdEditorPage implements AfterViewInit, OnDestroy {
     }
 
     /** A save answered: the version the draft is at, and the diagram at its saved point. */
-    private savedDraft(next: DraftVersion): void {
+    private savedDraft(next: DraftVersion, sent: SavePoint | undefined): void {
         this.draftVersion = next;
         this.lastSavedAt.set(new Date().toISOString());
         this.readCatalogRow();
-        this.dirtyState.set(false);
-        this.shellEditor?.commands.markSaved();
+        this.markSaved(sent);
         this.toast.success('Draft saved.');
+    }
+
+    /** The state a save sent is the saved one: what was changed while it ran stays unsaved. */
+    private markSaved(sent: SavePoint | undefined): void {
+        this.shellEditor?.commands.markSaved(sent);
+        this.dirtyState.set(this.shellEditor !== undefined && !this.shellEditor.commands.atSavedPoint);
     }
 
     // --- load / save ------------------------------------------------------
@@ -501,8 +507,9 @@ export class DecisionDrdEditorPage implements AfterViewInit, OnDestroy {
     protected async onSave(): Promise<void> {
         if (this.drdEditor === undefined || this.definitionKey === '' || this.draftUnread() || this.conflict() !== null) return;
         const xml = writeDrdXml(this.drdEditor.state);
+        const sent = this.shellEditor?.commands.savePoint();
         try {
-            this.savedDraft(await firstValueFrom(this.designer.saveDraft(this.definitionKey, xml, this.draftVersion)));
+            this.savedDraft(await firstValueFrom(this.designer.saveDraft(this.definitionKey, xml, this.draftVersion)), sent);
         } catch (err) {
             const conflict = draftConflictOf(err);
             if (conflict !== null) {
@@ -519,14 +526,14 @@ export class DecisionDrdEditorPage implements AfterViewInit, OnDestroy {
         // Save first -- the deployer reads the persisted draft from VFS, not
         // the request body (mirrors the BPMN + state-machine designers).
         const xml = writeDrdXml(this.drdEditor.state);
+        const sent = this.shellEditor?.commands.savePoint();
         let saved = false;
         try {
             this.draftVersion = await firstValueFrom(this.designer.saveDraft(this.definitionKey, xml, this.draftVersion));
             saved = true;
             this.lastSavedAt.set(new Date().toISOString());
             this.readCatalogRow();
-            this.dirtyState.set(false);
-            this.shellEditor?.commands.markSaved();
+            this.markSaved(sent);
             const result = await firstValueFrom(this.designer.deploy(this.definitionKey));
             this.latestVersion.set(result.version);
             this.readCatalogRow();

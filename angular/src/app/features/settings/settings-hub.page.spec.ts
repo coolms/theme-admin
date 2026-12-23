@@ -4,7 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { Store } from '@ngxs/store';
-import { NEVER, of } from 'rxjs';
+import { NEVER, of, Subject } from 'rxjs';
 
 import {
     AppInitService,
@@ -119,6 +119,23 @@ describe('SettingsHubPageComponent -- the route chooses the scope', () => {
         hub.save({});
 
         expect(hub.storedRevision()).toBe(before + 1);
+    });
+
+    it('a setting changed while the save ran stays unsaved; with none changed the pane is clean', async () => {
+        await routing.navigateByUrl('/settings/email/email.sync');
+        const hub = routing.routeDebugElement?.componentInstance as SettingsHubPageComponent;
+        const change = () => (hub as unknown as { edited(): void }).edited();
+        const answer = new Subject<ModuleSettingsBlockDto>();
+        vi.spyOn(TestBed.inject(ModuleSettingsService), 'save').mockReturnValueOnce(answer as never);
+
+        change();
+        hub.save({});
+        change();
+        answer.next(BLOCKS[1]!);
+        expect(hub.dirty(), 'the later change is in no answer').toBe(true);
+
+        hub.save({});
+        expect(hub.dirty()).toBe(false);
     });
 
     it('from the global route, picking another module\'s setting keeps the global list and the global URL', async () => {
