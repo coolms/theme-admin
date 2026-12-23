@@ -8,6 +8,14 @@ major number means here.
 
 ## Unreleased
 
+- **The rights of an image or a collection open as they are**: both dialogs of the media library opened as "Public"
+  whatever the rights were, so Apply could open what was closed. They show the present rights now, and when those cannot
+  be read nothing can be applied. The three presets of an image work: the server refused each of them. The group of a
+  members' collection may look and no longer change, thumbnails are never writable for the group, and the group picker,
+  which changed nothing, is gone: the row says which group it is. Apply waits until something is chosen, so a size or a
+  file that was closed on its own is not opened by the way, and a refused Apply says why and shows the rights as they are
+  by then.
+
 - **One rule for where a link may lead**: a lead's source, a link in a mail message, a notification's link, an address
   typed in the link picker and the address a mailbox signs in at are all asked of the same rule, `@coolms/ui-client`'s:
   `http`, `https`, `mailto`, `tel`, or no scheme. A phone link in a mail opens now; a lead's source that is no address

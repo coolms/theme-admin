@@ -20,6 +20,8 @@ export interface NodeDto {
     contentHash?:  string | null;
     uid:           string;
     gid:           string;
+    /** The name of its group; the id when the group is gone. */
+    gname?:        string;
     createdAt:     string;
     updatedAt:     string;
     /** Display title (real Node column; admin-facing). Distinct from `pageTitle` which is SSR <title> override. */
