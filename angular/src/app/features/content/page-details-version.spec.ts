@@ -150,4 +150,21 @@ describe('The Fields panel and the page size save over the version of the page\'
         expect(f.componentInstance.fieldValue('summary')).toBe('Newer');
         expect(details.forSave()).toBe('m9');
     });
+
+    it('a field changed while the save ran stays unsaved, and the next save sends it', () => {
+        const f = fieldsOpened('m1');
+        f.componentInstance.onChange('summary', 'Mine');
+        f.componentInstance.save$().subscribe();
+        const first = http.expectOne(WRITE);
+        f.componentInstance.onChange('summary', 'Mine, and more');
+        first.flush({}, { headers: { ETag: '"m2"' } });
+        expect(f.componentInstance.dirty()).toBe(true);
+        expect(f.componentInstance.fieldValue('summary')).toBe('Mine, and more');
+
+        f.componentInstance.save$().subscribe();
+        const second = http.expectOne(WRITE);
+        expect(JSON.stringify(second.request.body)).toContain('Mine, and more');
+        second.flush({}, { headers: { ETag: '"m3"' } });
+        expect(f.componentInstance.dirty()).toBe(false);
+    });
 });

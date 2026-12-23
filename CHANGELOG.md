@@ -15,6 +15,21 @@ major number means here.
   which changed nothing, is gone: the row says which group it is. Apply waits until something is chosen, so a size or a
   file that was closed on its own is not opened by the way, and a refused Apply says why and shows the rights as they are
   by then.
+- **What is typed while a save ran is not counted as saved**: a page's fields, a setting, the words of a media file or a
+  collection, a form, a translation, a mailbox's password and the four diagram editors keep a change made after the save
+  was sent. It stays on the screen, unsaved, and closing asks about it. Areas on a picture and a mail filter take no
+  input until their save is answered. On the page that opens one file for editing, a diagram changed during its save still
+  counts as saved: that needs the next `@coolms/ui-client`.
+
+- **A media file's words in another language stay where they were written**: after such a save the panel went back to the
+  main language and still showed the other language's words, and so did the file when it was opened again from the list.
+  The next save would have put them over the main ones.
+
+- **The media panel asks before it drops words that are not saved**: selecting another file, closing the panel, opening
+  another folder, leaving the page or closing the tab asks first: Save, do not save, or keep editing. The panel also stays
+  open when the list is read again. It closed, and the words went with it, whenever anybody added or changed a file in the
+  same folder. A language or a collection that could not be read no longer leaves other words in its form.
+  While another language loads nothing can be typed, and Escape on the question only closes it.
 
 - **One rule for where a link may lead**: a lead's source, a link in a mail message, a notification's link, an address
   typed in the link picker and the address a mailbox signs in at are all asked of the same rule, `@coolms/ui-client`'s:

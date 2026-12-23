@@ -13,7 +13,7 @@ import {
 import { ActivatedRoute } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 
-import { createEditor, type Editor } from '@coolms/designer';
+import { createEditor, type Editor, type SavePoint } from '@coolms/designer';
 import {
     StateMachineEditor,
     StateMachinePropertyPanel,
@@ -322,11 +322,12 @@ export class StateMachineEditorPage implements AfterViewInit, OnDestroy {
      */
     async saveOver(version: string): Promise<string> {
         if (this.smEditor === undefined || this.draftUnread()) throw new HostedSaveRefused(0, null);
+        const sent = this.shellEditor?.commands.savePoint();
         try {
             const result = await firstValueFrom(
                 this.designer.saveStateMachineDraft(this.definitionKey, JSON.stringify(this.smEditor.state), version),
             );
-            this.savedDraft(result);
+            this.savedDraft(result, sent);
             return result.contentHash ?? version;
         } catch (err) {
             const status = err instanceof HttpErrorResponse ? err.status : 0;
@@ -335,13 +336,18 @@ export class StateMachineEditorPage implements AfterViewInit, OnDestroy {
     }
 
     /** A save answered: the version the draft is at, and the machine at its saved point. */
-    private savedDraft(result: { contentHash?: string | null; latestVersion: number }): void {
+    private savedDraft(result: { contentHash?: string | null; latestVersion: number }, sent: SavePoint | undefined): void {
         this.draftVersion = result.contentHash ?? null;
         this.latestVersion.set(result.latestVersion);
         this.lastSavedAt.set(new Date().toISOString());
-        this.dirtyState.set(false);
-        this.shellEditor?.commands.markSaved();
+        this.markSaved(sent);
         this.toast.success('Draft saved.');
+    }
+
+    /** The state a save sent is the saved one: what was changed while it ran stays unsaved. */
+    private markSaved(sent: SavePoint | undefined): void {
+        this.shellEditor?.commands.markSaved(sent);
+        this.dirtyState.set(this.shellEditor !== undefined && !this.shellEditor.commands.atSavedPoint);
     }
 
     /**
@@ -520,11 +526,12 @@ export class StateMachineEditorPage implements AfterViewInit, OnDestroy {
     protected async onSave(): Promise<void> {
         if (this.smEditor === undefined || this.definitionKey === '' || this.draftUnread() || this.conflict() !== null) return;
         const body = JSON.stringify(this.smEditor.state);
+        const sent = this.shellEditor?.commands.savePoint();
         try {
             const result = await firstValueFrom(
                 this.designer.saveStateMachineDraft(this.definitionKey, body, this.draftVersion),
             );
-            this.savedDraft(result);
+            this.savedDraft(result, sent);
         } catch (err) {
             const conflict = draftConflictOf(err);
             if (conflict !== null) {
@@ -541,6 +548,7 @@ export class StateMachineEditorPage implements AfterViewInit, OnDestroy {
         // Save first -- the deployer reads the persisted draft, not the
         // request body (mirrors the BPMN designer's save-then-deploy).
         const body = JSON.stringify(this.smEditor.state);
+        const sent = this.shellEditor?.commands.savePoint();
         let saved = false;
         try {
             const draft = await firstValueFrom(
@@ -553,8 +561,7 @@ export class StateMachineEditorPage implements AfterViewInit, OnDestroy {
             );
             this.latestVersion.set(result.version);
             this.lastSavedAt.set(new Date().toISOString());
-            this.dirtyState.set(false);
-            this.shellEditor?.commands.markSaved();
+            this.markSaved(sent);
             this.toast.success(
                 `Deployed "${this.definitionKey}" v${result.version}.`,
             );

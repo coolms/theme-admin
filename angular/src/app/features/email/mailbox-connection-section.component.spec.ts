@@ -2,7 +2,7 @@ import { createSpyObj, type SpyObj } from '../../../testing/spy-obj';
 import { vi } from 'vitest';
 import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
+import { of, throwError, Subject } from 'rxjs';
 import { ElevationService, ErrorHandlerService } from '@coolms/core-angular';
 import { DateTimeFormatService, ToastService } from '@coolms/ui-angular';
 
@@ -112,6 +112,22 @@ describe('MailboxConnectionSectionComponent -- a section saved on its own, at th
 
             expect(email.saveMailboxSection).toHaveBeenCalledExactlyOnceWith('mb-1', { imapPort: 143 }, 'v7');
             expect(saved).toHaveBeenCalledExactlyOnceWith(answer);
+        });
+
+        it('a password typed while the save ran stays; the one that was sent is cleared', () => {
+            const answer = new Subject<EmailMailboxDto>();
+            email.saveMailboxSection.mockReturnValue(answer);
+            const section = render(MAILBOX).componentInstance;
+
+            section.password.set('sent');
+            section.save();
+            section.password.set('typed since');
+            answer.next({ ...MAILBOX, version: 'v8' });
+            expect(section.password()).toBe('typed since');
+
+            section.save();
+            answer.next({ ...MAILBOX, version: 'v9' });
+            expect(section.password()).toBe('');
         });
 
         it('settings changed since they were read: refused, said, Reload offered, nothing sent again', () => {

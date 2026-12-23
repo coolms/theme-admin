@@ -72,7 +72,8 @@ const REGION_STYLE = { fill: 'rgba(37, 99, 235, 0.20)', stroke: '#2563eb', strok
             </div>
         </cms-page-header>
 
-        <div class="regions-toolbar">
+        <!-- A save sends the regions one by one and then draws them as stored: until it is done nothing is edited. -->
+        <div class="regions-toolbar" [attr.inert]="saving() ? '' : null">
             <button type="button" class="cms-btn" [class.cms-btn-active]="mode() === 'select'"
                     title="Select / move" (click)="setMode('select')">
                 <i class="bi bi-cursor"></i> Select
@@ -122,7 +123,7 @@ const REGION_STYLE = { fill: 'rgba(37, 99, 235, 0.20)', stroke: '#2563eb', strok
             }
         </div>
 
-        <div class="regions-body">
+        <div class="regions-body" [attr.inert]="saving() ? '' : null">
             <div class="canvas-wrap" #canvasWrap tabindex="0" (keydown)="onKeydown($event)">
                 @if (loading()) {
                     <div class="canvas-overlay-msg">Loading map…</div>

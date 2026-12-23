@@ -15,7 +15,7 @@ import {
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 
-import { createEditor, type Editor } from '@coolms/designer';
+import { createEditor, type Editor, type SavePoint } from '@coolms/designer';
 import { DmnTableEditor, DmnXmlParseError } from '@coolms/designer/dmn-table';
 
 /**
@@ -345,9 +345,11 @@ export class DmnEditorPage implements AfterViewInit, OnDestroy {
      */
     async saveOver(version: string): Promise<string> {
         if (!this.tableEditor || this.draftUnread()) throw new HostedSaveRefused(0, null);
+        const xml = this.tableEditor.toXml();
+        const sent = this.editor?.commands.savePoint();
         try {
-            const next = await firstValueFrom(this.designer.saveDraft(this.decisionKey, this.tableEditor.toXml(), version));
-            this.savedDraft(next);
+            const next = await firstValueFrom(this.designer.saveDraft(this.decisionKey, xml, version));
+            this.savedDraft(next, sent);
             return next ?? version;
         } catch (err) {
             if (err instanceof HostedSaveRefused) throw err;
@@ -357,13 +359,18 @@ export class DmnEditorPage implements AfterViewInit, OnDestroy {
     }
 
     /** A save answered: the version the draft is at, and the table at its saved point. */
-    private savedDraft(next: DraftVersion): void {
+    private savedDraft(next: DraftVersion, sent: SavePoint | undefined): void {
         this.draftVersion = next;
         this.lastSavedAt.set(new Date().toISOString());
         this.readCatalogRow();
-        this.dirtyState.set(false);
-        this.editor?.commands.markSaved();
+        this.markSaved(sent);
         this.toast.success(`Saved draft for "${this.decisionKey}".`);
+    }
+
+    /** The state a save sent is the saved one: what was changed while it ran stays unsaved. */
+    private markSaved(sent: SavePoint | undefined): void {
+        this.editor?.commands.markSaved(sent);
+        this.dirtyState.set(this.editor !== undefined && !this.editor.commands.atSavedPoint);
     }
 
     /** A deployed version's XML, read only. */
@@ -476,8 +483,9 @@ export class DmnEditorPage implements AfterViewInit, OnDestroy {
     protected async onSave(): Promise<void> {
         if (!this.tableEditor || this.draftUnread() || this.conflict() !== null) return;
         const xml = this.tableEditor.toXml();
+        const sent = this.editor?.commands.savePoint();
         try {
-            this.savedDraft(await firstValueFrom(this.designer.saveDraft(this.decisionKey, xml, this.draftVersion)));
+            this.savedDraft(await firstValueFrom(this.designer.saveDraft(this.decisionKey, xml, this.draftVersion)), sent);
         } catch (err) {
             const conflict = draftConflictOf(err);
             if (conflict !== null) {

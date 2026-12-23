@@ -4,7 +4,7 @@ import { signal, type WritableSignal } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { ElevationService, UserPreferencesService } from '@coolms/core-angular';
 import { EDITOR_HOST, HostedSaveRefused, KeyboardScopeService, ToastService, UnsavedChangesService, type HostedEditor } from '@coolms/ui-angular';
 import { emptyStateMachineModel } from '@coolms/designer/state-machine';
@@ -106,5 +106,70 @@ describe('the state machine editor, drawn in a host page', () => {
         expect(host.changed).not.toHaveBeenCalled();
         commands.execute({ apply: () => undefined, revert: () => undefined });
         expect(host.changed).toHaveBeenCalled();
+    });
+
+    describe('changed while the save ran', () => {
+        const step = () => ({ label: 'step', apply: () => undefined, revert: () => undefined });
+        const commandsOf = (f: ComponentFixture<StateMachineEditorPage>) =>
+            (f.componentInstance as unknown as { shellEditor: { commands: { execute(c: unknown): void; undo(): boolean; atSavedPoint: boolean } } }).shellEditor.commands;
+
+        it('it stays unsaved and the host is told; undoing it comes back to what was saved', async () => {
+            const f = await open();
+            const commands = commandsOf(f);
+            commands.execute(step());
+            const answer = new Subject<unknown>();
+            designer.saveStateMachineDraft.mockReturnValueOnce(answer);
+
+            const save = registered().save('h7');
+            commands.execute(step());
+            host.changed.mockClear();
+            answer.next({ key: 'order', body: '{}', latestVersion: 1, contentHash: 's2' });
+            answer.complete();
+            await save;
+
+            expect(commands.atSavedPoint).toBe(false);
+            expect(f.componentInstance.dirty()).toBe(true);
+            expect(host.changed).toHaveBeenCalled();
+            commands.undo();
+            expect(f.componentInstance.dirty()).toBe(false);
+        });
+
+        it('nothing changed meanwhile: it is saved, and the host hears of no change', async () => {
+            const f = await open();
+            commandsOf(f).execute(step());
+            host.changed.mockClear();
+            await registered().save('h7');
+            expect(f.componentInstance.dirty()).toBe(false);
+            expect(host.changed).not.toHaveBeenCalled();
+        });
+
+        it('the same for the editor\'s own Save', async () => {
+            const f = await open();
+            const commands = commandsOf(f);
+            commands.execute(step());
+            const answer = new Subject<unknown>();
+            designer.saveStateMachineDraft.mockReturnValueOnce(answer);
+            const save = (f.componentInstance as unknown as { onSave(): Promise<void> }).onSave();
+            commands.execute(step());
+            answer.next({ key: 'order', body: '{}', latestVersion: 1, contentHash: 's2' });
+            answer.complete();
+            await save;
+            expect(f.componentInstance.dirty()).toBe(true);
+        });
+
+        it('and for Deploy, which saves first', async () => {
+            const f = await open();
+            const commands = commandsOf(f);
+            commands.execute(step());
+            const answer = new Subject<unknown>();
+            designer.saveStateMachineDraft.mockReturnValueOnce(answer);
+            const deploy = (f.componentInstance as unknown as { onDeploy(): Promise<void> }).onDeploy();
+            commands.execute(step());
+            answer.next({ key: 'order', body: '{}', latestVersion: 1, contentHash: 's2' });
+            answer.complete();
+            await deploy;
+            expect(designer['deployStateMachine']).toHaveBeenCalledTimes(1);
+            expect(f.componentInstance.dirty()).toBe(true);
+        });
     });
 });

@@ -25,7 +25,7 @@ import { MediaAssetDto } from './media.types';
         @if (state.activeAsset(); as asset) {
             <cms-right-panel
                 [node]="state.panelNode()"
-                (closed)="state.activeAsset.set(null)">
+                (closed)="state.showPanel(null)">
                 <button extra-actions
                         class="cms-btn cms-btn-ghost cms-btn-sm"
                         title="Permissions"
@@ -40,7 +40,7 @@ import { MediaAssetDto } from './media.types';
         @if (state.activeCollection(); as col) {
             <cms-right-panel
                 [node]="state.panelNode()"
-                (closed)="state.activeCollection.set(null)">
+                (closed)="state.showPanel(null)">
                 <button extra-actions
                         class="cms-btn cms-btn-ghost cms-btn-sm"
                         title="Permissions"
@@ -62,7 +62,8 @@ export class MediaDetailSlotComponent {
     readonly state = inject(MediaPageStateService);
 
     onSaved(updated: MediaAssetDto): void {
-        this.state.activeAsset.set(updated);
+        // A picture saved under a new name is another file: the panel stays with the one it shows, and its words.
+        if (updated.id === this.state.activeAsset()?.id) this.state.activeAsset.set(updated);
         this.state.assetSaved$.next(updated);
     }
 

@@ -972,6 +972,7 @@ export class FormBuilderPageComponent implements OnInit {
     private save(thenClose = false): void {
         if (!this.canSave() || this.saving()) return;
         const fieldsMap = this.serializeAll();
+        const sent = JSON.stringify(fieldsMap);
         const create = this.isNew();
         const id = (create ? this.formId() : this.currentId()).trim();
         this.saving.set(true);
@@ -992,7 +993,16 @@ export class FormBuilderPageComponent implements OnInit {
                 this.saving.set(false);
                 this.source.set(dto.source ?? this.source());
                 this.toast.success(`Form "${id}" saved`);
-                this.markSaved();
+                // The form as it was sent, not as it stands: what was changed while the save ran stays unsaved.
+                this.savedSnapshot = sent;
+                if (this.dirty()) {
+                    // It stays on the screen, and the next save replaces the form just made instead of making it again.
+                    if (create) {
+                        this.currentId.set(id);
+                        this.isNew.set(false);
+                    }
+                    return;
+                }
                 if (thenClose) {
                     void this.router.navigate(['/forms']);
                     return;

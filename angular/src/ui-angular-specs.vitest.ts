@@ -108,6 +108,7 @@ import '../../../ui-angular/src/ui/split-button/cms-split-button.component.spec'
 import '../../../ui-angular/src/dynamic-form/dynamic-form-menu-and-dual-listbox.spec';
 import '../../../ui-angular/src/ui/editor-bar/cms-editor-bar.component.spec';
 import '../../../ui-angular/src/ui/code-editor/code-editor.hosted.spec';
+import '../../../ui-angular/src/ui/ordered-builder/ordered-builder.component.spec';
 import '../../../ui-angular/src/ui/auto-grow/cms-auto-grow.directive.spec';
 import '../../../ui-angular/src/ui/range-picker/datetime-range-picker.period.spec';
 import '../../../ui-angular/src/ui/cms-detail-footer.split.spec';

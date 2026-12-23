@@ -125,7 +125,8 @@ interface Editing {
             }
 
             @if (editing(); as e) {
-                <section class="flt__editor" aria-label="Filter">
+                <!-- The form closes once it is saved: a word typed meanwhile would be in no filter. -->
+                <section class="flt__editor" aria-label="Filter" [attr.inert]="saving() ? '' : null">
                     <h3 class="flt__editor-title">{{ e.id === null ? 'New filter' : 'Edit filter' }}</h3>
 
                     <label class="cms-label" for="flt-name">Name</label>

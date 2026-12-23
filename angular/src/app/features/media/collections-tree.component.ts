@@ -334,8 +334,7 @@ export class CollectionsTreeComponent implements OnInit {
                 break;
             case 'col-properties':
                 // Open the collection Properties panel (localized title + description).
-                this.state.activeAsset.set(null);
-                this.state.activeCollection.set({ path: collection.path, name: collection.name });
+                void this.state.showPanel({ collection: { path: collection.path, name: collection.name } });
                 break;
             case 'rename':
                 this.renameCollPath.set(collection.path);
