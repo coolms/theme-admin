@@ -338,7 +338,7 @@ export class DocumentSpaceAccordionComponent implements OnInit {
             { _kind: 'folder', _surface: 'context', path: payload.space.rootPath },
             (action) => {
                 if ('upload-here' === action) {
-                    this.state.uploadToFolderRequested$.next(payload.space.rootPath);
+                    this.state.uploadToFolderRequested$.next({ path: payload.space.rootPath, name: payload.space.label });
                     return;
                 }
                 // -- new subfolder directly under the space root.

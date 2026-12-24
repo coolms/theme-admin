@@ -4,12 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { DocumentAggregatorService } from './document-aggregator.service';
 
 /**
- * The upload call's multipart body.
- *
- * What can go wrong here is WIRING, and it fails silently: a `convert` flag
- * that never reaches the request produces an ordinary upload and a perfectly
- * normal-looking template -- just not an editable one. Nothing throws, so only
- * inspecting the body catches it.
+ * The upload call's multipart body: the file and its folder, and nothing else.
  */
 describe('DocumentAggregatorService upload', () => {
     let service: DocumentAggregatorService;
@@ -17,9 +12,9 @@ describe('DocumentAggregatorService upload', () => {
 
     const UPLOAD_URL = '/api/v1/document/templates/upload';
 
-    function upload(convert?: boolean, target?: 'template' | 'document'): FormData {
+    function upload(): FormData {
         const file = new File(['x'], 'invoice.xlsx');
-        service.uploadTemplate(file, '/docs/', convert, target).subscribe();
+        service.uploadTemplate(file, '/docs/').subscribe();
 
         const request = httpMock.expectOne(UPLOAD_URL);
         const body: unknown = request.request.body;
@@ -40,48 +35,11 @@ describe('DocumentAggregatorService upload', () => {
 
     afterEach(() => httpMock.verify());
 
- it('sends the file and folder', () => {
+    it('sends the file and its folder, and asks for no second copy in another format', () => {
         const body = upload();
 
         expect(body.get('file')).toBeInstanceOf(File);
         expect(body.get('folderPath')).toBe('/docs/');
-    });
-
-    /**
-     * Absent rather than `"0"`. The backend reads it as a boolean either way,
-     * but not sending it keeps the ordinary upload's body exactly what it was
-     * before conversion existed -- so nothing about the common path changed.
-     */
- it('omits convert entirely unless it was asked for', () => {
-        expect(upload().has('convert')).toBe(false);
-        expect(upload(false).has('convert')).toBe(false);
-    });
-
- it('sends convert when the caller asks to make the upload editable', () => {
-        expect(upload(true).get('convert')).toBe('1');
-    });
-
-    /**
-     *  The stage where a trailing parameter goes missing.
-     *
-     * `target` travels dialog -> service -> FormData -> processor -> provider,
-     * and a value that silently stops arriving at any hop lands the operator's
-     * file in the wrong place with no error. This pins the hop the browser
-     * owns; the backend's is pinned by ConvertedUploadTargetTest.
-     */
- it('sends the target the caller chose, not a default of its own', () => {
-        expect(upload(true, 'document').get('target')).toBe('document');
-        expect(upload(true, 'template').get('target')).toBe('template');
-    });
-
-    /** Meaningless without a conversion, so it is not sent at all. */
- it('omits the target when nothing is being converted', () => {
-        expect(upload(false, 'document').has('target')).toBe(false);
-        expect(upload().has('target')).toBe(false);
-    });
-
-    /** The service does not invent one either -- an unasked-for call still says template. */
- it('defaults to a template when the caller names no target', () => {
-        expect(upload(true).get('target')).toBe('template');
+        expect([...body.keys()]).toEqual(['file', 'folderPath']);
     });
 });

@@ -141,16 +141,6 @@ export interface DocumentTemplate {
     readonly path: string | null;
     readonly createdAt: string | null;
     readonly updatedAt: string | null;
-    /**
-     * What an uploaded workbook lost becoming an editable CoolMS document.
-     *
-     * Present only on a template created by converting an upload, and absent
-     * -- not empty -- otherwise, so "was never converted" and "converted and
-     * lost nothing" read the same, which they are. The list is the POINT of
-     * that choice: the operator traded fidelity for editability and needs to
-     * know what it cost.
-     */
-    readonly conversionNotes?: readonly string[] | null;
 }
 
 export interface DocumentFolder {
