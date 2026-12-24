@@ -163,6 +163,30 @@ describe('the admin edit address draws a hosted editor', () => {
         expect(FakeHostedEditor.last!.save).toHaveBeenLastCalledWith('h2');
     });
 
+    it('changed while the save runs: not drawn again, still editing, and the next Save goes over the new version', async () => {
+        redrawn.add(FakeHostedEditor);
+        const f = await open();
+        const editor = FakeHostedEditor.last!;
+        let answer: (version: string) => void = () => undefined;
+        editor.save.mockImplementationOnce(() => new Promise<string>(resolve => { answer = resolve; }));
+        host().changed();
+        f.detectChanges();
+        save(f);
+        host().changed();
+        answer('h2');
+        await f.whenStable();
+        f.detectChanges();
+        expect(FakeHostedEditor.last).toBe(editor);
+        expect(host().readOnly()).toBe(false);
+
+        // Nothing changes during this one: it ends in Read, and only then is the editor drawn again.
+        save(f);
+        await f.whenStable();
+        expect(editor.save).toHaveBeenLastCalledWith('h2');
+        expect(FakeHostedEditor.drawn).toBe(2);
+        expect(host().readOnly()).toBe(true);
+    });
+
     it('a refused save is said under the bar, and nothing closes', async () => {
         const f = await open();
         FakeHostedEditor.last!.save.mockRejectedValueOnce(new HostedSaveRefused(412, 'The file was changed since it was opened.'));
