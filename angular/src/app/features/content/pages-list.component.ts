@@ -1,3 +1,4 @@
+import { failureWords } from '../../shared/failure-words';
 import {
     ChangeDetectionStrategy,
     Component,
@@ -784,7 +785,7 @@ export class PagesListComponent implements OnInit {
                 this.onRowSelected(null);
                 this.reloadActiveView();
             },
-            error: () => this.toast.error('Delete failed'),
+            error: (err: unknown) => this.toast.error(failureWords(err), 'The page was not deleted'),
         });
     }
 

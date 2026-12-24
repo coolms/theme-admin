@@ -20,7 +20,7 @@ import {
     ToastService,
     type DataGridData,
 } from '@coolms/ui-angular';
-import { BackupService, BackupBundleDto, CreateBackupResult } from './backup.service';
+import { BackupService, BackupBundleDto, CreateBackupResult, lackingWords } from './backup.service';
 import { BackupCreateDialogComponent } from './backup-create-dialog.component';
 import { RestorePreviewDialogComponent } from './restore-preview-dialog.component';
 
@@ -114,7 +114,7 @@ export class BackupsListPageComponent implements OnInit {
     readonly gridData = computed((): DataGridData => {
         const rows = this.bundles().map(b => ({
             id:        b.name,
-            name:      b.name,
+            name:      b.missing ? `${b.name} (incomplete)` : b.name,
             createdAt: b.createdAt,
             // string[] -> a readable cell; the grid renders scalar values.
             tiers:     b.tiers.join(', '),
@@ -168,7 +168,15 @@ export class BackupsListPageComponent implements OnInit {
             takeUntilDestroyed(this.destroyRef),
         ).subscribe(res => {
             const records = res.report.reduce((sum, r) => sum + r.records, 0);
-            this.toast.success(`Backup "${res.name}" created: ${records} record${records === 1 ? '' : 's'}`);
+            const lacking = lackingWords(res.missing);
+            if (lacking === null) {
+                this.toast.success(`Backup "${res.name}" created: ${records} record${records === 1 ? '' : 's'}`);
+            } else {
+                this.toast.warning(
+                    `"${res.name}": ${lacking}. Keep the last complete backup.`,
+                    'The backup is incomplete',
+                );
+            }
             this.load();
         });
     }

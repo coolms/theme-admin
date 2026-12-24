@@ -37,6 +37,7 @@ import {
     Subject,
     switchMap,
 } from 'rxjs';
+import { failureWords } from '../../shared/failure-words';
 import { MediaService } from './media.service';
 import { DisplayUrlRefetchGate, refreshWhileVisible } from './display-url-refresh';
 import { MediaAssetDto, MediaViewMode, mediaAssetSourceUrl } from './media.types';
@@ -442,7 +443,9 @@ export class MediaLibraryPage implements OnInit {
                 });
                 ref.closed.pipe(
                     filter((result): result is DeleteNodeDialogResult => result !== null && result !== undefined),
-                    switchMap(result => this.svc.deleteCollection(colPath, result.recursive).pipe(catchError(() => of(null)))),
+                    switchMap(result => this.svc.deleteCollection(colPath, result.recursive).pipe(
+                        catchError((err: unknown) => { this.toast.error(failureWords(err)); return EMPTY; }),
+                    )),
                     takeUntilDestroyed(this.destroyRef),
                 ).subscribe(() => {
                     this.state.currentDir.set('/media');
@@ -616,12 +619,22 @@ export class MediaLibraryPage implements OnInit {
         this.confirmSvc.open(deleteQuestion(assets.map(a => a.originalFilename))).pipe(
             filter(Boolean),
             switchMap(() => forkJoin(
-                assets.map(a => this.svc.delete(a.id).pipe(catchError(() => of(null))))
+                assets.map(a => this.svc.delete(a.id).pipe(
+                    map(() => null),
+                    catchError((err: unknown) => of({ id: a.id, why: failureWords(err) })),
+                )),
             )),
             takeUntilDestroyed(this.destroyRef),
-        ).subscribe(() => {
-            this.state.selectedIds.set([]);
-            if (this.state.activeAsset() && assets.some(a => a.id === this.state.activeAsset()!.id)) {
+        ).subscribe(answers => {
+            // What was not deleted stays selected, and the person reads why.
+            const left = answers.filter(answer => answer !== null);
+            this.state.selectedIds.set(left.map(one => one.id));
+            if (left.length > 0) {
+                const title = assets.length === 1 ? assets[0].originalFilename : `${left.length} of ${assets.length} files not deleted`;
+                this.toast.error(left[0].why, title || undefined);
+            }
+            const active = this.state.activeAsset()?.id;
+            if (assets.some(a => a.id === active) && !left.some(one => one.id === active)) {
                 this.state.activeAsset.set(null);
             }
             this.resetAndLoad();

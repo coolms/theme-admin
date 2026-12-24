@@ -441,8 +441,9 @@ export class MediaDetailComponent {
                 else this.pageState.assetSaved$.next(file);
                 done(true);
             },
-            error: () => {
+            error: (err: unknown) => {
                 this.saving.set(false);
+                this.toast.error(failureWords(err));
                 done(false);
             },
         }));
@@ -453,7 +454,7 @@ export class MediaDetailComponent {
         if (!a) return;
         this.svc.regenerate(a.id).pipe(
             takeUntilDestroyed(this.destroyRef)
-        ).subscribe();
+        ).subscribe({ error: (err: unknown) => this.toast.error(failureWords(err)) });
     }
 
     /**

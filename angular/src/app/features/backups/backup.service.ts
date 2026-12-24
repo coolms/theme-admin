@@ -22,6 +22,8 @@ export interface BackupBundleDto {
     readonly contributors: BackupContributorEntry[];
     readonly records: number;
     readonly sizeBytes: number;
+    /** How many contents of files the bundle does not hold; a server that does not count them says nothing. */
+    readonly missing?: number;
 }
 
 /** One row of a `create` run's per-contributor report. */
@@ -37,6 +39,8 @@ export interface CreateBackupResult {
     readonly name: string;
     readonly tiers: string[];
     readonly report: CreateBackupReportRow[];
+    /** As {@link BackupBundleDto.missing}. */
+    readonly missing?: number;
 }
 
 /** One row of a dry-run restore plan. */
@@ -54,6 +58,13 @@ export interface RestorePreviewResult {
     readonly createdAt: string;
     readonly tiers: string[];
     readonly plan: RestorePlanRow[];
+    /** As {@link BackupBundleDto.missing}. */
+    readonly missing?: number;
+}
+
+/** What a bundle does not hold, or null for a complete one: the end of a sentence about it. */
+export function lackingWords(missing: number | undefined): string | null {
+    return missing ? `it does not hold ${missing} content${missing === 1 ? '' : 's'} of files` : null;
 }
 
 /**

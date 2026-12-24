@@ -8,6 +8,14 @@ major number means here.
 
 ## Unreleased
 
+- **The media library says why a change was refused**: a move, a new folder, saved details, thumbnails made again and
+  the description of a resource answer a refusal in the server's words, where they only stopped waiting. A file that
+  was not deleted stays selected, and the message says how many stayed and why.
+- **A backup that lacks something says so**: a new backup, the list and the restore preview tell when a bundle does not
+  hold every content, and how many, where the server counts them.
+- **A refused delete says why**: a page, a category and a font that were not deleted, page fields that were not saved,
+  a language that was not added and a field that was not reset give the server's reason under a title that says what
+  did not happen, where the message was only "Delete failed" or the like.
 - **A collection deleted by somebody else** while it is open in the media library is left for its space, with a word.
   The page used to turn empty.
 - **Deleting a page or a file says one thing everywhere**: "Delete about-us? This can't be undone." Pages, the file

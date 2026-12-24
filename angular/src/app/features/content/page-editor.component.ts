@@ -1709,7 +1709,7 @@ export class PageEditorComponent implements OnInit {
                     this.activateTab(locale);
                     this.cdr.markForCheck();
                 },
-                error: () => this.toast.error('Failed to create variant'),
+                error: (err: unknown) => this.toast.error(failureWords(err), 'The language was not added'),
             });
     }
 

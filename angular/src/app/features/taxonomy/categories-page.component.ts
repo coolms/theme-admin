@@ -1,3 +1,4 @@
+import { failureWords } from '../../shared/failure-words';
 import {
     ChangeDetectionStrategy,
     Component,
@@ -275,7 +276,7 @@ export class CategoriesPageComponent implements OnInit {
             takeUntilDestroyed(this.destroyRef),
         ).subscribe({
             next:  () => { this.toast.success('Category deleted', node.label); this.grid.reload(); },
-            error: () => this.toast.error('Delete failed'),
+            error: (err: unknown) => this.toast.error(failureWords(err), 'The category was not deleted'),
         });
     }
 

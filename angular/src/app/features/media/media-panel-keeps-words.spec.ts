@@ -314,6 +314,18 @@ describe('media: the right panel and its unsaved words', () => {
             expect(state.activeCollection()).toBeNull();
         });
 
+        it('a refused save of it keeps the panel and the words', async () => {
+            await state.showPanel({ collection: { path: '/media/shared', name: 'shared' } });
+            const f = opened();
+            f.componentInstance.titleControl.setValue('Kept');
+            answer = 'save';
+            media['updateNodeMeta']!.mockReturnValue(throwError(() => new Error('refused')));
+            expect(await state.showPanel(null)).toBe(false);
+            expect(state.activeCollection()?.path).toBe('/media/shared');
+            expect(f.componentInstance.titleControl.value).toBe('Kept');
+            expect(f.componentInstance.saving()).toBe(false);
+        });
+
         it('one whose words could not be read shows none and takes none, never those of the one before', () => {
             const f = opened();
             expect(f.componentInstance.titleControl.value).toBe('Shared');
