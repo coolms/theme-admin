@@ -400,6 +400,8 @@ export class DecisionDrdEditorPage implements AfterViewInit, OnDestroy {
         try {
             const next = await firstValueFrom(this.designer.saveDraft(this.definitionKey, writeDrdXml(this.drdEditor.state), version));
             this.savedDraft(next, sent);
+            // Typed while the save ran and not left yet: said before the host may draw the editor again, reading.
+            this.pendingEdit.commit();
             return next ?? version;
         } catch (err) {
             const status = err instanceof HttpErrorResponse ? err.status : 0;

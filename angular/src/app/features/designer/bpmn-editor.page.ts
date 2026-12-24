@@ -843,6 +843,8 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
                 this.designer.saveWorkflowDraft(this.definitionKey, bpmnLiteModelToJson(this.bpmnEditor.state), version),
             );
             this.savedDraft(result, sent);
+            // Typed while the save ran and not left yet: said before the host may draw the editor again, reading.
+            this.pendingEdit.commit();
             return result.contentHash ?? version;
         } catch (err) {
             const status = err instanceof HttpErrorResponse ? err.status : 0;

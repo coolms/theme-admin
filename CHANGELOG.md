@@ -8,6 +8,19 @@ major number means here.
 
 ## Unreleased
 
+- **To, Cc and Bcc take a name with an address**: `Name <address>`, `"Name" <address>` and several at once, typed or pasted.
+  The server reads them. Each one becomes a chip with a Remove button, and only the piece that is wrong is named. Needs the
+  server route `POST /api/v1/email/recipients/parse`.
+- **The page for one file draws text with the characters it has**: its font drew an x between digits as a multiplication
+  sign (`14x2.5`) and `->` as an arrow. Only the drawing was wrong. The copies of `coolms/design-tokens` go to v0.48.0.
+- **A diagram changed while it is saved stays unsaved on the editors page**: the page went to reading once the save was
+  answered and drew the diagram again as stored, so a change made meanwhile was gone without a question. It stays in
+  editing now, and so do words typed in a field that was not left yet. Needs @coolms/ui-client 0.1.0-alpha.33.
+- **A file uploaded in Documents stays the file it is**: Upload template no longer offers to make a second copy in another
+  format. Upload here, on a folder of the tree, uploads files into that folder and names it; before, it opened the Upload
+  template dialog and could only make a template.
+- **What people may set takes a list**: a setting that is a list of choices, such as the working days, is drawn with one
+  box for each choice. It was a drop-down of single words, and the server refuses a single word.
 - **The rights of an image or a collection open as they are**: both dialogs of the media library opened as "Public"
   whatever the rights were, so Apply could open what was closed. They show the present rights now, and when those cannot
   be read nothing can be applied. The three presets of an image work: the server refused each of them. The group of a
@@ -18,8 +31,10 @@ major number means here.
 - **What is typed while a save ran is not counted as saved**: a page's fields, a setting, the words of a media file or a
   collection, a form, a translation, a mailbox's password and the four diagram editors keep a change made after the save
   was sent. It stays on the screen, unsaved, and closing asks about it. Areas on a picture and a mail filter take no
-  input until their save is answered. On the page that opens one file for editing, a diagram changed during its save still
-  counts as saved: that needs the next `@coolms/ui-client`.
+  input until their save is answered.
+
+- **Reload shows a blank decision table when the other draft has nothing in it**: the table that was refused stayed on the
+  screen, called saved, and the next Save would have written it over theirs without a question.
 
 - **A media file's words in another language stay where they were written**: after such a save the panel went back to the
   main language and still showed the other language's words, and so did the file when it was opened again from the list.

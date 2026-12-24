@@ -1,11 +1,11 @@
 // The bundled pdf.js checks on small fixtures: the version read, the advisory answer, the eval tripwire.
 // Run: npm run test:scripts (the two cases that ask the registry run when BUNDLED_PDFJS_NETWORK=1, as CI sets).
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
-import test from 'node:test';
+import test, { after } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { auditReport, bundledVersion } from './bundled-pdfjs-audit.mjs';
@@ -18,8 +18,12 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const NETWORK = process.env.BUNDLED_PDFJS_NETWORK === '1';
 const REGISTRY = 'https://registry.npmjs.org';
 
+const made = [];
+after(() => made.forEach((dir) => rmSync(dir, { recursive: true, force: true })));
+
 function assets(files) {
     const dir = mkdtempSync(join(tmpdir(), 'bundled-pdfjs-test-'));
+    made.push(dir);
     for (const [name, text] of Object.entries(files)) writeFileSync(join(dir, name), text);
     return dir;
 }

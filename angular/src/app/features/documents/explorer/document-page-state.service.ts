@@ -100,6 +100,12 @@ export function documentOf(node: NodeDto): DocumentInstance {
     };
 }
 
+/** A folder files are to be uploaded into, by its path, and the name a person knows it by. */
+export interface UploadFolder {
+    readonly path: string;
+    readonly name: string;
+}
+
 /** How long the open folder's changes may keep arriving before the lists are read again. */
 export const LIVE_SETTLE_MS = 300;
 
@@ -460,11 +466,9 @@ export class DocumentPageStateService {
     readonly newDocumentRequested$ = new Subject<void>();
 
     /**
-     * E6 -- folder-tree "Upload here" right-click action. Carries the
-     * target folder path so the page can scope the upload dialog to
-     * the right-clicked section/folder instead of `currentPath()`.
+     * "Upload here" on a folder of the tree: files are asked for and uploaded into the folder it carries.
      */
-    readonly uploadToFolderRequested$ = new Subject<string>();
+    readonly uploadToFolderRequested$ = new Subject<UploadFolder>();
 
     /**
      * -- files dropped on the DOCUMENTS zone. Separate from
