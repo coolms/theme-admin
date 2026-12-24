@@ -8,6 +8,8 @@ major number means here.
 
 ## Unreleased
 
+- **The page for one file draws text with the characters it has**: its font drew an x between digits as a multiplication
+  sign (`14x2.5`) and `->` as an arrow. Only the drawing was wrong. The copies of `coolms/design-tokens` go to v0.48.0.
 - **A diagram changed while it is saved stays unsaved on the editors page**: the page went to reading once the save was
   answered and drew the diagram again as stored, so a change made meanwhile was gone without a question. It stays in
   editing now, and so do words typed in a field that was not left yet. Needs @coolms/ui-client 0.1.0-alpha.33.
