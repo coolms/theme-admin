@@ -8,6 +8,9 @@ major number means here.
 
 ## Unreleased
 
+- **Group presets have a page** (Identity, Group presets): the named sets of groups an invitation starts from can be
+  made, changed and deleted there, and the ticks of an invitation can be saved as one. An invitation already sent keeps
+  its groups. The invitation form lists all presets; it was given the first twenty only.
 - **Escape no longer closes the page editor over unsaved work**: Escape and a click beside the window closed it at
   once, and what was typed was lost. Both do what Close does now, which asks first; it asks also over the sections of a
   landing page and the page size, which it forgot. The windows for page metadata, folder properties and a user follow

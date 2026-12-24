@@ -195,6 +195,15 @@ export interface GroupPresetDto {
     name:        string;
     description: string | null;
     groupIds:    string[];
+    /** When it was last changed; absent from an older server. */
+    updatedAt?:  string;
+}
+
+/** What a preset is written with: its name, a line on what it is for, and the groups it ticks. */
+export interface GroupPresetInput {
+    name:        string;
+    description: string | null;
+    groupIds:    string[];
 }
 
 /** What a choice gives, in the server's words, and the groups the person inviting may not give, with why. */

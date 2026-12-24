@@ -1,7 +1,7 @@
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
-import { DialogRef } from '@angular/cdk/dialog';
+import { Dialog, DialogRef } from '@angular/cdk/dialog';
 import { HttpErrorResponse } from '@angular/common/http';
 import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
@@ -28,6 +28,8 @@ describe('InviteUserDialogComponent', () => {
     let close: ReturnType<typeof vi.fn>;
     let getGroupPresets: ReturnType<typeof vi.fn>;
     let invitationSummary: ReturnType<typeof vi.fn>;
+    let openDialog: ReturnType<typeof vi.fn>;
+    let hasGroupPresets: boolean;
 
     const refused = (status: number) => throwError(() => new HttpErrorResponse({ status }));
 
@@ -36,7 +38,8 @@ describe('InviteUserDialogComponent', () => {
         TestBed.configureTestingModule({
             providers: [
                 { provide: DialogRef, useValue: { close } },
-                { provide: IdentityApiService, useValue: { invite, getInvitationSpaces, getInvitationSections, getGroupPresets, invitationSummary } },
+                { provide: IdentityApiService, useValue: { invite, getInvitationSpaces, getInvitationSections, getGroupPresets, invitationSummary, hasGroupPresets } },
+                { provide: Dialog, useValue: { open: openDialog } },
                 { provide: ErrorHandlerService, useValue: { humanize: (e: HttpErrorResponse) => `refused ${e.status}` } },
             ],
         });
@@ -54,6 +57,8 @@ describe('InviteUserDialogComponent', () => {
         getInvitationSections = vi.fn().mockReturnValue(of(SECTIONS));
         getGroupPresets = vi.fn().mockReturnValue(of([]));
         invitationSummary = vi.fn().mockReturnValue(of(null));
+        openDialog = vi.fn();
+        hasGroupPresets = false;
     });
 
     const el = (): HTMLElement => fixture.nativeElement as HTMLElement;
@@ -96,6 +101,29 @@ describe('InviteUserDialogComponent', () => {
         write('ann@example.test');
         send().click();
         expect(invite, 'groups only, no preset id').toHaveBeenCalledWith('ann@example.test', 'workspace', ['g-med', 'g-cal'], false);
+    });
+
+    it('saves the ticks as a preset, which the choice then starts from; the invitation still sends groups', () => {
+        hasGroupPresets = true;
+        openDialog = vi.fn().mockReturnValue({ closed: of({ id: 'p7', name: 'Desk', description: null, groupIds: ['g-cal', 'g-doc'] }) });
+        mount();
+        const save = q<HTMLButtonElement>('[data-test="invite-save-preset"]');
+        expect(save, 'ticks that are no preset yet can be saved as one').not.toBeNull();
+        save!.click();
+        fixture.detectChanges();
+
+        expect(openDialog.mock.calls[0]?.[1]).toEqual({ data: { preset: null, groupIds: ['g-cal', 'g-doc'] } });
+        const chip = q<HTMLButtonElement>('[data-preset="p7"]')!;
+        expect(chip.getAttribute('aria-pressed'), 'the new preset is the one chosen').toBe('true');
+        expect(q('[data-test="invite-save-preset"]'), 'nothing left to save').toBeNull();
+        write('ann@example.test');
+        send().click();
+        expect(invite).toHaveBeenCalledWith('ann@example.test', 'workspace', ['g-cal', 'g-doc'], false);
+    });
+
+    it('offers no saving where the server keeps no presets', () => {
+        mount();
+        expect(q('[data-test="invite-save-preset"]')).toBeNull();
     });
 
     it('no presets row where the server offers none', () => {
