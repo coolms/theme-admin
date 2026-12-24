@@ -130,6 +130,84 @@ describe('PersonSettingsPaneComponent', () => {
         document.documentElement.style.removeProperty('--cms-accent');
     });
 
+    describe('a list of choices', () => {
+        const DAYS = ['monday', 'tuesday', 'sunday'];
+        const DAY = 'region.workingDays';
+
+        /** Hidden in a person's own form, where another control draws it; an installation sets it here. */
+        function week(stored: Readonly<Record<string, unknown>>, choices: ReadonlyArray<string> | null = DAYS): HTMLElement {
+            const defaults = { [DAY]: ['monday', 'tuesday'], [`${DAY}.locked`]: false };
+            const declared = TestBed.inject(DeclaredSettingsService) as unknown as { read: () => unknown };
+            declared.read = () => of([{ ...SECTIONS[0], keys: [{
+                key: 'workingDays', type: 'structure', label: 'Working days', choices, hidden: true,
+                choiceLabels: { monday: 'Monday', tuesday: 'Tuesday', sunday: 'Sunday' }, value: [], own: null, locked: false,
+            }] }]);
+            const blocks = TestBed.inject(ModuleSettingsService) as unknown as { get: () => unknown };
+            blocks.get = () => of({ effective: { ...defaults, ...stored }, data: stored, defaults });
+            return draw();
+        }
+        const boxes = (el: HTMLElement): HTMLInputElement[] => [...el.querySelectorAll<HTMLInputElement>('[role=group] input')];
+        function press(box: HTMLInputElement): void {
+            box.click();
+            fixture.detectChanges();
+        }
+
+        it('draws one box for each choice, those of the list checked, under the name of the setting', () => {
+            const el = week({});
+
+            expect([...el.querySelectorAll('.row-choice')].map(c => c.textContent?.trim())).toEqual(['Monday', 'Tuesday', 'Sunday']);
+            expect(boxes(el).map(b => b.checked)).toEqual([true, true, false]);
+            const name = el.querySelector('[role=group]')?.getAttribute('aria-labelledby') ?? '';
+            expect(el.querySelector(`[id="${name}"]`)?.textContent).toBe('Working days');
+            expect(el.querySelector('select')).toBeNull();
+        });
+
+        it('saves the whole list in the order of its choices', () => {
+            const el = week({ [DAY]: ['sunday', 'tuesday'] });
+
+            press(boxes(el)[0]);
+            button(el).click();
+
+            expect(saved).toEqual([{ key: KEY, data: { [DAY]: ['monday', 'tuesday', 'sunday'] } }]);
+        });
+
+        it('an empty list is a list', () => {
+            const el = week({ [DAY]: ['sunday'] });
+
+            press(boxes(el)[2]);
+            button(el).click();
+
+            expect(saved).toEqual([{ key: KEY, data: { [DAY]: [] } }]);
+        });
+
+        it('a list set back to the default is not stored, whatever its order was', () => {
+            const el = week({ [DAY]: ['sunday', 'tuesday', 'monday'] });
+
+            press(boxes(el)[2]);
+            button(el).click();
+
+            expect(saved).toEqual([{ key: KEY, data: {} }]);
+        });
+
+        it('a box pressed twice leaves nothing to save', () => {
+            const el = week({ [DAY]: ['sunday', 'monday'] });
+
+            press(boxes(el)[1]);
+            expect(button(el).disabled).toBe(false);
+            press(boxes(el)[1]);
+
+            expect(button(el).disabled).toBe(true);
+        });
+
+        it('a structure without choices is not drawn as something to choose; its lock is', () => {
+            const el = week({}, null);
+
+            expect(el.querySelector('[role=group], select')).toBeNull();
+            expect(el.textContent).toContain('Working days');
+            expect(el.querySelectorAll('input[type=checkbox]').length).toBe(1);
+        });
+    });
+
     it('reads again when the block is reset around it', () => {
         const blocks = TestBed.inject(ModuleSettingsService) as unknown as { get: () => unknown };
         const el = draw();
