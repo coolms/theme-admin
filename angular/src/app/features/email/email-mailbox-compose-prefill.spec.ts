@@ -172,7 +172,8 @@ describe('EmailMailboxPageComponent -- the server prepares an answer or a forwar
                 expect(page.composeFromValue()).toBe('sales@example.test');
                 expect(page.composeText, 'nothing written for the person').toBe('');
                 expect(page.composeHtml(), 'the quote is not put in the editor').toBe('');
-                expect(page.recipientOptions()).toEqual(served.to.map(r => ({ value: r.address, label: `${r.name} <${r.address}>` })));
+                expect(page.recipientsOf(page.composeTo, [], page.knownRecipients()), 'with their names')
+                    .toBe(served.to.length === 0 ? 'No recipients' : served.to.map(r => `${r.name} <${r.address}>`).join(', '));
             });
         }
 

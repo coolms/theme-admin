@@ -1,8 +1,8 @@
-import { type TagOption } from '@coolms/ui-angular';
 import { restoredAttachments, type ComposeAttachment } from './compose-attachments';
 import { draftFiles } from './compose-draft';
 import { type ComposePrefillState } from './compose-prefill';
 import { type EmailComposeMode, type EmailComposePartDto, type EmailDraftDto } from './email.types';
+import { type RecipientDto, recipientLabel, recipientsRead, writtenOf } from './recipients';
 import { type ServerDraft } from './server-draft';
 
 /** The most compose windows open at once, minimized ones included. */
@@ -27,10 +27,13 @@ export interface ComposeWindowSnapshot {
     readonly mode: 'compose' | EmailComposeMode;
     readonly replyTargetId: string | null;
     readonly prefill: ComposePrefillState | null;
-    readonly prefillOptions: TagOption[];
+    /** The recipients read so far, for their names. */
+    readonly known: readonly RecipientDto[];
     readonly to: string[];
     readonly cc: string[];
     readonly bcc: string[];
+    /** What stands in the three boxes and is no recipient yet. */
+    readonly typed: { readonly to: string; readonly cc: string; readonly bcc: string };
     readonly showCcBcc: boolean;
     readonly subject: string;
     readonly text: string;
@@ -52,15 +55,27 @@ export interface ComposeWindowSnapshot {
     };
 }
 
+/** A draft's recipients as the chips hold them. */
+export function draftRecipients(d: EmailDraftDto): { to: string[]; cc: string[]; bcc: string[] } {
+    const named = d.recipients;
+
+    return named === undefined ? { to: [...d.to], cc: [...d.cc], bcc: [...d.bcc] }
+        : { to: writtenOf(named.to), cc: writtenOf(named.cc), bcc: writtenOf(named.bcc) };
+}
+
+/** A draft's recipients with their names. */
+export function draftNames(d: EmailDraftDto): RecipientDto[] {
+    return d.recipients === undefined ? [] : recipientsRead([...d.recipients.to, ...d.recipients.cc, ...d.recipients.bcc]);
+}
+
 /** A minimized window with its draft as the server now has it (saved elsewhere): what it shows when it is restored. */
 export function parkedWithDraft(w: ComposeWindowSnapshot, d: EmailDraftDto): ComposeWindowSnapshot {
     const kept = new Set(d.messageParts.map(p => p.part));
 
     return {
         ...w,
-        to: [...d.to],
-        cc: [...d.cc],
-        bcc: [...d.bcc],
+        ...draftRecipients(d),
+        known: [...w.known, ...draftNames(d)],
         showCcBcc: w.showCcBcc || d.cc.length > 0 || d.bcc.length > 0,
         subject: d.subject,
         text: d.text,
@@ -82,8 +97,9 @@ export function windowTitle(mode: 'compose' | EmailComposeMode, subject: string)
 }
 
 /** A window's recipients, as its bar shows them: To then Cc, or a line saying there are none yet. */
-export function windowRecipients(to: readonly string[], cc: readonly string[]): string {
-    const all = [...to, ...cc].map(a => a.trim()).filter(a => a !== '');
+export function windowRecipients(to: readonly string[], cc: readonly string[], known: readonly RecipientDto[] = []): string {
+    const names = new Map(known.map(r => [r.written, recipientLabel(r)]));
+    const all = [...to, ...cc].map(a => (names.get(a) ?? a).trim()).filter(a => a !== '');
 
     return all.length > 0 ? all.join(', ') : 'No recipients';
 }

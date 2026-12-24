@@ -446,6 +446,8 @@ export interface EmailMessagePartRef {
 export interface EmailComposeRecipientDto {
     name: string | null;
     address: string;
+    /** The form to send back, unchanged; absent in an older answer. */
+    written?: string;
 }
 
 /**
@@ -612,6 +614,8 @@ export interface EmailDraftDto {
     to: string[];
     cc: string[];
     bcc: string[];
+    /** The same recipients with their names; absent in an older answer. */
+    recipients?: { to: EmailComposeRecipientDto[]; cc: EmailComposeRecipientDto[]; bcc: EmailComposeRecipientDto[] };
     subject: string;
     text: string;
     html: string | null;
