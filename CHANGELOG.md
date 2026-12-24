@@ -8,6 +8,9 @@ major number means here.
 
 ## Unreleased
 
+- **Long lists are read to their end**: where a calendar is chosen (the calendar page, the default calendar in the
+  profile, a schedule) only the first 20 calendars were offered, and the groups page could show no more than 200
+  groups. Both read every page of the list now.
 - **A save refused because someone else saved first has a way on**: the page that opens one file said so and offered
   nothing more. It has Reload now, which asks before the changes are lost and shows the file as it is stored, and, in an
   editor that can write one, Save as a copy, which puts the changes in a new file beside this one and opens it. For a

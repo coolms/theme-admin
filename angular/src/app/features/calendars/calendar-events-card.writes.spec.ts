@@ -76,7 +76,7 @@ describe('CalendarEventsCardComponent -- each write names the row and the versio
             'listCalendarItems',
             'createCalendarItem',
             'previewCalendarYear',
-            'listCalendarsPage',
+            'listCalendars',
         ]);
         for (const m of Object.keys(api) as (keyof CalendarsApiService)[]) {
             (api[m] as Mock).mockReturnValue(of({}));
@@ -128,7 +128,7 @@ describe('CalendarEventsCardComponent -- each write names the row and the versio
         const row = { ...EDITED.extendedProps, title: 'A', start: '2026-10-20T08:30:00Z', end: '2026-10-20T09:00:00Z', allDay: false, recurrence: null };
         api.listCalendarItems.mockReturnValue(of([{ ...row, id: 'plain', color: null }, { ...row, id: 'own', color: '#123456' }]) as never);
         api.previewCalendarYear.mockReturnValue(of({ items: [] }) as never);
-        api.listCalendarsPage.mockReturnValue(of({ items: [{ id: 'cal-1' }], totalItems: 1, page: 1, pageSize: 200 }) as never);
+        api.listCalendars.mockReturnValue(of([{ id: 'cal-1' }]) as never);
         const drawn = vi.fn();
         card['loadEvents'](new Date('2026-10-01T00:00:00Z'), new Date('2026-11-01T00:00:00Z'), drawn, vi.fn());
 

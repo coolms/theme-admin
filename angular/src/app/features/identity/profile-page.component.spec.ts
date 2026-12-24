@@ -380,7 +380,7 @@ describe('ProfilePageComponent — save handlers over a real render', () => {
         TestBed.inject(NaviGraphService).adminNav.set([{ id: 'calendars', path: '/calendars', title: 'Calendars', parentId: null, sortOrder: 0, isActive: true, isVisible: true, meta: { resource: '/api/v1/calendar' }, children: [] }]);
         openTab('calendar');
         TestBed.flushEffects();
-        http.expectOne(CALENDAR_LIST_URL).flush({ member: [] });
+        http.expectOne(asked => asked.url === CALENDAR_LIST_URL).flush({ member: [] });
  // The tab's timezone picker is a lazy-select over the
  // `calendar.timezones` OptionSource -- rows keyed by `value`, not `id`.
         fixture.detectChanges();

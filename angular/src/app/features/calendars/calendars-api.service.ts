@@ -7,6 +7,7 @@ import { Observable, throwError } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { Store } from '@ngxs/store';
 import { AppConfigState, ApiManifest, type HydraCollection } from '@coolms/core-angular';
+import { everyPage } from '../../shared/every-page';
 import {
     type CalendarImportResultDto,
     type CalendarDto,
@@ -67,11 +68,9 @@ export class CalendarsApiService {
 
     // -- Calendars () --------------------------------------------------
 
+    /** Every calendar the account may read. */
     listCalendars(): Observable<CalendarDto[]> {
-        const url = `${this.manifest.apiBase}/calendar`;
-        return this.http
-            .get<HydraCollection<CalendarDto>>(url, this.collectionHeaders)
-            .pipe(map(r => r['member']));
+        return everyPage((page, pageSize) => this.listCalendarsPage({ page, pageSize }).pipe(map(read => read.items)));
     }
 
     /**
