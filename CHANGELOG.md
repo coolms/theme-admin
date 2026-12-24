@@ -8,6 +8,8 @@ major number means here.
 
 ## Unreleased
 
+- **What people may set takes a list**: a setting that is a list of choices, such as the working days, is drawn with one
+  box for each choice. It was a drop-down of single words, and the server refuses a single word.
 - **The rights of an image or a collection open as they are**: both dialogs of the media library opened as "Public"
   whatever the rights were, so Apply could open what was closed. They show the present rights now, and when those cannot
   be read nothing can be applied. The three presets of an image work: the server refused each of them. The group of a
