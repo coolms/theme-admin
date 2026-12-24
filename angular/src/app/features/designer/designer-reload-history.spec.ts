@@ -146,4 +146,29 @@ describe('Designer pages: after Reload, undo and redo bring nothing back', () =>
         expect(page.tableEditor.state.name).toBe('theirs');
         expect(page.dirty(), 'as read').toBe(false);
     });
+
+    // Nothing is in the draft now: the table shown before is not either, and Save would write it over the blank one.
+    it.each([
+        ['an empty file', ''],
+        ['a decision not written yet', '<definitions xmlns="https://www.omg.org/spec/DMN/20191111/MODEL/"/>'],
+    ])('decision table, theirs is %s', async (_, theirs) => {
+        const f = await open(DmnEditorPage, 'discount');
+        const page = f.componentInstance as unknown as Page & {
+            tableEditor: DmnTableEditor;
+            editor: { commands: Stack };
+        };
+        expect(page.tableEditor.state.name).toBe('mine');
+        const name = (f.nativeElement as HTMLElement)
+            .querySelector<HTMLInputElement>('.coolms-designer__dmn-table-header-field input')!;
+        name.value = 'renamed';
+        name.dispatchEvent(new Event('change', { bubbles: true }));
+
+        decision = theirs;
+        page.reloadAfterConflict();
+        await read(f);
+
+        undoAndRedo(page.editor.commands);
+        expect(page.tableEditor.state).toEqual(emptyDecisionTable());
+        expect(page.dirty(), 'as read').toBe(false);
+    });
 });
