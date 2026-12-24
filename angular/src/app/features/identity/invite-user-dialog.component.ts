@@ -1,12 +1,13 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, effect, inject, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import { DialogRef } from '@angular/cdk/dialog';
+import { Dialog, DialogRef } from '@angular/cdk/dialog';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subject, catchError, debounceTime, forkJoin, of, switchMap } from 'rxjs';
 import { ErrorHandlerService } from '@coolms/core-angular';
 import { NgTemplateOutlet } from '@angular/common';
 import { ModalComponent } from '@coolms/ui-angular';
 import { IdentityApiService } from './identity-api.service';
+import { GroupPresetDialogComponent, type GroupPresetDialogData } from './group-preset-dialog.component';
 import type { GroupPresetDto, InvitationModuleDto, InvitationSectionDto, InvitationSpaceDto, InvitationSummaryDto } from './identity.types';
 
 /** The server's type for an address that was invited before and has not accepted yet. */
@@ -133,6 +134,10 @@ export interface InvitedPerson {
                     }
                 }
                 <div class="iud-actions">
+                    @if (canSavePreset()) {
+                        <button type="button" class="cms-btn cms-btn-sm iud-save-preset" data-test="invite-save-preset"
+                                (click)="saveAsPreset()">Save as preset</button>
+                    }
                     <button type="button" class="cms-btn" (click)="dialogRef.close(null)">Cancel</button>
                     <button type="submit" class="cms-btn cms-btn-primary" data-test="invite-send" [disabled]="!ready() || busy()"
                             [title]="refusedChosen().length > 0 ? 'Some ticked modules may not be given by you.' : ''">Invite</button>
@@ -187,6 +192,7 @@ export interface InvitedPerson {
         .iud-refused { color: var(--cms-danger-text); font-size: .8125rem; }
         .iud-summary ul { margin: var(--cms-space-1, 4px) 0 0; padding-left: 1.25rem; }
         .iud-said { margin: var(--cms-space-4, 16px) 0 var(--cms-space-2, 8px); color: var(--cms-danger-text); overflow-wrap: anywhere; }
+        .iud-save-preset { margin-right: auto; }
         .iud-actions { display: flex; justify-content: flex-end; gap: var(--cms-space-2, 8px); margin-top: var(--cms-space-4, 16px); }
     `],
 })
@@ -194,6 +200,7 @@ export class InviteUserDialogComponent implements OnInit {
     private readonly identityApi = inject(IdentityApiService);
     private readonly errors      = inject(ErrorHandlerService);
     private readonly destroyRef  = inject(DestroyRef);
+    private readonly dialog      = inject(Dialog);
     readonly dialogRef           = inject<DialogRef<InvitedPerson | null>>(DialogRef);
 
     protected readonly longList    = LONG_LIST;
@@ -274,6 +281,22 @@ export class InviteUserDialogComponent implements OnInit {
     private presetGroups(p: GroupPresetDto): Set<string> {
         const offered = this.offered();
         return new Set(p.groupIds.filter(id => offered.has(id)));
+    }
+
+    /** A choice worth keeping as a preset: something ticked, and not exactly a preset already. */
+    protected readonly canSavePreset = computed(() => this.identityApi.hasGroupPresets && this.spaces() !== null
+        && this.chosen().size > 0 && (this.preset() === null || this.presetChanged()));
+
+    /** The ticks as a new preset; once saved, the choice starts from it. The invitation still sends groups. */
+    protected saveAsPreset(): void {
+        const data: GroupPresetDialogData = { preset: null, groupIds: [...this.chosen()] };
+        this.dialog.open<GroupPresetDto | null>(GroupPresetDialogComponent, { data })
+            .closed.pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe(saved => {
+                if (!saved) return;
+                this.presets.set([...this.presets(), saved]);
+                this.pickPreset(saved);
+            });
     }
 
     protected pickPreset(p: GroupPresetDto): void {

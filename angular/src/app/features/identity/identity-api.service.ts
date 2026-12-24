@@ -25,6 +25,7 @@ import {
     type InvitationSectionDto,
     type InvitationSpaceDto,
     type GroupPresetDto,
+    type GroupPresetInput,
     type InvitationSummaryDto,
     type GroupMemberCandidateDto,
     type GroupMemberDto,
@@ -201,15 +202,43 @@ export class IdentityApiService {
             .pipe(map(r => r['member']));
     }
 
-    /**
-     * Invites an address to a section; the person joins the groups when they accept. `again` sends a new invitation to
-     * an address invited before and not accepted yet: the earlier link stops working.
-     */
-    /** The group presets an invitation may start from; none where the server offers none. */
-    getGroupPresets(): Observable<GroupPresetDto[]> {
+    /** All group presets an invitation may start from; none where the server offers none. */
+    getGroupPresets(params: { filters?: readonly string[]; sort?: string } = {}): Observable<GroupPresetDto[]> {
         const url = this.identityUrls?.groupPresetsUrl;
         if (!url) return of([]);
-        return this.http.get<HydraCollection<GroupPresetDto>>(url, this.collectionHeaders).pipe(map(r => r['member']));
+        return everyPage((page, limit) => {
+            let httpParams = new HttpParams().set('page', String(page)).set('limit', String(limit));
+            if (params.sort) httpParams = httpParams.set('sort', params.sort);
+            for (const f of params.filters ?? []) httpParams = httpParams.append('filter', f);
+            return this.http
+                .get<HydraCollection<GroupPresetDto>>(url, { ...this.collectionHeaders, params: httpParams })
+                .pipe(map(r => r['member']));
+        });
+    }
+
+    /** Whether the server keeps group presets at all: without them there is nothing to save a choice as. */
+    get hasGroupPresets(): boolean {
+        return !!this.identityUrls?.groupPresetsUrl;
+    }
+
+    /** A new preset; an elevated act, which the interceptor prompts for and re-sends. */
+    createGroupPreset(input: GroupPresetInput): Observable<GroupPresetDto> {
+        return this.http.post<GroupPresetDto>(this.presetsUrl(), input);
+    }
+
+    /** A preset changed; an elevated act. */
+    updateGroupPreset(id: string, input: GroupPresetInput): Observable<GroupPresetDto> {
+        return this.http.patch<GroupPresetDto>(`${this.presetsUrl()}/${encodeURIComponent(id)}`, input, this.patchHeaders);
+    }
+
+    /** A preset deleted; no invitation changes, since an invitation keeps groups, not the preset. An elevated act. */
+    deleteGroupPreset(id: string): Observable<void> {
+        return this.http.delete<void>(`${this.presetsUrl()}/${encodeURIComponent(id)}`);
+    }
+
+    /** Where presets live; the manifest names it, the literal is the fallback for a server that names none yet. */
+    private presetsUrl(): string {
+        return this.identityUrls?.groupPresetsUrl ?? '/api/v1/auth/group-presets';
     }
 
     /** What these groups give in this section, in the server's words; null where the server offers no summary. */
@@ -219,6 +248,10 @@ export class IdentityApiService {
         return this.http.post<InvitationSummaryDto>(url, { section, groupIds });
     }
 
+    /**
+     * Invites an address to a section; the person joins the groups when they accept. `again` sends a new invitation to
+     * an address invited before and not accepted yet: the earlier link stops working.
+     */
     invite(email: string, section: string, groupIds: readonly string[], again = false): Observable<InvitationDto> {
         return this.http.post<InvitationDto>(this.identityUrls!.invitationsUrl!, { email, section, groupIds, ...(again ? { again } : {}) });
     }

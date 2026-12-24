@@ -3,7 +3,7 @@ import { consoleEntry } from '@coolms/core-angular';
 import { PersonSettingsPaneComponent } from '../person-settings-pane.component';
 
 /**
- * Identity's console entry: the profile page, users, groups, deletions, signed-in sessions (console@1). The profile page owns the profile.tab slot other modules fill.
+ * Identity's console entry: the profile page, users, groups, group presets, deletions, signed-in sessions (console@1). The profile page owns the profile.tab slot other modules fill.
  */
 export default consoleEntry({
     module:   'identity',
@@ -29,6 +29,11 @@ export default consoleEntry({
             path:      'identity/groups',
             component: () => import('../groups-list.component').then(m => m.GroupsListComponent),
             nav:       { activeNav: '/identity/groups', fullHeight: true },
+        },
+        {
+            path:      'identity/group-presets',
+            component: () => import('../group-presets-list.component').then(m => m.GroupPresetsListComponent),
+            nav:       { activeNav: '/identity/group-presets', fullHeight: true },
         },
         {
             path:      'identity/deletions',

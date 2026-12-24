@@ -11,6 +11,7 @@ describe('IdentityApiService, invitations', () => {
         invitationsUrl: '/api/v1/auth/invitations',
         invitationSpacesUrl: '/api/v1/auth/invitations/spaces',
         invitationSectionsUrl: '/api/v1/auth/invitations/sections',
+        groupPresetsUrl: '/api/v1/auth/group-presets',
     };
 
     function service(identity: Partial<typeof URLS>): { api: IdentityApiService; http: HttpTestingController } {
@@ -41,6 +42,32 @@ describe('IdentityApiService, invitations', () => {
         http.verify();
     });
 
+    it('asks for all presets, in the order and with the filters given', () => {
+        const { api, http } = service(URLS);
+        api.getGroupPresets().subscribe();
+        api.getGroupPresets({ sort: '-name', filters: ['a', 'b'] }).subscribe();
+
+        const asked = http.match(request => request.url === URLS.groupPresetsUrl).map(one => one.request.urlWithParams);
+
+        const first = `${URLS.groupPresetsUrl}?page=1&limit=200`;
+        expect(asked).toEqual([first, `${first}&sort=-name&filter=a&filter=b`]);
+    });
+
+    it('reads the presets on past a full page', () => {
+        const { api, http } = service(URLS);
+        const got: number[] = [];
+        api.getGroupPresets().subscribe(presets => got.push(presets.length));
+        const answer = (page: number, rows: number): void => http.expectOne(`${URLS.groupPresetsUrl}?page=${page}&limit=200`)
+            .flush({ member: Array.from({ length: rows }, (_, i) => ({ id: `p${page}-${i}` })) });
+
+        answer(1, 200);
+        expect(got).toEqual([]);
+        answer(2, 3);
+
+        expect(got).toEqual([203]);
+        http.verify();
+    });
+
     it('sends the address, the section and the groups', () => {
         const { api, http } = service(URLS);
         api.invite('ann@example.test', 'workspace', ['g-cal']).subscribe();
@@ -53,7 +80,7 @@ describe('IdentityApiService, invitations', () => {
 
     it('takes invitations only from a server that sends all three addresses', () => {
         expect(service(URLS).api.hasInvitations).toBe(true);
-        for (const missing of Object.keys(URLS)) {
+        for (const missing of ['invitationsUrl', 'invitationSpacesUrl', 'invitationSectionsUrl']) {
             TestBed.resetTestingModule();
             expect(service({ ...URLS, [missing]: undefined }).api.hasInvitations, missing).toBe(false);
         }
