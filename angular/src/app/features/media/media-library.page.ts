@@ -60,6 +60,7 @@ import { MediaPageStateService } from './media-page-state.service';
 import { downloadMediaAsset } from './media-download';
 import { VfsDownloadService } from '../vfs/vfs-download.service';
 import { VfsLiveEventsService } from '../vfs/vfs-live-events.service';
+import { deleteQuestion, NO_WAY_BACK } from '../../shared/delete-question';
 
 export type ToolbarContext =
     | { type: 'none' }
@@ -435,7 +436,7 @@ export class MediaLibraryPage implements OnInit {
                 const ref = this.dialog.open<DeleteNodeDialogResult | null>(DeleteNodeDialogComponent, {
                     data: {
                         name:           colName,
-                        message:        'This collection will be permanently deleted.',
+                        message:        NO_WAY_BACK,
                         showRecursive:  true,
                         recursiveLabel: 'Delete all files inside this collection',
                     },
@@ -613,8 +614,7 @@ export class MediaLibraryPage implements OnInit {
 
     private deleteAssets(assets: MediaAssetDto[]): void {
         if (!assets.length) return;
-        const label = assets.length === 1 ? assets[0].originalFilename : `${assets.length} files`;
-        this.confirmSvc.confirmDelete(label).pipe(
+        this.confirmSvc.open(deleteQuestion(assets.map(a => a.originalFilename))).pipe(
             filter(Boolean),
             switchMap(() => forkJoin(
                 assets.map(a => this.svc.delete(a.id).pipe(catchError(() => of(null))))

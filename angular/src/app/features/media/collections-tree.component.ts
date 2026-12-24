@@ -25,6 +25,7 @@ import {
 import { MEDIA_ROOT_MENU_ITEMS } from './media-root-menu';
 import { CollectionPermissionsComponent } from './collection-permissions.component';
 import { CollectionNode } from './media.types';
+import { NO_WAY_BACK } from '../../shared/delete-question';
 
 /** A single row in the flattened, visible collections tree. */
 interface FlatCollectionItem {
@@ -357,7 +358,7 @@ export class CollectionsTreeComponent implements OnInit {
         const ref = this.dialog.open<DeleteNodeDialogResult | null>(DeleteNodeDialogComponent, {
             data: {
                 name:          collection.name,
-                message:       'This collection will be permanently deleted.',
+                message:       NO_WAY_BACK,
                 showRecursive: true,
                 recursiveLabel: 'Delete all files inside this collection',
             },

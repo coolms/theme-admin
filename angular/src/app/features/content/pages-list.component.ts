@@ -37,6 +37,7 @@ import { displayUrlFor } from '../media/display-urls';
 import { PageEditorComponent } from './page-editor.component';
 import { CreatePageDialogComponent } from './create-page-dialog.component';
 import { CreateCollectionDialogComponent } from './create-collection-dialog.component';
+import { deleteQuestion } from '../../shared/delete-question';
 
 @Component({
     selector: 'app-pages-list',
@@ -771,7 +772,7 @@ export class PagesListComponent implements OnInit {
 
     private confirmDelete(page: PageDto): void {
         if (!this.guardPackageOrToast(page, 'delete')) return;
-        this.confirmSvc.confirmDelete(page.slug).pipe(
+        this.confirmSvc.open(deleteQuestion([page.slug])).pipe(
             filter(Boolean),
             switchMap(() => this.pageSvc.deletePage(page.id)),
             takeUntilDestroyed(this.destroyRef),

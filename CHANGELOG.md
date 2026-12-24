@@ -8,6 +8,8 @@ major number means here.
 
 ## Unreleased
 
+- **Deleting a page or a file says one thing everywhere**: "Delete about-us? This can't be undone." Pages, the file
+  manager, Documents and the media library each had words of their own.
 - **Long lists are read to their end**: where a calendar is chosen (the calendar page, the default calendar in the
   profile, a schedule) only the first 20 calendars were offered, and the groups page could show no more than 200
   groups. Both read every page of the list now.

@@ -4,7 +4,9 @@ import { TestBed } from '@angular/core/testing';
 import { HttpClient } from '@angular/common/http';
 import { Dialog } from '@angular/cdk/dialog';
 import { Store } from '@ngxs/store';
+import { of } from 'rxjs';
 import { ElevationService, ErrorHandlerService, NaviGraphNode } from '@coolms/core-angular';
+import type { DeleteNodeDialogData } from '@coolms/ui-angular';
 import { FileEditorRegistry, NativeDialogService, VfsNodeDto } from '@coolms/ui-angular';
 import { VfsActionsService } from './vfs-actions.service';
 import { VfsClipboardService } from './vfs-clipboard.service';
@@ -48,6 +50,24 @@ describe('VfsActionsService.executeOn', () => {
         svc.executeOn(action('VfsDelete'), [a, sys, b]);
 
         expect(confirmDelete.mock.calls).toEqual([[a], [b]]);
+    });
+
+    it('says before a file or a folder is deleted that this is final', async () => {
+        const { svc } = service();
+        const asked: DeleteNodeDialogData[] = [];
+        const open = (_dialog: unknown, config: { data: DeleteNodeDialogData }) => {
+            asked.push(config.data);
+            return { closed: of(null) };
+        };
+        Object.assign(TestBed.inject(Dialog), { open });
+
+        await svc.confirmDelete({ ...node('/plan.docx'), type: 'file' });
+        await svc.confirmDelete({ ...node('/plans'), type: 'directory' });
+
+        expect(asked.map(data => [data.name, data.message, data.showRecursive])).toEqual([
+            ['plan.docx', "This can't be undone.", false],
+            ['plans', "This can't be undone.", true],
+        ]);
     });
 
     it('cuts and copies the whole selection', () => {

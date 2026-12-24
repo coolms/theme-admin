@@ -25,6 +25,7 @@ import { VfsChownDialogComponent, ChownPayload } from './dialogs/vfs-chown-dialo
 import { VfsResourceMetaDialogComponent } from './dialogs/vfs-resource-meta-dialog.component';
 import { validateFilename } from './validators/filename.validator';
 import { EditAddress } from '../edit/edit-address';
+import { NO_WAY_BACK } from '../../shared/delete-question';
 
 @Injectable()
 export class VfsActionsService {
@@ -384,9 +385,7 @@ export class VfsActionsService {
             {
                 data: {
                     name:           node.name,
-                    message:        isDir
-                        ? 'This action cannot be undone. All contents will be permanently deleted.'
-                        : 'This action cannot be undone.',
+                    message:        NO_WAY_BACK,
                     showRecursive:  isDir,
                     recursiveLabel: 'Delete all contents recursively',
                 } satisfies DeleteNodeDialogData,
