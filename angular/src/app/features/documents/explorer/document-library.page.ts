@@ -84,6 +84,7 @@ import {
     type CreateFileDialogData,
     type CreateFileDialogResult,
 } from '../../create-file/create-file-dialog.component';
+import { deleteQuestion } from '../../../shared/delete-question';
 
 /**
  * Type guard: did the HTTP error originate from the backend's
@@ -1533,11 +1534,11 @@ export class DocumentLibraryPage implements OnInit {
 
     private runDeleteInstance(instance: DocumentInstance): void {
         // hotfix #5: replaced `window.confirm` with the
-        // CMS-themed `ConfirmDialogService.confirmDelete` (same dialog
+        // CMS-themed `ConfirmDialogService` (same dialog
         // Media Library uses) so the destructive prompt matches the
         // rest of the admin shell.
         this.confirmSvc
-            .confirmDelete(this.instanceFilename(instance))
+            .open(deleteQuestion([this.instanceFilename(instance)]))
             .pipe(
                 filter(Boolean),
                 switchMap(() => this.instances.deleteInstance(instance.id)),
@@ -1593,7 +1594,7 @@ export class DocumentLibraryPage implements OnInit {
 
     private runDelete(template: DocumentTemplate): void {
         this.confirmSvc
-            .confirmDelete(template.name)
+            .open(deleteQuestion([template.name]))
             .pipe(
                 filter(Boolean),
                 switchMap(() => this.templatesSvc.delete(template.id)),

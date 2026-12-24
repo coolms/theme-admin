@@ -16,7 +16,8 @@ import { catchError, of } from 'rxjs';
 import { MediaService } from './media.service';
 import { MediaAssetDto } from './media.types';
 import { VfsApiService } from '../vfs/vfs-api.service';
-import { CmsListBoxComponent, listMatches } from '@coolms/ui-angular';
+import { CmsListBoxComponent, ToastService, listMatches } from '@coolms/ui-angular';
+import { failureWords } from '../../shared/failure-words';
 
 interface DirItem {
     path:  string;
@@ -196,6 +197,7 @@ export class MoveToDialogComponent implements OnInit {
     private readonly svc        = inject(MediaService);
     private readonly vfsApi = inject(VfsApiService);
     readonly destroyRef = inject(DestroyRef);
+    private readonly toast = inject(ToastService);
 
     dirs     = signal<DirItem[]>([]);
     /** What was typed in the folder search; more than eight folders and it is offered. */
@@ -224,10 +226,13 @@ export class MoveToDialogComponent implements OnInit {
         const newPath = this.selected() + '/' + name.trim();
         this.vfsApi.mkdir(newPath).pipe(
             takeUntilDestroyed(this.destroyRef),
-        ).subscribe(() => {
-            this.showNew.set(false);
-            this.loadDirs();
-            this.selected.set(newPath);
+        ).subscribe({
+            next: () => {
+                this.showNew.set(false);
+                this.loadDirs();
+                this.selected.set(newPath);
+            },
+            error: (err: unknown) => this.toast.error(failureWords(err)),
         });
     }
 
@@ -239,7 +244,7 @@ export class MoveToDialogComponent implements OnInit {
             takeUntilDestroyed(this.destroyRef),
         ).subscribe({
             next:  () => this.dialogRef.close(targetDir),
-            error: () => this.moving.set(false),
+            error: (err: unknown) => { this.moving.set(false); this.toast.error(failureWords(err)); },
         });
     }
 }

@@ -19,6 +19,7 @@ import {
 } from '@coolms/ui-angular';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { Store } from '@ngxs/store';
+import { closesAsItsClose } from '../../shared/closes-as-its-close';
 import { forkJoin } from 'rxjs';
 import { IdentityApiService } from './identity-api.service';
 import { readValue } from './memberships-field.component';
@@ -208,6 +209,10 @@ export class UserEditDialogComponent implements OnInit {
             } satisfies MembershipsValue,
         };
     });
+
+    constructor() {
+        closesAsItsClose(this.dialogRef, () => this.close(), () => this.dirty());
+    }
 
     ngOnInit(): void {
         // An account is read and changed in an elevated session only: the window follows the elevation's end.

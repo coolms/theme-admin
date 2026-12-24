@@ -6,7 +6,7 @@ import { DialogRef } from '@angular/cdk/dialog';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideStore, Store } from '@ngxs/store';
-import { of } from 'rxjs';
+import { NEVER, of } from 'rxjs';
 import { SiteWizardComponent } from './site-wizard.component';
 import { SectionState } from './section.state';
 import { ApplyNginxChanges, CreateSection } from './section.actions';
@@ -45,7 +45,7 @@ describe('SiteWizardComponent', () => {
                 provideHttpClient(),
                 provideHttpClientTesting(),
                 { provide: SectionsApiService, useValue: apiStub },
-                { provide: DialogRef, useValue: { close: closed } },
+                { provide: DialogRef, useValue: { close: closed, backdropClick: NEVER, keydownEvents: NEVER } },
                 { provide: ErrorHandlerService, useValue: { humanize: (e: unknown) => String(e) } },
                 { provide: UserPreferencesService, useValue: prefs },
             ],

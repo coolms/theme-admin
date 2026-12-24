@@ -24,6 +24,7 @@ import {
     type NotificationType,
     type SendTestRequest,
 } from './notification-api.service';
+import { keepsWhatIsTyped } from '../../shared/keeps-what-is-typed';
 
 const TITLE_MAX_LENGTH = 200;
 
@@ -193,7 +194,7 @@ export class SendNotificationDialogComponent {
 
     private readonly api = inject(NotificationApiService);
     private readonly toast = inject(ToastService);
-    private readonly dialogRef = inject<DialogRef<boolean>>(DialogRef);
+    private readonly dialogRef = keepsWhatIsTyped(inject<DialogRef<boolean>>(DialogRef));
     private readonly destroyRef = inject(DestroyRef);
 
     /**

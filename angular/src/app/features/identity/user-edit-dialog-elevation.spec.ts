@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { Store } from '@ngxs/store';
-import { Observable, of, throwError } from 'rxjs';
+import { NEVER, Observable, of, throwError } from 'rxjs';
 import { ELEVATION_REQUIRED_PROBLEM_TYPE, ErrorHandlerService } from '@coolms/core-angular';
 import { DateTimeFormatService, ToastService } from '@coolms/ui-angular';
 import { UserEditDialogComponent } from './user-edit-dialog.component';
@@ -30,7 +30,7 @@ describe('UserEditDialogComponent -- reading the account', () => {
         TestBed.configureTestingModule({
             providers: [
                 { provide: DIALOG_DATA, useValue: { userId: 'u1' } },
-                { provide: DialogRef, useValue: { close: (): void => {} } },
+                { provide: DialogRef, useValue: { close: (): void => {}, backdropClick: NEVER, keydownEvents: NEVER } },
                 { provide: Store, useValue: { selectSnapshot: () => null } },
                 { provide: DateTimeFormatService, useValue: { date: () => '', dateTime: () => '' } },
                 { provide: ToastService, useValue: { error: (m: string) => toasts.push(m) } },

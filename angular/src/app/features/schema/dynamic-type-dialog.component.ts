@@ -13,6 +13,7 @@ import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DestroyRef } from '@angular/core';
 import { DynamicEntityTypeDto, SchemaService } from './schema.service';
+import { keepsWhatIsTyped } from '../../shared/keeps-what-is-typed';
 
 export interface DynamicTypeDialogData {
     mode:         'create' | 'edit';
@@ -201,7 +202,7 @@ export interface DynamicTypeDialogData {
 })
 export class DynamicTypeDialogComponent implements OnInit {
     readonly data       = inject<DynamicTypeDialogData>(DIALOG_DATA);
-    private readonly ref        = inject(DialogRef);
+    private readonly ref        = keepsWhatIsTyped(inject(DialogRef));
     private readonly schemaSvc  = inject(SchemaService);
     private readonly toast      = inject(ToastService);
     private readonly destroyRef = inject(DestroyRef);

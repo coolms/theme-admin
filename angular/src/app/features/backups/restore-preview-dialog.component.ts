@@ -10,7 +10,7 @@ import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ModalComponent } from '@coolms/ui-angular';
 import { ErrorHandlerService } from '@coolms/core-angular';
-import { BackupService, RestorePreviewResult } from './backup.service';
+import { BackupService, lackingWords, RestorePreviewResult } from './backup.service';
 
 /**
  * "Restore preview" dialog.
@@ -36,6 +36,13 @@ import { BackupService, RestorePreviewResult } from './backup.service';
                     {{ p.tiers.join(', ') }}). Applying a real restore overwrites the live
                     database and stays on the CLI.
                 </p>
+                @if (lacking(p.missing); as words) {
+                    <p class="err" role="alert">
+                        <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+                        <span>This backup is incomplete: {{ words }}. After a restore such a file is listed and does not
+                            open, unless this server still has its content.</span>
+                    </p>
+                }
                 <table class="ptable">
                     <thead><tr><th>Module</th><th>Plan</th></tr></thead>
                     <tbody>
@@ -92,6 +99,7 @@ export class RestorePreviewDialogComponent implements OnInit {
     readonly loading = signal(true);
     readonly preview = signal<RestorePreviewResult | null>(null);
     readonly error = signal<string | null>(null);
+    readonly lacking = lackingWords;
 
     ngOnInit(): void {
         this.api.restorePreview(this.name).pipe(

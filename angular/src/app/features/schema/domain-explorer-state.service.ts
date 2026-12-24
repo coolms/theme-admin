@@ -1,3 +1,4 @@
+import { failureWords } from '../../shared/failure-words';
 import { computed, DestroyRef, effect, inject, Injectable, signal, untracked } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import {
@@ -710,7 +711,7 @@ export class DomainExplorerStateService {
                                 this.toast.success('Field reset to default');
                                 this.reloadActiveEntity();
                             },
-                            error: () => this.toast.error('Failed to reset field'),
+                            error: (err: unknown) => this.toast.error(failureWords(err), 'The field was not reset'),
                         });
                 }
                 break;
@@ -1235,7 +1236,7 @@ export class DomainExplorerStateService {
                         this.reloadActiveEntity();
                     }
                 },
-                error: () => this.toast.error('Failed to reset field'),
+                error: (err: unknown) => this.toast.error(failureWords(err), 'The field was not reset'),
             });
     }
 

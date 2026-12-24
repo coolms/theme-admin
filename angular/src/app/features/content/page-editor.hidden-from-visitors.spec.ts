@@ -3,7 +3,7 @@ import type { Mock } from 'vitest';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
-import { of } from 'rxjs';
+import { NEVER, of } from 'rxjs';
 import { Store } from '@ngxs/store';
 import { ConfirmDialogService, FieldWidgetRegistry, ToastService } from '@coolms/ui-angular';
 import { PageEditorComponent } from './page-editor.component';
@@ -64,7 +64,7 @@ describe('PageEditorComponent: files visitors will not see', () => {
         TestBed.configureTestingModule({
             imports: [PageEditorComponent],
             providers: [
-                { provide: DialogRef, useValue: { close: () => undefined } },
+                { provide: DialogRef, useValue: { close: () => undefined, backdropClick: NEVER, keydownEvents: NEVER } },
                 { provide: DIALOG_DATA, useValue: { page: PAGE } },
                 { provide: PageService, useValue: pages },
                 { provide: ToastService, useValue: toast },

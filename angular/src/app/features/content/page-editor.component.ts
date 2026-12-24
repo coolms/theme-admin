@@ -1,3 +1,4 @@
+import { closesAsItsClose } from '../../shared/closes-as-its-close';
 import { failureWords } from '../../shared/failure-words';
 import {
     ChangeDetectionStrategy,
@@ -1040,7 +1041,12 @@ export class PageEditorComponent implements OnInit {
         || (this.blockEditor()?.dirty() ?? false),
     );
 
+    /** Whether closing would lose something: all that Save saves, and the page properties, whose cards save themselves. */
+    private readonly wouldLose = computed(() => this.anyDirty() || this.pagePropertiesDirty());
+
     constructor() {
+        closesAsItsClose(this.dialogRef, () => this.tryClose(), () => this.wouldLose());
+
         // Fetch the contributed panels whenever the page (-> its path) resolves.
         // load is async -- no signal is written synchronously here, so this
         // never feeds back on itself.
@@ -1709,7 +1715,7 @@ export class PageEditorComponent implements OnInit {
                     this.activateTab(locale);
                     this.cdr.markForCheck();
                 },
-                error: () => this.toast.error('Failed to create variant'),
+                error: (err: unknown) => this.toast.error(failureWords(err), 'The language was not added'),
             });
     }
 
@@ -2462,13 +2468,7 @@ export class PageEditorComponent implements OnInit {
 
     tryClose(): void {
         const dirtyLocales = Array.from(this.dirtyLocales());
-        // Mirror the footer Save's notion of "dirty": besides per-locale
-        // body/meta edits, the Schedule fields and the (now-persistent) Fields
-        // panel can hold unsaved work even when their rail tab is closed -- so
-        // closing while only those changed must still warn, not exit silently.
-        const otherDirty = this.scheduleDirty() || (this.fieldsPanel()?.dirty() ?? false)
-            || this.pagePropertiesDirty();
-        if (dirtyLocales.length === 0 && !otherDirty) {
+        if (!this.wouldLose()) {
             this.dialogRef.close(true);
             return;
         }

@@ -8,6 +8,29 @@ major number means here.
 
 ## Unreleased
 
+- **Escape no longer closes the page editor over unsaved work**: Escape and a click beside the window closed it at
+  once, and what was typed was lost. Both do what Close does now, which asks first; it asks also over the sections of a
+  landing page and the page size, which it forgot. The windows for page metadata, folder properties and a user follow
+  the same rule, and a page metadata window asks before it changes the language.
+- **A form in a window keeps what was typed**: a stray Escape or a click beside it threw a half-written newsletter,
+  event, webhook or field definition away. 23 such windows ask first once something was typed; Cancel is still Cancel.
+- **Leaving a page with typed translations or mail settings asks first**, and so does closing the tab. Reload on the
+  translations page asks too.
+- **The media library says why a change was refused**: a move, a new folder, saved details, thumbnails made again and
+  the description of a resource answer a refusal in the server's words, where they only stopped waiting. A file that
+  was not deleted stays selected, and the message says how many stayed and why.
+- **A backup that lacks something says so**: a new backup, the list and the restore preview tell when a bundle does not
+  hold every content, and how many, where the server counts them.
+- **A refused delete says why**: a page, a category and a font that were not deleted, page fields that were not saved,
+  a language that was not added and a field that was not reset give the server's reason under a title that says what
+  did not happen, where the message was only "Delete failed" or the like.
+- **A collection deleted by somebody else** while it is open in the media library is left for its space, with a word.
+  The page used to turn empty.
+- **Deleting a page or a file says one thing everywhere**: "Delete about-us? This can't be undone." Pages, the file
+  manager, Documents and the media library each had words of their own.
+- **Long lists are read to their end**: where a calendar is chosen (the calendar page, the default calendar in the
+  profile, a schedule) only the first 20 calendars were offered, and the groups page could show no more than 200
+  groups. Both read every page of the list now.
 - **A save refused because someone else saved first has a way on**: the page that opens one file said so and offered
   nothing more. It has Reload now, which asks before the changes are lost and shows the file as it is stored, and, in an
   editor that can write one, Save as a copy, which puts the changes in a new file beside this one and opens it. For a

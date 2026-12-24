@@ -216,7 +216,7 @@ describe('Settings-section echo -> profile caches', () => {
         tab.componentInstance.saved.subscribe(v => (emitted = v));
 
         tab.componentInstance.ngOnInit();
-        http.expectOne(`${MANIFEST.apiBase}/calendar`).flush({ member: [] });
+        http.expectOne(asked => asked.url === `${MANIFEST.apiBase}/calendar`).flush({ member: [] });
         tab.componentInstance.save();
 
         expect(emitted).toEqual({ defaultCalendarSlug: CALENDAR_SAVED.defaultCalendarSlug });

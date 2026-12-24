@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 
 import { DynamicFormComponent, ModalComponent } from '@coolms/ui-angular';
 import { InboxTaskDto } from './inbox.types';
+import { keepsWhatIsTyped } from '../../shared/keeps-what-is-typed';
 
 /** Data passed in by the consumer page. */
 export interface CompleteDialogData {
@@ -115,7 +116,7 @@ export interface CompleteDialogResult {
 })
 export class InboxTaskCompleteDialogComponent {
     readonly data = inject<CompleteDialogData>(DIALOG_DATA);
-    private readonly dialogRef = inject<DialogRef<CompleteDialogResult | null>>(DialogRef);
+    private readonly dialogRef = keepsWhatIsTyped(inject<DialogRef<CompleteDialogResult | null>>(DialogRef));
 
     get task(): InboxTaskDto { return this.data.task; }
 

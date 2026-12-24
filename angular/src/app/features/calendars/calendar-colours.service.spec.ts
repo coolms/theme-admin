@@ -9,21 +9,18 @@ import { CalendarsApiService } from './calendars-api.service';
 describe('the calendars\' colours', () => {
     const CALENDARS = Array.from({ length: 203 }, (_, at) => ({ id: `cal-${String(at).padStart(3, '0')}` }));
 
-    const read = (listCalendarsPage: unknown): ReadonlyMap<string, string> | undefined => {
-        TestBed.configureTestingModule({ providers: [{ provide: CalendarsApiService, useValue: { listCalendarsPage } }] });
+    const read = (listCalendars: unknown): ReadonlyMap<string, string> | undefined => {
+        TestBed.configureTestingModule({ providers: [{ provide: CalendarsApiService, useValue: { listCalendars } }] });
         let colours: ReadonlyMap<string, string> | undefined;
         TestBed.inject(CalendarColoursService).all().subscribe(all => (colours = all));
         return colours;
     };
 
-    it('are taken among all of them, whichever page each is on', () => {
-        // The newest first, as a list can come: the last page holds the oldest, which take the first places.
+    it('are taken among all of them, whatever their order in the list', () => {
+        // The newest first, as a list can come: its end holds the oldest, which take the first places.
         const listed = [...CALENDARS].reverse();
-        const pages = vi.fn(({ page, pageSize }: { page: number; pageSize: number }) =>
-            of({ items: listed.slice((page - 1) * pageSize, page * pageSize), totalItems: listed.length, page, pageSize }));
-        const colours = read(pages)!;
+        const colours = read(() => of(listed))!;
 
-        expect(pages).toHaveBeenCalledTimes(2);
         expect(colours.size).toBe(203);
         expect([...colours].sort()).toEqual([...calendarColours(CALENDARS)].sort());
         // The first page alone would give the same calendar another colour.

@@ -1,3 +1,4 @@
+import { failureWords } from '../../shared/failure-words';
 import {
     ChangeDetectionStrategy,
     ChangeDetectorRef,
@@ -259,7 +260,7 @@ export class ContentFieldPanelsComponent {
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe({
                 next: () => this.toast.success('Saved'),
-                error: () => this.toast.error('Save failed'),
+                error: (err: unknown) => this.toast.error(failureWords(err), 'The fields were not saved'),
             });
     }
 

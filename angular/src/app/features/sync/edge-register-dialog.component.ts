@@ -13,6 +13,7 @@ import { ModalComponent, ToastService, CmsListBoxComponent, listMatches } from '
 import { ErrorHandlerService } from '@coolms/core-angular';
 import { SectionsApiService } from '../sections/sections-api.service';
 import { SyncEdgeDto, SyncFleetService } from './sync-fleet.service';
+import { keepsWhatIsTyped } from '../../shared/keeps-what-is-typed';
 
 /** Passed when editing an existing edge; absent = register a new one. */
 export interface EdgeRegisterDialogData {
@@ -148,7 +149,7 @@ export class EdgeRegisterDialogComponent {
     private readonly errors = inject(ErrorHandlerService);
     private readonly destroyRef = inject(DestroyRef);
     private readonly data = inject<EdgeRegisterDialogData | null>(DIALOG_DATA, { optional: true });
-    readonly dialogRef = inject<DialogRef<SyncEdgeDto>>(DialogRef);
+    readonly dialogRef = keepsWhatIsTyped(inject<DialogRef<SyncEdgeDto>>(DialogRef));
 
     readonly allTiers = ALL_TIERS;
     readonly isEdit = !!this.data?.edge;

@@ -117,8 +117,8 @@ export class GroupsListComponent implements OnInit {
 
     /**
      * Single entry point for all data loading (initial, scroll, sort, filter, reload).
-     * Groups are loaded all at once (API has no cursor/page pagination), so hasMore
-     * is always false after the first successful response.
+     * The service reads every page of the list, so hasMore is false after the first
+     * successful response.
      */
     onLoadMore(event: {
         offset:        number;
@@ -126,14 +126,13 @@ export class GroupsListComponent implements OnInit {
         reset:         boolean;
         columnFilters: ReadonlyArray<string>;
     }): void {
-        // All groups are fetched in one request; skip append calls.
+        // All groups are there after the first load; skip append calls.
         if (!event.reset && event.offset > 0) return;
         this.lastLoad = event;
 
         const epoch = ++this._loadEpoch;
 
         this.identityApi.listGroups({
-            limit:   500,
             filters: [...event.columnFilters],
             sort:    event.sort ?? undefined,
         }).pipe(

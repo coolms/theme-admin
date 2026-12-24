@@ -18,6 +18,7 @@ import {
     type ContactWritePayload,
     ContactsService,
 } from './contacts.service';
+import { keepsWhatIsTyped } from '../../shared/keeps-what-is-typed';
 
 /** Passed via CDK DIALOG_DATA. Absent (create) vs `{contact}` (edit). */
 export interface ContactFormDialogData {
@@ -107,7 +108,7 @@ export interface ContactFormDialogData {
 export class ContactFormDialogComponent implements OnInit {
     private readonly api        = inject(ContactsService);
     private readonly errors     = inject(ErrorHandlerService);
-    readonly dialogRef          = inject<DialogRef<ContactDto | null>>(DialogRef);
+    readonly dialogRef          = keepsWhatIsTyped(inject<DialogRef<ContactDto | null>>(DialogRef));
     private readonly data        = inject<ContactFormDialogData | null>(DIALOG_DATA, { optional: true });
     private readonly destroyRef = inject(DestroyRef);
 

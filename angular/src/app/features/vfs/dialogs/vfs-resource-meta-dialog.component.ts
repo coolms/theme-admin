@@ -5,11 +5,13 @@ import {
     signal,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { VfsNodeDto } from '@coolms/ui-angular';
+import { ToastService, VfsNodeDto } from '@coolms/ui-angular';
+import { failureWords } from '../../../shared/failure-words';
 import { HttpClient } from '@angular/common/http';
 import { DialogRef, DIALOG_DATA } from '@angular/cdk/dialog';
 import { Store } from '@ngxs/store';
 import { AppConfigState, CmsLoaderComponent, ElevationService } from '@coolms/core-angular';
+import { keepsWhatIsTyped } from '../../../shared/keeps-what-is-typed';
 
 const HTTP_METHODS = ['GET', 'POST', 'PATCH', 'DELETE'] as const;
 
@@ -123,12 +125,13 @@ const HTTP_METHODS = ['GET', 'POST', 'PATCH', 'DELETE'] as const;
     `],
 })
 export class VfsResourceMetaDialogComponent {
-    readonly dialogRef = inject<DialogRef<void>>(DialogRef);
+    readonly dialogRef = keepsWhatIsTyped(inject<DialogRef<void>>(DialogRef));
     readonly node      = inject<{ node: VfsNodeDto }>(DIALOG_DATA).node;
 
     private readonly http      = inject(HttpClient);
     private readonly store     = inject(Store);
     private readonly elevation = inject(ElevationService);
+    private readonly toast     = inject(ToastService);
 
     readonly httpMethods = HTTP_METHODS;
 
@@ -163,7 +166,7 @@ export class VfsResourceMetaDialogComponent {
             headers: { 'Content-Type': 'application/merge-patch+json' },
         }).subscribe({
             next:  () => { this.saving.set(false); this.dialogRef.close(); },
-            error: () => { this.saving.set(false); },
+            error: (err: unknown) => { this.saving.set(false); this.toast.error(failureWords(err)); },
         });
     }
 

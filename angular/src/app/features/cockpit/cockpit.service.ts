@@ -295,10 +295,10 @@ export class CockpitService {
 
     /**
      * POST /cockpit/instances/{id}/migrate -- in-flight version migration
-     *: re-pin a Suspended instance to a different deployed version of
+     *: re-pin an instance at rest to a different deployed version of
      * its own definition. The backend validates same-definition + that every
-     * live token's element id exists in the target AST; a violation (or a
-     * non-suspended instance) surfaces as a 409.
+     * live token's element id exists in the target AST; a violation (or an
+     * instance whose state does not allow it) surfaces as a 409.
      */
     migrate(id: string, targetVersionId: string): Observable<CockpitInstanceDto> {
         return this.post(id, 'migrate', { targetVersionId });

@@ -7,6 +7,7 @@ import { Observable, of, throwError } from 'rxjs';
 import { map, catchError } from 'rxjs/operators';
 import { Store } from '@ngxs/store';
 import { AppConfigState, ApiManifest, resolvePattern, IdentityApiClient, type HydraCollection } from '@coolms/core-angular';
+import { everyPage } from '../../shared/every-page';
 import {
     type ProfileSection,
     type IdentityGroupDto,
@@ -357,20 +358,21 @@ export class IdentityApiService {
 
     // -- Identity Groups -----------------------------------------------------
 
-    listGroups(params: { search?: string; limit?: number; filters?: string[]; sort?: string } = {}): Observable<IdentityGroupDto[]> {
-        let httpParams = new HttpParams();
-        if (params.search) httpParams = httpParams.set('search', params.search);
-        if (params.limit)  httpParams = httpParams.set('limit', String(params.limit));
-        if (params.sort)   httpParams = httpParams.set('sort', params.sort);
-        for (const f of params.filters ?? []) {
-            httpParams = httpParams.append('filter', f);
-        }
-        return this.http
-            .get<HydraCollection<IdentityGroupDto>>(this.manifest.identity!.groupsUrl, {
-                headers: this.collectionHeaders.headers,
-                params:  httpParams,
-            })
-            .pipe(map(r => r['member']));
+    /** Every group that passes the filters. */
+    listGroups(params: { filters?: string[]; sort?: string } = {}): Observable<IdentityGroupDto[]> {
+        return everyPage((page, limit) => {
+            let httpParams = new HttpParams().set('page', String(page)).set('limit', String(limit));
+            if (params.sort) httpParams = httpParams.set('sort', params.sort);
+            for (const f of params.filters ?? []) {
+                httpParams = httpParams.append('filter', f);
+            }
+            return this.http
+                .get<HydraCollection<IdentityGroupDto>>(this.manifest.identity!.groupsUrl, {
+                    headers: this.collectionHeaders.headers,
+                    params:  httpParams,
+                })
+                .pipe(map(r => r['member']));
+        });
     }
 
     getGroup(id: string): Observable<IdentityGroupDto> {

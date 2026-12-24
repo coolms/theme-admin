@@ -20,6 +20,7 @@ import {
     DocumentPageSizeService,
     type DocumentPageSizeOption,
 } from '@coolms/dtmpl-angular';
+import { keepsWhatIsTyped } from '../../../shared/keeps-what-is-typed';
 
 /**
  * Edit Template dialog. Uses the shared CMS dialog shell (header / body
@@ -283,7 +284,7 @@ this is the control that lets anyone set it. -->
     `],
 })
 export class EditTemplateDialogComponent {
-    readonly dialogRef = inject<DialogRef<DocumentTemplate | null>>(DialogRef);
+    readonly dialogRef = keepsWhatIsTyped(inject<DialogRef<DocumentTemplate | null>>(DialogRef));
     readonly data = inject<EditTemplateDialogData>(DIALOG_DATA);
 
     private readonly templates = inject(WordTemplateService);

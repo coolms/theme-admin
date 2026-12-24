@@ -22,6 +22,7 @@ import {
     type FilePickerDialogData,
 } from '@coolms/ui-angular';
 import { NewsletterService, type NewsletterSiteDto } from './newsletter.service';
+import { keepsWhatIsTyped } from '../../shared/keeps-what-is-typed';
 
 /**
  * Newsletter "Compose campaign" dialog (Option A, ).
@@ -213,7 +214,7 @@ export class NewsletterComposeDialogComponent {
     private readonly destroyRef = inject(DestroyRef);
     private readonly store      = inject(Store);
     private readonly dialog     = inject(Dialog);
-    readonly dialogRef          = inject<DialogRef<boolean>>(DialogRef);
+    readonly dialogRef          = keepsWhatIsTyped(inject<DialogRef<boolean>>(DialogRef));
 
     /**
      * Confirmed-recipient count, passed from the page. Now only the FALLBACK for

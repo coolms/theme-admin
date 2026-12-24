@@ -8,6 +8,7 @@ import type { MediaPickerEmit, MediaPickerOptions } from '../media/media-picker.
 import { MediaService } from '../media/media.service';
 import { ImageMapService } from './image-map.service';
 import type { ImageMapDto } from './image-map.types';
+import { keepsWhatIsTyped } from '../../shared/keeps-what-is-typed';
 
 export interface ImageMapFormDialogData {
     /** Present -> edit mode (slug immutable); absent -> create. */
@@ -103,7 +104,7 @@ export interface ImageMapFormDialogData {
 })
 export class ImageMapFormDialogComponent {
     private readonly data      = inject<ImageMapFormDialogData | null>(DIALOG_DATA, { optional: true });
-    private readonly dialogRef = inject<DialogRef<ImageMapDto>>(DialogRef);
+    private readonly dialogRef = keepsWhatIsTyped(inject<DialogRef<ImageMapDto>>(DialogRef));
     private readonly api       = inject(ImageMapService);
     private readonly media     = inject(MediaService);
     // OnPush + a subscription that writes plain fields: without this the

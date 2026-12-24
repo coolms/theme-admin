@@ -24,6 +24,7 @@ import {
     type TriggerSpecDialogData,
     type TriggerSpecDialogResult,
 } from './trigger-spec-dialog.component';
+import { keepsWhatIsTyped } from '../../shared/keeps-what-is-typed';
 
 /**
  * -- Create-schedule modal dialog (replaces the inline create panel).
@@ -146,7 +147,7 @@ import {
 export class ScheduleFormDialogComponent implements OnInit {
     private readonly schedulesApi = inject(SchedulesApiService);
     private readonly errors     = inject(ErrorHandlerService);
-    readonly dialogRef          = inject<DialogRef<ScheduleDto | null>>(DialogRef);
+    readonly dialogRef          = keepsWhatIsTyped(inject<DialogRef<ScheduleDto | null>>(DialogRef));
     private readonly destroyRef = inject(DestroyRef);
     private readonly dialog     = inject(Dialog);
 

@@ -17,6 +17,7 @@ import { Store } from '@ngxs/store';
 import { FieldSchemaItem, SchemaService } from './schema.service';
 import { AppConfigState, CmsLoaderComponent } from '@coolms/core-angular';
 import { IdentityApiService } from '../identity/identity-api.service';
+import { keepsWhatIsTyped } from '../../shared/keeps-what-is-typed';
 
 // -- Static-override tab index type -------------------------------------------
 type TabIndex = 0 | 1 | 2;
@@ -600,7 +601,7 @@ type TabIndex = 0 | 1 | 2;
 export class FieldDefinitionFormComponent implements OnInit {
     @ViewChild(DynamicFormComponent) private readonly dynForm?: DynamicFormComponent;
 
-    private readonly dialogRef  = inject(DialogRef);
+    private readonly dialogRef  = keepsWhatIsTyped(inject(DialogRef));
     private readonly data       = inject(DIALOG_DATA) as {
         entityAlias?: string;
         field?:       FieldSchemaItem;

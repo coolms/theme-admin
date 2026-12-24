@@ -17,6 +17,7 @@ import { DefinitionsApiService } from '../definitions/definitions-api.service';
 import { CdpService } from './cdp.service';
 import { SegmentDto, SegmentRuleCheckDto } from './cdp.types';
 import { findingsOf, findingsOfRefusal, placeOf, type RuleFinding } from './rule-findings';
+import { keepsWhatIsTyped } from '../../shared/keeps-what-is-typed';
 
 /** A pickable deployed workflow definition for the activation-journey dropdown. */
 interface WorkflowChoice {
@@ -169,7 +170,7 @@ export class SegmentEditorDialogComponent implements OnInit {
     private readonly api        = inject(CdpService);
     private readonly definitionsApi = inject(DefinitionsApiService);
     private readonly errors     = inject(ErrorHandlerService);
-    readonly dialogRef          = inject<DialogRef<SegmentDto | null>>(DialogRef);
+    readonly dialogRef          = keepsWhatIsTyped(inject<DialogRef<SegmentDto | null>>(DialogRef));
     private readonly destroyRef = inject(DestroyRef);
     private readonly data       = inject<SegmentEditorDialogData | null>(DIALOG_DATA, { optional: true });
 

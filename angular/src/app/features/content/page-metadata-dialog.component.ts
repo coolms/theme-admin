@@ -1,12 +1,17 @@
 import {
     ChangeDetectionStrategy,
     Component,
+    DestroyRef,
     computed,
     inject,
     signal,
     viewChild,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
+import { filter } from 'rxjs';
+import { ConfirmDialogService } from '@coolms/ui-angular';
+import { closesAsItsClose } from '../../shared/closes-as-its-close';
 
 import { ContentFieldPanelsComponent } from './content-field-panels.component';
 import { PageDto, PageVariantSummaryDto } from './page.types';
@@ -157,6 +162,8 @@ export interface PageMetadataDialogData {
 export class PageMetadataDialogComponent {
     protected readonly data = inject<PageMetadataDialogData>(DIALOG_DATA);
     private readonly ref = inject<DialogRef<boolean>>(DialogRef);
+    private readonly confirm = inject(ConfirmDialogService);
+    private readonly destroyRef = inject(DestroyRef);
 
     /** The embedded panels -- the dialog drives their dirty/save from the footer. */
     protected readonly panels = viewChild(ContentFieldPanelsComponent);
@@ -193,8 +200,26 @@ export class PageMetadataDialogComponent {
         return '' === base || '' === locale ? '' : `${base}/${locale}.dtmpl`;
     });
 
+    constructor() {
+        closesAsItsClose(this.ref, () => this.close(), () => this.dirty());
+    }
+
+    private dirty(): boolean {
+        return this.panels()?.dirty() ?? false;
+    }
+
+    /** Runs `go` at once, or after the person agreed to drop what is not saved. */
+    private ifClean(go: () => void): void {
+        if (!this.dirty()) {
+            go();
+            return;
+        }
+        this.confirm.confirmDiscard().pipe(filter(Boolean), takeUntilDestroyed(this.destroyRef)).subscribe(go);
+    }
+
+    /** Another language's fields take the place of the ones shown. */
     protected selectLocale(locale: string): void {
-        this.activeLocale.set(locale);
+        if (locale !== this.activeLocale()) this.ifClean(() => this.activeLocale.set(locale));
     }
 
     protected save(): void {
@@ -210,6 +235,6 @@ export class PageMetadataDialogComponent {
     }
 
     protected close(): void {
-        this.ref.close(false);
+        this.ifClean(() => this.ref.close(false));
     }
 }

@@ -3,7 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { catchError, forkJoin, of } from 'rxjs';
 import { CmsLoaderComponent, ErrorHandlerService } from '@coolms/core-angular';
-import { StateComponent, ToastService } from '@coolms/ui-angular';
+import { StateComponent, ToastService, UnsavedChangesService } from '@coolms/ui-angular';
 
 import { EmailService } from './email.service';
 import { EmailMailboxDto } from './email.types';
@@ -159,6 +159,11 @@ export class ProfileMailTabComponent implements OnInit {
         return id !== null && !this.sendable().some(m => m.id === id);
     });
     readonly dirty = computed(() => Object.keys(mailPreferencesPatch(this.read(), this.draft())).length > 0);
+
+    constructor() {
+        // Leaving the page and closing the tab ask first.
+        this.destroyRef.onDestroy(inject(UnsavedChangesService).watch(this, () => this.dirty()));
+    }
 
     ngOnInit(): void {
         this.load();

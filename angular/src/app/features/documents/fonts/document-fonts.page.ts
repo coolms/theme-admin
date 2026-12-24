@@ -1,3 +1,4 @@
+import { failureWords } from '../../../shared/failure-words';
 import {
     ChangeDetectionStrategy,
     Component,
@@ -335,7 +336,7 @@ export class DocumentFontsPageComponent implements OnInit {
                 refreshDocumentFonts();
                 this.load();
             },
-            error: () => this.toast.error(`Failed to remove ${family}`),
+            error: (err: unknown) => this.toast.error(failureWords(err), `${family} was not removed`),
         });
     }
 

@@ -14,6 +14,7 @@ import { PageService } from './page.service';
 import { PageTypeDto } from './page.types';
 import { ToastService } from '@coolms/ui-angular';
 import { AppConfigState } from '@coolms/core-angular';
+import { keepsWhatIsTyped } from '../../shared/keeps-what-is-typed';
 @Component({
     selector: 'app-create-page-dialog',
     standalone: true,
@@ -130,7 +131,7 @@ import { AppConfigState } from '@coolms/core-angular';
     `],
 })
 export class CreatePageDialogComponent {
-    private readonly dialogRef = inject(DialogRef);
+    private readonly dialogRef = keepsWhatIsTyped(inject(DialogRef));
     private readonly pageSvc   = inject(PageService);
     private readonly toast     = inject(ToastService);
     private readonly store     = inject(Store);

@@ -17,7 +17,8 @@ import { Store } from '@ngxs/store';
 import { CoolmsEditorComponent } from '@coolms/editor-angular';
 import { MediaService } from './media.service';
 import { NodeMetaDto } from './media.types';
-import { LocaleSwitcherComponent, UnsavedChangesService } from '@coolms/ui-angular';
+import { LocaleSwitcherComponent, ToastService, UnsavedChangesService } from '@coolms/ui-angular';
+import { failureWords } from '../../shared/failure-words';
 import { AppConfigState } from '@coolms/core-angular';
 /**
  * Properties panel for a media COLLECTION (directory). Edits the directory
@@ -132,6 +133,7 @@ export class CollectionDetailComponent {
     private readonly svc       = inject(MediaService);
     private readonly store     = inject(Store);
     private readonly destroyRef = inject(DestroyRef);
+    private readonly toast     = inject(ToastService);
 
     readonly defaultLocale = computed((): string => {
         const m = this.store.selectSnapshot(AppConfigState.manifest);
@@ -256,8 +258,9 @@ export class CollectionDetailComponent {
                 this.saved.emit();
                 done(true);
             },
-            error: () => {
+            error: (err: unknown) => {
                 this.saving.set(false);
+                this.toast.error(failureWords(err));
                 done(false);
             },
         }));

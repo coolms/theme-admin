@@ -43,6 +43,7 @@ import {
     type ScopePromptDialogData,
     type ScopePromptResult,
 } from './recurrence-form/scope-prompt-dialog.component';
+import { keepsWhatIsTyped } from '../../shared/keeps-what-is-typed';
 
 export interface CalendarEventEditorData {
     mode:          'create' | 'edit';
@@ -315,7 +316,7 @@ export class CalendarEventEditorComponent {
     static readonly FALLBACK_COLOR = '#2563eb';
 
     readonly data: CalendarEventEditorData = inject(DIALOG_DATA);
-    readonly dialogRef: DialogRef<CalendarEventEditorResult> = inject(DialogRef);
+    readonly dialogRef: DialogRef<CalendarEventEditorResult> = keepsWhatIsTyped(inject(DialogRef));
     private readonly calendarsApi = inject(CalendarsApiService);
     private readonly toast      = inject(ToastService);
     private readonly errors     = inject(ErrorHandlerService);

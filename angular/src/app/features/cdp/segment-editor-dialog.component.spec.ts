@@ -4,7 +4,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { ErrorHandlerService } from '@coolms/core-angular';
-import { of, Subject, throwError } from 'rxjs';
+import { NEVER, of, Subject, throwError } from 'rxjs';
 import { DefinitionsApiService } from '../definitions/definitions-api.service';
 import { CdpService } from './cdp.service';
 import { findingsOf, findingsOfRefusal, placeOf } from './rule-findings';
@@ -72,7 +72,7 @@ describe('SegmentEditorDialogComponent -- what is wrong in the rule, and where',
                 { provide: CdpService, useValue: api },
                 { provide: DefinitionsApiService, useValue: { listDefinitions: () => of({ items: [] }) } },
                 { provide: ErrorHandlerService, useValue: { humanize: () => 'Refused.' } },
-                { provide: DialogRef, useValue: { close: closed } },
+                { provide: DialogRef, useValue: { close: closed, backdropClick: NEVER, keydownEvents: NEVER } },
                 { provide: DIALOG_DATA, useValue: { segment: { key: 'k', name: 'N', rule: RULE, enabled: true, description: null, activationWorkflow: null } } },
             ],
         });
