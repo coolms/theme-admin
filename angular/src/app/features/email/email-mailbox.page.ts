@@ -21,7 +21,7 @@ import { afterAccess } from './mailbox-section-save';
 import { CoolmsEditorComponent } from '@coolms/editor-angular';
 
 import { ContactDto, ContactsService } from '../contacts/contacts.service';
-import { CmsFilterMenuComponent, CmsPageHeaderComponent, CmsPaneSplitterComponent, CmsPaneToolbarComponent, ContextMenuItem, ConfirmDialogService, ContextMenuService, DateTimePipe, EmptyStateComponent, FLOATING_BELOW_THEN_ABOVE_END, PageToolbarComponent, StateComponent, TagInputComponent, TagOption, ToastService, ToolbarAction } from '@coolms/ui-angular';
+import { CmsFilterMenuComponent, CmsPageHeaderComponent, CmsPaneSplitterComponent, CmsPaneToolbarComponent, ContextMenuItem, ConfirmDialogService, ContextMenuService, DateTimePipe, EmptyStateComponent, FLOATING_BELOW_THEN_ABOVE_END, PageToolbarComponent, StateComponent, ToastService, ToolbarAction } from '@coolms/ui-angular';
 import { EmailLiveEvent, EmailLiveEventsService } from './email-live-events.service';
 import { MailLiveFollower, type MailMessagesChangedEvent } from './mail-messages-changed';
 import { type MailPreferences, MailPreferencesService, preferencesUnread } from './mail-preferences.service';
@@ -49,10 +49,12 @@ import { MailRemoteBarComponent, REMOTE_CONTENT_TREE, type RemoteContentAction }
 import { MailQuickReplyComponent, type QuickReplyDiscarded, type QuickReplyHandOff } from './mail-quick-reply.component';
 import { PLAIN_TEXT_BACK, draftFiles, isReplyMode, paragraphsOf, replyDraftOf } from './compose-draft';
 import { type MailDraftsChangedEvent } from './mail-drafts-changed';
+import { RecipientFieldComponent } from './recipient-field.component';
+import { type PickedRecipient, type ReadRecipients, type RecipientDto, recipientsRead, writtenOf } from './recipients';
 import { DRAFT_GONE_KEPT, ServerDraft } from './server-draft';
 import {
-    DISCARD_UNDO_MS, MAIL_EDITOR_PROFILE, type ComposeWindowSnapshot, fromChoices, parkedWithDraft, windowRecipients,
-    windowTitle, windowsToClose,
+    DISCARD_UNDO_MS, MAIL_EDITOR_PROFILE, type ComposeWindowSnapshot, draftNames, draftRecipients, fromChoices,
+    parkedWithDraft, typedOnly, windowRecipients, windowTitle, windowsToClose,
 } from './compose-windows';
 import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { MESSAGE_SOURCE_WORDS, MessageSourceComponent, downloadMessageEml } from './message-source.component';
@@ -64,8 +66,8 @@ import {
     type MessageView,
 } from './message-actions';
 import {
-    NO_SEND_SENTENCE, PREFILLED_ACTIONS, QUOTE_REFUSED_SENTENCE, addressesOf, forwardFiles, preparingSentence, prefillFailure, quoteFields,
-    quotedMessageUnavailable, recipientOptionsOf, unreadableSentence,
+    NO_SEND_SENTENCE, PREFILLED_ACTIONS, QUOTE_REFUSED_SENTENCE, forwardFiles, preparingSentence, prefillFailure, quoteFields,
+    quotedMessageUnavailable, unreadableSentence,
     type ComposePrefillState,
 } from './compose-prefill';
 import { ArchiveFlow, type ArchivedMessage } from './archive';
@@ -198,7 +200,7 @@ const MAILBOX_TARGETED_ACTIONS: ReadonlySet<string> = new Set(['mailbox-settings
         MailPanesDirective,
         StateComponent, MailboxSwitcherComponent, MailboxSyncComponent, MailFolderRailComponent,
         FormsModule, CoolmsEditorComponent, EmptyStateComponent, DateTimePipe,
-        CmsPageHeaderComponent, CmsFilterMenuComponent, PageToolbarComponent, CmsPaneSplitterComponent, CmsPaneToolbarComponent, TagInputComponent,
+        CmsPageHeaderComponent, CmsFilterMenuComponent, PageToolbarComponent, CmsPaneSplitterComponent, CmsPaneToolbarComponent, RecipientFieldComponent,
         ComposeAttachmentsComponent, MailServerSearchComponent, MailHitRowComponent, MailBulkBarComponent, MessageFrameComponent, MailRemoteBarComponent,
         MessageSourceComponent,
         MailQuickReplyComponent, CdkTrapFocus, ComposeAttachButtonComponent, InnerLabelDirective,
@@ -725,7 +727,7 @@ const MAILBOX_TARGETED_ACTIONS: ReadonlySet<string> = new Set(['mailbox-settings
                     @for (w of parkedWindows(); track w.id) {
                         <button type="button" class="mbx__compose-bar" data-testid="compose-bar" (click)="activateWindow(w.id)">
                             <span class="mbx__compose-bar-title">{{ titleOf(w.mode, w.subject) }}</span>
-                            <span class="mbx__compose-bar-to">{{ recipientsOf(w.to, w.cc) }}</span>
+                            <span class="mbx__compose-bar-to">{{ recipientsOf(w.to, w.cc, w.known) }}</span>
                         </button>
                     }
                     @if (composeOpen()) {
@@ -741,7 +743,7 @@ const MAILBOX_TARGETED_ACTIONS: ReadonlySet<string> = new Set(['mailbox-settings
                                         (click)="toggleMinimize()" [title]="composeMinimized() ? 'Restore' : 'Minimize'">
                                     <span class="mbx__compose-title-text">{{ titleOf(composeMode(), composeSubject) }}</span>
                                     @if (composeMinimized()) {
-                                        <span class="mbx__compose-bar-to" data-testid="compose-recipients">{{ recipientsOf(composeTo, composeCc) }}</span>
+                                        <span class="mbx__compose-bar-to" data-testid="compose-recipients">{{ recipientsOf(composeTo, composeCc, knownRecipients()) }}</span>
                                     }
                                 </button>
                                 <div class="mbx__compose-head-actions">
@@ -812,10 +814,10 @@ const MAILBOX_TARGETED_ACTIONS: ReadonlySet<string> = new Set(['mailbox-settings
                             }
                             <div class="mbx__line">
                                 <span class="mbx__line-label" id="mbx-compose-to-label">To</span>
-                                <app-tag-input class="mbx__line-field mbx__line-tags" data-testid="compose-to" appInnerLabel="mbx-compose-to-label"
-                                                   [(ngModel)]="composeTo" (ngModelChange)="onComposeChange()"
-                                                   [options]="recipientOptions()" (queryChange)="onRecipientQuery($event)"
-                                                   placeholder="Add people" />
+                                <app-recipient-field class="mbx__line-field mbx__line-tags" data-testid="compose-to" appInnerLabel="mbx-compose-to-label"
+                                                   [(ngModel)]="composeTo" (ngModelChange)="onComposeChange()" [(typed)]="composeTyped.to"
+                                                   [(known)]="knownRecipients" [read]="readRecipients"
+                                                   [suggestions]="contactOptions()" (queryChange)="onRecipientQuery($event)" />
                                 @if (!composeCcShown() || !composeBccShown()) {
                                     <span class="mbx__line-links">
                                         @if (!composeCcShown()) {
@@ -832,19 +834,19 @@ const MAILBOX_TARGETED_ACTIONS: ReadonlySet<string> = new Set(['mailbox-settings
                             @if (composeCcShown()) {
                                 <div class="mbx__line">
                                     <span class="mbx__line-label" id="mbx-compose-cc-label">Cc</span>
-                                    <app-tag-input class="mbx__line-field mbx__line-tags" data-testid="compose-cc" appInnerLabel="mbx-compose-cc-label"
-                                                   [(ngModel)]="composeCc" (ngModelChange)="onComposeChange()"
-                                                   [options]="recipientOptions()" (queryChange)="onRecipientQuery($event)"
-                                                   placeholder="Add people" />
+                                    <app-recipient-field class="mbx__line-field mbx__line-tags" data-testid="compose-cc" appInnerLabel="mbx-compose-cc-label"
+                                                   [(ngModel)]="composeCc" (ngModelChange)="onComposeChange()" [(typed)]="composeTyped.cc"
+                                                   [(known)]="knownRecipients" [read]="readRecipients"
+                                                   [suggestions]="contactOptions()" (queryChange)="onRecipientQuery($event)" />
                                 </div>
                             }
                             @if (composeBccShown()) {
                                 <div class="mbx__line">
                                     <span class="mbx__line-label" id="mbx-compose-bcc-label">Bcc</span>
-                                    <app-tag-input class="mbx__line-field mbx__line-tags" data-testid="compose-bcc" appInnerLabel="mbx-compose-bcc-label"
-                                                   [(ngModel)]="composeBcc" (ngModelChange)="onComposeChange()"
-                                                   [options]="recipientOptions()" (queryChange)="onRecipientQuery($event)"
-                                                   placeholder="Add people" />
+                                    <app-recipient-field class="mbx__line-field mbx__line-tags" data-testid="compose-bcc" appInnerLabel="mbx-compose-bcc-label"
+                                                   [(ngModel)]="composeBcc" (ngModelChange)="onComposeChange()" [(typed)]="composeTyped.bcc"
+                                                   [(known)]="knownRecipients" [read]="readRecipients"
+                                                   [suggestions]="contactOptions()" (queryChange)="onRecipientQuery($event)" />
                                 </div>
                             }
                             <label class="mbx__line">
@@ -1630,7 +1632,6 @@ const MAILBOX_TARGETED_ACTIONS: ReadonlySet<string> = new Set(['mailbox-settings
         .mbx__line-field { grid-column: 2 / -1; min-width: 0; }
         /* A long address chip wraps inside its line and never runs under the Cc and Bcc links. */
         .mbx__line-tags { overflow: hidden; }
-        .mbx__line-tags ::ng-deep .tagin-chip { max-width: 100%; overflow-wrap: anywhere; }
         .mbx__line:has(.mbx__line-links) .mbx__line-field { grid-column: 2; }
         .mbx__line-links { grid-column: 3; display: flex; align-items: center; gap: 10px; }
         .mbx__line-link { padding-top: 0; padding-bottom: 0; }
@@ -1640,9 +1641,6 @@ const MAILBOX_TARGETED_ACTIONS: ReadonlySet<string> = new Set(['mailbox-settings
         .mbx__line-input:focus, .mbx__line-select:focus { /* ring: on the line, .mbx__line:focus-within */ outline: none; box-shadow: none; }
         .mbx__line:focus-within { border-bottom-color: var(--cms-focus-ring); box-shadow: 0 1px 0 0 var(--cms-focus-ring); }
         .mbx__line-input[readonly] { color: var(--cms-text-secondary); }
-        /* The address chip field drawn as a line: its own box gives way to the line's divider. */
-        .mbx__line-tags ::ng-deep .tagin-wrap { border: 0; border-radius: 0; background: transparent; padding: 4px 0; min-height: 38px; }
-        .mbx__line-tags ::ng-deep .tagin-wrap:focus-within { /* ring: on the line, .mbx__line:focus-within */ box-shadow: none; }
         /* The text opens a few lines tall and grows with what is written, up to the window's limit; from there it scrolls in
            its own box, under its tools. Maximized, and full screen on a phone, it takes the height there is. */
         .mbx__compose-editor { flex: 0 1 auto; min-height: 120px; display: flex; flex-direction: column; }
@@ -2110,8 +2108,12 @@ export class EmailMailboxPageComponent implements OnInit {
     readonly composePrefill = signal<ComposePrefillState | null>(null);
     /** Drops an answer that arrives after its composer was closed or another was opened. */
     private prefillSeq = 0;
-    /** The served recipients' names, for their chips. */
-    private readonly prefillOptions = signal<TagOption[]>([]);
+    /** Every recipient of the open window the server has read, for the names on the chips and the bar. */
+    readonly knownRecipients = signal<readonly RecipientDto[]>([]);
+    /** What stands in the three boxes and is no recipient yet. */
+    readonly composeTyped = { to: signal(''), cc: signal(''), bcc: signal('') };
+    readonly readRecipients: ReadRecipients = question => this.email.readRecipients(question);
+    private readonly recipientFields = viewChildren(RecipientFieldComponent);
     readonly noSendSentence = NO_SEND_SENTENCE;
     readonly quoteRefusedSentence = QUOTE_REFUSED_SENTENCE;
     /** The person keeps the served quote; Remove quote sends without it and hides it. */
@@ -2176,8 +2178,6 @@ export class EmailMailboxPageComponent implements OnInit {
     readonly composeQuoteText = computed(() => this.prefillAnswer()?.quote?.text ?? null);
     /** The quote shows below the editor while one was served and the person kept it. */
     readonly composeQuoteShown = computed(() => this.prefillHasQuote() && this.composeQuoteKept());
-    /** The recipient chips' names: the served ones, then the contacts found while typing. */
-    readonly recipientOptions = computed(() => [...this.prefillOptions(), ...this.contactOptions()]);
     readonly sending = signal<boolean>(false);
     private readonly replyTargetId = signal<string | null>(null);
     private readonly quickReply = viewChild(MailQuickReplyComponent);
@@ -2631,7 +2631,7 @@ export class EmailMailboxPageComponent implements OnInit {
         setTimeout(() => this.contextMenu.open(at, items, onAction));
     }
 
-    /** C.4.b: recipient chips (were comma-strings pre-C.4.b). Each is an `app-tag-input` `string[]` model. */
+    /** The recipients, each as the server wrote it (`app-recipient-field`). */
     composeTo: string[] = [];
     composeCc: string[] = [];
     composeBcc: string[] = [];
@@ -2661,10 +2661,10 @@ export class EmailMailboxPageComponent implements OnInit {
     protected readonly releaseMoreFloating = inject(FloatingMenus).track(() => this.composeMoreOpen(), () => this.composeMoreOpen.set(false));
     /**
      * Shared contact-typeahead suggestions for the To/Cc/Bcc inputs (C.4.b). Fed by
-     * {@link onRecipientQuery} (debounced `GET /contacts?q=`); each tag-input filters
-     * this list by its own local query, so one shared source drives all three.
+     * {@link onRecipientQuery} (debounced `GET /contacts?q=`); each field filters
+     * this list by its own text, so one shared source drives all three.
      */
-    readonly contactOptions = signal<TagOption[]>([]);
+    readonly contactOptions = signal<readonly PickedRecipient[]>([]);
     private readonly recipientQuery$ = new Subject<string>();
     /**
      * Rich-text compose (backlog slice 2). `true` renders the platform
@@ -2805,7 +2805,7 @@ export class EmailMailboxPageComponent implements OnInit {
                 ? of<ContactDto[]>([])
                 : this.contacts.list(q).pipe(catchError(() => of<ContactDto[]>([])))),
             takeUntilDestroyed(this.destroyRef),
-        ).subscribe(list => this.contactOptions.set(this.toRecipientOptions(list)));
+        ).subscribe(list => this.contactOptions.set(this.peopleOf(list)));
 
         this.consumeOAuthReturn();
         // A mailbox named in the URL (`/email;mailbox=<id>`, and with `?settings=` its settings open over it): that
@@ -4687,7 +4687,7 @@ export class EmailMailboxPageComponent implements OnInit {
         this.composeAskedCc.set(false);
         this.composeAskedBcc.set(false);
         this.contactOptions.set([]);
-        this.prefillOptions.set([]);
+        this.knownRecipients.set([]);
         this.composeSubject = '';
         this.clearComposeBody();
         this.composeMinimized.set(false);
@@ -4741,10 +4741,10 @@ export class EmailMailboxPageComponent implements OnInit {
                 if (seq !== this.prefillSeq) {
                     return;
                 }
-                this.composeTo = addressesOf(answer.to);
-                this.composeCc = addressesOf(answer.cc);
+                this.composeTo = writtenOf(answer.to);
+                this.composeCc = writtenOf(answer.cc);
                 this.composeShowCcBcc.set(this.composeCc.length > 0);
-                this.prefillOptions.set(recipientOptionsOf([...answer.to, ...answer.cc]));
+                this.knownRecipients.set(recipientsRead([...answer.to, ...answer.cc]));
                 this.composeSubject = answer.subject;
                 this.forwardFilesKept.set(mode === 'forward' ? forwardFiles(answer.attachments) : []);
                 this.composePrefill.set({ state: 'ready', answer });
@@ -4843,8 +4843,8 @@ export class EmailMailboxPageComponent implements OnInit {
         return windowTitle(mode, subject);
     }
 
-    recipientsOf(to: readonly string[], cc: readonly string[]): string {
-        return windowRecipients(to, cc);
+    recipientsOf(to: readonly string[], cc: readonly string[], known: readonly RecipientDto[]): string {
+        return windowRecipients(to, cc, known);
     }
 
     /**
@@ -4863,6 +4863,10 @@ export class EmailMailboxPageComponent implements OnInit {
 
         // Their drafts are kept on the server; nothing more is drawn from them here.
         for (const w of closing) {
+            const lost = typedOnly(w);
+            if (lost !== '') {
+                this.toast.info(`The draft "${windowTitle(w.mode, w.subject)}" was closed without this recipient: ${lost}`);
+            }
             if (w.draft !== null && isReplyMode(w.mode)) {
                 this.rememberWindowDraft(w.draft);
             }
@@ -4913,10 +4917,11 @@ export class EmailMailboxPageComponent implements OnInit {
             mode: this.composeMode(),
             replyTargetId: this.replyTargetId(),
             prefill: this.composePrefill(),
-            prefillOptions: this.prefillOptions(),
+            known: this.knownRecipients(),
             to: [...this.composeTo],
             cc: [...this.composeCc],
             bcc: [...this.composeBcc],
+            typed: { to: this.composeTyped.to(), cc: this.composeTyped.cc(), bcc: this.composeTyped.bcc() },
             showCcBcc: this.composeShowCcBcc() || this.composeAskedCc() || this.composeAskedBcc(),
             subject: this.composeSubject,
             text: this.composeText,
@@ -4934,6 +4939,8 @@ export class EmailMailboxPageComponent implements OnInit {
             },
         };
         this.parkedWindows.update(list => [...list, snapshot]);
+        // What this window was waiting to do is not done behind a bar.
+        this.settling = null;
         this.activeDraft.set(null);
         this.composeOpen.set(false);
         this.clearComposeBody();
@@ -4955,7 +4962,10 @@ export class EmailMailboxPageComponent implements OnInit {
         this.composeMode.set(w.mode);
         this.replyTargetId.set(w.replyTargetId);
         this.composePrefill.set(w.prefill);
-        this.prefillOptions.set(w.prefillOptions);
+        this.knownRecipients.set(w.known);
+        this.composeTyped.to.set(w.typed.to);
+        this.composeTyped.cc.set(w.typed.cc);
+        this.composeTyped.bcc.set(w.typed.bcc);
         this.composeTo = [...w.to];
         this.composeCc = [...w.cc];
         this.composeBcc = [...w.bcc];
@@ -4989,33 +4999,25 @@ export class EmailMailboxPageComponent implements OnInit {
         this.focusComposeBody();
     }
 
-    /** A recipient tag-input typed: push the query into the debounced search stream. */
+    /** Typed in a recipient field: push the query into the debounced search stream. */
     onRecipientQuery(q: string): void {
         this.recipientQuery$.next(q);
     }
 
-    /**
-     * Map contacts to recipient options: one row per distinct email address, the
-     * chip value being the bare address (what we send) and the label the
-     * Gmail-style `Name <addr>`. Contacts with no email are skipped -- you can't
-     * address them.
-     */
-    private toRecipientOptions(list: ContactDto[]): TagOption[] {
-        const opts: TagOption[] = [];
-        const seen = new Set<string>();
+    /** The people of these contacts, one for each address; a contact without one cannot be written to. */
+    private peopleOf(list: readonly ContactDto[]): PickedRecipient[] {
+        const people = new Map<string, PickedRecipient>();
         for (const c of list) {
             const name = (c.displayName ?? '').trim();
             for (const entry of c.emails ?? []) {
-                const addr = entry.value.trim();
-                const dedupe = addr.toLowerCase();
-                if (addr === '' || seen.has(dedupe)) {
-                    continue;
+                const address = entry.value.trim();
+                if (address !== '' && !people.has(address.toLowerCase())) {
+                    people.set(address.toLowerCase(), { name: name === '' ? null : name, address });
                 }
-                seen.add(dedupe);
-                opts.push({ value: addr, label: name !== '' ? `${name} <${addr}>` : addr });
             }
         }
-        return opts;
+
+        return [...people.values()];
     }
 
     /** Snapshot the current composer values as the fresh-open baseline. */
@@ -5075,9 +5077,11 @@ export class EmailMailboxPageComponent implements OnInit {
         const answered = draft.answers?.mode ?? null;
         const switched = mode !== 'compose' && answered !== null && answered !== mode;
         if (!switched && (mode === 'compose' || draft.to.length > 0)) {
-            this.composeTo = [...draft.to];
-            this.composeCc = [...draft.cc];
-            this.composeBcc = [...draft.bcc];
+            const kept = draftRecipients(draft);
+            this.composeTo = kept.to;
+            this.composeCc = kept.cc;
+            this.composeBcc = kept.bcc;
+            this.knownRecipients.update(all => [...all, ...draftNames(draft)]);
         }
         if (this.composeCc.length > 0 || this.composeBcc.length > 0) {
             this.composeShowCcBcc.set(true);
@@ -5261,7 +5265,47 @@ export class EmailMailboxPageComponent implements OnInit {
         });
     }
 
+    /**
+     * Whether everything typed as a recipient has been read by the server. While it has not, `then` runs once it has;
+     * what is no recipient stays in its box with the server's sentence, takes the focus, and `then` does not run.
+     */
+    private whenRecipientsRead(then: () => void): boolean {
+        const open = this.recipientFields().filter(f => !f.settled());
+        if (open.length === 0) {
+            return true;
+        }
+        const window = this.activeWindowId;
+        if (this.settling?.window !== window) {
+            const wait = { window };
+            this.settling = wait;
+            void Promise.all(open.map(f => f.settle())).then(read => {
+                if (this.settling !== wait) {
+                    return;
+                }
+                this.settling = null;
+                if (!this.composeOpen() || this.activeWindowId !== window) {
+                    return;
+                }
+                const wrong = open[read.indexOf(false)];
+                if (wrong === undefined) {
+                    then();
+                } else {
+                    this.composeMinimized.set(false);
+                    wrong.focus();
+                }
+            });
+        }
+
+        return false;
+    }
+
+    /** The one wait for a window's recipients before it is sent or closed; an older one does nothing when it ends. */
+    private settling: { readonly window: number } | null = null;
+
     closeCompose(): void {
+        if (!this.whenRecipientsRead(() => this.closeCompose())) {
+            return;
+        }
         // The latest edit is saved (the pause may not have passed), then the window closes. The draft is KEPT:
         // reopening finds it; Discard is the explicit delete.
         this.settleWindow();
@@ -5420,6 +5464,9 @@ export class EmailMailboxPageComponent implements OnInit {
         this.composeHtml.set('');
         this.composeAttachments.set([]);
         this.composeSendRefused.set(null);
+        this.composeTyped.to.set('');
+        this.composeTyped.cc.set('');
+        this.composeTyped.bcc.set('');
         this.composeKey.update(k => String(Number(k) + 1));
     }
 
@@ -5442,9 +5489,15 @@ export class EmailMailboxPageComponent implements OnInit {
     }
 
     sendCompose(): void {
+        if (this.sending()) {
+            return;
+        }
         // A prepared composer sends once it is read, and only for one who may send from this mailbox.
         const prefill = this.prefillAnswer();
         if (this.composePrefill() !== null && (prefill === null || prefill.from.choices.length === 0)) {
+            return;
+        }
+        if (!this.whenRecipientsRead(() => this.sendCompose())) {
             return;
         }
         const mode = this.composeMode();
@@ -5461,10 +5514,10 @@ export class EmailMailboxPageComponent implements OnInit {
             this.toast.error('Enter a message body.');
             return;
         }
-        // Recipients are already parsed address chips; just trim/dedupe empties.
-        const to = this.composeTo.map(x => x.trim()).filter(x => x !== '');
-        const cc = this.composeCc.map(x => x.trim()).filter(x => x !== '');
-        const bcc = this.composeBcc.map(x => x.trim()).filter(x => x !== '');
+        // Each one as the server wrote it.
+        const to = [...this.composeTo];
+        const cc = [...this.composeCc];
+        const bcc = [...this.composeBcc];
         const isReply = answering;
         if (!isReply && to.length === 0) {
             this.toast.error('Enter at least one recipient.');

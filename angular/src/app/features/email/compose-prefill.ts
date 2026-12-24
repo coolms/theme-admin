@@ -1,7 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { type TagOption } from '@coolms/ui-angular';
 import {
-    type EmailComposeDto, type EmailComposeMode, type EmailComposePartDto, type EmailComposeRecipientDto, type EmailMessagePartRef,
+    type EmailComposeDto, type EmailComposeMode, type EmailComposePartDto, type EmailMessagePartRef,
     type OutgoingEmailRequest,
 } from './email.types';
 import { isRefusal, refusalWords, sentenceOf } from './server-words';
@@ -30,18 +29,6 @@ export function preparingSentence(mode: EmailComposeMode): string {
  */
 export function prefillFailure(err: unknown, _mode: EmailComposeMode): { sentence: string; retry: boolean } {
     return { sentence: refusalWords(err), retry: !isRefusal(err) };
-}
-
-/** The served recipients as the address chips hold them, in the order served. */
-export function addressesOf(list: readonly EmailComposeRecipientDto[]): string[] {
-    return list.map(r => r.address);
-}
-
-/** A chip's label for each served recipient that has a name: "Name <address>"; a bare address shows as itself. */
-export function recipientOptionsOf(list: readonly EmailComposeRecipientDto[]): TagOption[] {
-    return list
-        .filter(r => (r.name ?? '').trim() !== '')
-        .map(r => ({ value: r.address, label: `${(r.name ?? '').trim()} <${r.address}>` }));
 }
 
 /** Said when the prefill had no quote because the original could not be read: with the server's sentence, as given. */

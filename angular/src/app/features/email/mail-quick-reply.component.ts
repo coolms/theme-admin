@@ -9,7 +9,8 @@ import {
     expiredAttachmentId, restoredAttachments, storedAttachments, tooLargeSend, type ComposeAttachment,
 } from './compose-attachments';
 import { draftFiles, draftLine, draftWriteOf, replyDraftOf, writtenInWindow } from './compose-draft';
-import { addressesOf, quotedMessageUnavailable } from './compose-prefill';
+import { quotedMessageUnavailable } from './compose-prefill';
+import { writtenOf } from './recipients';
 import { EmailService } from './email.service';
 import {
     type EmailComposeDto, type EmailDraftAnswers, type EmailDraftDto, type EmailDraftWrite, type OutgoingEmailRequest,
@@ -364,7 +365,7 @@ export class MailQuickReplyComponent {
         }
         const request: OutgoingEmailRequest = {
             text: this.text().trim(),
-            to: addressesOf(answer.to),
+            to: writtenOf(answer.to),
             subject: answer.subject,
             from: answer.from.address,
             // The server appends the quote; it is not shown here, and removing it takes the compose window.
@@ -552,7 +553,7 @@ export class MailQuickReplyComponent {
         const stored = this.stored;
 
         return {
-            to: answer !== null ? addressesOf(answer.to) : (stored?.to ?? []),
+            to: answer !== null ? writtenOf(answer.to) : (stored?.to ?? []),
             cc: [],
             bcc: [],
             subject: answer?.subject ?? stored?.subject ?? '',

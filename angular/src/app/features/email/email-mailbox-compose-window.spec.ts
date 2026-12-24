@@ -1,3 +1,4 @@
+import { ChangeDetectorRef } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { Store } from '@ngxs/store';
@@ -22,6 +23,7 @@ import { type EmailMailboxDto, type OutgoingEmailRequest } from './email.types';
 import { MAIL_PREFERENCE_DEFAULTS, MailPreferencesService } from './mail-preferences.service';
 import { type MailAliasesDto } from './mail-aliases';
 import { MailboxSettingsModal } from './mailbox-settings-modal.service';
+import { type RecipientsAnswerDto } from './recipients';
 
 interface Shown { type: string; message: string; action?: { label: string; run: () => void } }
 
@@ -43,6 +45,8 @@ describe('EmailMailboxPageComponent -- the compose window', () => {
     let infos: string[];
     let aliases: MailAliasesDto;
     let removed: string[];
+    /** What the server was asked to read as recipients, and the answers given by hand. */
+    let reads: Array<{ text: string; answer: Subject<RecipientsAnswerDto> }>;
     /** What the page asked, and what the person answers. */
     let questions: Array<{ title: string; message?: string; confirmLabel?: string; cancelLabel?: string }>;
     let answer: boolean;
@@ -54,6 +58,8 @@ describe('EmailMailboxPageComponent -- the compose window', () => {
         sent = [];
         shown = [];
         removed = [];
+        const readings: typeof reads = [];
+        reads = readings;
         // This test's own drafts: the mock below closes over them, so a save still pending from an earlier test's
         // page writes into that page's drafts, never into these.
         const drafts = new FakeDraftsApi();
@@ -76,6 +82,11 @@ describe('EmailMailboxPageComponent -- the compose window', () => {
                         listOAuthProviders: () => of([]),
                         listAliases: (): Observable<MailAliasesDto> => of(aliases),
                         composePrefill: () => NEVER,
+                        readRecipients: (question: { text: string }) => {
+                            const answer = new Subject<RecipientsAnswerDto>();
+                            readings.push({ text: question.text, answer });
+                            return answer;
+                        },
                         removeAttachment: (_mb: string, id: string) => {
                             removed.push(id);
                             return of(null);
@@ -177,6 +188,8 @@ describe('EmailMailboxPageComponent -- the compose window', () => {
         page().composeSubject = subject;
         page().composeText = text;
         page().onComposeChange();
+        // Written past the page, which draws only what it is told of: without this the fields get it at the next event.
+        fixture.componentRef.injector.get(ChangeDetectorRef).markForCheck();
         await settle();
     }
 
@@ -485,19 +498,19 @@ describe('EmailMailboxPageComponent -- the compose window', () => {
 
     it('Esc minimizes and keeps the draft; an open suggestion list takes the first Esc', async () => {
         await compose([], 'Lunch', 'Noon?');
-        page().contactOptions.set([{ value: 'lin@example.test', label: 'Lin Park <lin@example.test>' }]);
+        page().contactOptions.set([{ name: 'Lin Park', address: 'lin@example.test' }]);
         await settle();
-        const field = win()!.querySelector<HTMLInputElement>('app-tag-input input')!;
+        const field = win()!.querySelector<HTMLInputElement>('app-recipient-field input')!;
         field.focus();
         field.value = 'Li';
         field.dispatchEvent(new Event('input'));
         // The suggestions float in the overlay layer, outside the window. The first Esc must find the list open, or it
         // minimizes instead: wait for the list, not for a time.
-        await eventually(() => document.querySelector('.tagin-menu') !== null, 'the suggestion list open');
+        await eventually(() => document.querySelector('.rcpt-menu') !== null, 'the suggestion list open');
 
         key(field, { key: 'Escape' });
         await settle();
-        expect(document.querySelector('.tagin-menu'), 'the first Esc closed the list').toBeNull();
+        expect(document.querySelector('.rcpt-menu'), 'the first Esc closed the list').toBeNull();
         expect(page().composeMinimized(), 'and did not minimize').toBe(false);
 
         key(field, { key: 'Escape' });
@@ -551,11 +564,27 @@ describe('EmailMailboxPageComponent -- the compose window', () => {
     });
 
     it('the one closed is the one left unused longest, never the one being opened', () => {
-        const w = (id: number, lastUsed: number): ComposeWindowSnapshot => ({ id, lastUsed } as ComposeWindowSnapshot);
+        const w = (id: number, lastUsed: number, to = ''): ComposeWindowSnapshot =>
+            ({ id, lastUsed, typed: { to, cc: '', bcc: '' } } as ComposeWindowSnapshot);
         // Three bars and the one being opened would be four: the bar unused longest closes.
         expect(windowsToClose([w(1, 5), w(2, 1), w(3, 9)]).map(x => x.id)).toEqual([2]);
         // Two bars and the new window are three, the most: nothing closes.
         expect(windowsToClose([w(1, 5), w(2, 1)])).toEqual([]);
+        // What stands in a box and is no recipient yet is in no draft: such a window stays while another can go.
+        expect(windowsToClose([w(1, 5), w(2, 1, 'ann'), w(3, 9)]).map(x => x.id)).toEqual([1]);
+        expect(windowsToClose([w(1, 5, 'bo'), w(2, 1, 'ann'), w(3, 9, 'lin')]).map(x => x.id)).toEqual([2]);
+    });
+
+    it('a window that closes for a fourth one with a recipient still unread says what is not kept', async () => {
+        for (const [subject, typed] of [['One', 'ann at example'], ['Two', 'bo at example'], ['Three', 'lin at example']]) {
+            await compose([], subject, 'text');
+            typeTo(typed);
+            await settle();
+        }
+        expect(infos).toEqual([]);
+        await compose([], 'Four', 'text');
+        expect(bars().map(b => b.querySelector('.mbx__compose-bar-title')?.textContent?.trim())).toEqual(['Two', 'Three']);
+        expect(infos).toEqual(['The draft "One" was closed without this recipient: ann at example']);
     });
 
     it('From shows only when the mailbox has confirmed aliases, listing its own address and them; the choice is sent', async () => {
@@ -705,5 +734,96 @@ describe('EmailMailboxPageComponent -- the compose window', () => {
         await settle();
         expect(bars().length, 'the window of a draft gone is closed').toBe(0);
         expect(page().composeText).toBe('first, edited on the phone');
+    });
+
+    const typeTo = (text: string): HTMLInputElement => {
+        const field = win()!.querySelector<HTMLInputElement>('[data-testid="compose-to"] input')!;
+        field.focus();
+        field.value = text;
+        field.dispatchEvent(new Event('input'));
+        return field;
+    };
+    const answer1 = (which: number, recipients: string[], refused: string[] = []): void => {
+        reads[which].answer.next({
+            recipients: recipients.map(a => ({ name: null, address: a, written: a })),
+            refused: refused.map(text => ({ text, detail: `Not read: ${text}`, unfinished: false })),
+        });
+        reads[which].answer.complete();
+    };
+
+    it('Send waits until the recipient just typed is read, and sends it as the server wrote it, once', async () => {
+        await compose([], 'Lunch', 'Noon?');
+        const field = typeTo('ann@example.test');
+        key(field, { key: 'Enter', ctrlKey: true });
+        key(field, { key: 'Enter', ctrlKey: true });
+        await settle();
+        expect(reads.map(r => r.text)).toEqual(['ann@example.test']);
+        expect(sent, 'not before the answer').toEqual([]);
+
+        answer1(0, ['ann@example.test']);
+        await eventually(() => sent.length > 0, 'the message sent');
+        expect(sent.map(s => s.to)).toEqual([['ann@example.test']]);
+    });
+
+    it('neither Send nor Close goes on while a piece is no recipient: the window stays and says which', async () => {
+        await compose(['lin@example.test'], 'Lunch', 'Noon?');
+        for (const [i, press] of [(): void => page().sendCompose(), (): void => page().closeCompose()].entries()) {
+            typeTo('ann at example');
+            press();
+            await settle();
+            answer1(i, [], ['ann at example']);
+            await eventually(() => win()?.querySelector('[data-testid="recipient-problems"]') != null, 'the sentence');
+            expect(win()!.querySelector('[data-testid="recipient-problems"]')!.textContent!.trim()).toBe('Not read: ann at example');
+            expect(sent).toEqual([]);
+            expect(page().composeOpen()).toBe(true);
+            expect(page().composeTo, 'the others stay').toEqual(['lin@example.test']);
+        }
+    });
+
+    it('a recipient being read when another window opens stays with its own message', async () => {
+        await compose([], 'First', 'one');
+        key(typeTo('ann@example.test'), { key: 'Enter' });
+        await settle();
+        expect(reads.map(r => r.text)).toEqual(['ann@example.test']);
+        page().openCompose();
+        await settle();
+        answer1(0, ['ann@example.test']);
+        await settle();
+        expect(page().composeTo, 'never in the other message').toEqual([]);
+
+        page().activateWindow(page().parkedWindows()[0].id);
+        await settle();
+        expect(page().composeSubject).toBe('First');
+        expect(page().composeTyped.to(), 'in its box, or being read again').toBe('ann@example.test');
+        page().closeCompose();
+        await eventually(() => reads.length === 2, 'read again, for its own message');
+        answer1(1, ['ann@example.test']);
+        await eventually(() => [...server.drafts.values()].some(d => d.to.includes('ann@example.test')), 'kept in its draft');
+        expect([...server.drafts.values()].filter(d => d.to.length > 0).map(d => d.subject)).toEqual(['First']);
+    });
+
+    it('a Send that waited when its window was put away is not done behind a bar, and Send works again after it', async () => {
+        await compose([], 'First', 'one');
+        key(typeTo('ann@example.test'), { key: 'Enter', ctrlKey: true });
+        await settle();
+        page().openCompose();
+        await settle();
+        page().activateWindow(page().parkedWindows()[0].id);
+        await settle();
+        page().sendCompose();
+        await settle();
+        answer1(0, ['ann@example.test']);
+        await eventually(() => reads.length === 2, 'read again');
+        expect(sent, 'not by the first Send').toEqual([]);
+        answer1(1, ['ann@example.test']);
+        await eventually(() => sent.length > 0, 'the message sent');
+        expect(sent.map(s => s.to)).toEqual([['ann@example.test']]);
+    });
+
+    it('a message on its way is not sent a second time', async () => {
+        await compose(['ann@example.test'], 'Lunch', 'Noon?');
+        page().sendCompose();
+        page().sendCompose();
+        expect(sent.length).toBe(1);
     });
 });

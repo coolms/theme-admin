@@ -8,6 +8,9 @@ major number means here.
 
 ## Unreleased
 
+- **To, Cc and Bcc take a name with an address**: `Name <address>`, `"Name" <address>` and several at once, typed or pasted.
+  The server reads them. Each one becomes a chip with a Remove button, and only the piece that is wrong is named. Needs the
+  server route `POST /api/v1/email/recipients/parse`.
 - **The page for one file draws text with the characters it has**: its font drew an x between digits as a multiplication
   sign (`14x2.5`) and `->` as an arrow. Only the drawing was wrong. The copies of `coolms/design-tokens` go to v0.48.0.
 - **A diagram changed while it is saved stays unsaved on the editors page**: the page went to reading once the save was

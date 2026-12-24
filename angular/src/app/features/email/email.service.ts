@@ -54,6 +54,7 @@ import {
 } from './email.types';
 import type { FilterFolder, MailboxFilter, MailboxFilterWrite } from './mailbox-filters';
 import type { MailAliasAsked, MailAliasesDto, MailboxSendAsDto } from './mail-aliases';
+import type { RecipientsAnswerDto, RecipientsQuestion } from './recipients';
 
 /** The server's answer to a sync asked for. */
 export interface MailboxSyncStarted {
@@ -791,6 +792,11 @@ export class EmailService {
             `${this.apiBase}/email/messages/${encodeURIComponent(messageId)}/compose`,
             { headers: this.jsonHeaders, params: { mode } },
         );
+    }
+
+    /** POST /email/recipients/parse -- what a typed or pasted text, or someone picked, is as recipients. */
+    readRecipients(question: RecipientsQuestion): Observable<RecipientsAnswerDto> {
+        return this.http.post<RecipientsAnswerDto>(`${this.apiBase}/email/recipients/parse`, question);
     }
 
     /** POST /email/messages/{id}/reply -- reply to a stored message, threaded. */
