@@ -132,6 +132,28 @@ describe('the decision requirements diagram, drawn in a host page', () => {
             expect(f.componentInstance.dirty()).toBe(false);
         });
 
+        it('typed in a field and not left yet: the host hears of it before the save is answered', async () => {
+            const f = await open();
+            const commands = commandsOf(f);
+            commands.execute(step());
+            // As a field of the editor does: a command on its change event, which comes when the field is left.
+            const field = document.createElement('input');
+            field.addEventListener('change', () => commands.execute(step()));
+            (f.nativeElement as HTMLElement).append(field);
+            const answer = new Subject<unknown>();
+            designer.saveDraft.mockReturnValueOnce(answer);
+
+            const told = registered().save('h7').then(() => host.changed.mock.calls.length);
+            field.focus();
+            field.value = 'typed meanwhile';
+            host.changed.mockClear();
+            answer.next('d2');
+            answer.complete();
+
+            expect(await told).toBeGreaterThan(0);
+            expect(commands.atSavedPoint).toBe(false);
+        });
+
         it('nothing changed meanwhile: it is saved, and the host hears of no change', async () => {
             const f = await open();
             commandsOf(f).execute(step());

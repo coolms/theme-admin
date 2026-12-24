@@ -350,6 +350,8 @@ export class DmnEditorPage implements AfterViewInit, OnDestroy {
         try {
             const next = await firstValueFrom(this.designer.saveDraft(this.decisionKey, xml, version));
             this.savedDraft(next, sent);
+            // Typed while the save ran and not left yet: said before the host may draw the editor again, reading.
+            this.pendingEdit.commit();
             return next ?? version;
         } catch (err) {
             if (err instanceof HostedSaveRefused) throw err;
