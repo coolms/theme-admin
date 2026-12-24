@@ -11,6 +11,7 @@ import { FormsModule } from '@angular/forms';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { ToastService } from '@coolms/ui-angular';
 import { TaxonomyNodeDto, TaxonomyService } from './taxonomy.service';
+import { keepsWhatIsTyped } from '../../shared/keeps-what-is-typed';
 
 /** Injected data for {@link CategoryEditorDialogComponent}. */
 export interface CategoryEditorDialogData {
@@ -84,7 +85,7 @@ interface ParentOption {
 })
 export class CategoryEditorDialogComponent {
     protected readonly data      = inject<CategoryEditorDialogData>(DIALOG_DATA);
-    private readonly dialogRef    = inject(DialogRef);
+    private readonly dialogRef    = keepsWhatIsTyped(inject(DialogRef));
     private readonly api          = inject(TaxonomyService);
     private readonly toast        = inject(ToastService);
     private readonly destroyRef   = inject(DestroyRef);

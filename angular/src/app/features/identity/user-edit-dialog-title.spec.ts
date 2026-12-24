@@ -2,7 +2,7 @@ import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { Store } from '@ngxs/store';
-import { of } from 'rxjs';
+import { NEVER, of } from 'rxjs';
 import { ErrorHandlerService } from '@coolms/core-angular';
 import { DateTimeFormatService, ToastService } from '@coolms/ui-angular';
 import { UserEditDialogComponent } from './user-edit-dialog.component';
@@ -24,7 +24,7 @@ describe('UserEditDialogComponent -- the title', () => {
         TestBed.configureTestingModule({
             providers: [
                 { provide: DIALOG_DATA, useValue: userId === undefined ? {} : { userId } },
-                { provide: DialogRef, useValue: { close: (): void => {} } },
+                { provide: DialogRef, useValue: { close: (): void => {}, backdropClick: NEVER, keydownEvents: NEVER } },
                 { provide: Store, useValue: { selectSnapshot: () => null } },
                 { provide: DateTimeFormatService, useValue: { date: () => '', dateTime: () => '' } },
                 { provide: ToastService, useValue: { error: (): void => {}, success: (): void => {} } },

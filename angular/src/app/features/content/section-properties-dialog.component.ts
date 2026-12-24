@@ -13,7 +13,7 @@ import { HttpClient } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { forkJoin, of } from 'rxjs';
-import { catchError, concatMap, filter } from 'rxjs/operators';
+import { catchError, concatMap } from 'rxjs/operators';
 
 import { ChannelConfigField, CollectionService, OutboundChannelDto } from './collection.service';
 import { PageService } from './page.service';
@@ -23,6 +23,7 @@ import {
     ConfirmDialogService, ElevationRequiredComponent, MultiOptionSelectComponent, TabStripComponent,
     type TabStripItem, ToastService,
 } from '@coolms/ui-angular';
+import { closesAsItsClose } from '../../shared/closes-as-its-close';
 import { PageHistoryPanelComponent } from './page-history-panel.component';
 import { PagePropertiesPanelComponent } from './page-properties-panel.component';
 
@@ -385,17 +386,7 @@ export class SectionPropertiesDialogComponent implements OnInit {
     protected readonly propertiesDirty = computed(() => this.propertiesPanel()?.dirty() ?? false);
 
     constructor() {
-        // Escape and a click on the backdrop come here, not to the dialog's own close, so they ask first too: the
-        // dialog closes itself on both unless told not to, whoever opened it.
-        this.ref.disableClose = true;
-        this.ref.backdropClick.pipe(takeUntilDestroyed()).subscribe(() => this.close());
-        this.ref.keydownEvents.pipe(
-            filter(event => event.key === 'Escape'),
-            takeUntilDestroyed(),
-        ).subscribe(event => {
-            event.preventDefault();
-            this.close();
-        });
+        closesAsItsClose(this.ref, () => this.close(), () => this.propertiesDirty());
     }
 
     protected readonly channelsApiUrl = '/api/v1/options/core.outbound_channels';

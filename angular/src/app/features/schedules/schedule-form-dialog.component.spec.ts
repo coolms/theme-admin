@@ -4,7 +4,7 @@ import { Dialog, DialogRef } from '@angular/cdk/dialog';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { Store } from '@ngxs/store';
-import { of, Subject } from 'rxjs';
+import { NEVER, of, Subject } from 'rxjs';
 import { ErrorHandlerService } from '@coolms/core-angular';
 import { LazySelectComponent } from '@coolms/ui-angular';
 import { ScheduleFormDialogComponent } from './schedule-form-dialog.component';
@@ -41,7 +41,7 @@ describe('ScheduleFormDialogComponent', () => {
                 { provide: ErrorHandlerService, useValue: { humanize: () => 'failed' } },
                 // The pickers read the access token for their own requests; nobody is signed in here.
                 { provide: Store, useValue: { selectSnapshot: () => null } },
-                { provide: DialogRef, useValue: { close: () => undefined } },
+                { provide: DialogRef, useValue: { close: () => undefined, backdropClick: NEVER, keydownEvents: NEVER } },
                 // The trigger sub-dialog: each opening answers on its own `closed`, later.
                 { provide: Dialog, useValue: { open: () => ({ closed: (closed = new Subject()) }) } },
             ],

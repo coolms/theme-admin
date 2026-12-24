@@ -2,7 +2,7 @@ import { CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { DialogRef } from '@angular/cdk/dialog';
 import { FormsModule } from '@angular/forms';
-import { of } from 'rxjs';
+import { NEVER, of } from 'rxjs';
 import { ModalComponent, NaviGraphTreeSource, ToastService } from '@coolms/ui-angular';
 import { NotificationApiService, type SendTestRequest } from './notification-api.service';
 import { SendNotificationDialogComponent } from './send-notification-dialog.component';
@@ -23,7 +23,7 @@ describe('SendNotificationDialogComponent -- the body is plain text', () => {
         TestBed.configureTestingModule({
             imports: [SendNotificationDialogComponent],
             providers: [
-                { provide: DialogRef, useValue: { close: (): void => {} } },
+                { provide: DialogRef, useValue: { close: (): void => {}, backdropClick: NEVER, keydownEvents: NEVER } },
                 { provide: ToastService, useValue: { success: (): void => {}, error: (): void => {} } },
                 {
                     provide: NotificationApiService,

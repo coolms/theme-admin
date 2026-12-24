@@ -4,7 +4,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
-import { Observable, of, throwError } from 'rxjs';
+import { NEVER, Observable, of, throwError } from 'rxjs';
 import { Store } from '@ngxs/store';
 import { ConfirmDialogService, FieldWidgetRegistry, ToastService } from '@coolms/ui-angular';
 import { PageEditorComponent } from './page-editor.component';
@@ -60,7 +60,7 @@ describe('PageEditorComponent -- a body that could not be read is never written'
         TestBed.configureTestingModule({
             imports: [PageEditorComponent],
             providers: [
-                { provide: DialogRef, useValue: { close: () => undefined } },
+                { provide: DialogRef, useValue: { close: () => undefined, backdropClick: NEVER, keydownEvents: NEVER } },
                 { provide: DIALOG_DATA, useValue: { page: PAGE } },
                 { provide: PageService, useValue: pages },
                 { provide: ToastService, useValue: toast },

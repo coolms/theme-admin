@@ -9,6 +9,7 @@ import { Store } from '@ngxs/store';
 import { AppConfigState, ErrorHandlerService } from '@coolms/core-angular';
 import { ModalComponent } from '@coolms/ui-angular';
 import { ApplyNginxChanges, CreateSection, LoadSections } from './section.actions';
+import { keepsWhatIsTyped } from '../../shared/keeps-what-is-typed';
 
 /**
  * New section -- the guided path through creating a SiteSection.
@@ -226,7 +227,7 @@ export class SiteWizardComponent {
     readonly error = signal<string | null>(null);
     readonly themes = signal<{ value: string; label: string }[]>([]);
 
-    readonly dialogRef = inject(DialogRef);
+    readonly dialogRef = keepsWhatIsTyped(inject(DialogRef));
     private readonly store = inject(Store);
     private readonly http = inject(HttpClient);
     private readonly errors = inject(ErrorHandlerService);

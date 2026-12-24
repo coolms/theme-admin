@@ -6,6 +6,7 @@ import { refusalWords } from '@coolms/core-angular';
 import { ModalComponent, StateComponent } from '@coolms/ui-angular';
 import type { DocumentTemplate } from '../shared/document-explorer.types';
 import { FormatInfoService } from './format-info.service';
+import { keepsWhatIsTyped } from '../../../shared/keeps-what-is-typed';
 
 /** Where the new document goes, and the templates a "From a template" start may use. */
 export interface NewDocumentDialogData {
@@ -174,7 +175,7 @@ const LONG_LIST = 8;
 })
 export class NewDocumentDialogComponent {
     private readonly data = inject<NewDocumentDialogData>(DIALOG_DATA);
-    private readonly ref = inject<DialogRef<NewDocumentDialogResult | null>>(DialogRef);
+    private readonly ref = keepsWhatIsTyped(inject<DialogRef<NewDocumentDialogResult | null>>(DialogRef));
     private readonly http = inject(HttpClient);
     private readonly destroyRef = inject(DestroyRef);
     protected readonly formatInfo = inject(FormatInfoService);

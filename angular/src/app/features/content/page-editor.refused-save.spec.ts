@@ -4,7 +4,7 @@ import { NO_ERRORS_SCHEMA, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
-import { of, throwError } from 'rxjs';
+import { NEVER, of, throwError } from 'rxjs';
 import { Store } from '@ngxs/store';
 import { ConfirmDialogService, FieldWidgetRegistry, ToastService } from '@coolms/ui-angular';
 import { PageEditorComponent } from './page-editor.component';
@@ -41,7 +41,7 @@ describe('PageEditorComponent -- a refused save', () => {
         TestBed.configureTestingModule({
             imports: [PageEditorComponent],
             providers: [
-                { provide: DialogRef, useValue: { close: () => undefined } },
+                { provide: DialogRef, useValue: { close: () => undefined, backdropClick: NEVER, keydownEvents: NEVER } },
                 { provide: DIALOG_DATA, useValue: { node: { path: PATH } } },
                 { provide: PageService, useValue: pages },
                 { provide: ToastService, useValue: { error: said, success: () => undefined } },

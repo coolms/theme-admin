@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { DialogRef } from '@angular/cdk/dialog';
 import { MarkdownService } from './markdown.service';
 import { ToastService } from '@coolms/ui-angular';
+import { keepsWhatIsTyped } from '../../shared/keeps-what-is-typed';
 
 /**
  * Paste / file-drop Markdown import dialog. The author pastes
@@ -61,7 +62,7 @@ import { ToastService } from '@coolms/ui-angular';
     `,
 })
 export class MarkdownImportDialogComponent {
-    private readonly dialogRef = inject<DialogRef<{ html: string } | null>>(DialogRef);
+    private readonly dialogRef = keepsWhatIsTyped(inject<DialogRef<{ html: string } | null>>(DialogRef));
     private readonly markdownSvc = inject(MarkdownService);
     private readonly toast = inject(ToastService);
 

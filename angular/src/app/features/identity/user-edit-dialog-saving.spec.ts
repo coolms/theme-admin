@@ -1,7 +1,9 @@
+import type { WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { Store } from '@ngxs/store';
-import { of } from 'rxjs';
+import { NEVER, of, Subject } from 'rxjs';
+import { vi } from 'vitest';
 import { ErrorHandlerService } from '@coolms/core-angular';
 import { DateTimeFormatService, ToastService } from '@coolms/ui-angular';
 import { UserEditDialogComponent } from './user-edit-dialog.component';
@@ -22,13 +24,18 @@ describe('UserEditDialogComponent -- what a save sends', () => {
 
     let calls: { assign: unknown[][]; update: unknown[][]; create: CreateUserDto[] };
 
+    let closed: number;
+    let keys: Subject<KeyboardEvent>;
+
     function build(userId: string | undefined): UserEditDialogComponent {
         calls = { assign: [], update: [], create: [] };
+        closed = 0;
+        keys = new Subject();
         TestBed.resetTestingModule();
         TestBed.configureTestingModule({
             providers: [
                 { provide: DIALOG_DATA, useValue: userId === undefined ? {} : { userId } },
-                { provide: DialogRef, useValue: { close: (): void => {} } },
+                { provide: DialogRef, useValue: { close: () => closed++, backdropClick: NEVER, keydownEvents: keys } },
                 { provide: Store, useValue: { selectSnapshot: () => null } },
                 { provide: DateTimeFormatService, useValue: { date: () => '', dateTime: () => '' } },
                 { provide: ToastService, useValue: { error: (): void => {}, success: (): void => {} } },
@@ -55,6 +62,24 @@ describe('UserEditDialogComponent -- what a save sends', () => {
 
         expect(calls.assign).toEqual([['u1', ['g-users', 'g-content'], 'g-content']]);
         expect(calls.update).toEqual([]);
+    });
+
+    it('asks on Escape over changes not saved, and closes at once without any', () => {
+        const dialog = build('u1');
+        const ask = vi.spyOn(window, 'confirm').mockReturnValue(false);
+        const holds = (dialog as unknown as { dirty: WritableSignal<boolean> }).dirty;
+        const escape = (): void => keys.next(new KeyboardEvent('keydown', { key: 'Escape' }));
+
+        holds.set(true);
+        escape();
+        expect(ask).toHaveBeenCalledOnce();
+        expect(closed).toBe(0);
+
+        holds.set(false);
+        escape();
+        expect(ask).toHaveBeenCalledOnce();
+        expect(closed).toBe(1);
+        ask.mockRestore();
     });
 
     it('sends nothing when nothing changed', () => {

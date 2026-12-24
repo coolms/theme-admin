@@ -8,6 +8,14 @@ major number means here.
 
 ## Unreleased
 
+- **Escape no longer closes the page editor over unsaved work**: Escape and a click beside the window closed it at
+  once, and what was typed was lost. Both do what Close does now, which asks first; it asks also over the sections of a
+  landing page and the page size, which it forgot. The windows for page metadata, folder properties and a user follow
+  the same rule, and a page metadata window asks before it changes the language.
+- **A form in a window keeps what was typed**: a stray Escape or a click beside it threw a half-written newsletter,
+  event, webhook or field definition away. 23 such windows ask first once something was typed; Cancel is still Cancel.
+- **Leaving a page with typed translations or mail settings asks first**, and so does closing the tab. Reload on the
+  translations page asks too.
 - **The media library says why a change was refused**: a move, a new folder, saved details, thumbnails made again and
   the description of a resource answer a refusal in the server's words, where they only stopped waiting. A file that
   was not deleted stays selected, and the message says how many stayed and why.

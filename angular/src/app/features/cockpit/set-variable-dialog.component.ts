@@ -7,6 +7,7 @@ import {
 import { DialogRef } from '@angular/cdk/dialog';
 import { FormsModule } from '@angular/forms';
 import { ModalComponent } from '@coolms/ui-angular';
+import { keepsWhatIsTyped } from '../../shared/keeps-what-is-typed';
 
 /** Resolved value when the operator submits a variable to set. */
 export interface SetVariableResult {
@@ -76,7 +77,7 @@ export interface SetVariableResult {
     `],
 })
 export class SetVariableDialogComponent {
-    readonly dialogRef = inject<DialogRef<SetVariableResult | null>>(DialogRef);
+    readonly dialogRef = keepsWhatIsTyped(inject<DialogRef<SetVariableResult | null>>(DialogRef));
 
     name  = '';
     value = '';

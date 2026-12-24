@@ -22,6 +22,7 @@ import {
     PageTitleService,
     PageToolbarComponent,
     ToastService,
+    UnsavedChangesService,
     type ToolbarAction,
 } from '@coolms/ui-angular';
 
@@ -217,6 +218,7 @@ export class TranslationDetailComponent implements OnInit {
     private readonly pageFooter  = inject(PageFooterService,  { optional: true });
     private readonly titleSvc    = inject(PageTitleService);
     private readonly destroyRef  = inject(DestroyRef);
+    private readonly unsaved     = inject(UnsavedChangesService);
 
     readonly catalogue = signal<TranslationCatalogueDto | null>(null);
     readonly rows      = signal<EditorRow[]>([]);
@@ -236,6 +238,11 @@ export class TranslationDetailComponent implements OnInit {
             _hasOverride: cat !== null && cat.hasOverride && !this.saving(),
         };
     });
+
+    constructor() {
+        // Back, any other page and closing the tab ask first.
+        this.destroyRef.onDestroy(this.unsaved.watch(this, () => this.dirtyCount() > 0));
+    }
 
     ngOnInit(): void {
         const id = this.route.snapshot.paramMap.get('id') ?? '';
@@ -257,10 +264,15 @@ export class TranslationDetailComponent implements OnInit {
         if (id === 'revert') { this.revert(); return; }
         if (id === 'back')   { this.router.navigate(['/i18n/translations']); return; }
         if (id === 'reload') {
-            const cat = this.catalogue();
-            if (cat) this.loadCatalogue(cat.id);
+            void this.readAgain();
             return;
         }
+    }
+
+    /** Reads the catalogue again in place of the rows shown, after asking about those not saved. */
+    private async readAgain(): Promise<void> {
+        const cat = this.catalogue();
+        if (cat && await this.unsaved.mayLeave()) this.loadCatalogue(cat.id);
     }
 
     onHeaderActionsChanged(headerActions: ToolbarAction[]): void {

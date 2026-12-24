@@ -14,6 +14,7 @@ import { ErrorHandlerService } from '@coolms/core-angular';
 import { ModalComponent } from '@coolms/ui-angular';
 import { WebhookService } from './webhook.service';
 import { WebhookMode, WebhookTriggerDto } from './webhook.types';
+import { keepsWhatIsTyped } from '../../shared/keeps-what-is-typed';
 
 export interface WebhookFormDialogData {
     /** When present the dialog edits this trigger (PATCH); otherwise it creates (POST). */
@@ -123,7 +124,7 @@ export interface WebhookFormDialogData {
 export class WebhookFormDialogComponent implements OnInit {
     private readonly service    = inject(WebhookService);
     private readonly errors     = inject(ErrorHandlerService);
-    readonly dialogRef          = inject<DialogRef<WebhookTriggerDto | null>>(DialogRef);
+    readonly dialogRef          = keepsWhatIsTyped(inject<DialogRef<WebhookTriggerDto | null>>(DialogRef));
     private readonly destroyRef = inject(DestroyRef);
     private readonly data       = inject<WebhookFormDialogData | null>(DIALOG_DATA, { optional: true });
 

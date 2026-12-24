@@ -17,6 +17,7 @@ import {
     ModalComponent,
     ToastService,
 } from '@coolms/ui-angular';
+import { keepsWhatIsTyped } from '../../shared/keeps-what-is-typed';
 
 export interface HolidayRuleFormData {
     mode:          'create' | 'edit';
@@ -280,7 +281,7 @@ const WEEKDAYS = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'] as const;
 })
 export class HolidayRuleFormComponent {
     readonly data: HolidayRuleFormData = inject(DIALOG_DATA);
-    readonly dialogRef: DialogRef<HolidayRuleDto | undefined> = inject(DialogRef);
+    readonly dialogRef: DialogRef<HolidayRuleDto | undefined> = keepsWhatIsTyped(inject(DialogRef));
     private readonly calendarsApi = inject(CalendarsApiService);
     private readonly toast      = inject(ToastService);
     private readonly errors     = inject(ErrorHandlerService);

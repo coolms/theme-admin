@@ -11,6 +11,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ModalComponent } from '@coolms/ui-angular';
 import { ErrorHandlerService } from '@coolms/core-angular';
 import { ExperimentDto, ExperimentsService } from './experiments.service';
+import { keepsWhatIsTyped } from '../../shared/keeps-what-is-typed';
 
 /** Editable working copy of a variant row in the dialog. */
 interface VariantRow {
@@ -165,7 +166,7 @@ export class ExperimentFormDialogComponent {
     private readonly api        = inject(ExperimentsService);
     private readonly errors     = inject(ErrorHandlerService);
     private readonly destroyRef = inject(DestroyRef);
-    readonly dialogRef          = inject<DialogRef<ExperimentDto | null>>(DialogRef);
+    readonly dialogRef          = keepsWhatIsTyped(inject<DialogRef<ExperimentDto | null>>(DialogRef));
 
     /** Present in edit mode; null when creating. */
     private readonly editing =

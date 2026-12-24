@@ -13,6 +13,7 @@ import { ErrorHandlerService } from '@coolms/core-angular';
 import { ModalComponent } from '@coolms/ui-angular';
 import { PersonalizationRulesService } from './personalization-rules.service';
 import { PersonalizationRuleDto } from './personalization-rules.types';
+import { keepsWhatIsTyped } from '../../shared/keeps-what-is-typed';
 
 export interface RuleEditorDialogData {
     /** When present the dialog edits this rule (PATCH); otherwise it creates (POST). */
@@ -102,7 +103,7 @@ export interface RuleEditorDialogData {
 export class RuleEditorDialogComponent implements OnInit {
     private readonly api        = inject(PersonalizationRulesService);
     private readonly errors     = inject(ErrorHandlerService);
-    readonly dialogRef          = inject<DialogRef<PersonalizationRuleDto | null>>(DialogRef);
+    readonly dialogRef          = keepsWhatIsTyped(inject<DialogRef<PersonalizationRuleDto | null>>(DialogRef));
     private readonly destroyRef = inject(DestroyRef);
     private readonly data       = inject<RuleEditorDialogData | null>(DIALOG_DATA, { optional: true });
 

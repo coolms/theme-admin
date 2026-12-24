@@ -3,7 +3,7 @@ import type { Mock } from 'vitest';
 import { NO_ERRORS_SCHEMA, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
-import { Observable, Subject, of } from 'rxjs';
+import { NEVER, Observable, Subject, of } from 'rxjs';
 import { Store } from '@ngxs/store';
 import { ConfirmDialogService, FieldWidgetRegistry, ToastService } from '@coolms/ui-angular';
 import { PageEditorComponent } from './page-editor.component';
@@ -56,7 +56,7 @@ describe('PageEditorComponent -- reads that have not ended, or ended part-way', 
         TestBed.configureTestingModule({
             imports: [PageEditorComponent],
             providers: [
-                { provide: DialogRef, useValue: { close: () => undefined } },
+                { provide: DialogRef, useValue: { close: () => undefined, backdropClick: NEVER, keydownEvents: NEVER } },
                 { provide: DIALOG_DATA, useValue: { page: PAGE } },
                 { provide: PageService, useValue: pages },
                 { provide: ToastService, useValue: { error: () => undefined, success: () => undefined } },

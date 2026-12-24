@@ -1,6 +1,7 @@
 import { vi } from 'vitest';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
+import { NEVER } from 'rxjs';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import type { DocumentTemplate } from '../shared/document-explorer.types';
@@ -27,7 +28,7 @@ describe('NewDocumentDialogComponent', () => {
                 provideHttpClient(),
                 provideHttpClientTesting(),
                 { provide: DIALOG_DATA, useValue: { folder: '/docs/legal', templates } },
-                { provide: DialogRef, useValue: { close } },
+                { provide: DialogRef, useValue: { close, backdropClick: NEVER, keydownEvents: NEVER } },
                 {
                     provide: FormatInfoService,
                     useValue: {

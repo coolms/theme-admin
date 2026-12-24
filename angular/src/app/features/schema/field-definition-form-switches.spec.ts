@@ -1,7 +1,7 @@
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TestBed } from '@angular/core/testing';
 import { Store } from '@ngxs/store';
-import { of } from 'rxjs';
+import { NEVER, of } from 'rxjs';
 import { CheckboxFieldWidgetComponent, ToastService } from '@coolms/ui-angular';
 import { IdentityApiService } from '../identity/identity-api.service';
 import { FieldDefinitionFormComponent } from './field-definition-form.component';
@@ -28,7 +28,7 @@ describe('Switches are the kit\'s control', () => {
         TestBed.configureTestingModule({
             providers: [
                 { provide: DIALOG_DATA, useValue: { mode: 'override', entityAlias: 'reach', field: { name: 'channel', type: 'string', source: 'entity' } } },
-                { provide: DialogRef, useValue: { close: (): void => {} } },
+                { provide: DialogRef, useValue: { close: (): void => {}, backdropClick: NEVER, keydownEvents: NEVER } },
                 { provide: SchemaService, useValue: { getFormTypes: () => of([]) } },
                 { provide: IdentityApiService, useValue: { getRoles: () => of([]) } },
                 { provide: ToastService, useValue: {} },

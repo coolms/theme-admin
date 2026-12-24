@@ -4,7 +4,7 @@ import type { Mock } from 'vitest';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
 import { ErrorHandlerService } from '@coolms/core-angular';
-import { ToastService } from '@coolms/ui-angular';
+import { ToastService, UnsavedChangesService } from '@coolms/ui-angular';
 
 import { EmailService } from './email.service';
 import { EmailMailboxDto } from './email.types';
@@ -57,6 +57,18 @@ describe('ProfileMailTabComponent -- the mail settings, saved over the version r
         const options = Array.from((f.nativeElement as HTMLElement).querySelectorAll('#mail-default option')).map(o => o.textContent?.trim());
 
         expect(options).toEqual(['None', 'Mine', 'Shared, read and send']);
+    });
+
+    it('is asked about when the page is left with a change not saved', () => {
+        const f = render();
+        const unsaved = TestBed.inject(UnsavedChangesService);
+        expect(unsaved.anyDirty()).toBe(false);
+
+        f.componentInstance.set('defaultMailboxId', 'own');
+        expect(unsaved.anyDirty()).toBe(true);
+
+        f.destroy();
+        expect(unsaved.anyDirty()).toBe(false);
     });
 
     it('saves only what changed, naming the version read; the answer becomes the read', () => {
