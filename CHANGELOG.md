@@ -8,6 +8,9 @@ major number means here.
 
 ## Unreleased
 
+- **The page for one file draws text with the characters it has**: its font drew an x between digits as a multiplication
+  sign (`14x2.5`) and `->` as an arrow. Only the drawing was wrong. The copies of `coolms/design-tokens` go to v0.48.0.
+
 - **The rights of an image or a collection open as they are**: both dialogs of the media library opened as "Public"
   whatever the rights were, so Apply could open what was closed. They show the present rights now, and when those cannot
   be read nothing can be applied. The three presets of an image work: the server refused each of them. The group of a
