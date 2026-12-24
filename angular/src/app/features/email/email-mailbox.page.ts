@@ -54,7 +54,7 @@ import { type PickedRecipient, type ReadRecipients, type RecipientDto, recipient
 import { DRAFT_GONE_KEPT, ServerDraft } from './server-draft';
 import {
     DISCARD_UNDO_MS, MAIL_EDITOR_PROFILE, type ComposeWindowSnapshot, draftNames, draftRecipients, fromChoices,
-    parkedWithDraft, windowRecipients, windowTitle, windowsToClose,
+    parkedWithDraft, typedOnly, windowRecipients, windowTitle, windowsToClose,
 } from './compose-windows';
 import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { MESSAGE_SOURCE_WORDS, MessageSourceComponent, downloadMessageEml } from './message-source.component';
@@ -4863,6 +4863,10 @@ export class EmailMailboxPageComponent implements OnInit {
 
         // Their drafts are kept on the server; nothing more is drawn from them here.
         for (const w of closing) {
+            const lost = typedOnly(w);
+            if (lost !== '') {
+                this.toast.info(`The draft "${windowTitle(w.mode, w.subject)}" was closed without this recipient: ${lost}`);
+            }
             if (w.draft !== null && isReplyMode(w.mode)) {
                 this.rememberWindowDraft(w.draft);
             }
@@ -4935,6 +4939,8 @@ export class EmailMailboxPageComponent implements OnInit {
             },
         };
         this.parkedWindows.update(list => [...list, snapshot]);
+        // What this window was waiting to do is not done behind a bar.
+        this.settling = null;
         this.activeDraft.set(null);
         this.composeOpen.set(false);
         this.clearComposeBody();
@@ -5269,9 +5275,13 @@ export class EmailMailboxPageComponent implements OnInit {
             return true;
         }
         const window = this.activeWindowId;
-        if (this.settling !== window) {
-            this.settling = window;
+        if (this.settling?.window !== window) {
+            const wait = { window };
+            this.settling = wait;
             void Promise.all(open.map(f => f.settle())).then(read => {
+                if (this.settling !== wait) {
+                    return;
+                }
                 this.settling = null;
                 if (!this.composeOpen() || this.activeWindowId !== window) {
                     return;
@@ -5289,8 +5299,8 @@ export class EmailMailboxPageComponent implements OnInit {
         return false;
     }
 
-    /** The window whose recipients are being read before it is sent or closed. */
-    private settling: number | null = null;
+    /** The one wait for a window's recipients before it is sent or closed; an older one does nothing when it ends. */
+    private settling: { readonly window: number } | null = null;
 
     closeCompose(): void {
         if (!this.whenRecipientsRead(() => this.closeCompose())) {
@@ -5479,6 +5489,9 @@ export class EmailMailboxPageComponent implements OnInit {
     }
 
     sendCompose(): void {
+        if (this.sending()) {
+            return;
+        }
         // A prepared composer sends once it is read, and only for one who may send from this mailbox.
         const prefill = this.prefillAnswer();
         if (this.composePrefill() !== null && (prefill === null || prefill.from.choices.length === 0)) {

@@ -104,14 +104,21 @@ export function windowRecipients(to: readonly string[], cc: readonly string[], k
     return all.length > 0 ? all.join(', ') : 'No recipients';
 }
 
+/** What stands in a window's boxes and is no recipient yet; no draft holds it. */
+export function typedOnly(w: ComposeWindowSnapshot): string {
+    return [w.typed.to, w.typed.cc, w.typed.bcc].map(t => t.trim()).filter(t => t !== '').join(', ');
+}
+
 /**
  * The minimized windows that must close so one more can open, keeping at most MAX_COMPOSE_WINDOWS: the ones left unused
- * longest. The window being opened is never among them.
+ * longest, and of those first the ones whose draft holds everything. The window being opened is never among them.
  */
 export function windowsToClose(parked: readonly ComposeWindowSnapshot[]): ComposeWindowSnapshot[] {
     const over = parked.length + 1 - MAX_COMPOSE_WINDOWS;
 
-    return over > 0 ? [...parked].sort((a, b) => a.lastUsed - b.lastUsed).slice(0, over) : [];
+    const loses = (w: ComposeWindowSnapshot): number => (typedOnly(w) === '' ? 0 : 1);
+
+    return over > 0 ? [...parked].sort((a, b) => loses(a) - loses(b) || a.lastUsed - b.lastUsed).slice(0, over) : [];
 }
 
 /** The addresses From offers: the mailbox's own and its confirmed aliases; none (no From) without an alias. */

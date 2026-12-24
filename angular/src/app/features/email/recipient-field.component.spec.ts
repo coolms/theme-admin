@@ -242,6 +242,50 @@ describe('RecipientFieldComponent', () => {
         expect(box().value).toBe('ann@example.test');
         expect(problems().length).toBe(1);
         expect(problems()[0]).not.toBe('');
+
+        // As it stands, without a letter changed: Enter asks again, and so does whoever waits for the field.
+        await key('Enter');
+        expect(host.asked.length, 'Enter asks again').toBe(2);
+        host.answers[1].error(new HttpErrorResponse({ status: 500 }));
+        await settle();
+        let read: boolean | null = null;
+        void host.field().settle().then(value => (read = value));
+        await settle();
+        expect(host.asked.length, 'Send and Close ask again').toBe(3);
+        await answer(all(ann));
+        expect(read).toBe(true);
+        expect(chips()).toEqual(['ann@example.test']);
+    });
+
+    it('what the server refused is not asked about again until it changes', async () => {
+        await type('ann at example');
+        await key('Enter');
+        await answer({ recipients: [], refused: [no('ann at example')] });
+        await key('Enter');
+        expect(host.asked.length).toBe(1);
+        expect(problems()).toEqual(['Not read: ann at example']);
+
+        await type('ann@example.test');
+        await key('Enter');
+        expect(host.asked.length).toBe(2);
+    });
+
+    it('a contact whose question is not answered stands in the box as an address, never as a name cut at its comma', async () => {
+        host.people.set([{ name: 'Doe, John', address: 'doe@example.test' }]);
+        await type('doe');
+        options()[0].click();
+        await settle();
+        expect(host.typed(), 'what a window put away meanwhile keeps').toBe('doe@example.test');
+        host.answers[0].error(new HttpErrorResponse({ status: 0 }));
+        await settle();
+        expect(box().value).toBe('doe@example.test');
+    });
+
+    it('an address that comes twice in one answer is one chip', async () => {
+        await paste('Lin Park <lin@example.test>, LIN@example.test, ann@example.test, ann@example.test');
+        await answer(all(lin, { name: null, address: 'LIN@example.test', written: 'LIN@example.test' }, ann, ann));
+        expect(chips()).toEqual(['Lin Park <lin@example.test>', 'ann@example.test']);
+        expect(host.to).toEqual([lin.written, ann.written]);
     });
 
     it('the same address is one chip, and Remove takes it out by its name', async () => {

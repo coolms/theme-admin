@@ -153,6 +153,8 @@ export class RecipientFieldComponent implements ControlValueAccessor {
     private onItsWay: string[] = [];
     /** Which message this field belongs to: raised whenever the host puts other recipients or another text in. */
     private turn = 0;
+    /** Something in the box was asked about and never answered: it may be asked about again as it stands. */
+    private unanswered = false;
     private said = '';
 
     constructor() {
@@ -263,8 +265,8 @@ export class RecipientFieldComponent implements ControlValueAccessor {
     }
 
     protected pick(who: PickedRecipient): void {
-        const text = recipientLabel(who);
-        this.ask({ picked: [{ name: who.name, address: who.address }] }, { text });
+        // Unanswered, the bare address stands in the box: a name with a comma in it would be read as two.
+        this.ask({ picked: [{ name: who.name, address: who.address }] }, { text: who.address });
         this.focus();
     }
 
@@ -274,8 +276,8 @@ export class RecipientFieldComponent implements ControlValueAccessor {
 
     private askTyped(): void {
         const text = this.boxText();
-        // A text just refused is not asked about again until it changes.
-        if (text.trim() !== '' && this.problems().length === 0) {
+        // A text just refused is not asked about again until it changes; one the server never answered is.
+        if (text.trim() !== '' && (this.unanswered || this.problems().length === 0)) {
             this.ask({ text }, { text });
         }
     }
@@ -285,6 +287,7 @@ export class RecipientFieldComponent implements ControlValueAccessor {
         this.onItsWay.push(asked.text);
         this.setBox('');
         this.problems.set([]);
+        this.unanswered = false;
         this.lookUp();
         this.say();
         this.asking.update(n => n + 1);
@@ -304,6 +307,7 @@ export class RecipientFieldComponent implements ControlValueAccessor {
             this.onItsWay.shift();
             if (answer === null) {
                 this.putBack([asked.text], [failure]);
+                this.unanswered = true;
             } else {
                 this.take(answer, asked);
             }
@@ -313,7 +317,11 @@ export class RecipientFieldComponent implements ControlValueAccessor {
 
     private take(answer: RecipientsAnswerDto, asked: { separator?: string; pasted?: boolean }): void {
         const have = new Set(this.chips().map(w => this.addressOf(w)));
-        const fresh = answer.recipients.filter(r => !have.has(r.address.toLowerCase()));
+        const fresh = answer.recipients.filter(r => {
+            const address = r.address.toLowerCase();
+
+            return !have.has(address) && have.add(address);
+        });
         if (answer.recipients.length > 0) {
             this.known.update(all => [...all, ...answer.recipients]);
         }
@@ -343,6 +351,7 @@ export class RecipientFieldComponent implements ControlValueAccessor {
     private startAnew(): void {
         this.turn++;
         this.onItsWay = [];
+        this.unanswered = false;
         this.problems.set([]);
     }
 

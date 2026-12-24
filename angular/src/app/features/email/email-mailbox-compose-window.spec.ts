@@ -564,11 +564,27 @@ describe('EmailMailboxPageComponent -- the compose window', () => {
     });
 
     it('the one closed is the one left unused longest, never the one being opened', () => {
-        const w = (id: number, lastUsed: number): ComposeWindowSnapshot => ({ id, lastUsed } as ComposeWindowSnapshot);
+        const w = (id: number, lastUsed: number, to = ''): ComposeWindowSnapshot =>
+            ({ id, lastUsed, typed: { to, cc: '', bcc: '' } } as ComposeWindowSnapshot);
         // Three bars and the one being opened would be four: the bar unused longest closes.
         expect(windowsToClose([w(1, 5), w(2, 1), w(3, 9)]).map(x => x.id)).toEqual([2]);
         // Two bars and the new window are three, the most: nothing closes.
         expect(windowsToClose([w(1, 5), w(2, 1)])).toEqual([]);
+        // What stands in a box and is no recipient yet is in no draft: such a window stays while another can go.
+        expect(windowsToClose([w(1, 5), w(2, 1, 'ann'), w(3, 9)]).map(x => x.id)).toEqual([1]);
+        expect(windowsToClose([w(1, 5, 'bo'), w(2, 1, 'ann'), w(3, 9, 'lin')]).map(x => x.id)).toEqual([2]);
+    });
+
+    it('a window that closes for a fourth one with a recipient still unread says what is not kept', async () => {
+        for (const [subject, typed] of [['One', 'ann at example'], ['Two', 'bo at example'], ['Three', 'lin at example']]) {
+            await compose([], subject, 'text');
+            typeTo(typed);
+            await settle();
+        }
+        expect(infos).toEqual([]);
+        await compose([], 'Four', 'text');
+        expect(bars().map(b => b.querySelector('.mbx__compose-bar-title')?.textContent?.trim())).toEqual(['Two', 'Three']);
+        expect(infos).toEqual(['The draft "One" was closed without this recipient: ann at example']);
     });
 
     it('From shows only when the mailbox has confirmed aliases, listing its own address and them; the choice is sent', async () => {
@@ -784,5 +800,30 @@ describe('EmailMailboxPageComponent -- the compose window', () => {
         answer1(1, ['ann@example.test']);
         await eventually(() => [...server.drafts.values()].some(d => d.to.includes('ann@example.test')), 'kept in its draft');
         expect([...server.drafts.values()].filter(d => d.to.length > 0).map(d => d.subject)).toEqual(['First']);
+    });
+
+    it('a Send that waited when its window was put away is not done behind a bar, and Send works again after it', async () => {
+        await compose([], 'First', 'one');
+        key(typeTo('ann@example.test'), { key: 'Enter', ctrlKey: true });
+        await settle();
+        page().openCompose();
+        await settle();
+        page().activateWindow(page().parkedWindows()[0].id);
+        await settle();
+        page().sendCompose();
+        await settle();
+        answer1(0, ['ann@example.test']);
+        await eventually(() => reads.length === 2, 'read again');
+        expect(sent, 'not by the first Send').toEqual([]);
+        answer1(1, ['ann@example.test']);
+        await eventually(() => sent.length > 0, 'the message sent');
+        expect(sent.map(s => s.to)).toEqual([['ann@example.test']]);
+    });
+
+    it('a message on its way is not sent a second time', async () => {
+        await compose(['ann@example.test'], 'Lunch', 'Noon?');
+        page().sendCompose();
+        page().sendCompose();
+        expect(sent.length).toBe(1);
     });
 });
