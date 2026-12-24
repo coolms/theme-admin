@@ -14,7 +14,7 @@ import {
     type Type,
 } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { DIALOG_DATA, Dialog, type DialogRef } from '@angular/cdk/dialog';
 import { ActivatedRoute, Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -43,10 +43,14 @@ import {
     EDITOR_HOST,
     FileEditorRegistry,
     HostedSaveRefused,
+    NativeDialogService,
+    copyNameOffer,
+    copyNameRefusal,
     type EditorBarCommand,
     type EditorOpening,
     type EditorHost,
     type HostedCommand,
+    type HostedCopy,
     type HostedEditor,
     type VfsNodeDto,
 } from '@coolms/ui-angular';
@@ -62,6 +66,10 @@ import { fileCrumbs } from './file-crumbs';
 import { EDITOR_KINDS, EditorOpenings, openingOf, type EditorKind } from './editor-opening';
 import { CrumbNamesService } from '../../shell/crumb-names.service';
 import type { FolderState, OpenFileState } from './open-file.route';
+
+/** The status a refusal came with, 0 for none. */
+const statusOf = (err: unknown): number =>
+    err instanceof HostedSaveRefused || err instanceof HttpErrorResponse ? err.status : 0;
 
 /** The admin's editors address, under its base. */
 export const EDIT_ROUTE = 'edit';
@@ -100,6 +108,9 @@ export const REDRAWN_ON_MODE = new InjectionToken<ReadonlySet<Type<unknown>>>('R
     factory: () => new Set<Type<unknown>>([DesignerEditorDialogComponent]),
 });
 
+/** Said beside a deleted file whose editor can make no copy without it. */
+export const KEEP_YOUR_TEXT = 'Copy the text you want to keep before you close.';
+
 /** Why Save as is not offered yet in the page. */
 export const SAVE_AS_REASON = 'This file can only be saved in place here.';
 
@@ -131,7 +142,23 @@ export function routerReturn(returnTo: string | null, base: string): string {
         @if (state(); as s) {
             <cms-editor-bar [state]="s" [commands]="commands()" [saveAsReason]="saveAsReason" [opening]="opening()" (pressed)="run($event)" />
             @if (s.problem; as problem) {
-                <p class="edit-problem" role="alert" data-test="edit-problem">{{ problem.sentence }}</p>
+                <div class="edit-problem">
+                    <p role="alert" data-test="edit-problem">{{ problem.sentence }}@if (problem.kind === 'deleted' && !copies()) { {{ keepYourText }}}</p>
+                    @if (problem.kind === 'conflict') {
+                        <button type="button" class="cms-btn cms-btn-sm" data-test="edit-reload" [disabled]="busy()" (click)="reload()">Reload</button>
+                    }
+                    @if (problem.kind !== 'failed' && copies()) {
+                        <button type="button" class="cms-btn cms-btn-sm" data-test="edit-copy" [disabled]="busy()" (click)="saveCopy()">Save as a copy</button>
+                    }
+                </div>
+            }
+            @if (wayOnRefused(); as why) {
+                <p class="edit-problem" role="alert" data-test="edit-way-on-refused">{{ why }}</p>
+            }
+            @if (copied(); as sentences) {
+                <div class="edit-copied" role="status" data-test="edit-copied">
+                    @for (sentence of sentences; track $index) { <p>{{ sentence }}</p> }
+                </div>
             }
         }
         <div class="edit-body" [hidden]="state() === null"><ng-container #body /></div>
@@ -141,7 +168,9 @@ export function routerReturn(returnTo: string | null, base: string): string {
         /* In a window: over the whole admin, under its menus and dialogs (the overlay layer starts at 1000). */
         :host(.edit--window) { position: fixed; inset: 0; z-index: 990; height: auto; background: var(--cms-surface); }
         .edit-body { flex: 1; min-height: 0; }
-        .edit-problem { margin: 0; padding: 8px 12px; color: var(--cms-danger); border-bottom: 1px solid var(--cms-border); }
+        .edit-problem, .edit-copied { margin: 0; padding: 8px 12px; border-bottom: 1px solid var(--cms-border); }
+        .edit-problem { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--cms-danger); }
+        .edit-problem p, .edit-copied p { margin: 0; }
     `],
 })
 export class EditPage implements OnInit {
@@ -173,17 +202,37 @@ export class EditPage implements OnInit {
     private readonly crumbs = inject(CrumbNamesService);
     /** Where Close goes: the page the file was opened from, else the file's folder with it selected. */
     private back: () => void = () => void this.router.navigateByUrl('/dashboard');
+    /** Names the trail for the file now open, whose address may have become a copy's. */
+    private nameCrumbs: () => void = () => undefined;
+    /** The address of a file of this page's place. */
+    private commandsTo: (path: string) => string[] = () => [];
+    private readonly dialogs = inject(NativeDialogService);
+    protected readonly keepYourText = KEEP_YOUR_TEXT;
+    /** The file is read again or a copy is written: nothing is typed and nothing else is pressed until it is answered. */
+    protected readonly busy = signal(false);
+    /** Why the file could not be read again, or no copy was made. The refused save is still said above it. */
+    protected readonly wayOnRefused = signal<string | null>(null);
+    /** The file open is a copy made here: that it is one, and what it left out. */
+    protected readonly copied = signal<readonly string[] | null>(null);
     private node: VfsNodeDto | null = null;
     private component: Type<unknown> | null = null;
-    private hosted: HostedEditor | null = null;
+    private readonly hosted = signal<HostedEditor | null>(null);
 
     /** The commands of the editor drawn, for the bar. */
     private readonly offered = signal<Signal<readonly HostedCommand[]> | null>(null);
     protected readonly commands = computed(() => this.offered()?.() ?? []);
 
+    /** The editor that can make no copy any more: the version it opened is no longer kept. */
+    private readonly noCopyFrom = signal<HostedEditor | null>(null);
+    /** Whether the editor can save its content as a copy, now that the file was saved or deleted by someone else. */
+    protected readonly copies = computed(() => {
+        const editor = this.hosted();
+        return editor?.copy !== undefined && this.noCopyFrom() !== editor && !(this.state()?.problem?.kind === 'deleted' && editor.copyNeedsOriginal === true);
+    });
+
     /** What a hosted editor tells the page, and the mode it follows. */
     private readonly host: EditorHost = {
-        readOnly: computed(() => this.state()?.mode !== 'edit'),
+        readOnly: computed(() => this.state()?.mode !== 'edit' || this.busy()),
         changed: () => {
             const s = this.state();
             if (s !== null) this.state.set(changed(s));
@@ -193,7 +242,7 @@ export class EditPage implements OnInit {
             if (s !== null) this.state.set({ ...s, mode: 'view', canEdit: false, reason });
         },
         register: (editor) => {
-            this.hosted = editor;
+            this.hosted.set(editor);
         },
         offer: (commands) => this.offered.set(commands),
     };
@@ -221,20 +270,21 @@ export class EditPage implements OnInit {
         }
         // Home / Documents / folder / file. A navigation clears the names (a mode switch moves the fragment), so they
         // are given again after each.
-        const nameCrumbs = (): void => { for (const c of fileCrumbs(under, names)) this.crumbs.name(c.path, c.label); };
-        this.route.fragment.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(nameCrumbs);
+        this.nameCrumbs = () => {
+            // A copy lies beside the file the address named: only the last name is another one.
+            const here = this.node === null ? names : [...names.slice(0, -1), this.node.name];
+            for (const c of fileCrumbs(under, here)) this.crumbs.name(c.path, c.label);
+        };
+        this.route.fragment.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.nameCrumbs());
+        this.commandsTo = file => filesCommands(file, spaces, under);
         const { returnTo } = (this.document.defaultView?.history.state ?? {}) as OpenFileState;
         this.back = () => {
             if (typeof returnTo === 'string' && returnTo.startsWith('/') && !returnTo.startsWith('//')) void this.router.navigateByUrl(returnTo);
-            else void this.router.navigate(filesCommands(path.slice(0, path.lastIndexOf('/')) || '/', spaces, under), { state: { select: names.at(-1) } satisfies FolderState });
+            else void this.router.navigate(this.commandsTo(path.slice(0, path.lastIndexOf('/')) || '/'), { state: { select: this.node?.name ?? names.at(-1) } satisfies FolderState });
         };
-        const apiBase = this.store.selectSnapshot(AppConfigState.manifest)?.apiBase ?? '';
         let node: VfsNodeDto;
         try {
-            node = await firstValueFrom(this.http.get<VfsNodeDto>(
-                `${apiBase}/vfs/files?path=${encodeURIComponent(path)}`,
-                { headers: { Accept: 'application/ld+json' } },
-            ));
+            node = await this.read(path);
         } catch (err: unknown) {
             this.said.set(failureWords(err));
             return;
@@ -261,15 +311,29 @@ export class EditPage implements OnInit {
         });
     }
 
-    /** The file drawn in the page under the bar: the shell opens it from the rights the server answered. */
-    private openHosted(node: VfsNodeDto, component: Type<unknown>): void {
-        const state = openEditor({
+    /** The file as the server has it now. */
+    private read(path: string): Promise<VfsNodeDto> {
+        const apiBase = this.store.selectSnapshot(AppConfigState.manifest)?.apiBase ?? '';
+        return firstValueFrom(this.http.get<VfsNodeDto>(
+            `${apiBase}/vfs/files?path=${encodeURIComponent(path)}`,
+            { headers: { Accept: 'application/ld+json' } },
+        ));
+    }
+
+    /** The shell's state for a file just read: from the rights and the version the server answered. */
+    private opened(node: VfsNodeDto): EditorShellState {
+        return openEditor({
             path: node.path,
             name: node.name,
             rights: { read: node.permissions.read, write: node.permissions.write },
             opensWith: { editor: 'hosted', viewer: null },
             version: node.contentHash ?? '',
         });
+    }
+
+    /** The file drawn in the page under the bar: the shell opens it from the rights the server answered. */
+    private openHosted(node: VfsNodeDto, component: Type<unknown>): void {
+        const state = this.opened(node);
         if (state.mode === 'refused') {
             this.said.set(state.reason);
             return;
@@ -312,7 +376,7 @@ export class EditPage implements OnInit {
     private draw(): void {
         if (this.node === null || this.component === null) return;
         this.drawnMode = this.state()?.mode ?? null;
-        this.hosted = null;
+        this.hosted.set(null);
         this.offered.set(null);
         this.body().clear();
         this.body().createComponent(this.component, {
@@ -328,7 +392,7 @@ export class EditPage implements OnInit {
 
     protected run(command: EditorBarCommand): void {
         const s = this.state();
-        if (s === null) return;
+        if (s === null || this.busy()) return;
         if (typeof command === 'object') return this.apply(switchMode(s, command.mode), 'leave');
         switch (command) {
             case 'save': return this.apply(save(s));
@@ -380,7 +444,9 @@ export class EditPage implements OnInit {
 
     /** The editor saves over the version the shell holds; the shell takes the new version, or the refusal. */
     private async saveNow(version: string): Promise<void> {
-        const editor = this.hosted;
+        this.wayOnRefused.set(null);
+        this.copied.set(null);
+        const editor = this.hosted();
         if (editor === null) {
             const s = this.state();
             if (s !== null) this.state.set(saveFailed(s, 0, 'The editor is not ready to save.'));
@@ -400,6 +466,100 @@ export class EditPage implements OnInit {
             const refused = err instanceof HostedSaveRefused ? err : new HostedSaveRefused(0, null);
             this.state.set(saveFailed(s, refused.status, refused.sentence));
         }
+    }
+
+    /**
+     * Someone else saved the file first: theirs is shown in place of the edits, once the person agrees to lose them. When
+     * it cannot be read, everything stays as it is and the page says why.
+     */
+    protected async reload(): Promise<void> {
+        const node = this.node;
+        if (node === null || this.busy()) return;
+        if (!await this.dialogs.confirm({
+            title: 'Reload the file', message: 'Your changes since your last save will be lost.', confirmLabel: 'Reload', danger: true,
+        }) || this.left) return;
+        await this.wayOn(async () => this.show(await this.read(node.path)));
+    }
+
+    /** The edits saved as a new file beside this one, which is open afterwards; this file stays as it is stored. */
+    protected async saveCopy(): Promise<void> {
+        const node = this.node;
+        if (node === null || this.busy()) return;
+        const name = await this.dialogs.input({
+            title: 'Save as a copy', label: 'File name', initialValue: copyNameOffer(node.name), confirmLabel: 'Save', required: true,
+            validator: copyNameRefusal,
+        });
+        if (name === null || this.left) return;
+        let copy: HostedCopy | null = null;
+        await this.wayOn(async () => {
+            const editor = this.hosted();
+            if (editor?.copy === undefined) throw new HostedSaveRefused(0, 'The editor is not ready to save.');
+            copy = await editor.copy(name.trim());
+            if (this.left) return;
+            await this.openCopy(copy);
+        }, () => copy);
+    }
+
+    /**
+     * Reload or a copy carried out: nothing is typed or pressed while it runs, and a refusal is said under the refused
+     * save, which stays with its ways on. `written` answers the copy that is stored though it could not be opened.
+     */
+    private async wayOn(act: () => Promise<void>, written: () => HostedCopy | null = () => null): Promise<void> {
+        this.busy.set(true);
+        this.wayOnRefused.set(null);
+        try {
+            await act();
+        } catch (err: unknown) {
+            const s = this.state();
+            const why = err instanceof HostedSaveRefused ? err.sentence ?? 'The copy was not saved. Try again.' : failureWords(err);
+            const copy = written();
+            if (copy !== null) {
+                const name = copy.path.slice(copy.path.lastIndexOf('/') + 1);
+                this.wayOnRefused.set(`Saved as ${name}, but it could not be opened. ${why}`);
+            } else if (s !== null && statusOf(err) === 404) {
+                // Deleted in the meantime: from here on the page says that, and offers what is left to do.
+                this.state.set(saveFailed(s, 404, null));
+            } else if (err instanceof HostedSaveRefused && err.status === 410) {
+                this.noCopyFrom.set(this.hosted());
+                this.wayOnRefused.set(`${why} ${KEEP_YOUR_TEXT}`);
+            } else {
+                this.wayOnRefused.set(why);
+            }
+        } finally {
+            this.busy.set(false);
+        }
+    }
+
+    /** The copy in place of the file, at its own address, with a line that it is one and what it left out. */
+    private async openCopy(copy: HostedCopy): Promise<void> {
+        const node = await this.read(copy.path);
+        if (this.left) return;
+        this.show(node);
+        this.copied.set([`Saved as a copy: ${node.name}.`, ...(copy.said ?? [])]);
+        await this.router.navigate(this.commandsTo(node.path), {
+            fragment: this.state()?.mode === 'edit' ? 'edit' : 'view', replaceUrl: true, state: this.document.defaultView?.history.state as OpenFileState,
+        });
+        this.nameCrumbs();
+    }
+
+    /** Another content in place of the edits. The editor goes first, and its unsaved-changes watch with it. */
+    private show(node: VfsNodeDto): void {
+        if (this.left) return;
+        const state = this.opened(node);
+        this.body().clear();
+        this.hosted.set(null);
+        this.copied.set(null);
+        // Before it is drawn: an editor that takes its mode then would stay read only.
+        this.busy.set(false);
+        this.node = node;
+        if (state.mode === 'refused') {
+            this.state.set(null);
+            this.said.set(state.reason);
+            return;
+        }
+        this.state.set(state);
+        this.draw();
+        this.tellAddress();
     }
 
     /** Closed: the editor goes first (its unsaved-changes watch with it), then the page returns. */

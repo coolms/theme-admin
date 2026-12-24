@@ -8,9 +8,11 @@ import { DIALOG_DATA, Dialog } from '@angular/cdk/dialog';
 import { ActivatedRoute, Router, UrlSegment } from '@angular/router';
 import { BehaviorSubject, of } from 'rxjs';
 import { Store } from '@ngxs/store';
-import { EDITOR_HOST, FileEditorRegistry, HostedSaveRefused, type EditorHost } from '@coolms/ui-angular';
+import {
+    EDITOR_HOST, FileEditorRegistry, HostedSaveRefused, NativeDialogService, type EditorHost, type HostedCopy, type HostedEditor,
+} from '@coolms/ui-angular';
 import { FilesSpaces } from '../vfs/files-spaces.service';
-import { EditPage, HOSTED_EDITORS, REDRAWN_ON_MODE } from './edit.page';
+import { EditPage, HOSTED_EDITORS, KEEP_YOUR_TEXT, REDRAWN_ON_MODE } from './edit.page';
 
 /** Stands in for a hosted editor: holds the host it was given and the save it registers. */
 @Component({ standalone: true, template: '<div data-test="fake-editor"></div>' })
@@ -20,10 +22,14 @@ class FakeHostedEditor {
     readonly host = inject(EDITOR_HOST);
     readonly data = inject(DIALOG_DATA) as { node: { path: string } };
     readonly save = vi.fn(async (_version: string): Promise<string> => 'h2');
+    /** What the editor can do besides: a copy, and whether it needs the original for one. */
+    static more: Partial<HostedEditor> = {};
+    /** Whether it could be typed in when it was drawn, which is all some editors ever ask. */
+    readonly drawnReadOnly = this.host.readOnly();
     constructor() {
         FakeHostedEditor.last = this;
         FakeHostedEditor.drawn++;
-        this.host.register({ save: (v) => this.save(v), text: () => 'text' });
+        this.host.register({ save: (v) => this.save(v), text: () => 'text', ...FakeHostedEditor.more });
     }
 }
 
@@ -37,6 +43,7 @@ const openings = { chosen: {} as Record<string, unknown>, read: async function (
 
 describe('the admin edit address draws a hosted editor', () => {
     const redrawn = new Set<unknown>();
+    const asked = { confirm: vi.fn(), input: vi.fn() };
     let http: HttpTestingController;
     let router: { navigateByUrl: ReturnType<typeof vi.fn>; navigate: ReturnType<typeof vi.fn>; url: string };
     /** The address the page stands at: the names after its base, how the file is open, and the base itself. */
@@ -51,6 +58,9 @@ describe('the admin edit address draws a hosted editor', () => {
     beforeEach(() => {
         FakeHostedEditor.last = null;
         FakeHostedEditor.drawn = 0;
+        FakeHostedEditor.more = {};
+        asked.confirm.mockReset();
+        asked.input.mockReset();
         kinds.clear();
         openings.chosen = {};
         openings.choose.mockClear();
@@ -64,6 +74,7 @@ describe('the admin edit address draws a hosted editor', () => {
                 provideHttpClient(),
                 provideHttpClientTesting(),
                 { provide: Dialog, useValue: dialog },
+                { provide: NativeDialogService, useValue: asked },
                 { provide: Router, useValue: router },
                 { provide: CrumbNamesService, useValue: { name: () => undefined } },
                 { provide: EditorOpenings, useValue: openings },
@@ -260,5 +271,150 @@ describe('the admin edit address draws a hosted editor', () => {
         pressMode(f, 'edit');
         expect(FakeHostedEditor.drawn).toBe(3);
         expect(FakeHostedEditor.last!.host.readOnly()).toBe(false);
+    });
+
+    describe('after a save that was refused', () => {
+        const file = (path: string, more: Record<string, unknown> = {}) => ({
+            path, name: path.slice(path.lastIndexOf('/') + 1), mimeType: 'text/plain', type: 'file', contentHash: 'h9',
+            permissions: { read: true, write: true, execute: false }, ...more,
+        });
+        const at = (path: string) => http.expectOne(`/api/v1/vfs/files?path=${encodeURIComponent(path)}`);
+        const settle = async (f: ComponentFixture<EditPage>): Promise<void> => {
+            await new Promise(resolve => setTimeout(resolve, 0));
+            f.detectChanges();
+        };
+        const press = async (f: ComponentFixture<EditPage>, t: string): Promise<void> => {
+            (q(f, t) as HTMLButtonElement).click();
+            await settle(f);
+        };
+        /** Open, changed, and its save refused with this status. */
+        async function refused(status: number): Promise<ComponentFixture<EditPage>> {
+            const f = await open();
+            FakeHostedEditor.last!.save.mockRejectedValueOnce(new HostedSaveRefused(status, null));
+            host().changed();
+            f.detectChanges();
+            save(f);
+            await settle(f);
+            return f;
+        }
+
+        it('Reload asks, then shows the file as it is stored, to be edited and saved over its new version', async () => {
+            const f = await refused(412);
+            asked.confirm.mockResolvedValueOnce(false);
+            await press(f, 'edit-reload');
+            http.expectNone(() => true);
+            expect(FakeHostedEditor.drawn, 'declined: the edits stay').toBe(1);
+
+            asked.confirm.mockResolvedValueOnce(true);
+            const before = FakeHostedEditor.last!;
+            await press(f, 'edit-reload');
+            expect(before.host.readOnly(), 'nothing is typed while it is read').toBe(true);
+            at('/notes/a.txt').flush(file('/notes/a.txt'));
+            await settle(f);
+            expect(q(f, 'edit-problem')).toBeNull();
+            const now = FakeHostedEditor.last!;
+            expect(now).not.toBe(before);
+            expect(now.drawnReadOnly, 'an editor that asks only then can be typed in').toBe(false);
+            host().changed();
+            f.detectChanges();
+            save(f);
+            await settle(f);
+            expect(now.save).toHaveBeenCalledWith('h9');
+        });
+
+        it('a file that cannot be read again leaves the edits and the ways on; one that is gone says so', async () => {
+            const f = await refused(412);
+            asked.confirm.mockResolvedValue(true);
+            await press(f, 'edit-reload');
+            at('/notes/a.txt').flush(null, { status: 503, statusText: 'Unavailable' });
+            await settle(f);
+            expect(q(f, 'edit-way-on-refused')).not.toBeNull();
+            expect(FakeHostedEditor.drawn).toBe(1);
+            expect(host().readOnly()).toBe(false);
+
+            await press(f, 'edit-reload');
+            at('/notes/a.txt').flush(null, { status: 404, statusText: 'Not Found' });
+            await settle(f);
+            expect(q(f, 'edit-reload'), 'nothing to reload').toBeNull();
+            expect(q(f, 'edit-problem')!.textContent).toContain(KEEP_YOUR_TEXT);
+            expect(FakeHostedEditor.drawn).toBe(1);
+        });
+
+        it('a copy is written, then open at its own address, with what it left out said beside it', async () => {
+            let answer: (copy: HostedCopy) => void = () => undefined;
+            const copy = vi.fn((_name: string) => new Promise<HostedCopy>(resolve => { answer = resolve; }));
+            FakeHostedEditor.more = { copy };
+            const f = await refused(412);
+            const before = FakeHostedEditor.last!;
+            asked.input.mockResolvedValueOnce(' mine.txt ');
+            await press(f, 'edit-copy');
+            expect(asked.input.mock.calls[0][0]).toMatchObject({ initialValue: 'a (copy).txt' });
+            expect(copy).toHaveBeenCalledWith('mine.txt');
+            expect(before.host.readOnly(), 'nothing is typed that the copy would not have').toBe(true);
+            answer({ path: '/notes/mine-1.txt', said: ['One drawing was left out.'] });
+            await settle(f);
+            at('/notes/mine-1.txt').flush(file('/notes/mine-1.txt'));
+            await settle(f);
+            expect(FakeHostedEditor.last!.data.node.path).toBe('/notes/mine-1.txt');
+            expect(FakeHostedEditor.last!.drawnReadOnly).toBe(false);
+            expect(q(f, 'cms-editor-bar-name')!.textContent!.trim()).toBe('mine-1.txt');
+            expect([...q(f, 'edit-copied')!.querySelectorAll('p')].map(p => p.textContent)).toEqual(['Saved as a copy: mine-1.txt.', 'One drawing was left out.']);
+            const [commands, extras] = router.navigate.mock.calls.at(-1)!;
+            expect((commands as string[]).at(-1)).toBe('mine-1.txt');
+            expect(extras).toMatchObject({ fragment: 'edit', replaceUrl: true });
+        });
+
+        it('a copy that is refused leaves the edits where they are and says why; a stored one that does not open is named', async () => {
+            const copy = vi.fn().mockRejectedValueOnce(new HostedSaveRefused(409, 'A file of that name exists.'))
+                .mockResolvedValueOnce({ path: '/notes/mine.txt' });
+            FakeHostedEditor.more = { copy };
+            const f = await refused(412);
+            asked.input.mockResolvedValue('mine.txt');
+            await press(f, 'edit-copy');
+            expect(q(f, 'edit-way-on-refused')!.textContent).toBe('A file of that name exists.');
+            expect(q(f, 'edit-problem')).not.toBeNull();
+            expect(host().readOnly()).toBe(false);
+
+            await press(f, 'edit-copy');
+            at('/notes/mine.txt').flush(null, { status: 503, statusText: 'Unavailable' });
+            await settle(f);
+            expect(q(f, 'edit-way-on-refused')!.textContent).toContain('Saved as mine.txt, but it could not be opened.');
+            expect(FakeHostedEditor.drawn, 'the edits are still here').toBe(1);
+        });
+
+        it('a copy whose original version is no longer kept is not offered again; the file can still be read anew', async () => {
+            FakeHostedEditor.more = { copy: vi.fn().mockRejectedValueOnce(new HostedSaveRefused(410, 'That version is gone.')) };
+            const f = await refused(412);
+            asked.input.mockResolvedValue('mine.txt');
+            await press(f, 'edit-copy');
+            expect(q(f, 'edit-copy')).toBeNull();
+            expect(q(f, 'edit-way-on-refused')!.textContent).toBe(`That version is gone. ${KEEP_YOUR_TEXT}`);
+            expect(q(f, 'edit-reload')).not.toBeNull();
+            expect(FakeHostedEditor.drawn, 'the edits are still here').toBe(1);
+        });
+
+        it('offers only what the editor can do: no copy without one, none of a deleted file that needs it', async () => {
+            let f = await refused(412);
+            expect(q(f, 'edit-reload')).not.toBeNull();
+            expect(q(f, 'edit-copy')).toBeNull();
+            f.destroy();
+
+            FakeHostedEditor.more = { copy: vi.fn() };
+            f = await refused(404);
+            expect(q(f, 'edit-reload')).toBeNull();
+            expect(q(f, 'edit-copy')).not.toBeNull();
+            expect(q(f, 'edit-problem')!.textContent).not.toContain(KEEP_YOUR_TEXT);
+            f.destroy();
+
+            FakeHostedEditor.more = { copy: vi.fn(), copyNeedsOriginal: true };
+            f = await refused(404);
+            expect(q(f, 'edit-copy')).toBeNull();
+            expect(q(f, 'edit-problem')!.textContent).toContain(KEEP_YOUR_TEXT);
+            f.destroy();
+
+            f = await refused(500);
+            expect(q(f, 'edit-reload')).toBeNull();
+            expect(q(f, 'edit-copy'), 'a save that only failed is tried again').toBeNull();
+        });
     });
 });

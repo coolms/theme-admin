@@ -1,4 +1,4 @@
-import type { Type } from '@angular/core';
+import { InjectionToken, type Type } from '@angular/core';
 import { isTextKind } from './text-editor.component';
 
 /**
@@ -37,6 +37,9 @@ export const isDocumentKind = (mimeType: string): boolean => PAGE_KIT_EDITORS[0]
 export function loadKitEditor(mimeType: string): Promise<Type<unknown>> | null {
     return PAGE_KIT_EDITORS.find((kit) => kit.mimes.includes(mimeType))?.load() ?? null;
 }
+
+/** How the page comes to the kit editor of a MIME type. */
+export const KIT_EDITOR = new InjectionToken<typeof loadKitEditor>('KIT_EDITOR', { providedIn: 'root', factory: () => loadKitEditor });
 
 /**
  * What edits a file of this MIME type here: a kit editor first (so a kind a kit owns is never opened as raw text), else

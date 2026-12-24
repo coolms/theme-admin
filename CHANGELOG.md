@@ -8,6 +8,14 @@ major number means here.
 
 ## Unreleased
 
+- **A save refused because someone else saved first has a way on**: the page that opens one file said so and offered
+  nothing more. It has Reload now, which asks before the changes are lost and shows the file as it is stored, and, in an
+  editor that can write one, Save as a copy, which puts the changes in a new file beside this one and opens it. For a
+  file deleted meanwhile there is the copy alone. Whatever fails on the way leaves the changes on the screen and says why.
+  Workspace's editors page has the same. Its text editor also shows the stored text again once changes are discarded;
+  the discarded words used to stay on the screen. Needs the next `@coolms/ui-angular`.
+- **The page for one file shows the notices of its editors**: what an editor says by a notice, such as a link that leads
+  nowhere or a copy that was saved, was never seen there. Only the admin had a place for them.
 - **A template of the Documents library opens in its editor**: an uploaded Word or Excel template opened read-only in the
   viewer, though the same file opens in its editor from the File System. A format with no editor keeps the viewer.
 - **To, Cc and Bcc take a name with an address**: `Name <address>`, `"Name" <address>` and several at once, typed or pasted.

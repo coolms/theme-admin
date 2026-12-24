@@ -3,6 +3,7 @@ import { DIALOG_DATA } from '@angular/cdk/dialog';
 import {
     changed,
     closeEditor,
+    editorAddress,
     resolveClose,
     resolveLeave,
     save,
@@ -20,12 +21,17 @@ import {
     CmsEditorBarComponent,
     EDITOR_HOST,
     HostedSaveRefused,
+    NativeDialogService,
+    ToastOutletComponent,
+    copyNameOffer,
+    copyNameRefusal,
     type EditorBarCommand,
     type HostedCommand,
+    type HostedCopy,
     type HostedEditor,
     type VfsNodeDto,
 } from '@coolms/ui-angular';
-import { loadKitEditor, pageEditorFor } from './editors/page-kit-editors';
+import { KIT_EDITOR, pageEditorFor } from './editors/page-kit-editors';
 import { lacksDocumentEditor } from './editors/page-editor-profiles';
 import { keepPage, PictureRefusal } from './editors/page-pictures';
 import { shellEditorHost } from './editors/shell-host';
@@ -35,10 +41,13 @@ import { TextEditorComponent } from './editors/text-editor.component';
 import { readText, saveText } from './editors/text-io';
 import type { PageEditors } from './open/file-facts';
 import { openPage, type PageOpening } from './open/open-page';
-import { kitConfigOf, readEditorsPart } from './session/editors-config';
+import { kitConfigOf, readEditorsPart, type EditorsPart } from './session/editors-config';
 import { PAGE_FETCH, PAGE_SESSION } from './session/page-providers';
 import { Store } from '@ngxs/store';
 import { SetAppConfig } from '@coolms/core-angular';
+
+/** A file the page has open, with what it needs to draw it. */
+type OpenedFile = Extract<PageOpening, { kind: 'opened' }>;
 
 /** Where the page is served under, and where Close goes when nothing better is known. */
 const BASE = '/workspace/';
@@ -52,6 +61,9 @@ export const PAGE_EDITORS: PageEditors = {
 /** Why the text editor offers no Save as: a new file is made only where nothing can be overwritten. */
 export const TEXT_SAVE_AS_REASON = 'This file can only be saved in place here.';
 
+/** Said beside a deleted file whose editor can make no copy without it. */
+export const KEEP_YOUR_TEXT = 'Copy the text you want to keep before you close.';
+
 /** Why a document is not opened: without its profile the editor would drop what it does not know, and a save would lose it. */
 export const NO_DOCUMENT_EDITOR = 'Documents cannot be edited here yet.';
 
@@ -64,7 +76,7 @@ export const NO_DOCUMENT_EDITOR = 'Documents cannot be edited here yet.';
 @Component({
     selector: 'we-root',
     standalone: true,
-    imports: [CmsEditorBarComponent, TextEditorComponent],
+    imports: [CmsEditorBarComponent, TextEditorComponent, ToastOutletComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: { '(window:dragover)': 'keepPage($event)', '(window:drop)': 'keepPage($event)' },
     template: `
@@ -82,7 +94,23 @@ export const NO_DOCUMENT_EDITOR = 'Documents cannot be edited here yet.';
                 <cms-editor-bar [state]="state()!" [commands]="commands()" [saveAsReason]="saveAsReason" [trail]="trail()"
                                 (pressed)="run($event)" (trailChosen)="go($event)" />
                 @if (state()!.problem; as problem) {
-                    <p class="we-problem" role="alert" data-test="we-problem">{{ problem.sentence }}</p>
+                    <div class="we-problem">
+                        <p role="alert" data-test="we-problem">{{ problem.sentence }}@if (problem.kind === 'deleted' && !copies()) { {{ keepYourText }}}</p>
+                        @if (problem.kind === 'conflict') {
+                            <button type="button" class="cms-btn cms-btn-sm" data-test="we-reload" [disabled]="busy()" (click)="reload()">Reload</button>
+                        }
+                        @if (problem.kind !== 'failed' && copies()) {
+                            <button type="button" class="cms-btn cms-btn-sm" data-test="we-copy" [disabled]="busy()" (click)="saveCopy()">Save as a copy</button>
+                        }
+                    </div>
+                }
+                @if (wayOnRefused(); as why) {
+                    <p class="we-problem" role="alert" data-test="we-way-on-refused">{{ why }}</p>
+                }
+                @if (copied(); as sentences) {
+                    <div class="we-copied" role="status" data-test="we-copied">
+                        @for (sentence of sentences; track $index) { <p>{{ sentence }}</p> }
+                    </div>
                 }
                 @if (picture.sentence(); as said) {
                     <p class="we-problem" role="alert" data-test="we-picture-refused">{{ said }}</p>
@@ -93,21 +121,27 @@ export const NO_DOCUMENT_EDITOR = 'Documents cannot be edited here yet.';
                     } @else if (loadRefusal(); as said) {
                         <p data-test="we-refused" role="alert">{{ said }}</p>
                     } @else if (text() !== null && state()!.editor === 'text') {
-                        <we-text-editor [content]="text()!" [readOnly]="state()!.mode !== 'edit' || state()!.saving" [mimeType]="mimeType()"
-                                        (changed)="onChanged()" />
+                        @for (drawing of [textDrawn()]; track drawing) {
+                            <we-text-editor [content]="text()!" [readOnly]="state()!.mode !== 'edit' || state()!.saving || busy()" [mimeType]="mimeType()"
+                                            (changed)="onChanged()" />
+                        }
                     } @else if (state()!.editor === 'hosted') {
                         <div class="we-hosted" data-test="we-hosted"><ng-container #hosted /></div>
                     }
                 </main>
             }
         }
+        <!-- What the editors say by a notice; it floats over the page and its dialogs. -->
+        <app-toast-outlet />
     `,
     styles: [`
         :host { display: flex; flex-direction: column; height: 100%; }
         .we-page { flex: 1; overflow: auto; }
         .we-page > p { padding: 16px; }
         .we-hosted { height: 100%; }
-        .we-problem { margin: 0; padding: 8px 12px; color: var(--cms-danger); border-bottom: 1px solid var(--cms-border); }
+        .we-problem, .we-copied { margin: 0; padding: 8px 12px; border-bottom: 1px solid var(--cms-border); }
+        .we-problem { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--cms-danger); }
+        .we-problem p, .we-copied p { margin: 0; }
     `],
 })
 export class AppComponent implements OnInit {
@@ -116,6 +150,8 @@ export class AppComponent implements OnInit {
     protected readonly opening = signal<PageOpening | null>(null);
     protected readonly state = signal<EditorShellState | null>(null);
     protected readonly text = signal<string | null>(null);
+    /** Counts the drawings of the text editor: a new number draws it again, at the text the page holds. */
+    protected readonly textDrawn = signal(0);
     protected readonly mimeType = signal('text/plain');
     protected readonly loadRefusal = signal<string | null>(null);
     protected readonly picture = inject(PictureRefusal);
@@ -126,12 +162,30 @@ export class AppComponent implements OnInit {
     protected readonly commands = computed(() => this.offered()?.() ?? []);
     private readonly hostedSlot = viewChild('hosted', { read: ViewContainerRef });
     /** The kit editor drawn, as it registered itself; the page saves through it. */
-    private hosted: HostedEditor | null = null;
-    private readonly host = shellEditorHost(this.state, (editor) => (this.hosted = editor), (commands) => this.offered.set(commands));
+    private readonly hosted = signal<HostedEditor | null>(null);
+    protected readonly keepYourText = KEEP_YOUR_TEXT;
+    /** The file is read again or a copy is written: nothing is typed and nothing else is pressed until it is answered. */
+    protected readonly busy = signal(false);
+    /** Why the file could not be read again, or no copy was made. The refused save is still said above it. */
+    protected readonly wayOnRefused = signal<string | null>(null);
+    /** The file open is a copy made here: that it is one, and what it left out. */
+    protected readonly copied = signal<readonly string[] | null>(null);
+    /** The editor that can make no copy any more: the version it opened is no longer kept. */
+    private readonly noCopyFrom = signal<HostedEditor | null>(null);
+    /** Whether the editor can save its content as a copy, now that the file was saved or deleted by someone else. */
+    protected readonly copies = computed(() => {
+        const editor = this.hosted();
+        return editor?.copy !== undefined && this.noCopyFrom() !== editor && !(this.state()?.problem?.kind === 'deleted' && editor.copyNeedsOriginal === true);
+    });
+    private readonly host = shellEditorHost(this.state, this.busy, (editor) => this.hosted.set(editor), (commands) => this.offered.set(commands));
     private readonly injector = inject(Injector);
     private readonly fetchFn = inject(PAGE_FETCH);
     private readonly session: Session = inject(PAGE_SESSION);
     private readonly store = inject(Store);
+    private readonly dialogs = inject(NativeDialogService);
+    private readonly kitEditor = inject(KIT_EDITOR);
+    /** What the hosted editors read of the manifest, once it was asked for. */
+    private editors: EditorsPart | null = null;
     /** The host has been told the page is ready: from then on it hears the mode. */
     private readonly ready = signal(false);
     private readonly tellMode = modeTeller(window);
@@ -149,7 +203,7 @@ export class AppComponent implements OnInit {
     /** A trail link: the page closes as Close does, asking first if something is unsaved, then goes there. */
     protected go(href: string): void {
         const s = this.state();
-        if (s === null || !siteAddress(href)) return;
+        if (s === null || this.busy() || !siteAddress(href)) return;
         this.goingTo = href;
         try {
             this.apply(closeEditor(s), 'close');
@@ -171,23 +225,15 @@ export class AppComponent implements OnInit {
     }
 
     async ngOnInit(): Promise<void> {
-        const opening = await openPage({
-            href: location.href,
-            origin: location.origin,
-            base: BASE,
-            editorPath: new URL(document.baseURI).pathname,
-            fetch: this.fetchFn,
-            session: this.session,
-            editors: PAGE_EDITORS,
-        });
+        const opening = await this.open(location.href);
         if (opening.kind !== 'opened') {
             this.opening.set(opening);
             return;
         }
         // The hosted editors' addresses, as the Workspace manifest gives them; the store keeps none it was not given.
-        const editors = await readEditorsPart(this.session, this.fetchFn, location.origin);
-        if (editors !== null) this.store.dispatch(new SetAppConfig(kitConfigOf(editors)));
-        const lacking = opening.state.editor === 'hosted' && lacksDocumentEditor(opening.mimeType, editors);
+        this.editors = await readEditorsPart(this.session, this.fetchFn, location.origin);
+        if (this.editors !== null) this.store.dispatch(new SetAppConfig(kitConfigOf(this.editors)));
+        const lacking = this.lacks(opening);
         const state: EditorShellState = lacking ? { ...opening.state, mode: 'refused', canEdit: false, reason: NO_DOCUMENT_EDITOR } : opening.state;
         this.state.set(state);
         this.mimeType.set(opening.mimeType);
@@ -213,6 +259,27 @@ export class AppComponent implements OnInit {
         }
     }
 
+    /** The file an address of this page names, read as Workspace's person. */
+    private open(href: string): Promise<PageOpening> {
+        return openPage({
+            href,
+            origin: location.origin,
+            base: BASE,
+            editorPath: this.editorPath(),
+            fetch: this.fetchFn,
+            session: this.session,
+            editors: PAGE_EDITORS,
+        });
+    }
+
+    private editorPath(): string {
+        return new URL(document.baseURI).pathname;
+    }
+
+    private lacks(opening: OpenedFile): boolean {
+        return opening.state.editor === 'hosted' && lacksDocumentEditor(opening.mimeType, this.editors);
+    }
+
     protected sentenceOf(): string {
         const o = this.opening();
         return o !== null && o.kind !== 'opened' ? o.sentence : '';
@@ -225,7 +292,7 @@ export class AppComponent implements OnInit {
 
     protected run(command: EditorBarCommand): void {
         const s = this.state();
-        if (s === null) return;
+        if (s === null || this.busy()) return;
         if (typeof command === 'object') return this.apply(switchMode(s, command.mode), 'leave');
         switch (command) {
             case 'save': return this.apply(save(s));
@@ -242,6 +309,10 @@ export class AppComponent implements OnInit {
     private leave(): void {
         const s = this.state();
         if (s === null) return;
+        if (this.busy()) {
+            tellFrame(window, { type: 'coolms.editor.stays' });
+            return;
+        }
         this.closed = false;
         this.apply(closeEditor(s), 'close');
         if (!this.closed) tellFrame(window, { type: 'coolms.editor.stays' });
@@ -266,8 +337,102 @@ export class AppComponent implements OnInit {
         }
     }
 
+    /**
+     * Someone else saved the file first: theirs is shown in place of the edits, once the person agrees to lose them. When
+     * it cannot be read, everything stays as it is and the page says why.
+     */
+    protected async reload(): Promise<void> {
+        if (this.busy() || !await this.dialogs.confirm({
+            title: 'Reload the file', message: 'Your changes since your last save will be lost.', confirmLabel: 'Reload', danger: true,
+        })) return;
+        await this.wayOn(async () => this.show(await this.read(location.href)));
+    }
+
+    /** The edits saved as a new file beside this one, which is open afterwards; this file stays as it is stored. */
+    protected async saveCopy(): Promise<void> {
+        const o = this.opening();
+        if (this.busy() || o === null || o.kind !== 'opened') return;
+        const name = await this.dialogs.input({
+            title: 'Save as a copy', label: 'File name', initialValue: copyNameOffer(o.state.name), confirmLabel: 'Save', required: true,
+            validator: copyNameRefusal,
+        });
+        if (name === null) return;
+        let written: HostedCopy | null = null;
+        await this.wayOn(async () => {
+            const editor = this.hosted();
+            if (editor?.copy === undefined) throw new HostedSaveRefused(0, 'The editor is not ready to save.');
+            const copy = await editor.copy(name.trim());
+            written = copy;
+            tellFrame(window, { type: 'coolms.editor.saved', path: copy.path });
+            const address = editorAddress({ ...o.address, path: copy.path, mode: 'edit' }, this.editorPath());
+            const read = await this.read(new URL(address, location.origin).href);
+            // The page names the copy from here on, so a reload of it opens the copy.
+            window.history.replaceState(window.history.state, '', address);
+            this.show(read);
+            this.copied.set([`Saved as a copy: ${read.opening.state.name}.`, ...(copy.said ?? [])]);
+        }, () => written);
+    }
+
+    /**
+     * Reload or a copy carried out: nothing is typed or pressed while it runs, and a refusal is said under the refused
+     * save, which stays with its ways on. `written` answers the copy that is stored though it could not be opened.
+     */
+    private async wayOn(act: () => Promise<void>, written: () => HostedCopy | null = () => null): Promise<void> {
+        this.busy.set(true);
+        this.wayOnRefused.set(null);
+        try {
+            await act();
+        } catch (err: unknown) {
+            const copy = written();
+            const why = (err instanceof HostedSaveRefused ? err.sentence : null)
+                ?? (copy === null ? 'This did not work. Try again.' : 'Try to open it from its folder.');
+            const name = copy?.path.slice(copy.path.lastIndexOf('/') + 1);
+            this.wayOnRefused.set(copy === null ? why : `Saved as ${name}, but it could not be opened. ${why}`);
+            const s = this.state();
+            if (s !== null && copy === null && err instanceof HostedSaveRefused && err.status === 404) {
+                // Deleted in the meantime: from here on the page says that, and offers what is left to do.
+                this.wayOnRefused.set(null);
+                this.state.set(saveFailed(s, 404, null));
+            } else if (copy === null && err instanceof HostedSaveRefused && err.status === 410) {
+                this.noCopyFrom.set(this.hosted());
+                this.wayOnRefused.set(`${why} ${KEEP_YOUR_TEXT}`);
+            }
+        } finally {
+            this.busy.set(false);
+        }
+    }
+
+    /** A file read whole before anything on the page changes; refused with the server's sentence when it cannot be. */
+    private async read(href: string): Promise<{ opening: OpenedFile; text: string | null }> {
+        const opening = await this.open(href);
+        if (opening.kind !== 'opened') throw new HostedSaveRefused(0, opening.sentence);
+        if (opening.state.mode === 'refused') throw new HostedSaveRefused(opening.refusedWith ?? 0, opening.state.reason);
+        if (this.lacks(opening)) throw new HostedSaveRefused(0, NO_DOCUMENT_EDITOR);
+        if (opening.state.editor !== 'text') return { opening, text: null };
+        const read = await readText(this.session, this.fetchFn, location.origin, opening.address.path);
+        if (read.kind === 'refused') throw new HostedSaveRefused(read.status, read.sentence);
+        return { opening, text: read.content };
+    }
+
+    /** Another content in place of the edits. The editor goes first, and its unsaved-changes watch with it. */
+    private show({ opening, text }: { opening: OpenedFile; text: string | null }): void {
+        this.hostedSlot()?.clear();
+        this.hosted.set(null);
+        this.offered.set(null);
+        this.copied.set(null);
+        this.picture.sentence.set(null);
+        this.text.set(text);
+        this.textDrawn.update((n) => n + 1);
+        this.mimeType.set(opening.mimeType);
+        this.state.set(opening.state);
+        this.opening.set(opening);
+        if (opening.state.editor === 'hosted') afterNextRender(() => void this.drawHosted(), { injector: this.injector });
+    }
+
     /** Saves the editor's text over the version opened; the shell takes the new version, or the failure. */
     private async saveNow(version: string): Promise<void> {
+        this.wayOnRefused.set(null);
+        this.copied.set(null);
         const o = this.opening();
         if (o !== null && o.kind === 'opened' && this.state()?.editor === 'hosted') return this.saveHosted(version, o.address.path);
         const editor = this.editor();
@@ -298,7 +463,7 @@ export class AppComponent implements OnInit {
         const node = o.node as VfsNodeDto;
         let component: Type<unknown> | null = null;
         try {
-            component = await (loadKitEditor(o.mimeType) ?? Promise.resolve(null));
+            component = await (this.kitEditor(o.mimeType) ?? Promise.resolve(null));
         } catch {
             component = null;
         }
@@ -308,7 +473,7 @@ export class AppComponent implements OnInit {
             this.loadRefusal.set('The editor for this kind of file could not be loaded.');
             return;
         }
-        this.hosted = null;
+        this.hosted.set(null);
         this.offered.set(null);
         slot.clear();
         slot.createComponent(component, {
@@ -324,7 +489,7 @@ export class AppComponent implements OnInit {
 
     /** The kit editor saves over the version the shell holds; the shell takes the new version, or the refusal. */
     private async saveHosted(version: string, path: string): Promise<void> {
-        const editor = this.hosted;
+        const editor = this.hosted();
         if (editor === null) {
             const s = this.state();
             if (s !== null) this.state.set(saveFailed(s, 0, 'The editor is not ready to save.'));
@@ -352,9 +517,7 @@ export class AppComponent implements OnInit {
             void this.drawHosted();
             return;
         }
-        const t = this.text();
-        this.text.set(null);
-        queueMicrotask(() => this.text.set(t));
+        this.textDrawn.update((n) => n + 1);
     }
 
     /** Closed: the frame's host is told and closes it; a page opened directly returns to where the person came from. */
