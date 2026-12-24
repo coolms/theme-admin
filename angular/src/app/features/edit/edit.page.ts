@@ -542,21 +542,20 @@ export class EditPage implements OnInit {
         this.nameCrumbs();
     }
 
-    /** Another content in place of the edits. The editor goes first, and its unsaved-changes watch with it. */
+    /**
+     * Another content in place of the edits. The editor goes first, and its unsaved-changes watch with it. A file the
+     * person may not read (any more) replaces nothing: that is refused before anything is cleared.
+     */
     private show(node: VfsNodeDto): void {
         if (this.left) return;
         const state = this.opened(node);
+        if (state.mode === 'refused') throw new HostedSaveRefused(0, state.reason);
         this.body().clear();
         this.hosted.set(null);
         this.copied.set(null);
         // Before it is drawn: an editor that takes its mode then would stay read only.
         this.busy.set(false);
         this.node = node;
-        if (state.mode === 'refused') {
-            this.state.set(null);
-            this.said.set(state.reason);
-            return;
-        }
         this.state.set(state);
         this.draw();
         this.tellAddress();

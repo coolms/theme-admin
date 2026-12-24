@@ -340,6 +340,18 @@ describe('the admin edit address draws a hosted editor', () => {
             expect(FakeHostedEditor.drawn).toBe(1);
         });
 
+        it('a file that may no longer be read leaves the edits, and says why', async () => {
+            const f = await refused(412);
+            asked.confirm.mockResolvedValue(true);
+            await press(f, 'edit-reload');
+            at('/notes/a.txt').flush(file('/notes/a.txt', { permissions: { read: false, write: false, execute: false } }));
+            await settle(f);
+            expect(q(f, 'edit-way-on-refused')!.textContent!.trim()).not.toBe('');
+            expect(FakeHostedEditor.drawn, 'the editor with the edits is still there').toBe(1);
+            expect(host().readOnly()).toBe(false);
+            expect(q(f, 'edit-reload')).not.toBeNull();
+        });
+
         it('a copy is written, then open at its own address, with what it left out said beside it', async () => {
             let answer: (copy: HostedCopy) => void = () => undefined;
             const copy = vi.fn((_name: string) => new Promise<HostedCopy>(resolve => { answer = resolve; }));
