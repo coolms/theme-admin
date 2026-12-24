@@ -23,10 +23,23 @@ import { type DeclaredKey, type DeclaredSection, DeclaredSettingsService } from 
 interface Row {
     readonly section: DeclaredSection;
     readonly key: DeclaredKey;
-    /** The block's key for the installation's value; null when the setting has no installation default. */
+    /** The block's key for the installation's value; null when the setting has none, or none that can be drawn. */
     readonly valueKey: string | null;
     /** The block's key for the lock; null when the setting cannot be locked. */
     readonly lockKey: string | null;
+    readonly list: boolean;
+}
+
+/** A list of the declared choices, each at most once. */
+function isList(key: DeclaredKey): boolean {
+    return 'structure' === key.type && (key.choices ?? []).length > 0;
+}
+
+/** Whether two values of the block say the same; the order of a list says nothing. */
+function same(a: unknown, b: unknown): boolean {
+    return Array.isArray(a) && Array.isArray(b)
+        ? a.length === b.length && a.every(one => b.includes(one))
+        : a === b;
 }
 
 /**
@@ -54,6 +67,8 @@ interface Row {
         }
         .row-label { display: block; margin-bottom: 4px; font-size: 13px; font-weight: 500; color: var(--cms-text); }
         .row-colour { width: 48px; height: 32px; padding: 2px; }
+        .row-list { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+        .row-choice { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--cms-text); }
         .row-lock { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--cms-text); }
         .row-none { margin-left: 8px; font-size: 12px; color: var(--cms-text-muted); }
         .note { margin: 0 0 12px; font-size: 13px; color: var(--cms-text-muted); }
@@ -75,8 +90,24 @@ interface Row {
                     <div class="row">
                         <div>
                             @if (row.valueKey; as valueKey) {
-                                <label class="row-label" [attr.for]="valueKey">{{ row.key.label }}</label>
-                                @switch (row.key.type) {
+                                @if (row.list) {
+                                    <span class="row-label" [id]="valueKey + '.label'">{{ row.key.label }}</span>
+                                } @else {
+                                    <label class="row-label" [attr.for]="valueKey">{{ row.key.label }}</label>
+                                }
+                                @switch (row.list ? 'list' : row.key.type) {
+                                    @case ('list') {
+                                        <div class="row-list" role="group" [attr.aria-labelledby]="valueKey + '.label'">
+                                            @for (o of options(row, valueKey); track o.value) {
+                                                <label class="row-choice">
+                                                    <input type="checkbox"
+                                                           [checked]="chosen(valueKey).includes(o.value)"
+                                                           (change)="setChosen(row, valueKey, o.value, $event)" />
+                                                    {{ o.label }}
+                                                </label>
+                                            }
+                                        </div>
+                                    }
                                     @case ('colour') {
                                         <input class="cms-input row-colour"
                                                type="color"
@@ -163,8 +194,9 @@ export class PersonSettingsPaneComponent {
                         return {
                             section,
                             key,
-                            valueKey: name in held ? name : null,
+                            valueKey: name in held && ('structure' !== key.type || isList(key)) ? name : null,
                             lockKey: `${name}.locked` in held ? `${name}.locked` : null,
+                            list: isList(key),
                         };
                     })
                     .filter(row => null !== row.valueKey || null !== row.lockKey),
@@ -195,6 +227,18 @@ export class PersonSettingsPaneComponent {
         return 'timezone' === row.key.type && 'automatic' !== held
             ? options.filter(o => 'automatic' !== o.value)
             : options;
+    }
+
+    protected chosen(blockKey: string): ReadonlyArray<unknown> {
+        const value = this.value(blockKey);
+        return Array.isArray(value) ? value : [];
+    }
+
+    /** The list goes in the order in which its choices are declared. */
+    protected setChosen(row: Row, blockKey: string, choice: string, event: Event): void {
+        const on = (event.target as HTMLInputElement).checked;
+        const chosen = this.chosen(blockKey);
+        this.edit(blockKey, (row.key.choices ?? []).filter(one => one === choice ? on : chosen.includes(one)));
     }
 
     protected setText(blockKey: string, event: Event): void {
@@ -229,7 +273,7 @@ export class PersonSettingsPaneComponent {
     private body(): Record<string, unknown> {
         const defaults = this.defaults();
         return Object.fromEntries(Object.entries({ ...this.stored(), ...this.edits() })
-            .filter(([key, value]) => value !== defaults[key]));
+            .filter(([key, value]) => !same(value, defaults[key])));
     }
 
     private read(): void {
@@ -259,7 +303,7 @@ export class PersonSettingsPaneComponent {
     private edit(blockKey: string, value: unknown): void {
         this.edits.update(edits => {
             const { [blockKey]: _dropped, ...rest } = edits;
-            return value === this.held()[blockKey] ? rest : { ...rest, [blockKey]: value };
+            return same(value, this.held()[blockKey]) ? rest : { ...rest, [blockKey]: value };
         });
     }
 }
