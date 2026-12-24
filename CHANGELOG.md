@@ -21,6 +21,9 @@ major number means here.
   input until their save is answered. On the page that opens one file for editing, a diagram changed during its save still
   counts as saved: that needs the next `@coolms/ui-client`.
 
+- **Reload shows a blank decision table when the other draft has nothing in it**: the table that was refused stayed on the
+  screen, called saved, and the next Save would have written it over theirs without a question.
+
 - **A media file's words in another language stay where they were written**: after such a save the panel went back to the
   main language and still showed the other language's words, and so did the file when it was opened again from the list.
   The next save would have put them over the main ones.

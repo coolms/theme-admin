@@ -16,7 +16,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 
 import { createEditor, type Editor, type SavePoint } from '@coolms/designer';
-import { DmnTableEditor, DmnXmlParseError } from '@coolms/designer/dmn-table';
+import { DmnTableEditor, DmnXmlParseError, emptyDecisionTable } from '@coolms/designer/dmn-table';
 
 /**
  * Is this the recoverable "decision has no rules yet" shape?
@@ -408,6 +408,8 @@ export class DmnEditorPage implements AfterViewInit, OnDestroy {
             const xml = draft.xml;
             if (xml.trim() !== '') {
                 this.tableEditor.fromXml(xml);
+            } else {
+                this.startBlank();
             }
         } catch (err) {
             /**
@@ -431,6 +433,7 @@ export class DmnEditorPage implements AfterViewInit, OnDestroy {
                  */
                 this.loadError.set(null);
                 this.loadErrorFailure.set(null);
+                this.startBlank();
             } else if (isMissingDecisionTable(err)) {
                 // A decision with no table is the requirements diagram's to edit: a blank table saved here would
                 // replace the definitions it holds.
@@ -449,6 +452,11 @@ export class DmnEditorPage implements AfterViewInit, OnDestroy {
         } finally {
             this.isLoading.set(false);
         }
+    }
+
+    /** A draft with nothing in it: a blank table, also in place of the one shown before a Reload, which is not in it. */
+    private startBlank(): void {
+        this.tableEditor?.load(emptyDecisionTable());
     }
 
     /** Retry from the error banner: the version shown, read again; else the draft. Never the draft under a version. */
