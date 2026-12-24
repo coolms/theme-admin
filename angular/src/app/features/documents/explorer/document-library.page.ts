@@ -1204,18 +1204,7 @@ export class DocumentLibraryPage implements OnInit {
     }
 
     /**
-     *: source-aware double-click viewer dispatch.
-     *
-     * Imported templates (`native: false`) preview through ViewerModal
- * keyed by `sourceMimeType`; the existing ViewerHost picks the
-     * right format (DocxViewer for DOCX, PdfViewer for PDF, ...).
-     *
-     * Native templates (`native: true`) open whatever editor the
-     * `FileEditorRegistry` has for their MIME, as the VFS file manager does
-     * (`text/x-dtmpl` is registered to `DtmplEditorDialogComponent`).
-     */
-    /**
-     * Open a native template in whatever editor is registered for its MIME.
+     * Open a template in whatever editor is registered for its MIME.
      *
      * The node is fetched rather than fabricated from the template DTO: the
      * registry keys on `mimeType`/`type`, and every editor takes the whole
@@ -1224,7 +1213,7 @@ export class DocumentLibraryPage implements OnInit {
      * today and break the first time an editor reads a field we did not
      * bother to set.
      */
-    private openNativeTemplate(template: DocumentTemplate): void {
+    private openTemplateInItsEditor(template: DocumentTemplate): void {
         this.openInRegisteredEditor(
             template.path ?? '',
             'No editor is registered for this template format.',
@@ -1444,9 +1433,13 @@ export class DocumentLibraryPage implements OnInit {
         }
     }
 
+    /**
+     * A template opens as its file does in the File System: in the editor registered for its type, else in the viewer for
+     * its format.
+     */
     private runOpenTemplate(template: DocumentTemplate): void {
-        if (template.native) {
-            this.openNativeTemplate(template);
+        if (template.native || (template.path !== null && this.editorRegistry.hasEditorForMime(template.sourceMimeType))) {
+            this.openTemplateInItsEditor(template);
             return;
         }
         const mime = template.sourceMimeType ?? inferTemplateSourceMime(template.format, template.native);

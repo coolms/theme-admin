@@ -31,6 +31,9 @@ export const DTMPL_EXT = '.dtmpl';
 const DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const PPTX_MIME = 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
+const DOTX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingml.template';
+const XLTX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.template';
+const POTX_MIME = 'application/vnd.openxmlformats-officedocument.presentationml.template';
 
 /**
  * Extension for a source mime while `format-info` is unavailable. Carries
@@ -42,6 +45,9 @@ const FALLBACK_SOURCE_EXTENSIONS: Readonly<Record<string, string | undefined>> =
     [DOCX_MIME]: '.docx',
     [XLSX_MIME]: '.xlsx',
     [PPTX_MIME]: '.pptx',
+    [DOTX_MIME]: '.dotx',
+    [XLTX_MIME]: '.xltx',
+    [POTX_MIME]: '.potx',
     [DTMPL_MIME]: DTMPL_EXT,
     [SHEET_DOCUMENT_MIME]: SHEET_DOCUMENT_EXT,
     'application/pdf': '.pdf',

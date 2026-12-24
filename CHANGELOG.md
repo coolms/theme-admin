@@ -8,6 +8,8 @@ major number means here.
 
 ## Unreleased
 
+- **A template of the Documents library opens in its editor**: an uploaded Word or Excel template opened read-only in the
+  viewer, though the same file opens in its editor from the File System. A format with no editor keeps the viewer.
 - **To, Cc and Bcc take a name with an address**: `Name <address>`, `"Name" <address>` and several at once, typed or pasted.
   The server reads them. Each one becomes a chip with a Remove button, and only the piece that is wrong is named. Needs the
   server route `POST /api/v1/email/recipients/parse`.
