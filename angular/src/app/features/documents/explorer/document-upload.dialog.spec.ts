@@ -1,5 +1,6 @@
 import { DIALOG_DATA, Dialog, DialogRef } from '@angular/cdk/dialog';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
+import { of } from 'rxjs';
 import { DocumentAggregatorService } from './document-aggregator.service';
 import { DocumentUploadDialog } from './document-upload.dialog';
 import { FormatInfoService } from './format-info.service';
@@ -12,15 +13,17 @@ import { FormatInfoService } from './format-info.service';
  */
 describe('DocumentUploadDialog', () => {
     let fixture: ComponentFixture<DocumentUploadDialog>;
+    let sent: unknown[][];
 
     beforeEach(async () => {
+        sent = [];
         TestBed.configureTestingModule({
             imports: [DocumentUploadDialog],
             providers: [
                 { provide: DialogRef, useValue: { close: () => undefined } },
                 { provide: DIALOG_DATA, useValue: { folderPath: '/documents/' } },
                 { provide: Dialog, useValue: { open: () => undefined } },
-                { provide: DocumentAggregatorService, useValue: {} },
+                { provide: DocumentAggregatorService, useValue: { uploadTemplate: (...asked: unknown[]) => { sent.push(asked); return of({}); } } },
                 { provide: FormatInfoService, useValue: { acceptString: () => '' } },
             ],
         });
@@ -37,13 +40,29 @@ describe('DocumentUploadDialog', () => {
         fixture.detectChanges();
     };
 
-    it('withdraws Upload when the folder is emptied after a file was chosen', async () => {
-        const file = page().querySelector<HTMLInputElement>('input[type=file]')!;
+    const choose = async (name: string): Promise<File> => {
+        const field = page().querySelector<HTMLInputElement>('input[type=file]')!;
         const chosen = new DataTransfer();
-        chosen.items.add(new File(['x'], 'contract.docx'));
-        file.files = chosen.files;
-        file.dispatchEvent(new Event('change'));
+        chosen.items.add(new File(['x'], name));
+        field.files = chosen.files;
+        field.dispatchEvent(new Event('change'));
         await settle();
+
+        return field.files[0];
+    };
+
+    it('an Excel file is uploaded as it is: no choice of another format is offered or sent', async () => {
+        const file = await choose('budget.xlsx');
+        expect(page().querySelector('input[type=checkbox]')).toBeNull();
+        expect(page().textContent).not.toContain('editable');
+
+        upload().click();
+        await settle();
+        expect(sent).toEqual([[file, '/documents/']]);
+    });
+
+    it('withdraws Upload when the folder is emptied after a file was chosen', async () => {
+        await choose('contract.docx');
         expect(upload().disabled, 'a file and the default folder: Upload is offered').toBe(false);
 
         const folder = page().querySelector<HTMLInputElement>('.cms-document-upload__field input')!;

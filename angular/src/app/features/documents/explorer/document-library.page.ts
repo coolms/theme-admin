@@ -38,7 +38,7 @@ import { WordTemplateService } from '../word/word-template.service';
 import { DocumentAggregatorService } from './document-aggregator.service';
 import { DOCUMENTS_PATH } from '../../vfs/files-address';
 import { FilesAddressSync, FOLDER_PAGE, type FolderPage } from '../../vfs/files-address-sync';
-import { DocumentPageStateService } from './document-page-state.service';
+import { DocumentPageStateService, type UploadFolder } from './document-page-state.service';
 import type { NodeDto } from '../../vfs/vfs.types';
 import { withVersion } from '../../vfs/preview-address';
 import { isWordFile, opensInEditor } from './document-open.helpers';
@@ -537,10 +537,10 @@ export class DocumentLibraryPage implements OnInit {
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe((files) => this.uploadFiles(files, this.state.currentPath()));
 
-        // E6 -- tree right-click "Upload here": dialog path, folder pre-set.
+        // "Upload here" on a folder of the tree: as Upload documents, into that folder.
         this.state.uploadToFolderRequested$
             .pipe(takeUntilDestroyed(this.destroyRef))
-            .subscribe((path) => this.openUploadDialog(path));
+            .subscribe((folder) => this.runUploadDocuments(folder));
 
         // -- files dropped on the DOCUMENTS zone: straight to the
         // VFS at the current folder, no template detour.
@@ -795,12 +795,12 @@ export class DocumentLibraryPage implements OnInit {
             });
     }
 
-    private openUploadDialog(folderPath?: string): void {
+    private openUploadDialog(): void {
         const ref = this.dialog.open<DocumentTemplate | null, DocumentUploadDialogData>(
             DocumentUploadDialog,
             {
                 hasBackdrop: true,
-                data: { folderPath: folderPath ?? this.state.currentPath() },
+                data: { folderPath: this.state.currentPath() },
             },
         );
 
@@ -809,39 +809,8 @@ export class DocumentLibraryPage implements OnInit {
                 return;
             }
             this.toast.success(`Uploaded ${template.name}.`);
-            this.reportConversion(template);
             this.state.showOwnChange();
             this.state.selectedId.set(template.id);
-        });
-    }
-
-    /**
-     * Tell the operator what converting cost them.
-     *
-     * A toast is the wrong shape: this is a LIST, it is the reason the choice
-     * existed, and it disappears before anyone reads three lines of it. A
-     * dialog with no Cancel is an alert -- `cancelLabel: ''` hides the button
-     * and leaves the X and the backdrop, which is exactly right for something
-     * there is nothing to decide about.
-     *
-     * Silent when nothing was lost, and silent for an ordinary upload: the
-     * field is absent unless a conversion actually happened.
-     */
-    private reportConversion(template: DocumentTemplate): void {
-        const notes = template.conversionNotes ?? [];
-        if (notes.length === 0) {
-            return;
-        }
-
-        void this.nativeDialog.confirm({
-            title: 'Converted, but some things did not carry over',
-            message: [
-                `"${template.name}" is now editable here, and your original file is kept beside it.`,
-                '',
-                ...notes.map(note => `• ${note}`),
-            ].join('\n'),
-            confirmLabel: 'Got it',
-            cancelLabel: '',
         });
     }
 
@@ -856,7 +825,9 @@ export class DocumentLibraryPage implements OnInit {
     }
 
     /** `before` is how this entry point uploaded until the server inspected files, kept for a server without it. */
-    private async uploadByKind(files: readonly File[], folderPath: string, before: () => void): Promise<void> {
+    private async uploadByKind(
+        files: readonly File[], folderPath: string, before: () => void, into?: string,
+    ): Promise<void> {
         let inspected: InspectedFile[] | null;
         try {
             inspected = await firstValueFrom(this.uploads.inspect(files, folderPath));
@@ -891,7 +862,7 @@ export class DocumentLibraryPage implements OnInit {
                     const node = await firstValueFrom(this.uploads.keep(file, folderPath, as, keepBoth));
                     this.toast.success(as === 'template'
                         ? `Kept ${node.name ?? file.name} as a template${withErrors.has(file.name) ? '; open it to fix its tag errors' : ''}.`
-                        : `Uploaded ${node.name ?? file.name}.`);
+                        : `Uploaded ${node.name ?? file.name}${into ? ` to ${into}` : ''}.`);
                 } catch (err: unknown) {
                     if (!keepBoth && isNameAlreadyTaken(err)) {
                         let answer: UploadClashResult['answer'] | null = standing;
@@ -1400,13 +1371,13 @@ export class DocumentLibraryPage implements OnInit {
     }
 
     /**
-     * -- upload arbitrary documents into the current docs folder.
+     * Uploads files into this folder, the current one by default.
      *
      * Distinct from `upload` (Upload Template), which routes through the
      * template service and appends `.templates`. Not every document a
      * user has is a template, and the one that is not had nowhere to go.
      */
-    private runUploadDocuments(): void {
+    private runUploadDocuments(target?: UploadFolder): void {
         const input = document.createElement('input');
         input.type = 'file';
         input.multiple = true;
@@ -1415,8 +1386,10 @@ export class DocumentLibraryPage implements OnInit {
             if (0 === files.length) {
                 return;
             }
-            const folder = this.state.currentPath().replace(/\/+$/, '');
-            void this.uploadByKind(files, folder, () => this.uploadDocumentsTo(files, folder));
+            const folder = (target?.path ?? this.state.currentPath()).replace(/\/+$/, '');
+            // The list in front shows nothing of a file kept elsewhere: the notice names the folder.
+            const into = folder === this.state.currentPath().replace(/\/+$/, '') ? undefined : target?.name;
+            void this.uploadByKind(files, folder, () => this.uploadDocumentsTo(files, folder), into);
         });
         input.click();
     }
