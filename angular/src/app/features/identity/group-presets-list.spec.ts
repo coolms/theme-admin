@@ -6,6 +6,7 @@ import { Observable, Subject, of, throwError } from 'rxjs';
 import { ELEVATION_REQUIRED_PROBLEM_TYPE, ErrorHandlerService } from '@coolms/core-angular';
 import { ConfirmDialogService, PageTitleService, RELOAD_PAGE, ToastService } from '@coolms/ui-angular';
 import { GroupPresetsListComponent } from './group-presets-list.component';
+import { deleteQuestion } from '../../shared/delete-question';
 import { IdentityApiService } from './identity-api.service';
 import type { GroupPresetDto } from './identity.types';
 
@@ -22,18 +23,20 @@ describe('GroupPresetsListComponent -- what it reads', () => {
     let asked: unknown[];
     let toasts: string[];
     let reloaded: number;
+    let questions: unknown[];
 
     function build(withShell = false): GroupPresetsListComponent {
         asked = [];
         toasts = [];
         reloaded = 0;
+        questions = [];
         const getGroupPresets = (params: unknown) => answers[Math.min(asked.push(params), answers.length) - 1];
         const getInvitationSpaces = () => of([{ key: 's', label: 'Shared', modules: [{ groupId: 'g-cal', label: 'Calendar' }] }]);
         TestBed.configureTestingModule({
             providers: [
                 { provide: Store, useValue: { selectSnapshot: () => null } },
                 { provide: Dialog, useValue: {} },
-                { provide: ConfirmDialogService, useValue: {} },
+                { provide: ConfirmDialogService, useValue: { open: (q: unknown) => { questions.push(q); return of(false); } } },
                 { provide: ToastService, useValue: { error: (m: string) => toasts.push(m) } },
                 { provide: ErrorHandlerService, useValue: { humanize: () => 'the reason' } },
                 { provide: PageTitleService, useValue: { set: () => undefined } },
@@ -92,6 +95,16 @@ describe('GroupPresetsListComponent -- what it reads', () => {
 
         expect(reloaded).toBe(1);
         expect(asked).toHaveLength(1);
+    });
+
+    it('asks the one question before a preset is deleted', () => {
+        answers = [of([preset('a')])];
+        const page = build();
+        page.onLoadMore(FIRST);
+
+        page.onRowAction({ action: 'delete', row: { id: 'a' } });
+
+        expect(questions).toEqual([deleteQuestion([page.presets()[0].name])]);
     });
 
     it('says why for any other failure', () => {

@@ -5,6 +5,7 @@ import { ErrorHandlerService } from '@coolms/core-angular';
 import { ModalComponent, ToastService } from '@coolms/ui-angular';
 import { IdentityApiService } from './identity-api.service';
 import type { GroupPresetDto, GroupPresetInput, InvitationSpaceDto } from './identity.types';
+import { keepsWhatIsTyped } from '../../shared/keeps-what-is-typed';
 
 /** A preset to edit, or none for a new one. */
 export interface GroupPresetDialogData {
@@ -92,7 +93,7 @@ export class GroupPresetDialogComponent implements OnInit {
     private readonly toast       = inject(ToastService);
     private readonly errors      = inject(ErrorHandlerService);
     private readonly destroyRef  = inject(DestroyRef);
-    readonly dialogRef           = inject<DialogRef<GroupPresetDto | null>>(DialogRef);
+    readonly dialogRef           = keepsWhatIsTyped(inject<DialogRef<GroupPresetDto | null>>(DialogRef));
     readonly data                = inject<GroupPresetDialogData>(DIALOG_DATA);
 
     protected readonly name        = signal(this.data.preset?.name ?? '');

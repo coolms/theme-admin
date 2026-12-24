@@ -202,21 +202,18 @@ export class IdentityApiService {
             .pipe(map(r => r['member']));
     }
 
-    /**
-     * Invites an address to a section; the person joins the groups when they accept. `again` sends a new invitation to
-     * an address invited before and not accepted yet: the earlier link stops working.
-     */
-    /** The group presets an invitation may start from; none where the server offers none. */
+    /** All group presets an invitation may start from; none where the server offers none. */
     getGroupPresets(params: { filters?: readonly string[]; sort?: string } = {}): Observable<GroupPresetDto[]> {
         const url = this.identityUrls?.groupPresetsUrl;
         if (!url) return of([]);
-        // Named, as a list asked for without a limit answers its first twenty only; this is the most it gives.
-        let httpParams = new HttpParams().set('limit', '200');
-        if (params.sort) httpParams = httpParams.set('sort', params.sort);
-        for (const f of params.filters ?? []) httpParams = httpParams.append('filter', f);
-        return this.http
-            .get<HydraCollection<GroupPresetDto>>(url, { ...this.collectionHeaders, params: httpParams })
-            .pipe(map(r => r['member']));
+        return everyPage((page, limit) => {
+            let httpParams = new HttpParams().set('page', String(page)).set('limit', String(limit));
+            if (params.sort) httpParams = httpParams.set('sort', params.sort);
+            for (const f of params.filters ?? []) httpParams = httpParams.append('filter', f);
+            return this.http
+                .get<HydraCollection<GroupPresetDto>>(url, { ...this.collectionHeaders, params: httpParams })
+                .pipe(map(r => r['member']));
+        });
     }
 
     /** Whether the server keeps group presets at all: without them there is nothing to save a choice as. */
@@ -251,6 +248,10 @@ export class IdentityApiService {
         return this.http.post<InvitationSummaryDto>(url, { section, groupIds });
     }
 
+    /**
+     * Invites an address to a section; the person joins the groups when they accept. `again` sends a new invitation to
+     * an address invited before and not accepted yet: the earlier link stops working.
+     */
     invite(email: string, section: string, groupIds: readonly string[], again = false): Observable<InvitationDto> {
         return this.http.post<InvitationDto>(this.identityUrls!.invitationsUrl!, { email, section, groupIds, ...(again ? { again } : {}) });
     }

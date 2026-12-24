@@ -17,6 +17,7 @@ import {
 import { IdentityApiService } from './identity-api.service';
 import { GroupPresetDialogComponent, type GroupPresetDialogData } from './group-preset-dialog.component';
 import type { GroupPresetDto, InvitationSpaceDto } from './identity.types';
+import { deleteQuestion } from '../../shared/delete-question';
 
 /** What the grid asks for: from the start or on, sorted and filtered as its header says. */
 interface LoadEvent {
@@ -185,12 +186,7 @@ export class GroupPresetsListComponent implements OnInit {
     }
 
     private remove(p: GroupPresetDto): void {
-        this.confirmSvc.open({
-            title:        `Delete the preset ${p.name}?`,
-            message:      'Invitations already sent keep their groups; only this starting point goes.',
-            confirmLabel: 'Delete',
-            danger:       true,
-        }).pipe(
+        this.confirmSvc.open(deleteQuestion([p.name])).pipe(
             filter(Boolean),
             switchMap(() => this.identityApi.deleteGroupPreset(p.id)),
             takeUntilDestroyed(this.destroyRef),

@@ -2,10 +2,10 @@ import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { HttpErrorResponse } from '@angular/common/http';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { ErrorHandlerService } from '@coolms/core-angular';
-import { ToastService } from '@coolms/ui-angular';
+import { ConfirmDialogService, ToastService } from '@coolms/ui-angular';
 import { GroupPresetDialogComponent } from './group-preset-dialog.component';
 import { IdentityApiService } from './identity-api.service';
 import type { GroupPresetDto, InvitationSpaceDto } from './identity.types';
@@ -23,12 +23,17 @@ describe('GroupPresetDialogComponent', () => {
     let createGroupPreset: ReturnType<typeof vi.fn>;
     let updateGroupPreset: ReturnType<typeof vi.fn>;
     let close: ReturnType<typeof vi.fn>;
+    let confirmDiscard: ReturnType<typeof vi.fn>;
+    let keydownEvents: Subject<KeyboardEvent>;
 
     function mount(preset: GroupPresetDto | null): void {
         close = vi.fn();
+        confirmDiscard = vi.fn().mockReturnValue(of(false));
+        keydownEvents = new Subject<KeyboardEvent>();
         TestBed.configureTestingModule({
             providers: [
-                { provide: DialogRef, useValue: { close } },
+                { provide: DialogRef, useValue: { close, backdropClick: new Subject<MouseEvent>(), keydownEvents } },
+                { provide: ConfirmDialogService, useValue: { confirmDiscard } },
                 { provide: DIALOG_DATA, useValue: { preset } },
                 { provide: IdentityApiService, useValue: { createGroupPreset, updateGroupPreset, getInvitationSpaces: () => of(SPACES) } },
                 { provide: ErrorHandlerService, useValue: { humanize: (e: HttpErrorResponse) => `refused ${e.status}: ${String(e.error?.detail ?? '')}` } },
@@ -50,13 +55,13 @@ describe('GroupPresetDialogComponent', () => {
     const type = (test: string, value: string): void => {
         const field = q<HTMLInputElement>(`[data-test="${test}"]`);
         field.value = value;
-        field.dispatchEvent(new Event('input'));
+        field.dispatchEvent(new Event('input', { bubbles: true }));
         fixture.detectChanges();
     };
     const tick = (groupId: string): void => {
         const box = q<HTMLInputElement>(`[data-group="${groupId}"]`);
         box.checked = !box.checked;
-        box.dispatchEvent(new Event('change'));
+        box.dispatchEvent(new Event('change', { bubbles: true }));
         fixture.detectChanges();
     };
     const save = (): HTMLButtonElement => q<HTMLButtonElement>('[data-test="group-preset-save"]');
@@ -83,6 +88,18 @@ describe('GroupPresetDialogComponent', () => {
         save().click();
 
         expect(updateGroupPreset).toHaveBeenCalledWith('p9', { name: 'Old', description: 'For the old team', groupIds: ['g-doc'] });
+    });
+
+    it('asks before Escape drops what was typed, and stays when the answer is no', () => {
+        mount(null);
+        type('group-preset-name', 'Office staff');
+        keydownEvents.next(new KeyboardEvent('keydown', { key: 'Escape' }));
+        expect(confirmDiscard).toHaveBeenCalledOnce();
+        expect(close).not.toHaveBeenCalled();
+
+        confirmDiscard.mockReturnValue(of(true));
+        keydownEvents.next(new KeyboardEvent('keydown', { key: 'Escape' }));
+        expect(close).toHaveBeenCalledOnce();
     });
 
     it('stays open with the server refusal in words when a group may not be given', () => {
