@@ -109,6 +109,13 @@ describe('template-source helpers', () => {
                 ),
             ).toBe('invoice.dsheet');
             expect(templateSourceFilename(template(), nothingAdvertised)).toBe('invoice.docx');
+            for (const [mime, name] of [
+                ['application/vnd.openxmlformats-officedocument.wordprocessingml.template', 'invoice.dotx'],
+                ['application/vnd.openxmlformats-officedocument.spreadsheetml.template', 'invoice.xltx'],
+                ['application/vnd.openxmlformats-officedocument.presentationml.template', 'invoice.potx'],
+            ]) {
+                expect(templateSourceFilename(template({ sourceMimeType: mime }), nothingAdvertised)).toBe(name);
+            }
         });
 
  it('infers the right HALF of the axis when the row carries no mime', () => {
