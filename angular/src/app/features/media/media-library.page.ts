@@ -341,11 +341,10 @@ export class MediaLibraryPage implements OnInit {
         // Node id via the same `/vfs/files` stat the explorer uses; switchMap
         // tears down the previous channel subscription on navigation.
         toObservable(this.state.currentDir).pipe(
-            switchMap(dir => this.statFolderId(dir)),
-            switchMap(folderId => folderId === null ? EMPTY : this.liveEvents.watch(folderId)),
+            switchMap(dir => this.changesIn(dir)),
             debounceTime(300),
             takeUntilDestroyed(this.destroyRef),
-        ).subscribe(() => this.resetAndLoad());
+        ).subscribe(change => this.followChange(change));
 
         // The right panel follows the selection in MediaPageStateService.
     }
@@ -664,6 +663,28 @@ export class MediaLibraryPage implements OnInit {
             return parts.length >= 3 ? '/' + parts.slice(0, 3).join('/') : '/media';
         }
         return '/media';
+    }
+
+    /** What happens in a collection while it is shown; `gone` when it is the collection itself that was deleted. */
+    private changesIn(dir: string): Observable<{ dir: string; gone: boolean }> {
+        return this.statFolderId(dir).pipe(
+            switchMap(id => id === null ? EMPTY : this.liveEvents.watch(id).pipe(
+                map(event => ({ dir, gone: event.type === 'node.deleted' && event.nodeId === id })),
+            )),
+        );
+    }
+
+    /** A deleted collection is left for its space, with a word: read again, it would only look empty. */
+    private followChange({ dir, gone }: { dir: string; gone: boolean }): void {
+        if (!gone) {
+            this.resetAndLoad();
+            return;
+        }
+        // Left already: the person deleted it here, or went elsewhere.
+        if (this.state.currentDir() !== dir) return;
+        this.toast.info('This collection was deleted', dir.split('/').at(-1));
+        this.state.currentDir.set(this.deriveSpaceRoot(dir));
+        this.loadCollections();
     }
 
     private buildTree(flat: { path: string; name: string; depth: number }[]): import('./media.types').CollectionNode[] {
