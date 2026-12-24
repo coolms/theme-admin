@@ -18,3 +18,4 @@ import '../projects/workspace-edit/src/app/editors/text-editor.component.spec';
 import '../projects/workspace-edit/src/app/editors/text-io.spec';
 import '../projects/workspace-edit/src/app/editors/page-editor-profiles.spec';
 import '../projects/workspace-edit/src/app/editors/page-pictures.spec';
+import '../projects/workspace-edit/src/app/app.component.spec';

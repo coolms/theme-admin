@@ -9,7 +9,7 @@ export const SIGNED_OUT = 'You are signed out.';
 export type PageOpening =
     | { readonly kind: 'refused-address'; readonly sentence: string }
     | { readonly kind: 'signed-out'; readonly sentence: string }
-    | { readonly kind: 'opened'; readonly address: EditorAddress; readonly state: EditorShellState; readonly mimeType: string; readonly node?: unknown };
+    | { readonly kind: 'opened'; readonly address: EditorAddress; readonly state: EditorShellState; readonly mimeType: string; readonly node?: unknown; /** The status the read was refused with. */ readonly refusedWith?: number };
 
 /** What opening a page needs. */
 export interface OpenDeps {
@@ -50,7 +50,7 @@ export async function openPage(deps: OpenDeps): Promise<PageOpening> {
             path, name, rights: { read: false, write: false }, opensWith: { editor: null, viewer: null }, version: '',
             refusal: facts.sentence ?? CANNOT_OPEN,
         });
-        return { kind: 'opened', address: reading.address, state: refused, mimeType: '' };
+        return { kind: 'opened', address: reading.address, state: refused, mimeType: '', refusedWith: facts.status };
     }
     const opened = openEditor(facts.facts);
     const shell = reading.address.mode === 'view' ? switchMode(opened, 'view')[0] : opened;
