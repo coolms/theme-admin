@@ -11,6 +11,11 @@ major number means here.
 - **A diagram changed while it is saved stays unsaved on the editors page**: the page went to reading once the save was
   answered and drew the diagram again as stored, so a change made meanwhile was gone without a question. It stays in
   editing now, and so do words typed in a field that was not left yet. Needs @coolms/ui-client 0.1.0-alpha.33.
+- **A file uploaded in Documents stays the file it is**: Upload template no longer offers to make a second copy in another
+  format. Upload here, on a folder of the tree, uploads files into that folder and names it; before, it opened the Upload
+  template dialog and could only make a template.
+- **What people may set takes a list**: a setting that is a list of choices, such as the working days, is drawn with one
+  box for each choice. It was a drop-down of single words, and the server refuses a single word.
 - **The rights of an image or a collection open as they are**: both dialogs of the media library opened as "Public"
   whatever the rights were, so Apply could open what was closed. They show the present rights now, and when those cannot
   be read nothing can be applied. The three presets of an image work: the server refused each of them. The group of a

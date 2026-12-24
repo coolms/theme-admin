@@ -64,7 +64,7 @@ import { transformVfsToTree, type VfsTreeNode } from './vfs-tree.helpers';
                             class="cms-document-folders-tree__title"
                             [class.cms-document-folders-tree__title--active]="isActive(root.path)"
                             (click)="select(root.path)"
-                            (contextmenu)="onContextMenu($event, root.path)"
+                            (contextmenu)="onContextMenu($event, root.path, root.title)"
                         >{{ root.title }}</button>
                     }
 
@@ -107,7 +107,7 @@ import { transformVfsToTree, type VfsTreeNode } from './vfs-tree.helpers';
                         type="button"
                         class="cms-document-folders-tree__node"
                         (click)="select(node.path)"
-                        (contextmenu)="onContextMenu($event, node.path)"
+                        (contextmenu)="onContextMenu($event, node.path, node.name)"
                     >
                         <i class="bi" [class.bi-folder]="!isExpanded(node.path)"
                            [class.bi-folder2-open]="isExpanded(node.path)"></i>
@@ -340,7 +340,7 @@ export class DocumentFoldersTreeComponent implements OnInit {
      * because the tree's "selection" is navigation (`currentPath`),
      * not a multi-select list.
      */
-    protected onContextMenu(event: MouseEvent, path: string): void {
+    protected onContextMenu(event: MouseEvent, path: string, name: string): void {
         event.preventDefault();
         event.stopPropagation();
         const nodes = this.state.toolbarNodes();
@@ -355,7 +355,7 @@ export class DocumentFoldersTreeComponent implements OnInit {
             },
             (action) => {
                 if (action === 'upload-here') {
-                    this.state.uploadToFolderRequested$.next(path);
+                    this.state.uploadToFolderRequested$.next({ path, name });
                 }
                 // -- creates UNDER the right-clicked folder, which is
                 // why it carries the path rather than reading currentPath.

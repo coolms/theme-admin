@@ -20,13 +20,6 @@ interface HydraCollection<T> {
  * Spreadsheet preview helpers, ...); this service is the entry point
  * for cross-format work.
  */
-/**
- * What a conversion produces. A template lands in the hidden templates folder
- * and is generated FROM; a document lands where the operator filed it and is
- * opened directly.
- */
-export type NativeTarget = 'template' | 'document';
-
 @Injectable({ providedIn: 'root' })
 export class DocumentAggregatorService {
     private readonly http = inject(HttpClient);
@@ -35,26 +28,10 @@ export class DocumentAggregatorService {
  * Unified create-from-upload. MIME-routes the multipart
      * body to the matching backend `DocumentFormatProviderInterface`.
      */
-    uploadTemplate(
-        file: File,
-        folderPath: string,
-        convert = false,
-        target: NativeTarget = 'template',
-    ): Observable<DocumentTemplate> {
+    uploadTemplate(file: File, folderPath: string): Observable<DocumentTemplate> {
         const formData = new FormData();
         formData.append('file', file);
         formData.append('folderPath', folderPath);
-        // `convert` asks the backend to ALSO read the upload into its native
-        // editable source, keeping the original beside it. Sent only when
-        // asked for: the backend ignores it where the format cannot convert,
-        // but not sending it keeps the common upload's body unchanged.
-        if (convert) {
-            formData.append('convert', '1');
-            // What the conversion should PRODUCE. Sent only alongside
-            // `convert`, because on its own it means nothing and a field the
-            // server must ignore is a field someone later assumes is read.
-            formData.append('target', target);
-        }
 
         return this.http.post<DocumentTemplate>(
             '/api/v1/document/templates/upload',
