@@ -17,7 +17,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
 
-import { DocumentAggregatorService, type NativeTarget } from './document-aggregator.service';
+import { DocumentAggregatorService } from './document-aggregator.service';
 import { FormatInfoService } from './format-info.service';
 import {
     ReplaceTemplateDialogComponent,
@@ -129,43 +129,6 @@ export interface DocumentUploadDialogData {
                                placeholder="/documents/contracts" />
                     </label>
 
-                    <!-- The question is asked of the ORIGINAL, and only where
-                         the format can answer it. Off by default: keeping the
-                         uploaded bytes exactly as they are is what most people
-                         want from a template they designed elsewhere. -->
-                    @if (canConvert()) {
-                        <label class="cms-document-upload__convert">
-                            <input type="checkbox" [(ngModel)]="convert" />
-                            <span>
-                                <strong>Also make it editable here</strong>
-                                <small>
-                                    Reads the workbook into a CoolMS document you can edit in the
-                                    grid. Your original file is kept beside it, so nothing is lost,
-                                    but borders, images and charts are not part of the editable
-                                    format.
-                                </small>
-                            </span>
-                        </label>
-
-                        <!-- Shown only once the conversion is asked for: on its
-                             own this choice describes nothing. -->
-                        @if (convert) {
-                            <label class="cms-document-upload__field cms-document-upload__target">
-                                <span>Add it as</span>
-                                <select class="cms-input" [(ngModel)]="target">
-                                    <option value="document">A document I can edit</option>
-                                    <option value="template">A template to generate from</option>
-                                </select>
-                                <small>
-                                    @if (target === 'document') {
-                                        Lands in this folder, next to your other work.
-                                    } @else {
-                                        Lands in the folder's hidden templates area, ready to fill.
-                                    }
-                                </small>
-                            </label>
-                        }
-                    }
                 }
 
                 <footer class="cms-document-upload__footer">
@@ -263,22 +226,6 @@ export interface DocumentUploadDialogData {
             flex-direction: column;
             gap: 4px;
         }
-        /* The checkbox sits beside its explanation rather than above it: the
-           small print is the part that makes the choice informed, so it has to
-           read as one thing with the control. */
-        .cms-document-upload__convert {
-            display: flex;
-            align-items: flex-start;
-            gap: 8px;
-            cursor: pointer;
-        }
-        .cms-document-upload__convert input { margin-top: 3px; }
-        .cms-document-upload__convert span { display: flex; flex-direction: column; gap: 2px; }
-        .cms-document-upload__convert small {
-            font-size: 0.78rem;
-            line-height: 1.35;
-            color: var(--cms-text-muted);
-        }
         .cms-document-upload__field span {
             font-size: 0.85rem;
             color: var(--cms-text-muted);
@@ -311,41 +258,6 @@ export class DocumentUploadDialog {
     @ViewChild('fileInput') protected fileInput!: ElementRef<HTMLInputElement>;
 
     protected readonly selectedFile = signal<File | null>(null);
-
-    /**
-     * Whether to ALSO read the upload into an editable CoolMS document.
-     *
-     * Off by default, and that is the honest default: someone uploading a
-     * workbook they designed in Excel usually wants it back exactly as it is,
-     * and conversion trades fidelity -- borders, images and charts have no place
-     * in the grid model -- for editability.
-     */
-    protected convert = false;
-
-    /**
-     * What the conversion produces.
-     *
-     * Defaults to a DOCUMENT: someone who ticked "make it editable here" has
-     * said they want to work on the file, and a template is the answer to a
-     * different question -- it was also the only answer available until the
-     * conversion learnt to produce both.
-     */
-    protected target: NativeTarget = 'document';
-
-    /**
-     * Only spreadsheets can be converted today.
-     *
-     * Word's native source is a `.dtmpl` and Presentation has no native format
-     * yet, so offering the choice for those would be a promise the backend
-     * would silently decline. Decided from the FILE rather than from a
-     * capability endpoint because the backend already ignores the flag where it
-     * does not apply -- the checkbox is an affordance, not the gate.
-     */
-    protected readonly canConvert = computed(() => {
-        const name = this.selectedFile()?.name.toLowerCase() ?? '';
-
-        return name.endsWith('.xlsx');
-    });
 
     protected readonly uploading = signal(false);
     protected readonly errorMessage = signal<string | null>(null);
@@ -404,12 +316,7 @@ export class DocumentUploadDialog {
         this.errorMessage.set(null);
         try {
             const template = await firstValueFrom(
-                this.aggregator.uploadTemplate(
-                    file,
-                    folderPath,
-                    this.convert && this.canConvert(),
-                    this.target,
-                ),
+                this.aggregator.uploadTemplate(file, folderPath),
             );
             this.uploading.set(false);
             this.dialogRef.close(template);
