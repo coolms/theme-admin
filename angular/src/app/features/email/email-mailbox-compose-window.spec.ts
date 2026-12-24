@@ -47,6 +47,8 @@ describe('EmailMailboxPageComponent -- the compose window', () => {
     let removed: string[];
     /** What the server was asked to read as recipients, and the answers given by hand. */
     let reads: Array<{ text: string; answer: Subject<RecipientsAnswerDto> }>;
+    /** What the page looked for in the contacts, once the typing had stopped. */
+    let lookedFor: string[];
     /** What the page asked, and what the person answers. */
     let questions: Array<{ title: string; message?: string; confirmLabel?: string; cancelLabel?: string }>;
     let answer: boolean;
@@ -60,6 +62,8 @@ describe('EmailMailboxPageComponent -- the compose window', () => {
         removed = [];
         const readings: typeof reads = [];
         reads = readings;
+        const looked: string[] = [];
+        lookedFor = looked;
         // This test's own drafts: the mock below closes over them, so a save still pending from an earlier test's
         // page writes into that page's drafts, never into these.
         const drafts = new FakeDraftsApi();
@@ -120,7 +124,7 @@ describe('EmailMailboxPageComponent -- the compose window', () => {
                     provide: ConfirmDialogService,
                     useValue: { open: (q: { title: string }) => { asked.push(q); return of(answer); } },
                 },
-                { provide: ContactsService, useValue: {} },
+                { provide: ContactsService, useValue: { list: (q: string) => { looked.push(q); return of([]); } } },
                 { provide: DateTimeFormatService, useValue: { row: () => '', auto: () => '', date: () => '', time: () => '', dateTime: () => '' } },
                 { provide: ErrorHandlerService, useValue: {} },
                 { provide: EmailLiveEventsService, useValue: { watch: () => live } },
@@ -750,6 +754,14 @@ describe('EmailMailboxPageComponent -- the compose window', () => {
         });
         reads[which].answer.complete();
     };
+
+    it('looks for what is typed in the contacts once the typing has stopped, and for that alone', async () => {
+        await compose([], 'Lunch', 'Noon?');
+        typeTo('an');
+        typeTo('ann');
+        await eventually(() => lookedFor.length > 0, 'the contacts asked');
+        expect(lookedFor).toEqual(['ann']);
+    });
 
     it('Send waits until the recipient just typed is read, and sends it as the server wrote it, once', async () => {
         await compose([], 'Lunch', 'Noon?');
