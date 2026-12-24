@@ -25,13 +25,13 @@ export interface MigrateResult {
  * "Migrate version" dialog for the Process Cockpit detail page.
  *
  * A single dropdown of the instance definition's OTHER deployed versions
- * (the current one is excluded). Re-pinning a suspended instance to the
+ * (the current one is excluded). Re-pinning the instance to the
  * chosen version is the host page's job (it owns the POST + toast + detail
  * re-fetch); this dialog is a pure picker that resolves with a
  * {@link MigrateResult} on submit, or `null` on cancel.
  *
- * The host only opens this when the instance is Suspended AND has at least
- * one non-current version, so the dropdown is never empty.
+ * The layout offers this only when the instance has at least one
+ * non-current version, so the dropdown is never empty.
  */
 @Component({
     selector: 'app-migrate-dialog',
@@ -42,7 +42,7 @@ export interface MigrateResult {
         <app-modal title="Migrate version" [width]="480">
             <div class="fields">
                 <p class="lead">
-                    Move this suspended instance to a different deployed version of its
+                    Move this instance to a different deployed version of its
                     definition. Token positions must exist in the target version.
                 </p>
 

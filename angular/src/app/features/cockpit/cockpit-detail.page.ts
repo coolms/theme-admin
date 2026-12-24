@@ -56,7 +56,7 @@ import type {
  * detail). adds state-gated steering actions to the header:
  *   - running   -> Suspend, Set variable, Cancel
  *   - suspended -> Resume, Set variable, Cancel
- *   - failed    -> Retry
+ *   - failed    -> Retry, and what the layout adds to repair it
  *   - terminal (completed / cancelled) -> read-only (no actions)
  * Cancel confirms first (destructive); every successful action re-fetches the
  * detail (so the state badge + tokens + history + variables refresh) and
@@ -425,7 +425,7 @@ export class CockpitDetailPageComponent implements OnInit {
      *
      * The YAML's footer order produces the correct per-state order once
      * filtered: running -> Suspend/Set-var/Cancel, suspended ->
-     * Resume/[Migrate]/Set-var/Cancel, failed -> Retry.
+     * Resume/[Migrate]/Set-var/Cancel, failed -> Retry first.
      */
     protected readonly steeringActions = computed<ToolbarAction[]>(() =>
         this.layoutActions.resolve(this.layout()?.footerActions, this.actionContext()),
