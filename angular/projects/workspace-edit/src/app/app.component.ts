@@ -363,12 +363,13 @@ export class AppComponent implements OnInit {
             if (editor?.copy === undefined) throw new HostedSaveRefused(0, 'The editor is not ready to save.');
             const copy = await editor.copy(name.trim());
             written = copy;
-            tellFrame(window, { type: 'coolms.editor.saved', path: copy.path });
             const address = editorAddress({ ...o.address, path: copy.path, mode: 'edit' }, this.editorPath());
             const read = await this.read(new URL(address, location.origin).href);
             // The page names the copy from here on, so a reload of it opens the copy.
             window.history.replaceState(window.history.state, '', address);
             this.show(read);
+            // Said once it is on the screen: the frame's host names the file by this path.
+            tellFrame(window, { type: 'coolms.editor.saved', path: copy.path });
             this.copied.set([`Saved as a copy: ${read.opening.state.name}.`, ...(copy.said ?? [])]);
         }, () => written);
     }
@@ -388,6 +389,9 @@ export class AppComponent implements OnInit {
                 ?? (copy === null ? 'This did not work. Try again.' : 'Try to open it from its folder.');
             const name = copy?.path.slice(copy.path.lastIndexOf('/') + 1);
             this.wayOnRefused.set(copy === null ? why : `Saved as ${name}, but it could not be opened. ${why}`);
+            const o = this.opening();
+            // The folder has a new file, and the page still shows the one it had: that one is named.
+            if (copy !== null && o?.kind === 'opened') tellFrame(window, { type: 'coolms.editor.saved', path: o.address.path });
             const s = this.state();
             if (s !== null && copy === null && err instanceof HostedSaveRefused && err.status === 404) {
                 // Deleted in the meantime: from here on the page says that, and offers what is left to do.

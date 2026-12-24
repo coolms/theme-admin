@@ -65,6 +65,18 @@ describe('the editors page after a save that was refused', () => {
         (q('cms-editor-bar-save')!.querySelector('button') as HTMLButtonElement).click();
         await settle();
     };
+    /** What the page tells the window it is framed in while this runs. */
+    const toldWhile = async (act: () => Promise<void>): Promise<unknown[]> => {
+        const told: unknown[] = [];
+        const own = Object.getOwnPropertyDescriptor(window, 'parent')!;
+        Object.defineProperty(window, 'parent', { configurable: true, value: { postMessage: (message: unknown) => void told.push(message) } });
+        try {
+            await act();
+        } finally {
+            Object.defineProperty(window, 'parent', own);
+        }
+        return told;
+    };
     /** The window the page is framed in asks it to leave; what the page tells it. */
     const askToLeave = (): unknown[] => {
         const told: unknown[] = [];
@@ -234,8 +246,11 @@ describe('the editors page after a save that was refused', () => {
         expect(copy).toHaveBeenCalledWith('mine.png');
         expect(before.host.readOnly(), 'nothing is typed that the copy would not have').toBe(true);
         files.set('/home/u/mine.png', { mimeType: 'image/png', content: '', hash: 'c1' });
-        answer({ path: '/home/u/mine.png', said: ['One drawing was left out.'] });
-        await settle();
+        const told = await toldWhile(async () => {
+            answer({ path: '/home/u/mine.png', said: ['One drawing was left out.'] });
+            await settle();
+        });
+        expect(told, 'the frame names the file on the screen').toContainEqual({ type: 'coolms.editor.saved', path: '/home/u/mine.png' });
         expect(new URLSearchParams(location.search).get('path')).toBe('/home/u/mine.png');
         expect(new URLSearchParams(location.search).get('return')).toBe('/workspace/drive/');
         expect(q('cms-editor-bar-name')!.textContent!.trim()).toBe('mine.png');
@@ -254,8 +269,9 @@ describe('the editors page after a save that was refused', () => {
         asked.input.mockResolvedValue('mine.png');
         await press('we-copy');
         expect(q('we-way-on-refused')!.textContent).toBe('A file of that name exists.');
-        await press('we-copy');
+        const told = await toldWhile(() => press('we-copy'));
         expect(q('we-way-on-refused')!.textContent).toContain('Saved as mine.png, but it could not be opened.');
+        expect(told, 'the file that stays on the screen is named, not the copy').toEqual([{ type: 'coolms.editor.saved', path: '/home/u/a.png' }]);
         expect(FakeKitEditor.drawn, 'the edits are still here').toBe(1);
         expect(new URLSearchParams(location.search).get('path')).toBe('/home/u/a.png');
     });
