@@ -35,7 +35,7 @@ const all = (...recipients: RecipientDto[]): RecipientsAnswerDto => ({ recipient
 const no = (text: string, unfinished = false): RecipientsAnswerDto['refused'][number] => ({ text, detail: `Not read: ${text}`, unfinished });
 
 /**
- * The recipient field to Dmitry's word: a bare address, a name with an address, several at once, also pasted, all read
+ * The recipient field: a bare address, a name with an address, several at once, also pasted, all read
  * by the server alone; each one read is a chip with its name and a Remove button; a wrong piece is named alone and the
  * others stay. And Enter never takes a contact in place of an address that was typed.
  */
