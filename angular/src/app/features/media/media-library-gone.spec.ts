@@ -83,6 +83,19 @@ describe('MediaLibraryPage: what happens to the open collection', () => {
         expect(seen).toEqual([true]);
     });
 
+    it('says the end once, and what follows it only as a change, after the wait', () => {
+        page.changesIn(OPEN).subscribe(change => page.followChange(change));
+
+        events.next(event('node.deleted', 'trips-id'));
+        events.next(event('node.deleted', 'photo-id'));
+        const said = ['This collection was deleted: trips', 'tree read again'];
+        expect(done).toEqual(said);
+        vi.advanceTimersByTime(300);
+
+        expect(done).toEqual([...said, 'read again']);
+        expect(currentDir()).toBe('/media');
+    });
+
     it('watches nothing where the collection cannot be read', () => {
         page.changesIn('/media/closed').subscribe();
         expect(watched).toEqual([]);
