@@ -70,7 +70,8 @@ export interface DocumentGenerationDto {
     completedAt:        string | null;
     audienceCriteria:   Record<string, unknown>;
     plainVariables:     Record<string, unknown>;
-    outputBasePath:     string;
+    /** Null when no folder was chosen. */
+    outputBasePath:     string | null;
     filenamePattern:    string;
     failedInstanceIds:  string[];
 }

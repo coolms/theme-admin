@@ -398,7 +398,8 @@ export class CmsDocumentGenerationWizardComponent implements OnInit {
             this.audience.set(d.audience);
             this.audienceLabels.set(d.audienceLabels ?? {});
             this.plainVariables.set(d.plainVariables);
-            this.outputBasePath.set(d.outputBasePath);
+            // A draft with no chosen folder leaves the one the wizard was opened in.
+            this.outputBasePath.set(d.outputBasePath ?? this.outputBasePath());
             this.filenamePattern.set(d.filenamePattern);
         });
     }

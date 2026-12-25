@@ -10,7 +10,9 @@ major number means here.
 
 - **A document made from a template lies beside it unless a folder is chosen**: the wizard put every document into the
   shared folder by itself. It starts on "Beside the template" now, and from someone else's template the document goes to
-  your own documents. A draft kept from before holds a folder nobody chose, so it is not offered again.
+  your own documents. With several recipients the documents no longer go to each one's own documents by themselves:
+  choose "Recipient's personal documents" for that. A draft kept from before holds a folder nobody chose, so it is not
+  offered again.
 - **A picture chosen from the media library is in the saved document**: in a Word file and in a document the picture
   button offers images only and puts the original itself into the text. It put in an address, which a save left out.
 

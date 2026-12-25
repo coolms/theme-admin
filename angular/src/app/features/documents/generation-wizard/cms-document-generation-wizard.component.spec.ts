@@ -250,7 +250,12 @@ describe('CmsDocumentGenerationWizardComponent -- the name a document gets', () 
 describe('CmsDocumentGenerationWizardComponent -- the folder a document goes to', () => {
     const template = { id: 't1', name: 'Welcome letter', contextSchema: { variables: [{ path: '@user', entityType: 'User' }] } } as unknown as DocumentTemplate;
 
-    function build(folder?: string): { el: HTMLElement; settle: () => void; send: () => Promise<CreateDocumentGenerationPayload>; next: () => HTMLButtonElement } {
+    function build(folder?: string, draft?: WizardDraft): {
+        el: HTMLElement;
+        settle: () => void;
+        send: () => Promise<CreateDocumentGenerationPayload>;
+        next: () => HTMLButtonElement;
+    } {
         const sent: CreateDocumentGenerationPayload[] = [];
         TestBed.configureTestingModule({
             providers: [
@@ -266,7 +271,13 @@ describe('CmsDocumentGenerationWizardComponent -- the folder a document goes to'
                     },
                 },
                 { provide: ToastService, useValue: { success: () => undefined, error: () => undefined } },
-                { provide: WizardDraftService, useValue: { maybeRestore: () => undefined, save: () => undefined, clear: () => undefined } },
+                {
+                    provide: WizardDraftService,
+                    useValue: {
+                        maybeRestore: (_id: string, apply: (d: WizardDraft) => void) => { if (draft) apply(draft); },
+                        save: () => undefined, clear: () => undefined,
+                    },
+                },
                 { provide: Store, useValue: { selectSnapshot: (sel: unknown) => (sel === AuthState.currentUser ? { id: 'u-me' } : null) } },
                 { provide: FilterAudienceEntity, useValue: { matches: (type?: string) => type === 'User', value: () => 'User' } },
             ],
@@ -329,5 +340,27 @@ describe('CmsDocumentGenerationWizardComponent -- the folder a document goes to'
         const { el, send } = build('/docs/letters');
         expect(chosen(el)).toBe('custom');
         expect((await send()).outputBasePath).toBe('/docs/letters/');
+    });
+
+    const kept = (outputBasePath: string | null): WizardDraft => ({
+        version: 3, timestamp: Date.now(), templateId: 't1', currentStepId: 'output', mode: 'single', recipientsRql: '',
+        recipientsCount: null, audience: {}, plainVariables: {}, outputBasePath, filenamePattern: '',
+    });
+
+    it('a restored draft with no folder sends none', async () => {
+        const { el, send } = build(undefined, kept(null));
+        expect(chosen(el)).toBe('beside');
+        expect(await send()).not.toHaveProperty('outputBasePath');
+    });
+
+    it('a restored draft with no folder leaves the one the wizard was opened in', async () => {
+        const { el, send } = build('/docs/letters', kept(null));
+        expect(chosen(el)).toBe('custom');
+        expect((await send()).outputBasePath).toBe('/docs/letters/');
+    });
+
+    it('a folder chosen in a restored draft stays the chosen one', async () => {
+        const { send } = build('/docs/letters', kept('/docs/'));
+        expect((await send()).outputBasePath).toBe('/docs/');
     });
 });
