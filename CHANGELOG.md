@@ -8,6 +8,15 @@ major number means here.
 
 ## Unreleased
 
+- **A picture chosen from the media library is in the saved document**: in a Word file and in a document the picture
+  button offers images only and puts the original itself into the text. It put in an address, which a save left out.
+
+- **"My files" of the media picker shows the person's own files**: it asked for a folder named by the address the person
+  signs in with, and a person's folder is named by the account's id.
+
+- **Choosing one image always gives the image**: after "plain HTML" was once chosen for page content, a picture chosen
+  for a PDF page was not put in, and nothing said so.
+
 - **A workbook's dates follow the person's date format on Workspace's editors page**: a cell with Excel's short date was
   shown as 2023-06-26 there, whatever the profile says. The page takes the address of the person's settings from the
   Workspace manifest. Needs a server whose manifest gives it; without it the dates stay as they were.

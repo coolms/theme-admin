@@ -60,7 +60,8 @@ const SINGLE_CONFIG_DEFAULTS: SingleConfig = {
  *     gallery, with placement and caption.
  *   - 'image': just one image. The mode tabs, the placement row and the
  *     insert-as footer are hidden, because none of them survive the caller's
- *     use (the PDF viewer stamps the picture onto a page).
+ *     use (the PDF viewer stamps the picture onto a page, a document holds its
+ *     bytes). It always answers with the asset, never with plain HTML.
  */
 export type MediaPickerPurpose = 'insert' | 'image';
 
@@ -84,6 +85,8 @@ export type MediaPickerHostResult =
         readonly size:       SingleSize;
         readonly kind:       MediaKind;
         readonly mime:       string;
+        /** Where the original is stored; null when that is not known. */
+        readonly path:       string | null;
         readonly previewUrl: string | null;
         readonly alt:        string | null;
         readonly width:      number | null;
@@ -580,7 +583,8 @@ export class MediaPickerHostComponent {
         if (!uuid) { this.dialogRef.close(null); return; } // unexpected emit shape
         const cfg = this.singleConfig();
         const size = cfg.size;
-        const insertMode = this.readInsertMode();
+        // What a person last chose for page content is no choice for a caller of one image.
+        const insertMode = this.imageOnly ? 'widget' : this.readInsertMode();
 
         this.svc.get(uuid).subscribe({
             next: (a: MediaAssetDto) => {
@@ -596,8 +600,9 @@ export class MediaPickerHostComponent {
                     size,
                     kind,
                     mime:    a.mimeType,
+                    path:    a.path ?? null,
                     previewUrl,
-                    alt:     null,
+                    alt:     this.imageOnly ? a.title : null,
                     width:   cfg.width,
                     height:  cfg.height,
                     align:   cfg.align,
@@ -610,6 +615,7 @@ export class MediaPickerHostComponent {
                 size,
                 kind: 'image',
                 mime: '',
+                path: null,
                 previewUrl: null,
                 alt:     null,
                 width:   cfg.width,
