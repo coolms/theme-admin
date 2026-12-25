@@ -20,8 +20,9 @@ export interface EditorsPart {
 export function editorsPartOf(manifest: unknown): EditorsPart | null {
     const editors = (manifest as { editors?: unknown } | null)?.editors as Partial<EditorsPart> | undefined;
     const vfs = editors?.vfs as Partial<EditorsPart['vfs']> | undefined;
-    // A path of this origin: one slash. After two, or a slash and a backslash, a browser reads the name of a host.
-    const isPath = (v: unknown): v is string => typeof v === 'string' && /^\/(?![/\\])/.test(v);
+    // A path of this origin: one slash. After two, or a slash and a backslash, a browser reads the name of a host, and
+    // it drops a tab and a line break wherever they stand, so an address with one of them is not taken.
+    const isPath = (v: unknown): v is string => typeof v === 'string' && /^\/(?![/\\])[^\t\n\r]*$/.test(v);
     if (!editors || !isPath(editors.apiBase) || !vfs || !isPath(vfs.fileContentUrl) || !isPath(vfs.binaryWriteUrl)) {
         return null;
     }
