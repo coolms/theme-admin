@@ -8,6 +8,15 @@ major number means here.
 
 ## Unreleased
 
+- **A picture chosen from the media library is in the saved document**: in a Word file and in a document the picture
+  button offers images only and puts the original itself into the text. It put in an address, which a save left out.
+
+- **"My files" of the media picker shows the person's own files**: it asked for a folder named by the address the person
+  signs in with, and a person's folder is named by the account's id.
+
+- **Choosing one image always gives the image**: after "plain HTML" was once chosen for page content, a picture chosen
+  for a PDF page was not put in, and nothing said so.
+
 - **Group presets have a page** (Identity, Group presets): the named sets of groups an invitation starts from can be
   made, changed and deleted there, and the ticks of an invitation can be saved as one. An invitation already sent keeps
   its groups. The invitation form lists all presets; it was given the first twenty only.

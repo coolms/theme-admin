@@ -69,6 +69,14 @@ describe('MediaPickerHostComponent plain HTML insert', () => {
         expect(html).not.toContain('/vfs/files/signed/');
     });
 
+    it('answers with the asset when the caller wants one image, whatever was chosen for page content', () => {
+        TestBed.overrideProvider(DIALOG_DATA, { useValue: { options: {}, purpose: 'image' } });
+        asset = { ...asset, path: '/media/private/a.png', title: 'A cat' };
+        TestBed.createComponent(MediaPickerHostComponent).componentInstance.onPicked('uuid-1');
+
+        expect(closed[0]).toMatchObject({ type: 'widget', uuid: 'uuid-1', path: '/media/private/a.png', alt: 'A cat' });
+    });
+
     it('uses the display URL on a server that sends no stableUrls', () => {
         asset = { ...asset, originalUrl: '/media/images/public/a.png', stableUrls: undefined };
 
