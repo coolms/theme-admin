@@ -8,6 +8,11 @@ major number means here.
 
 ## Unreleased
 
+- **A document made from a template lies beside it unless a folder is chosen**: the wizard put every document into the
+  shared folder by itself. It starts on "Beside the template" now, and from someone else's template the document goes to
+  your own documents. With several recipients the documents no longer go to each one's own documents by themselves:
+  choose "Recipient's personal documents" for that. A draft kept from before holds a folder nobody chose, so it is not
+  offered again.
 - **A file dropped beside its place opens no tab over the admin**: Chrome opened it in a new tab when it missed a drop
   zone, or was a PDF dropped on a text being written. Such a drop is refused on every page and in every dialog, and the
   pointer says so before it.

@@ -229,8 +229,13 @@ export class CmsDocumentGenerationWizardComponent implements OnInit {
     protected readonly submittedPlainVariables = computed(() =>
         onlyCallerFillable(this.plainVariables(), this.fillablePaths()),
     );
-    protected readonly outputBasePath = signal<string>(
-        this.dialogData.folder ? this.dialogData.folder.replace(/\/*$/, '/') : '',
+    /**
+     * The folder the person chose, or the one the wizard was opened in; null while none is, and then none is sent: the
+     * server puts the document beside its template, or into the person's own documents from someone else's template.
+     * An empty text is a custom path not typed yet.
+     */
+    protected readonly outputBasePath = signal<string | null>(
+        this.dialogData.folder ? this.dialogData.folder.replace(/\/*$/, '/') : null,
     );
     protected readonly filenamePattern = signal<string>('');
     /** The name a document would get, as the server resolves it; null until it answers, or when it cannot. */
@@ -322,7 +327,7 @@ export class CmsDocumentGenerationWizardComponent implements OnInit {
                 id: 'output',
                 label: 'Output',
                 // An empty name is the server's rule, never a missing one.
-                canProceed: () => this.outputBasePath().trim() !== '',
+                canProceed: () => this.outputBasePath()?.trim() !== '',
             },
             { id: 'review', label: 'Review', canProceed: () => !this.submitting() },
         ];
@@ -370,20 +375,6 @@ export class CmsDocumentGenerationWizardComponent implements OnInit {
             this.draft.save(this.template.id, payload);
         });
 
-        // Seed a sensible default output base path when none is set.
-        // Filter mode with a `@user` schema variable goes to personal
-        // inbox; everything else lands in the shared folder.
-        effect(() => {
-            if (this.outputBasePath() !== '') {
-                return;
-            }
-            const isFilter = this.mode() === 'filter';
-            const hasUser = this.schemaVariables().some((v) => v.path === '@user');
-            this.outputBasePath.set(
-                isFilter && hasUser ? '/home/{var:@user.id}/docs/inbox/' : '/docs/',
-            );
-        }, { allowSignalWrites: true });
-
         // The name a document would get, as the server resolves it: its rule while the name is empty, else the
         // typed pattern. Asked a moment after the typing stops.
         toObservable(this.filenamePattern).pipe(
@@ -407,7 +398,8 @@ export class CmsDocumentGenerationWizardComponent implements OnInit {
             this.audience.set(d.audience);
             this.audienceLabels.set(d.audienceLabels ?? {});
             this.plainVariables.set(d.plainVariables);
-            this.outputBasePath.set(d.outputBasePath);
+            // A draft with no chosen folder leaves the one the wizard was opened in.
+            this.outputBasePath.set(d.outputBasePath ?? this.outputBasePath());
             this.filenamePattern.set(d.filenamePattern);
         });
     }
@@ -443,6 +435,7 @@ export class CmsDocumentGenerationWizardComponent implements OnInit {
 
     private buildPayload(): CreateDocumentGenerationPayload {
         const mode = this.mode();
+        const folder = this.outputBasePath();
         const audienceCriteria: Record<string, unknown> = { ...this.audience() };
         if (mode === 'filter') {
             // `rql` + `entityType` are the keys `FilterAudienceMaterializer`
@@ -462,7 +455,7 @@ export class CmsDocumentGenerationWizardComponent implements OnInit {
             mode,
             audienceCriteria,
             plainVariables:   this.submittedPlainVariables(),
-            outputBasePath:   this.outputBasePath(),
+            ...(folder !== null ? { outputBasePath: folder } : {}),
             ...(this.filenamePattern().trim() !== '' ? { filenamePattern: this.filenamePattern() } : {}),
         };
     }

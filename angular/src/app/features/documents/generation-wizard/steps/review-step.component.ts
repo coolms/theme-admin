@@ -61,7 +61,13 @@ import type { WizardMode } from './mode-step.component';
             }
 
             <dt>Output folder</dt>
-            <dd>{{ outputBasePath() || '—' }}</dd>
+            <dd data-test="review-folder">
+                @if (outputBasePath(); as folder) {
+                    {{ folder }}
+                } @else {
+                    Beside the template, or in your own documents if the template is someone else's
+                }
+            </dd>
 
             <dt>File name</dt>
             <dd data-test="review-file-name">{{ fileName() ?? '—' }}</dd>
@@ -102,7 +108,8 @@ export class CmsWizardReviewStepComponent {
     readonly recipientsCount = input<number | null>(null);
     readonly audience = input<Record<string, string>>({});
     readonly plainVariables = input<Record<string, unknown>>({});
-    readonly outputBasePath = input<string>('');
+    /** Null while no folder was chosen. */
+    readonly outputBasePath = input<string | null>(null);
     /** The name a document will get, as the server resolves it. */
     readonly fileName = input<string | null>(null);
     /** The paths filled with the person's own id: they read "You", and with nothing else chosen the summary says "For: You". */

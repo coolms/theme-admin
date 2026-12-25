@@ -20,7 +20,7 @@ import { AuthState } from '@coolms/core-angular';
 export interface WizardDraft {
     /** Current schema version. Bump when the shape changes; older
      *  drafts are then silently discarded on restore. */
-    readonly version: 2;
+    readonly version: 3;
     readonly timestamp: number;
     readonly templateId: string;
     readonly currentStepId: string;
@@ -38,7 +38,8 @@ export interface WizardDraft {
     /** What each chosen record is called, by id; absent in a draft saved before it was kept. */
     readonly audienceLabels?: Record<string, string>;
     readonly plainVariables: Record<string, unknown>;
-    readonly outputBasePath: string;
+    /** Null while no folder was chosen. A draft before version 3 held a folder nobody chose. */
+    readonly outputBasePath: string | null;
     readonly filenamePattern: string;
 }
 
@@ -48,7 +49,7 @@ export type WizardDraftInput = Omit<WizardDraft, 'version' | 'timestamp' | 'temp
 @Injectable({ providedIn: 'root' })
 export class WizardDraftService {
     private readonly store = inject(Store);
-    private readonly VERSION = 2;
+    private readonly VERSION = 3;
     private readonly TTL_MS = 24 * 60 * 60 * 1000;
 
     /**
