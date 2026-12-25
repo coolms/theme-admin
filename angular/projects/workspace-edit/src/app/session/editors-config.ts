@@ -1,4 +1,4 @@
-import type { ThemeConfigResponse, VfsApiManifest } from '@coolms/core-angular';
+import type { IdentityApiManifest, ThemeConfigResponse, VfsApiManifest } from '@coolms/core-angular';
 import type { EditorProfileManifest } from '@coolms/editor-angular';
 import type { Session } from '@coolms/ui-client';
 import { callApi, type FetchLike } from './page-api';
@@ -10,6 +10,8 @@ export const WORKSPACE_MANIFEST = '/api/v1/workspace/manifest';
 export interface EditorsPart {
     readonly apiBase: string;
     readonly vfs: { readonly fileContentUrl: string; readonly binaryWriteUrl: string };
+    /** Where the person's own settings are read: the date format and the clock a workbook's dates follow. Absent, the platform's are used. */
+    readonly identity?: { readonly settingsUrl: string };
     /** The document editor's profiles by name, from the same manifest's `editor`, as the admin's gives them; absent, no document is edited here. */
     readonly profiles?: Readonly<Record<string, EditorProfileManifest>>;
 }
@@ -18,7 +20,8 @@ export interface EditorsPart {
 export function editorsPartOf(manifest: unknown): EditorsPart | null {
     const editors = (manifest as { editors?: unknown } | null)?.editors as Partial<EditorsPart> | undefined;
     const vfs = editors?.vfs as Partial<EditorsPart['vfs']> | undefined;
-    const isPath = (v: unknown): v is string => typeof v === 'string' && v.startsWith('/');
+    // A path of this origin: one slash. After two, or a slash and a backslash, a browser reads the name of a host.
+    const isPath = (v: unknown): v is string => typeof v === 'string' && /^\/(?![/\\])/.test(v);
     if (!editors || !isPath(editors.apiBase) || !vfs || !isPath(vfs.fileContentUrl) || !isPath(vfs.binaryWriteUrl)) {
         return null;
     }
@@ -26,18 +29,20 @@ export function editorsPartOf(manifest: unknown): EditorsPart | null {
     return {
         apiBase: editors.apiBase,
         vfs: { fileContentUrl: vfs.fileContentUrl, binaryWriteUrl: vfs.binaryWriteUrl },
+        ...(isPath(editors.identity?.settingsUrl) ? { identity: { settingsUrl: editors.identity.settingsUrl } } : {}),
         ...(profiles.length === 0 ? {} : { profiles: Object.fromEntries(profiles) }),
     };
 }
 
 /**
  * The app config the hosted editors read from the store, built from the `editors` part: the API base and the two file
- * addresses they use, and the document editor's profiles, nothing else (the admin's whole manifest is not this page's to
- * read).
+ * addresses they use, the address of the person's settings, and the document editor's profiles, nothing else (the
+ * admin's whole manifest is not this page's to read).
  */
 export function kitConfigOf(part: EditorsPart): ThemeConfigResponse {
     const vfs = { fileContentUrl: part.vfs.fileContentUrl, binaryWriteUrl: part.vfs.binaryWriteUrl } as unknown as VfsApiManifest;
-    return { manifest: { apiBase: part.apiBase, vfs, ...(part.profiles ? { editor: { profiles: part.profiles } as NonNullable<ThemeConfigResponse['manifest']>['editor'] } : {}) } };
+    const identity = part.identity ? { identity: { settingsUrl: part.identity.settingsUrl } as unknown as IdentityApiManifest } : {};
+    return { manifest: { apiBase: part.apiBase, vfs, ...identity, ...(part.profiles ? { editor: { profiles: part.profiles } as NonNullable<ThemeConfigResponse['manifest']>['editor'] } : {}) } };
 }
 
 /** The `editors` part read as Workspace's person; null when the manifest cannot be read or does not carry it whole. */
