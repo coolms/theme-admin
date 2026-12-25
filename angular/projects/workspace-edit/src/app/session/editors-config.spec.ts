@@ -22,11 +22,23 @@ describe('the editors page takes the editors\' addresses from the Workspace mani
         expect(kitConfigOf(part!).manifest.editor?.profiles).toEqual(profiles);
     });
 
+    it('takes the address of the person\'s settings when it is given as a path, and does without it', () => {
+        const identity = { settingsUrl: '/api/v1/auth/me/settings' };
+        const part = editorsPartOf({ ...manifest, editors: { ...manifest.editors, identity: { ...identity, rolesUrl: '/api/v1/identity/roles' } } });
+        expect(part?.identity).toEqual(identity);
+        expect(kitConfigOf(part!).manifest.identity).toEqual(identity);
+        for (const other of [undefined, null, {}, ...['https://elsewhere.test/settings', '//elsewhere.test/settings', '/\\elsewhere.test/settings', 'settings', ''].map((settingsUrl) => ({ settingsUrl }))]) {
+            expect(editorsPartOf({ ...manifest, editors: { ...manifest.editors, identity: other } })).toEqual(manifest.editors);
+        }
+    });
+
     it('takes nothing from a manifest without the part, or with an address that is not this origin\'s path', () => {
         expect(editorsPartOf({ version: '1', endpoints: {} })).toBeNull();
         expect(editorsPartOf(null)).toBeNull();
         expect(editorsPartOf({ editors: { apiBase: '/api/v1', vfs: { fileContentUrl: '/c?path={path}' } } })).toBeNull();
-        expect(editorsPartOf({ editors: { apiBase: 'https://elsewhere.test/api', vfs: manifest.editors.vfs } })).toBeNull();
+        for (const apiBase of ['https://elsewhere.test/api', '//elsewhere.test/api', '/\\elsewhere.test/api', '']) {
+            expect(editorsPartOf({ editors: { apiBase, vfs: manifest.editors.vfs } }), apiBase).toBeNull();
+        }
     });
 
     it('builds the store\'s config from the part alone', () => {

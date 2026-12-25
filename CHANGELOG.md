@@ -8,6 +8,9 @@ major number means here.
 
 ## Unreleased
 
+- **A workbook's dates follow the person's date format on Workspace's editors page**: a cell with Excel's short date was
+  shown as 2023-06-26 there, whatever the profile says. The page takes the address of the person's settings from the
+  Workspace manifest. Needs a server whose manifest gives it; without it the dates stay as they were.
 - **Group presets have a page** (Identity, Group presets): the named sets of groups an invitation starts from can be
   made, changed and deleted there, and the ticks of an invitation can be saved as one. An invitation already sent keeps
   its groups. The invitation form lists all presets; it was given the first twenty only.
