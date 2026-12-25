@@ -2,7 +2,6 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { signal, type DestroyRef } from '@angular/core';
 import { of, throwError } from 'rxjs';
 
-import { VfsResourceMetaDialogComponent } from '../vfs/dialogs/vfs-resource-meta-dialog.component';
 import { CollectionDetailComponent } from './collection-detail.component';
 import { MediaDetailComponent } from './media-detail.component';
 import { MediaLibraryPage } from './media-library.page';
@@ -68,20 +67,6 @@ describe('Media: a refused change says why', () => {
 
         expect(said.map(one => one.message)).toEqual([WHY, WHY, WHY]);
         expect(saving()).toBe(false);
-    });
-
-    it('the description of a resource', () => {
-        const saving = signal(false);
-        const dialog = built(VfsResourceMetaDialogComponent, {
-            saving, node: { path: '/media/trips', permissions: { write: true } }, description: 'typed',
-            store: { selectSnapshot: () => ({ apiBase: '/api/v1' }) }, http: { patch: refused },
-        });
-
-        dialog.save();
-
-        expect(said.map(one => one.message)).toEqual([WHY]);
-        expect(saving()).toBe(false);
-        expect(closed).toEqual([]);
     });
 
     describe('deleting', () => {

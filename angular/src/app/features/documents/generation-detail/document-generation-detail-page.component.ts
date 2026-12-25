@@ -99,7 +99,7 @@ const INSTANCE_PAGE_LIMIT = 200;
                         <dd>{{ gen.mode }}</dd>
 
                         <dt>Output folder</dt>
-                        <dd>@if (gen.outputBasePath) {<code>{{ gen.outputBasePath }}</code>} @else {None chosen}</dd>
+                        <dd data-test="output-folder">@if (gen.outputBasePath) {<code>{{ gen.outputBasePath }}</code>} @else {{{ gen.outputBasePath === '' ? 'None chosen' : '—' }}}</dd>
 
                         <dt>Filename pattern</dt>
                         <dd><code>{{ gen.filenamePattern || '—' }}</code></dd>

@@ -30,12 +30,15 @@ describe('DocumentLibraryPage: Upload here', () => {
     const chosen = new File(['x'], 'budget.xlsx');
     let kept: unknown[][];
     let dialogs: number;
+    /** Whether the person may keep the file as a template; asked, they do. */
+    let mayBeTemplate: boolean;
     let said: string[];
     let here: Subject<unknown>;
 
     beforeEach(() => {
         kept = [];
         dialogs = 0;
+        mayBeTemplate = false;
         said = [];
         here = new Subject<unknown>();
         // The person chooses one file at once.
@@ -66,10 +69,12 @@ describe('DocumentLibraryPage: Upload here', () => {
             imports: [DocumentLibraryPage],
             providers: [
                 { provide: DocumentsUploadService, useValue: {
-                    inspect: () => of([{ name: chosen.name, kind: 'xlsx', tags: 0, suggested: 'document', errors: [], asTemplate: { allowed: false } }]),
+                    inspect: () => of([{
+                        name: chosen.name, kind: 'xlsx', tags: 0, suggested: 'document', errors: [], asTemplate: { allowed: mayBeTemplate },
+                    }]),
                     keep: (...asked: unknown[]) => { kept.push(asked); return of({ name: chosen.name }); },
                 } },
-                { provide: Dialog, useValue: { open: () => { dialogs++; return { closed: of(null) }; } } },
+                { provide: Dialog, useValue: { open: () => { dialogs++; return { closed: of(mayBeTemplate ? 'templates' : null) }; } } },
                 { provide: FormatInfoService, useValue: { loadFormatInfo: () => of(null) } },
                 { provide: DocumentAggregatorService, useValue: { listTemplates: () => of([]) } },
                 { provide: ToastService, useValue: { success: (words: string) => said.push(words), error: () => undefined } },
@@ -106,5 +111,13 @@ describe('DocumentLibraryPage: Upload here', () => {
     ])('says where the file went: %s', async (_what, folder, words) => {
         here.next(folder);
         await vi.waitFor(() => expect(said).toEqual([words]));
+    });
+
+    it('says it of a file kept as a template too', async () => {
+        mayBeTemplate = true;
+        here.next({ path: '/home/u1/docs', name: 'My documents' });
+        await vi.waitFor(() => expect(said).toEqual(['Kept budget.xlsx as a template in My documents.']));
+
+        expect(kept).toEqual([[chosen, '/home/u1/docs', 'template', false]]);
     });
 });

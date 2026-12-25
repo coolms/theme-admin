@@ -4,6 +4,7 @@ import { HttpClient, HttpEventType, HttpRequest } from '@angular/common/http';
 import { Store } from '@ngxs/store';
 import { catchError, map, Observable, of } from 'rxjs';
 import { AppConfigState, MediaApiManifest, VfsApiManifest, resolvePattern } from '@coolms/core-angular';
+import { failureWords } from '../../shared/failure-words';
 import {
     MediaAssetDto,
     MediaListResponse,
@@ -79,15 +80,7 @@ export class MediaService {
                 }
                 return { file, progress: 0, status: 'uploading' as const };
             }),
-            catchError(err => {
-                /* Prefer the API Platform `detail` field over the generic HttpErrorResponse message */
-                 
-                const detail: string = (err)?.error?.detail
-                    ?? (err)?.error?.['hydra:description']
-                    ?? (err as Error).message
-                    ?? 'Upload failed';
-                return of({ file, progress: 0, status: 'error' as const, error: detail });
-            }),
+            catchError((err: unknown) => of({ file, progress: 0, status: 'error' as const, error: failureWords(err) })),
         );
     }
 

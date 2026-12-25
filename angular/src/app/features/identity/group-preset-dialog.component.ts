@@ -80,7 +80,7 @@ export interface GroupPresetDialogData {
         .gpd { display: flex; flex-direction: column; gap: var(--cms-space-2, 8px); }
         .gpd__spaces { display: flex; flex-direction: column; gap: var(--cms-space-2, 8px); max-height: 50vh; overflow: auto; }
         .gpd__space { border: 1px solid var(--cms-border); border-radius: var(--cms-radius-md); padding: var(--cms-space-2, 8px); margin: 0; }
-        .gpd__space legend { font-weight: 600; padding: 0 var(--cms-space-1, 4px); }
+        .gpd__space legend { font-size: .8125rem; font-weight: 600; padding: 0 var(--cms-space-1, 4px); }
         .gpd__module { display: grid; grid-template-columns: auto 1fr; column-gap: var(--cms-space-2, 8px); align-items: baseline; }
         .gpd__module .gpd__hint { grid-column: 2; }
         .gpd__hint { color: var(--cms-text-muted); font-size: .8125rem; margin: 0; }
