@@ -63,7 +63,7 @@ describe('WizardDraftService', () => {
  // Asserted as a literal on purpose: when the draft shape changes and
  // `VERSION` is bumped, this fails and makes whoever bumped it decide
  // what happens to drafts already sitting in users' localStorage.
-        expect(parsed.version).toBe(2);
+        expect(parsed.version).toBe(3);
         expect(parsed.templateId).toBe(TEMPLATE_ID);
         expect(parsed.mode).toBe('filter');
         expect(parsed.outputBasePath).toBe('/docs/out');
@@ -88,10 +88,11 @@ describe('WizardDraftService', () => {
         expect(localStorage.getItem(KEY)).toBeNull();
     });
 
- it('discards a draft whose version does not match', () => {
+ // 2 held a folder the wizard filled in by itself, which nobody can tell from a chosen one.
+ it.each([2, 99])('discards a draft of version %i', (version) => {
         localStorage.setItem(
             KEY,
-            JSON.stringify({ ...sampleInput(), version: 99, timestamp: Date.now(), templateId: TEMPLATE_ID }),
+            JSON.stringify({ ...sampleInput(), version, timestamp: Date.now(), templateId: TEMPLATE_ID }),
         );
         let called = false;
         service.maybeRestore(TEMPLATE_ID, () => (called = true), () => true);
@@ -108,7 +109,7 @@ describe('WizardDraftService', () => {
  // (this line said `1` until the suite was first actually run)
  // discards the draft on the version branch and never exercises
  // the TTL branch this test is named for.
-            JSON.stringify({ ...sampleInput(), version: 2, timestamp: ancient, templateId: TEMPLATE_ID }),
+            JSON.stringify({ ...sampleInput(), version: 3, timestamp: ancient, templateId: TEMPLATE_ID }),
         );
         let called = false;
         service.maybeRestore(TEMPLATE_ID, () => (called = true), () => true);

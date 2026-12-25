@@ -8,7 +8,7 @@ import { type ContextSchemaVariable } from '../../shared/document-explorer.types
 import { FilterAudienceEntity } from '../filter-audience-entity';
 
 /** Location preset bound to the basePath radio group. */
-type LocationKind = 'inbox' | 'shared' | 'custom';
+type LocationKind = 'beside' | 'inbox' | 'shared' | 'custom';
 
 /**
  * Where a delivered document lands in the recipient's own space.
@@ -69,6 +69,19 @@ const USER_FIELD_PATHS: readonly string[] = ['id', 'email', 'username', 'display
             <fieldset class="cms-output-step__group">
                 <legend class="cms-output-step__legend">Where do documents land?</legend>
 
+                <label class="cms-output-step__radio">
+                    <input type="radio"
+                           class="form-check-input"
+                           name="cms-output-location"
+                           value="beside"
+                           [checked]="kind() === 'beside'"
+                           (change)="setKind('beside')" />
+                    <span>
+                        <strong>Beside the template</strong>
+                        <span class="cms-output-step__note">In your own documents if the template is someone else's</span>
+                    </span>
+                </label>
+
                 @if (showInbox()) {
                     <label class="cms-output-step__radio">
                         <input type="radio"
@@ -115,7 +128,7 @@ const USER_FIELD_PATHS: readonly string[] = ['id', 'email', 'username', 'display
                     <input type="text"
                            class="cms-output-step__custom cms-field"
                            placeholder="/docs/generated/"
-                           [ngModel]="basePath()"
+                           [ngModel]="basePath() ?? ''"
                            (ngModelChange)="basePath.set($event)" />
 
                     <div class="cms-output-step__picker">
@@ -196,6 +209,11 @@ const USER_FIELD_PATHS: readonly string[] = ['id', 'email', 'username', 'display
             color: var(--cms-text-secondary);
             font-size: .8rem;
         }
+        .cms-output-step__note {
+            display: block;
+            color: var(--cms-text-secondary);
+            font-size: .8rem;
+        }
         .cms-output-step__custom {
             margin-top: .25rem;
             margin-left: 1.5rem;
@@ -243,8 +261,8 @@ export class CmsWizardOutputStepComponent {
     /** Context-schema variables -- drives token discovery. */
     readonly variables = input<readonly ContextSchemaVariable[]>([]);
 
-    /** Two-way bound base path string. */
-    readonly basePath = model<string>('');
+    /** The chosen folder, two-way bound: null while none is, an empty text for a custom path not typed yet. */
+    readonly basePath = model<string | null>(null);
 
     /** Two-way bound filename pattern string; empty for the server's rule. */
     readonly filenamePattern = model<string>('');
@@ -262,7 +280,7 @@ export class CmsWizardOutputStepComponent {
     }
 
     /** Internal radio selection, derived from `basePath` on mount. */
-    protected readonly kind = signal<LocationKind>('shared');
+    protected readonly kind = signal<LocationKind>('beside');
 
     /**
      * The template's own alias for its user recipient, e.g. `@identity_user`.
@@ -338,14 +356,11 @@ export class CmsWizardOutputStepComponent {
         // ends up there.
         effect(() => {
             const current = this.basePath();
-            if (current !== '' && current === this.inboxPath()) {
+            if (current === null) {
+                this.kind.set('beside');
+            } else if (current !== '' && current === this.inboxPath()) {
                 this.kind.set('inbox');
             } else if (current === SHARED_FOLDER_PATH) {
-                this.kind.set('shared');
-            } else if (current === '') {
-                // Empty seeds default to "shared" but do not stamp the
-                // path until the user chooses -- keep submit gating
-                // honest.
                 this.kind.set('shared');
             } else {
                 this.kind.set('custom');
@@ -362,7 +377,7 @@ export class CmsWizardOutputStepComponent {
      */
     protected readonly pickerValue = computed<string | null>(() => {
         const path = this.basePath();
-        if ('' === path || path.includes('{')) {
+        if (!path || path.includes('{')) {
             return null;
         }
 
@@ -376,12 +391,15 @@ export class CmsWizardOutputStepComponent {
 
     protected setKind(kind: LocationKind): void {
         this.kind.set(kind);
-        if (kind === 'inbox') {
+        if (kind === 'beside') {
+            this.basePath.set(null);
+        } else if (kind === 'inbox') {
             this.basePath.set(this.inboxPath());
         } else if (kind === 'shared') {
             this.basePath.set(SHARED_FOLDER_PATH);
+        } else if (this.basePath() === null) {
+            // Nothing typed yet, and the step waits for it. A folder that was chosen stays, to be changed by hand.
+            this.basePath.set('');
         }
-        // Custom keeps the existing value so the user-typed text
-        // survives toggling between radios.
     }
 }

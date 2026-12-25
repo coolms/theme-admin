@@ -44,7 +44,8 @@ export interface CreateDocumentGenerationPayload {
     mode:             'single' | 'filter';
     audienceCriteria: Record<string, unknown>;
     plainVariables:   Record<string, unknown>;
-    outputBasePath:   string;
+    /** The folder a person chose; absent when none was, and the server says where the document goes. */
+    outputBasePath?:  string;
     /** The name a person typed; absent for the server's rule (the template name, the recipient's, the date). */
     filenamePattern?: string;
 }

@@ -32,7 +32,7 @@ describe('CmsDocumentGenerationWizardComponent -- what a generation sends', () =
     } as unknown as DocumentTemplate;
 
     const draft: WizardDraft = {
-        version: 2,
+        version: 3,
         timestamp: Date.now(),
         templateId: 't1',
         currentStepId: 'review',
@@ -192,7 +192,7 @@ describe('CmsDocumentGenerationWizardComponent -- the name a document gets', () 
         const previews: string[] = [];
         const sent: CreateDocumentGenerationPayload[] = [];
         const draft: WizardDraft = {
-            version: 2, timestamp: Date.now(), templateId: 't1', currentStepId: 'review', mode: 'single', recipientsRql: '',
+            version: 3, timestamp: Date.now(), templateId: 't1', currentStepId: 'review', mode: 'single', recipientsRql: '',
             recipientsCount: null, audience: {}, plainVariables: {}, outputBasePath: '/docs/', filenamePattern: typed,
         };
         TestBed.configureTestingModule({
@@ -243,5 +243,91 @@ describe('CmsDocumentGenerationWizardComponent -- the name a document gets', () 
         expect(shown(wizard)).toBe('typed-2026-12-14.docx');
         await wizard.onSubmit();
         expect(sent[0].filenamePattern).toBe('typed-{var:date}.docx');
+    });
+});
+
+/** A folder is sent only when a person chose one: with none the server puts the document beside its template. */
+describe('CmsDocumentGenerationWizardComponent -- the folder a document goes to', () => {
+    const template = { id: 't1', name: 'Welcome letter', contextSchema: { variables: [{ path: '@user', entityType: 'User' }] } } as unknown as DocumentTemplate;
+
+    function build(folder?: string): { el: HTMLElement; settle: () => void; send: () => Promise<CreateDocumentGenerationPayload>; next: () => HTMLButtonElement } {
+        const sent: CreateDocumentGenerationPayload[] = [];
+        TestBed.configureTestingModule({
+            providers: [
+                { provide: DIALOG_DATA, useValue: { template, folder } },
+                { provide: DialogRef, useValue: { close: () => undefined } },
+                { provide: DocumentRecipientAccess, useValue: { choice: () => 'others', load: (): void => undefined } },
+                {
+                    provide: DocumentsApiService,
+                    useValue: {
+                        searchDocumentRecipients: () => of([]),
+                        previewFileName: () => of({ resolved: 'letter.docx' }),
+                        createDocumentGeneration: (payload: CreateDocumentGenerationPayload) => { sent.push(payload); return of({ id: 'g1' }); },
+                    },
+                },
+                { provide: ToastService, useValue: { success: () => undefined, error: () => undefined } },
+                { provide: WizardDraftService, useValue: { maybeRestore: () => undefined, save: () => undefined, clear: () => undefined } },
+                { provide: Store, useValue: { selectSnapshot: (sel: unknown) => (sel === AuthState.currentUser ? { id: 'u-me' } : null) } },
+                { provide: FilterAudienceEntity, useValue: { matches: (type?: string) => type === 'User', value: () => 'User' } },
+            ],
+        });
+        const fixture = TestBed.createComponent(CmsDocumentGenerationWizardComponent);
+        const wizard = fixture.componentInstance;
+        const el = fixture.nativeElement as HTMLElement;
+        const settle = (): void => { fixture.detectChanges(); TestBed.tick(); fixture.detectChanges(); };
+        wizard.onStepChange('output');
+        settle();
+
+        return {
+            el,
+            settle,
+            send: async () => { await wizard.onSubmit(); return sent[0]; },
+            next: () => [...el.querySelectorAll<HTMLButtonElement>('button')].find((button) => button.textContent?.trim() === 'Next')!,
+        };
+    }
+    const chosen = (el: HTMLElement): string | undefined =>
+        [...el.querySelectorAll<HTMLInputElement>('input[name="cms-output-location"]')].find((radio) => radio.checked)?.value;
+    const choose = (el: HTMLElement, value: string): void =>
+        el.querySelector<HTMLInputElement>(`input[name="cms-output-location"][value="${value}"]`)!.click();
+
+    it('stands on "Beside the template", lets the person go on, and sends no folder', async () => {
+        const { el, next, send } = build();
+        expect(chosen(el)).toBe('beside');
+        expect(next().disabled).toBe(false);
+        expect(await send()).not.toHaveProperty('outputBasePath');
+    });
+
+    it('says in the review where a document with no chosen folder goes', () => {
+        const { el, next, settle } = build();
+        next().click();
+        settle();
+        expect(el.querySelector('[data-test="review-folder"]')?.textContent).toContain('Beside the template');
+    });
+
+    it('sends the shared folder once it is chosen, and none again after going back', async () => {
+        const { el, settle, send } = build();
+        choose(el, 'shared');
+        settle();
+        expect(chosen(el)).toBe('shared');
+        choose(el, 'beside');
+        settle();
+        expect(chosen(el)).toBe('beside');
+        choose(el, 'shared');
+        settle();
+        expect((await send()).outputBasePath).toBe('/docs/');
+    });
+
+    it('waits for a custom path that is not typed yet, and stays on it', () => {
+        const { el, next, settle } = build();
+        choose(el, 'custom');
+        settle();
+        expect(chosen(el)).toBe('custom');
+        expect(next().disabled).toBe(true);
+    });
+
+    it('keeps the folder it was opened in as the chosen one', async () => {
+        const { el, send } = build('/docs/letters');
+        expect(chosen(el)).toBe('custom');
+        expect((await send()).outputBasePath).toBe('/docs/letters/');
     });
 });
