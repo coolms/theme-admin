@@ -13,6 +13,15 @@ major number means here.
   your own documents. With several recipients the documents no longer go to each one's own documents by themselves:
   choose "Recipient's personal documents" for that. A draft kept from before holds a folder nobody chose, so it is not
   offered again.
+- **The page of a generation claims no more about its folder than it knows**: it said "None chosen" also where the server
+  does not tell this person the folder. A dash stands there now.
+- **The window of a route in the file browser** names the methods that this route answers; it named the same four for every
+  route. It has no field and no Save any more: the server writes the description itself, and what was typed there was
+  shown nowhere.
+- **A file kept as a template by "Upload here"** is told with its folder, as a document is.
+- **An upload to the media library that gets no answer** says "Something went wrong. Try again." instead of the technical
+  text of the lost request. A refusal still says the sentence of the server.
+- **The name of a space in the window of a group preset** is as large as the groups in it; it was the largest text there.
 - **A file dropped beside its place opens no tab over the admin**: Chrome opened it in a new tab when it missed a drop
   zone, or was a PDF dropped on a text being written. Such a drop is refused on every page and in every dialog, and the
   pointer says so before it.

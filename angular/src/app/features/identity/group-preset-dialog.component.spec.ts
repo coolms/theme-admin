@@ -66,6 +66,13 @@ describe('GroupPresetDialogComponent', () => {
     };
     const save = (): HTMLButtonElement => q<HTMLButtonElement>('[data-test="group-preset-save"]');
 
+    it('writes the name of a space no larger than the groups in it', () => {
+        mount(null);
+        const size = (selector: string): number => parseFloat(getComputedStyle(q(selector)).fontSize);
+
+        expect(size('.gpd__space legend')).toBeLessThanOrEqual(size('.gpd__module'));
+    });
+
     it('offers the groups an invitation offers, by space, and creates a preset with its name, line and groups', () => {
         mount(null);
         expect([...el().querySelectorAll('[data-space]')].map(s => s.getAttribute('data-space')), 'a space with no module is not offered').toEqual(['shared']);

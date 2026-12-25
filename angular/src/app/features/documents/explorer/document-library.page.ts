@@ -862,7 +862,7 @@ export class DocumentLibraryPage implements OnInit {
                 try {
                     const node = await firstValueFrom(this.uploads.keep(file, folderPath, as, keepBoth));
                     this.toast.success(as === 'template'
-                        ? `Kept ${node.name ?? file.name} as a template${withErrors.has(file.name) ? '; open it to fix its tag errors' : ''}.`
+                        ? `Kept ${node.name ?? file.name} as a template${into ? ` in ${into}` : ''}${withErrors.has(file.name) ? '; open it to fix its tag errors' : ''}.`
                         : `Uploaded ${node.name ?? file.name}${into ? ` to ${into}` : ''}.`);
                 } catch (err: unknown) {
                     if (!keepBoth && isNameAlreadyTaken(err)) {

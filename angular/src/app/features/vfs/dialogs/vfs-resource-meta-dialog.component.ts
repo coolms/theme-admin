@@ -1,32 +1,34 @@
-import {
-    ChangeDetectionStrategy,
-    Component,
-    inject,
-    signal,
-} from '@angular/core';
-import { FormsModule } from '@angular/forms';
-import { ToastService, VfsNodeDto } from '@coolms/ui-angular';
-import { failureWords } from '../../../shared/failure-words';
-import { HttpClient } from '@angular/common/http';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { DialogRef, DIALOG_DATA } from '@angular/cdk/dialog';
+import { HttpClient } from '@angular/common/http';
+import { AppConfigState } from '@coolms/core-angular';
+import { VfsNodeDto } from '@coolms/ui-angular';
 import { Store } from '@ngxs/store';
-import { AppConfigState, CmsLoaderComponent, ElevationService } from '@coolms/core-angular';
-import { keepsWhatIsTyped } from '../../../shared/keeps-what-is-typed';
+import { catchError, map, of } from 'rxjs';
 
-const HTTP_METHODS = ['GET', 'POST', 'PATCH', 'DELETE'] as const;
+/** The methods of a route as its node keeps them; none where the answer names none. */
+function methodsOf(node: { extras?: unknown }): string[] {
+    const methods = (node.extras as { http_methods?: unknown } | null | undefined)?.http_methods;
 
+    return Array.isArray(methods) ? methods.filter((one): one is string => typeof one === 'string') : [];
+}
+
+/**
+ * What a route is: its address, its description and the methods it answers. Nothing is typed here: the server writes
+ * all of it from the routes themselves.
+ */
 @Component({
     selector: 'app-vfs-resource-meta-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [CmsLoaderComponent, FormsModule],
     template: `
         <div class="cms-dialog" style="min-width: 380px; max-width: 480px">
 
             <div class="cms-dialog-header">
                 <i class="bi bi-link-45deg" style="color: var(--cms-text-muted)"></i>
                 <span style="flex:1">{{ node.name }}</span>
-                <button type="button" class="cms-dialog-close" (click)="cancel()" title="Close">
+                <button type="button" class="cms-dialog-close" (click)="close()" title="Close">
                     <i class="bi bi-x-lg"></i>
                 </button>
             </div>
@@ -34,41 +36,32 @@ const HTTP_METHODS = ['GET', 'POST', 'PATCH', 'DELETE'] as const;
             <div class="cms-dialog-body" style="display:flex;flex-direction:column;gap:16px">
 
                 <div>
-                    <label class="rmd-label" for="rmd-path">Path</label>
-                    <div class="rmd-readonly-value">{{ node.path }}</div>
+                    <div class="rmd-label">Path</div>
+                    <div class="rmd-value rmd-mono">{{ node.path }}</div>
                 </div>
 
-                <div>
-                    <label class="rmd-label" for="rmd-description">Description</label>
-                    <textarea id="rmd-description"
-                              class="rmd-textarea cms-field"
-                              rows="3"
-                              placeholder="Brief description of this resource endpoint…"
-                              [(ngModel)]="description"></textarea>
-                </div>
-
-                <div>
-                    <div class="rmd-label">Supported methods <span class="rmd-hint">(informational)</span></div>
-                    <div class="rmd-chips">
-                        @for (m of httpMethods; track m) {
-                            <span class="rmd-chip">{{ m }}</span>
-                        }
+                @if (node.description) {
+                    <div>
+                        <div class="rmd-label">Description</div>
+                        <div class="rmd-value">{{ node.description }}</div>
                     </div>
-                </div>
+                }
+
+                @if (methods().length > 0) {
+                    <div>
+                        <div class="rmd-label">Methods</div>
+                        <div class="rmd-chips">
+                            @for (method of methods(); track method) {
+                                <span class="rmd-chip">{{ method }}</span>
+                            }
+                        </div>
+                    </div>
+                }
 
             </div>
 
             <div class="cms-dialog-footer">
-                <button type="button" class="cms-btn" (click)="cancel()" [disabled]="saving()">Cancel</button>
-                <!-- Not disabled on the write flag (the client keeps no decider): a flag
-                     that says no makes Save ask for elevation, not go dead. -->
-                <button type="button" class="cms-btn cms-btn-primary" (click)="save()" [disabled]="saving()"
-                        [title]="node.permissions.write ? '' : 'Read-only for you: Save asks for your password first'">
-                    @if (saving()) {
-                        <cms-loader [inline]="true" />
-                    }
-                    Save
-                </button>
+                <button type="button" class="cms-btn" (click)="close()">Close</button>
             </div>
         </div>
     `,
@@ -82,31 +75,16 @@ const HTTP_METHODS = ['GET', 'POST', 'PATCH', 'DELETE'] as const;
             text-transform: uppercase;
             letter-spacing: .04em;
         }
-        .rmd-hint {
-            font-weight: 400;
-            text-transform: none;
-            letter-spacing: 0;
-        }
-        .rmd-readonly-value {
+        .rmd-value {
             font-size: .875rem;
             color: var(--cms-text, #111827);
-            font-family: var(--cms-font-mono, monospace);
+            overflow-wrap: anywhere;
             background: var(--cms-surface, #ffffff);
             border: 1px solid var(--cms-border, #e5e7eb);
             border-radius: var(--cms-radius, 6px);
             padding: 6px 10px;
         }
-        .rmd-textarea {
-            width: 100%;
-            border: 1px solid var(--cms-border, #e5e7eb);
-            border-radius: var(--cms-radius, 6px);
-            padding: 8px 10px;
-            font-size: .875rem;
-            color: var(--cms-text, #111827);
-            resize: vertical;
-            outline: none;
-            box-sizing: border-box;
-        }
+        .rmd-mono { font-family: var(--cms-font-mono, monospace); }
         .rmd-chips {
             display: flex;
             gap: 6px;
@@ -125,52 +103,20 @@ const HTTP_METHODS = ['GET', 'POST', 'PATCH', 'DELETE'] as const;
     `],
 })
 export class VfsResourceMetaDialogComponent {
-    readonly dialogRef = keepsWhatIsTyped(inject<DialogRef<void>>(DialogRef));
-    readonly node      = inject<{ node: VfsNodeDto }>(DIALOG_DATA).node;
+    readonly node = inject<{ node: VfsNodeDto }>(DIALOG_DATA).node;
 
-    private readonly http      = inject(HttpClient);
-    private readonly store     = inject(Store);
-    private readonly elevation = inject(ElevationService);
-    private readonly toast     = inject(ToastService);
+    private readonly dialogRef = inject<DialogRef<void>>(DialogRef);
+    private readonly apiBase   = inject(Store).selectSnapshot(AppConfigState.manifest)?.apiBase ?? '';
 
-    readonly httpMethods = HTTP_METHODS;
+    /** Asked of the node itself: a listing leaves them out. Without an answer the window does without them. */
+    protected readonly methods = toSignal(
+        inject(HttpClient)
+            .get<{ extras?: unknown }>(`${this.apiBase}/vfs/files`, { params: { path: this.node.path } })
+            .pipe(map(methodsOf), catchError(() => of<string[]>([]))),
+        { initialValue: [] as string[] },
+    );
 
-    description = this.node.description ?? '';
-    saving      = signal(false);
-
-    save(): void {
-        if (this.saving()) return;
-
-        // The flag said read-only: offer elevation rather than a dead button
-        // (the control stays live). The flag is the server's reading at listing
-        // time; on a grant the PATCH asks the server again, which decides.
-        if (!this.node.permissions.write) {
-            this.elevation.offerFor().subscribe(granted => { if (granted) this.write(); });
-            return;
-        }
-
-        this.write();
-    }
-
-    private write(): void {
-        this.saving.set(true);
-
-        const baseUrl = this.store.selectSnapshot(AppConfigState.manifest)?.apiBase ?? '';
-        // `/vfs/nodes/description` is an API-Platform `Patch` op, so it accepts
-        // ONLY `application/merge-patch+json` (the global config sets no
-        // `patch_formats`); a plain `application/json` body is rejected 415.
-        this.http.patch(`${baseUrl}/vfs/nodes/description`, {
-            path:        this.node.path,
-            description: this.description,
-        }, {
-            headers: { 'Content-Type': 'application/merge-patch+json' },
-        }).subscribe({
-            next:  () => { this.saving.set(false); this.dialogRef.close(); },
-            error: (err: unknown) => { this.saving.set(false); this.toast.error(failureWords(err)); },
-        });
-    }
-
-    cancel(): void {
+    close(): void {
         this.dialogRef.close();
     }
 }
