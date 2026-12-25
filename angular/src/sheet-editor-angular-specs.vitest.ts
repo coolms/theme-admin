@@ -21,3 +21,7 @@ import '../../../sheet-editor-angular/src/sheet-editor-dialog.component.spec';
 import '../../../sheet-editor-angular/src/xlsx-in-place.spec';
 import '../../../sheet-editor-angular/src/sheet-editor-dialog.hosted.spec';
 import '../../../sheet-editor-angular/src/grid-pinch.spec';
+import '../../../sheet-editor-angular/src/conditional-kinds.spec';
+import '../../../sheet-editor-angular/src/formula/read-once.spec';
+import '../../../sheet-editor-angular/src/formula/what-it-reads.spec';
+import '../../../sheet-editor-angular/src/xlsx-content.spec';
