@@ -27,6 +27,7 @@ import {
 } from '@coolms/core-angular';
 import {
     catchError,
+    debounce,
     debounceTime,
     distinctUntilChanged,
     EMPTY,
@@ -36,6 +37,7 @@ import {
     of,
     Subject,
     switchMap,
+    timer,
 } from 'rxjs';
 import { failureWords } from '../../shared/failure-words';
 import { MediaService } from './media.service';
@@ -343,7 +345,6 @@ export class MediaLibraryPage implements OnInit {
         // tears down the previous channel subscription on navigation.
         toObservable(this.state.currentDir).pipe(
             switchMap(dir => this.changesIn(dir)),
-            debounceTime(300),
             takeUntilDestroyed(this.destroyRef),
         ).subscribe(change => this.followChange(change));
 
@@ -678,11 +679,15 @@ export class MediaLibraryPage implements OnInit {
         return '/media';
     }
 
-    /** What happens in a collection while it is shown; `gone` when it is the collection itself that was deleted. */
+    /**
+     * What happens in a collection while it is shown; `gone` when it is the collection itself that was deleted. Several
+     * changes in a row are one, the last; the end of the collection is said at once, so that no later one hides it.
+     */
     private changesIn(dir: string): Observable<{ dir: string; gone: boolean }> {
         return this.statFolderId(dir).pipe(
             switchMap(id => id === null ? EMPTY : this.liveEvents.watch(id).pipe(
                 map(event => ({ dir, gone: event.type === 'node.deleted' && event.nodeId === id })),
+                debounce(change => (change.gone ? of(true) : timer(300))),
             )),
         );
     }

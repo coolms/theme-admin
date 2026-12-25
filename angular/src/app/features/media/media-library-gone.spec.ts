@@ -1,6 +1,7 @@
 import { signal } from '@angular/core';
 import { of, Subject } from 'rxjs';
 import type { Observable } from 'rxjs';
+import { vi } from 'vitest';
 
 import type { VfsNodeChangeEvent } from '../vfs/vfs-live-events.service';
 import { MediaLibraryPage } from './media-library.page';
@@ -28,6 +29,7 @@ describe('MediaLibraryPage: what happens to the open collection', () => {
         ({ type, nodeId, parentNodeId: 'above', previousParentNodeId: null });
 
     beforeEach(() => {
+        vi.useFakeTimers();
         currentDir = signal(OPEN);
         events = new Subject();
         watched = [];
@@ -43,16 +45,55 @@ describe('MediaLibraryPage: what happens to the open collection', () => {
         page = Object.assign(Object.create(MediaLibraryPage.prototype) as object, fields) as unknown as Follows;
     });
 
+    afterEach(() => vi.useRealTimers());
+
     it('tells the end of the collection itself from the end of what lies in it', () => {
         const seen: boolean[] = [];
         page.changesIn(OPEN).subscribe(change => seen.push(change.gone));
 
-        events.next(event('node.deleted', 'photo-id'));
-        events.next(event('node.renamed', 'trips-id'));
-        events.next(event('node.deleted', 'trips-id'));
+        for (const [type, nodeId] of [['node.deleted', 'photo-id'], ['node.renamed', 'trips-id'], ['node.deleted', 'trips-id']] as const) {
+            events.next(event(type, nodeId));
+            vi.advanceTimersByTime(300);
+        }
 
         expect(watched).toEqual(['trips-id']);
         expect(seen).toEqual([false, false, true]);
+    });
+
+    it('takes several changes in a row for one', () => {
+        const seen: boolean[] = [];
+        page.changesIn(OPEN).subscribe(change => seen.push(change.gone));
+
+        for (const photo of ['a', 'b', 'c']) events.next(event('node.created', photo));
+        expect(seen).toEqual([]);
+        vi.advanceTimersByTime(300);
+
+        expect(seen).toEqual([false]);
+    });
+
+    it('says the end of the collection at once, and nothing that follows hides it', () => {
+        const seen: boolean[] = [];
+        page.changesIn(OPEN).subscribe(change => seen.push(change.gone));
+
+        events.next(event('node.deleted', 'photo-id'));
+        events.next(event('node.deleted', 'trips-id'));
+        expect(seen).toEqual([true]);
+        events.next(event('node.deleted', 'photo-id'));
+
+        expect(seen).toEqual([true]);
+    });
+
+    it('says the end once, and what follows it only as a change, after the wait', () => {
+        page.changesIn(OPEN).subscribe(change => page.followChange(change));
+
+        events.next(event('node.deleted', 'trips-id'));
+        events.next(event('node.deleted', 'photo-id'));
+        const said = ['This collection was deleted: trips', 'tree read again'];
+        expect(done).toEqual(said);
+        vi.advanceTimersByTime(300);
+
+        expect(done).toEqual([...said, 'read again']);
+        expect(currentDir()).toBe('/media');
     });
 
     it('watches nothing where the collection cannot be read', () => {
