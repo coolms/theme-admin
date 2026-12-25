@@ -20,7 +20,8 @@ major number means here.
   button offers images only and puts the original itself into the text. It put in an address, which a save left out.
 
 - **"My files" of the media picker shows the person's own files**: it asked for a folder named by the address the person
-  signs in with, and a person's folder is named by the account's id.
+  signs in with, and a person's folder is named by the account's id. It asked for files marked as ready, a mark only the
+  shared library gives, and a late answer for the shared files took the place of the person's own.
 
 - **Choosing one image always gives the image**: after "plain HTML" was once chosen for page content, a picture chosen
   for a PDF page was not put in, and nothing said so.

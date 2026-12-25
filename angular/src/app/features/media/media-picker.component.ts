@@ -8,7 +8,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Dialog, DialogRef } from '@angular/cdk/dialog';
 import { ConnectedPosition, OverlayModule } from '@angular/cdk/overlay';
 import { Store } from '@ngxs/store';
-import { debounceTime, distinctUntilChanged, Subject } from 'rxjs';
+import { debounceTime, distinctUntilChanged, Subject, Subscription } from 'rxjs';
 import { MediaService } from './media.service';
 import { MediaAssetDto } from './media.types';
 import { DisplayUrlRefetchGate } from './display-url-refresh';
@@ -1595,7 +1595,13 @@ export class MediaPickerComponent implements OnDestroy {
         };
     }
 
+    /** The two requests of the level on the screen; the next level ends them. */
+    private levelRequests = new Subscription();
+
     private loadCurrentLevel(): void {
+        // A late answer for the level left behind would take the place of this one.
+        this.levelRequests.unsubscribe();
+        const requests = this.levelRequests = new Subscription();
         this.loading.set(true);
         this.error.set(null);
         const accept = this.options().accept ?? '*';
@@ -1604,14 +1610,14 @@ export class MediaPickerComponent implements OnDestroy {
             : '';
         const dir = this.currentPath();
 
-        this.svc.listCollections(dir, 1)
+        requests.add(this.svc.listCollections(dir, 1)
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe({
                 next: list => this.subfolders.set(list.filter(c => c.path !== dir)),
                 error: () => this.subfolders.set([]),
-            });
+            }));
 
-        this.svc.list({
+        requests.add(this.svc.list({
             page:     1,
             limit:    50,
             search:   this.debouncedSearch().trim() || undefined,
@@ -1620,17 +1626,22 @@ export class MediaPickerComponent implements OnDestroy {
             // Hide assets that aren't fully processed -- selecting a
             // pending / failed asset would hand the consumer a URL
             // that may still be re-pointed by the processing
-            // pipeline. Cleaner than showing disabled tiles.
-            status:   'ready',
+            // pipeline. Cleaner than showing disabled tiles. Only the
+            // shared library processes its files: a person's own have
+            // no status, and the server would leave them all out.
+            status:   this.zone() === 'shared' ? 'ready' : undefined,
         })
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe({
                 next: r => {
-                    let items = r.member;
-                    if (accept !== '*' && accept.includes(',')) {
+                    let items = r.member.filter(a => (a.status ?? 'ready') === 'ready');
+                    // The server takes one condition: the status or the search leaves the type out. So the type is
+                    // looked at after the page of 50: a library that holds other kinds too would need both there.
+                    // A file whose type the server does not know has none.
+                    if (accept !== '*') {
                         const allowed = accept.split(',').map(s => s.trim()).filter(Boolean);
                         items = items.filter(a => allowed.some(g =>
-                            g.endsWith('*') ? a.mimeType.startsWith(g.slice(0, -1)) : a.mimeType === g,
+                            g.endsWith('*') ? (a.mimeType ?? '').startsWith(g.slice(0, -1)) : a.mimeType === g,
                         ));
                     }
                     this.assets.set(items);
@@ -1642,7 +1653,7 @@ export class MediaPickerComponent implements OnDestroy {
                     this.loading.set(false);
                     this.error.set('Failed to load media.');
                 },
-            });
+            }));
     }
 
     private loadUploadCollections(): void {
@@ -1724,7 +1735,7 @@ export class MediaPickerComponent implements OnDestroy {
                 const list = accept.split(',').map(s => s.trim()).filter(Boolean);
                 items = items.filter(a => list.some(g =>
                     g === '*' ? true
-                    : g.endsWith('*') ? a.mimeType.startsWith(g.slice(0, -1))
+                    : g.endsWith('*') ? (a.mimeType ?? '').startsWith(g.slice(0, -1))
                     : a.mimeType === g,
                 ));
             }
