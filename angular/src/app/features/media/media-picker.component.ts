@@ -1662,9 +1662,9 @@ export class MediaPickerComponent implements OnDestroy {
 
     private zoneRoot(z: MediaPickerZone = this.zone()): string {
         if (z === 'shared') return '/media';
-        const user = this.store.selectSnapshot(AuthState.currentUser);
-        const handle = user?.identifier ?? '';
-        return handle ? `/home/${handle}/media` : '/media';
+        // A home folder is named by the account's id, never by what the person signs in with.
+        const id = this.store.selectSnapshot(AuthState.currentUser)?.id ?? '';
+        return id ? `/home/${id}/media` : '/media';
     }
 
     private hydrateFromValue(v: string | string[] | null, opts: MediaPickerOptions): void {
