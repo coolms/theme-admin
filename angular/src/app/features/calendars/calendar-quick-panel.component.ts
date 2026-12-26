@@ -3,7 +3,6 @@ import {
     ChangeDetectionStrategy,
     Component,
     DestroyRef,
-    OnInit,
     computed,
     effect,
     inject,
@@ -11,13 +10,21 @@ import {
     signal,
     untracked,
 } from '@angular/core';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
-import { forkJoin, of } from 'rxjs';
-import { filter } from 'rxjs/operators';
+import { EMPTY, catchError, distinctUntilChanged, filter, map, switchMap } from 'rxjs';
 
 import { CalendarDto, CalendarItemDto } from './calendars.types';
 import { CalendarColoursService } from './calendar-colours.service';
+import {
+    CalendarItemsReader,
+    type DayRange,
+    type ShownMonth,
+    daysAroundMonth,
+    daysOfMonth,
+    daysWithItems,
+} from './calendar-items-reader';
+import { CalendarLiveEventsService } from './calendar-live-events.service';
 import { CalendarsApiService } from './calendars-api.service';
 import { ErrorHandlerService } from '@coolms/core-angular';
 import { DateTimeFormatService, DrawerService, ToastService, UserCalendarPreferencesService } from '@coolms/ui-angular';
@@ -26,7 +33,18 @@ import {
     CalendarEventEditorData,
     CalendarEventEditorResult,
 } from './calendar-event-editor.component';
-import { agendaDays, calendarDaysBetween, calendarZone, localDateOf, localDayKey, monthDayName, shiftDayKey, weekdayName } from '@coolms/calendar-client';
+import {
+    agendaDays,
+    calendarDaysBetween,
+    calendarZone,
+    instantOfWall,
+    localDateOf,
+    localDayKey,
+    monthDayName,
+    shiftDayKey,
+    utcDayOf,
+    weekdayName,
+} from '@coolms/calendar-client';
 import { MiniCalendarComponent } from './mini-calendar.component';
 
 interface DayBucket {
@@ -36,8 +54,11 @@ interface DayBucket {
     readonly items:  CalendarItemDto[];
 }
 
-/** Horizon for the upcoming-events list (days from today). */
+/** The list's days, from today, before the person chooses a day or turns the month. */
 const LOOKAHEAD_DAYS = 14;
+
+/** What the list shows: the next days until the person touches the small calendar, then what they chose there. */
+type Shown = { readonly kind: 'upcoming' } | { readonly kind: 'month' } | { readonly kind: 'day'; readonly day: string };
 
 /**
  * -- Calendar quick panel rendered in the global right-side
@@ -47,22 +68,23 @@ const LOOKAHEAD_DAYS = 14;
  * Layout, top-down:
  *  - Header: title, open-full link, close button (drawer-owned)
  *  - Mini-calendar (reuses MiniCalendarComponent -- same widget the
- *    full Calendar Detail sidebar uses)
- *  - Upcoming events list, grouped by day for the next 14 days -- the
- *    PERSON's days and clock, through DateTimeFormatService (the profile's
+ *    full Calendar Detail sidebar uses), a dot on each day with events
+ *  - Events list, grouped by day: the day clicked in the mini-calendar, or
+ *    the month turned to; the next 14 days until the person touches it.
+ *    The PERSON's days and clock, through DateTimeFormatService (the profile's
  *    timezone and 12h/24h choice), not the browser's
  *  - Footer: "+ New event" CTA
  *
  * Data source: ApiService.listCalendarItems({ calendarSlug, from, to }).
  * Clicking an event opens the same event editor modal the full
- * calendar page uses. Mini-cal date click scrolls the list to that
- * day (no main-grid coupling here).
+ * calendar page uses. There is no main-grid coupling here.
  */
 @Component({
     selector: 'app-calendar-quick-panel',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [MiniCalendarComponent],
+    providers: [CalendarItemsReader],
     template: `
         <div class="qp">
             <header class="qp__head">
@@ -76,6 +98,8 @@ const LOOKAHEAD_DAYS = 14;
             <div class="qp__mini">
                 <app-mini-calendar
                     [selectedDate]="selectedDate()"
+                    [marked]="marked()"
+                    (monthChange)="onMiniMonthChange($event)"
                     (dateSelect)="onMiniDateSelect($event)" />
             </div>
 
@@ -87,7 +111,7 @@ const LOOKAHEAD_DAYS = 14;
                 } @else if (buckets().length === 0) {
                     <div class="empty">
                         <i class="bi bi-calendar-x"></i>
-                        <p>No events in the next {{ lookaheadDays }} days.</p>
+                        <p>{{ nothing() }}</p>
                     </div>
                 } @else {
                     @for (bucket of buckets(); track bucket.key) {
@@ -108,9 +132,11 @@ const LOOKAHEAD_DAYS = 14;
                             </ul>
                         </section>
                     }
-                    <p class="horizon">
-                        Showing events through {{ horizonLabel() }}
-                    </p>
+                    @if (shown().kind === 'upcoming') {
+                        <p class="horizon">
+                            Showing events through {{ horizonLabel() }}
+                        </p>
+                    }
                 }
             </div>
 
@@ -251,7 +277,7 @@ const LOOKAHEAD_DAYS = 14;
         }
     `],
 })
-export class CalendarQuickPanelComponent implements OnInit {
+export class CalendarQuickPanelComponent {
     /** Slug of the personal calendar to drive the list. */
     personalCalendarSlug = input.required<string>();
 
@@ -268,38 +294,71 @@ export class CalendarQuickPanelComponent implements OnInit {
     private readonly router     = inject(Router);
     private readonly dtf        = inject(DateTimeFormatService);
     private readonly userPrefs = inject(UserCalendarPreferencesService);
+    private readonly liveEvents = inject(CalendarLiveEventsService);
+    /** The events of the month shown, and of the days the list shows. */
+    private readonly reader     = inject(CalendarItemsReader);
     private readonly destroyRef = inject(DestroyRef);
 
-    readonly lookaheadDays = LOOKAHEAD_DAYS;
-
-    readonly items   = signal<CalendarItemDto[]>([]);
     /** The calendar the list shows: its zone places all-day items and seeds a new event. Loaded once per slug. */
     readonly calendar = signal<CalendarDto | null>(null);
     private readonly colours = toSignal(inject(CalendarColoursService).all());
     /** What an event with no colour of its own is marked in: its calendar's, the accent until that is read. */
     readonly calendarColor = computed(() => this.colours()?.get(this.calendar()?.id ?? '') ?? 'var(--cms-accent, #F5A623)');
-    readonly loading = signal<boolean>(true);
-    readonly error   = signal<string | null>(null);
-    /**
-     * The day the list starts on, as the browser-local Date the mini-calendar
-     * speaks (only its Y-M-D is read). It opens on the PERSON's today -- the
-     * calendar day now falls on in the profile's timezone.
-     */
-    readonly selectedDate = signal<Date>(localDateOf(this.dtf.dayKey(new Date().toISOString())));
+    private readonly calendarError = signal<string | null>(null);
+    readonly loading = computed(() =>
+        this.reader.loading() || (this.calendar() === null && this.calendarError() === null));
+    readonly error   = computed(() => this.calendarError() ?? this.reader.error());
+
+    readonly shown = signal<Shown>({ kind: 'upcoming' });
+    /** The month the mini-calendar shows. It opens on the PERSON's: the one today falls in for the profile's timezone. */
+    private readonly month = signal<ShownMonth>(monthOf(this.today()));
+    /** The day clicked, as the browser-local Date the mini-calendar speaks (only its Y-M-D is read); null when none is. */
+    readonly selectedDate = computed<Date | null>(() => {
+        const shown = this.shown();
+        return shown.kind === 'day' ? localDateOf(shown.day) : null;
+    });
+
+    /** The days the list shows. */
+    private readonly listed = computed<DayRange>(() => {
+        const shown = this.shown();
+        if (shown.kind === 'day') return { from: shown.day, to: shown.day };
+        if (shown.kind === 'month') return daysOfMonth(this.month());
+        const today = this.today();
+        return { from: today, to: shiftDayKey(today, LOOKAHEAD_DAYS - 1) };
+    });
+
+    /** The days read: the whole month shown, for its dots, and the list's own where they reach past it. */
+    private readonly days = computed<DayRange>(() => {
+        const around = daysAroundMonth(this.month());
+        const listed = this.listed();
+        return {
+            from: listed.from < around.from ? listed.from : around.from,
+            to:   listed.to > around.to ? listed.to : around.to,
+        };
+    }, { equal: (a, b) => a.from === b.from && a.to === b.to });
+
+    /** The zone days are read in: the person's, from their profile, whichever zone the browser sits in. */
+    private readonly zone = computed(() => calendarZone({ tz: this.userPrefs.tz() }, { tz: this.calendar()?.tz }));
+
+    /** The days something falls on, a dot each in the mini-calendar. */
+    readonly marked = computed<ReadonlySet<string>>(() => {
+        const calendar = this.calendar();
+        return calendar === null ? new Set() : daysWithItems(this.reader.items(), this.zone(), calendar.tz ?? 'UTC');
+    });
 
     /**
-     * The agenda for LOOKAHEAD_DAYS days from the selected day, as the web calendar lists it: a timed item on the day it
-     * starts in the zone the calendar is shown in (the person's, from their profile, whichever zone the browser sits
-     * in, so the heading agrees with the clock printed beside it); an all-day item on each day it covers, read in the
-     * calendar's own zone, so a person west of it does not see it a day early. All-day items first, then by start.
+     * The agenda of the days shown, as the web calendar lists it: a timed item on the day it starts in the zone the
+     * calendar is shown in, so the heading agrees with the clock printed beside it; an all-day item on each day it
+     * covers, read in the calendar's own zone, so a person west of it does not see it a day early. All-day items first,
+     * then by start.
      */
     readonly buckets = computed<DayBucket[]>(() => {
         const calendar = this.calendar();
         if (calendar === null) return [];
-        const zone  = calendarZone({ tz: this.userPrefs.tz() }, { tz: calendar.tz });
         const own   = calendar.tz ?? 'UTC';
-        const today = this.dtf.dayKey(new Date().toISOString());
-        return agendaDays(this.items(), localDayKey(this.selectedDate()), LOOKAHEAD_DAYS, zone, () => own).map(day => ({
+        const today = this.today();
+        const { from, to } = this.listed();
+        return agendaDays(this.reader.items(), from, calendarDaysBetween(from, to) + 1, this.zone(), () => own).map(day => ({
             key:   day.date,
             date:  localDateOf(day.date),
             label: this.dayLabel(day.date, today),
@@ -307,63 +366,61 @@ export class CalendarQuickPanelComponent implements OnInit {
         }));
     });
 
-    readonly horizonLabel = computed(() =>
-        monthDayName(shiftDayKey(localDayKey(this.selectedDate()), LOOKAHEAD_DAYS - 1), this.userPrefs.language()),
-    );
+    readonly horizonLabel = computed(() => monthDayName(this.listed().to, this.userPrefs.language()));
+
+    /** What the list says when nothing falls on the days it shows: it names them. */
+    readonly nothing = computed(() => {
+        const shown = this.shown();
+        const named = (key: string, parts: Intl.DateTimeFormatOptions): string =>
+            utcDayOf(key).toLocaleDateString(this.userPrefs.language(), { ...parts, timeZone: 'UTC' });
+        if (shown.kind === 'upcoming') return `No events in the next ${LOOKAHEAD_DAYS} days.`;
+        if (shown.kind === 'month') return `No events in ${named(this.listed().from, { month: 'long', year: 'numeric' })}.`;
+        if (shown.day === this.today()) return 'No events today.';
+        return `No events on ${named(shown.day, { weekday: 'long', month: 'long', day: 'numeric' })}.`;
+    });
 
     constructor() {
-        // Refetch whenever the slug or the selectedDate moves.
+        toObservable(this.personalCalendarSlug).pipe(
+            switchMap(slug => {
+                this.calendar.set(null);
+                this.calendarError.set(null);
+                return slug === '' ? EMPTY : this.calendarsApi.getCalendar(slug).pipe(catchError((err: unknown) => {
+                    this.calendarError.set(this.errors.humanize(err));
+                    return EMPTY;
+                }));
+            }),
+            takeUntilDestroyed(),
+        ).subscribe(calendar => this.calendar.set(calendar));
+
         effect(() => {
             const slug = this.personalCalendarSlug();
-            const sel  = this.selectedDate();
-            untracked(() => this.fetch(slug, sel));
+            const days = this.days();
+            if (slug !== '') untracked(() => this.reader.read(slug, days));
         });
+
+        // An event made, moved or deleted anywhere, in this calendar: the dots and the list follow while the panel is open.
+        toObservable(this.calendar).pipe(
+            map(calendar => calendar?.id ?? null),
+            distinctUntilChanged(),
+            switchMap(id => (id === null ? EMPTY : this.liveEvents.watchItems(id))),
+            takeUntilDestroyed(),
+        ).subscribe({ next: () => this.reader.again(), error: () => { /* no live channel: a change made here still counts */ } });
     }
 
-    ngOnInit(): void {
-        // initial fetch is handled by the effect above.
+    /** The PERSON's today: the calendar day now falls on in the profile's timezone. */
+    private today(): string {
+        return this.dtf.dayKey(new Date().toISOString());
     }
 
-    private fetch(slug: string, selected: Date): void {
-        if (!slug) return;
-        this.loading.set(true);
-        this.error.set(null);
-
-        // The window is asked in browser-local days, two wider than the list
-        // on each side: the list keeps an item by the day it starts on in the
-        // PERSON's timezone, and that day can lie a calendar day either side
-        // of the browser's (26 hours separate UTC-12 from UTC+14). What the
-        // window over-fetches, `buckets` drops by key.
-        const from = this.startOfDay(selected);
-        from.setDate(from.getDate() - 2);
-        const to   = this.startOfDay(selected);
-        to.setDate(to.getDate() + LOOKAHEAD_DAYS + 2);
-
-        const known = this.calendar();
-        forkJoin({
-            calendar: known !== null && known.slug === slug ? of(known) : this.calendarsApi.getCalendar(slug),
-            rows: this.calendarsApi.listCalendarItems({
-                calendarSlug: slug,
-                from: from.toISOString(),
-                to:   to.toISOString(),
-            }),
-        }).pipe(
-            takeUntilDestroyed(this.destroyRef),
-        ).subscribe({
-            next: ({ calendar, rows }) => {
-                this.calendar.set(calendar);
-                this.items.set(rows);
-                this.loading.set(false);
-            },
-            error: (err: unknown) => {
-                this.loading.set(false);
-                this.error.set(this.errors.humanize(err));
-            },
-        });
-    }
-
+    /** A day clicked: the list shows that day. */
     onMiniDateSelect(d: Date): void {
-        this.selectedDate.set(d);
+        this.shown.set({ kind: 'day', day: localDayKey(d) });
+    }
+
+    /** The month turned to: the list shows it, whole. */
+    onMiniMonthChange(month: ShownMonth): void {
+        this.month.set(month);
+        this.shown.set({ kind: 'month' });
     }
 
     openEditor(item: CalendarItemDto): void {
@@ -388,7 +445,7 @@ export class CalendarQuickPanelComponent implements OnInit {
             mode: 'create',
             calendarId: calendar.id ?? '',
             calendarTz: calendar.tz ?? 'UTC',
-            defaultStart: this.selectedDate().toISOString(),
+            defaultStart: this.newEventStart().toISOString(),
         });
         const known = this.calendar();
         if (known !== null) {
@@ -403,6 +460,14 @@ export class CalendarQuickPanelComponent implements OnInit {
         });
     }
 
+    /** Where a new event starts: the day clicked, else today, or the first of a month turned to that does not hold it. */
+    private newEventStart(): Date {
+        const { from, to } = this.listed();
+        const today = this.today();
+        const day = today < from || today > to ? from : today;
+        return instantOfWall(utcDayOf(day).getTime(), this.zone());
+    }
+
     private openEditorModal(data: CalendarEventEditorData): void {
         this.dialog.open<CalendarEventEditorResult>(CalendarEventEditorComponent, {
             data,
@@ -413,7 +478,7 @@ export class CalendarQuickPanelComponent implements OnInit {
         ).subscribe(result => {
             if (result.action !== 'cancelled') {
                 // Refetch from the API to pick up the new/edited/deleted row.
-                this.fetch(this.personalCalendarSlug(), this.selectedDate());
+                this.reader.again();
             }
         });
     }
@@ -437,12 +502,6 @@ export class CalendarQuickPanelComponent implements OnInit {
         return item.allDay ? 'All day' : this.dtf.time(item.start);
     }
 
-    private startOfDay(d: Date): Date {
-        const out = new Date(d);
-        out.setHours(0, 0, 0, 0);
-        return out;
-    }
-
     /** "Today, Mar 10" / "Tomorrow, Mar 11" / "Mon, Mar 11" -- days of the person's calendar. */
     private dayLabel(key: string, today: string): string {
         const days = calendarDaysBetween(today, key);
@@ -451,4 +510,10 @@ export class CalendarQuickPanelComponent implements OnInit {
         if (days === 1) return `Tomorrow, ${md}`;
         return `${weekdayName(key, this.userPrefs.language())}, ${md}`;
     }
+}
+
+/** The month a day (YYYY-MM-DD) lies in. */
+function monthOf(day: string): ShownMonth {
+    const date = localDateOf(day);
+    return { year: date.getFullYear(), month: date.getMonth() };
 }

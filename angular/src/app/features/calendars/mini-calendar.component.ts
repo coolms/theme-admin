@@ -20,6 +20,7 @@ interface MiniCell {
     readonly inMonth:    boolean;
     readonly isToday:    boolean;
     readonly isSelected: boolean;
+    readonly marked:     boolean;
     readonly key:        string; // YYYY-MM-DD
 }
 
@@ -74,8 +75,11 @@ interface MiniCell {
                             [class.cell--out]="!cell.inMonth"
                             [class.cell--today]="cell.isToday"
                             [class.cell--selected]="cell.isSelected"
+                            [attr.data-date]="cell.key"
+                            [attr.aria-label]="cell.marked ? cell.dayNumber + ', has events' : null"
                             (click)="onSelect(cell)">
                         {{ cell.dayNumber }}
+                        @if (cell.marked) {<span class="cell__dot" aria-hidden="true"></span>}
                     </button>
                 }
             </div>
@@ -144,6 +148,7 @@ interface MiniCell {
             gap: 2px;
         }
         .cell {
+            position: relative;
             display: inline-flex;
             align-items: center;
             justify-content: center;
@@ -167,11 +172,25 @@ interface MiniCell {
             color: var(--cms-selected-fg, #1a1a1a);
         }
         .cell--selected:hover { background: var(--cms-selected); }
+        /* Something falls on this day. In the ink of the day's own number, so it reads on every ground a day has. */
+        .cell__dot {
+            position: absolute;
+            bottom: 3px;
+            left: 50%;
+            width: 4px;
+            height: 4px;
+            border-radius: 50%;
+            background: currentColor;
+            transform: translateX(-50%);
+        }
     `],
 })
 export class MiniCalendarComponent {
     /** Selected date in the main grid (highlighted blue). */
     selectedDate = input<Date | null>(null);
+
+    /** The days something falls on (YYYY-MM-DD): each carries a dot. */
+    marked = input<ReadonlySet<string>>(new Set());
 
     /** Emitted when a date cell is clicked. */
     dateSelect = output<Date>();
@@ -242,6 +261,7 @@ export class MiniCalendarComponent {
         const { year, month } = this.cursor();
         const today = this.todayKey();
         const selKey = this.dateKey(this.selectedDate());
+        const marked = this.marked();
 
         const firstOfMonth = new Date(year, month, 1);
         // Task -- shift so the grid's column 0 lines up with the user's
@@ -263,6 +283,7 @@ export class MiniCalendarComponent {
                 inMonth:    d.getMonth() === month,
                 isToday:    key === today,
                 isSelected: selKey !== null && key === selKey,
+                marked:     marked.has(key),
                 key,
             });
         }
