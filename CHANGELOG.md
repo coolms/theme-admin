@@ -8,6 +8,17 @@ major number means here.
 
 ## Unreleased
 
+- **Dynamic Chat is called Visitor Chat** on every screen of the console. Addresses and rights keep their names.
+- **A visitor's conversation says where it stands**: New until an operator takes it, Waiting when the visitor wrote last,
+  Answered when an operator did, Closed when it has ended. New stayed on a conversation that was taken and answered.
+- **A dot marks a conversation with something not read yet**, and goes when it is opened. The number on the button of the
+  top bar counts what waits for the person: conversations nobody has taken, and their own with something not read. The
+  page, the panel and the button share one list, so the number falls at once; closing the panel stopped the button from
+  hearing of changes.
+- **An operator can end a conversation.** It leaves the list and stands under the new tab Closed, where it can be read
+  without being taken. When its visitor writes again it is back in the list, with its messages.
+- **The times in the list of conversations** are written as in Mail and Chat, in the person's language, clock and date
+  format.
 - **A document made from a template lies beside it unless a folder is chosen**: the wizard put every document into the
   shared folder by itself. It starts on "Beside the template" now, and from someone else's template the document goes to
   your own documents. With several recipients the documents no longer go to each one's own documents by themselves:

@@ -63,10 +63,10 @@ describe('settings grouping', () => {
 
  it('heads a group with the name and icon the module declared', () => {
         const [group] = groupBlocks([
-            block({ module: 'dynamic-chat', moduleLabel: 'Dynamic Chat', moduleIcon: 'chat-left-dots' }),
+            block({ module: 'dynamic-chat', moduleLabel: 'Visitor Chat', moduleIcon: 'chat-left-dots' }),
         ]);
 
-        expect(group.label).toBe('Dynamic Chat');
+        expect(group.label).toBe('Visitor Chat');
         expect(group.icon).toBe('chat-left-dots');
  // The slug still groups and still tracks; it just never reaches a heading.
         expect(group.module).toBe('dynamic-chat');

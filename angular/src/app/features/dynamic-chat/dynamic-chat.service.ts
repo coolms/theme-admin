@@ -20,6 +20,9 @@ import { AgentConversationDto, ChatAttachmentDto, ChatMessageDto } from './dynam
  * {@link unwrap} guard handles both shapes regardless, so a future content-
  * negotiation change can't break the page.
  */
+/** How many ended conversations the server gives at a time; fewer is the last page. */
+export const ENDED_PAGE = 50;
+
 @Injectable({ providedIn: 'root' })
 export class DynamicChatService {
     private readonly http  = inject(HttpClient);
@@ -44,6 +47,25 @@ export class DynamicChatService {
         return this.http
             .get<unknown>(`${this.apiBase}/dynamic-chat/agent/conversations`, { headers: this.jsonHeaders })
             .pipe(map(raw => this.unwrap<AgentConversationDto>(raw)));
+    }
+
+    /**
+     * GET /dynamic-chat/agent/conversations?status=closed -- the ended ones, the last ended first, {@link ENDED_PAGE}
+     * a page.
+     */
+    listEnded(page: number): Observable<AgentConversationDto[]> {
+        const params = new HttpParams().set('status', 'closed').set('page', String(page));
+        return this.http
+            .get<unknown>(`${this.apiBase}/dynamic-chat/agent/conversations`, { headers: this.jsonHeaders, params })
+            .pipe(map(raw => this.unwrap<AgentConversationDto>(raw)));
+    }
+
+    /** POST /dynamic-chat/agent/conversations/{id}/end -- closes it. Body-less -> 204; twice does no harm. */
+    end(conversationId: string): Observable<void> {
+        return this.http.post<void>(
+            `${this.apiBase}/dynamic-chat/agent/conversations/${encodeURIComponent(conversationId)}/end`,
+            {},
+        );
     }
 
     /**

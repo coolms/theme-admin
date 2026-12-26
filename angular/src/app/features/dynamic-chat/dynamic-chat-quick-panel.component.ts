@@ -1,24 +1,23 @@
 import {
-    ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject, signal,
+    ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
-import { EMPTY, catchError, filter, interval, merge, startWith, switchMap } from 'rxjs';
 
 import { UserAvatarComponent } from '@coolms/ui-angular';
 import { avatarUserFor, ChatAvatarUser } from '../messages/chat-avatar.util';
 import { sortQueue } from './agent-queue.util';
-import { DynamicChatService } from './dynamic-chat.service';
-import { DynamicChatLiveEventsService } from './dynamic-chat-live-events.service';
+import { ConversationStateComponent } from './conversation-state.component';
 import { AgentConversationDto, QueueAgentDto } from './dynamic-chat.types';
 import { personLabel } from '../identity/person-label';
+import { VisitorQueueService } from './visitor-queue.service';
 
 /**
  * DynamicChat quick-panel, Slice C) -- the right-drawer content for
  * the topbar agent-queue launcher ({@link DynamicChatQuickAccessComponent}),
  * mirroring the Messages quick-panel pattern ([]). A compact PREVIEW of the
- * visitor queue, **New-first** (the ones waiting for a reply on top), each row
- * showing the [] triage status, an unclaimed hint, and the [] handling-
+ * visitor queue, the ones a visitor waits in on top, each row
+ * showing its state, an unread mark, an unclaimed hint, and the [] handling-
  * agent avatars so a manager sees at a glance "who needs answering / who's on it".
  *
  * Tapping a row jumps to the full agent workspace at `/dynamic-chat?c=<id>`
@@ -27,14 +26,13 @@ import { personLabel } from '../identity/person-label';
  * `NavigationEnd`, so the jump closes the drawer for free. A footer link opens
  * the workspace without preselecting.
  *
- * The queue has no realtime channel, so it's loaded on open + re-polled on a
- * slow cadence while the drawer is open (best-effort; a blip keeps the last list).
+ * The list is the shared one of {@link VisitorQueueService}, asked for anew as the drawer opens.
  */
 @Component({
     selector: 'app-dynamic-chat-quick-panel',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [UserAvatarComponent],
+    imports: [ConversationStateComponent, UserAvatarComponent],
     template: `
         <div class="dcqp">
             @if (loading() && conversations().length === 0) {
@@ -49,12 +47,11 @@ import { personLabel } from '../identity/person-label';
                     @for (conv of sorted(); track conv.id) {
                         <button type="button" class="dcqp__row" (click)="open(conv)">
                             <div class="dcqp__row-top">
-                                <span class="dcqp__title">{{ conv.title || 'Visitor' }}</span>
-                                @if (conv.agentStatus === 'answered') {
-                                    <span class="dcqp__badge dcqp__badge--answered">Answered</span>
-                                } @else {
-                                    <span class="dcqp__badge dcqp__badge--new">New</span>
+                                @if (conv.unread) {
+                                    <span class="dcqp__unread" role="img" aria-label="Unread" title="You have not read the last message"></span>
                                 }
+                                <span class="dcqp__title">{{ conv.title || 'Visitor' }}</span>
+                                <app-conversation-state [conversation]="conv" />
                             </div>
                             <div class="dcqp__row-meta">
                                 @if (conv.agents?.length) {
@@ -79,7 +76,7 @@ import { personLabel } from '../identity/person-label';
             }
 
             <button type="button" class="dcqp__open" (click)="openWorkspace()">
-                <i class="bi bi-box-arrow-up-right"></i> Open Dynamic Chat
+                <i class="bi bi-box-arrow-up-right"></i> Open Visitor Chat
             </button>
         </div>
     `,
@@ -101,15 +98,10 @@ import { personLabel } from '../identity/person-label';
         }
         .dcqp__row:hover { background: var(--cms-bg); }
         .dcqp__row-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-        .dcqp__title { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .dcqp__title { flex: 1; min-width: 0; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .dcqp__row-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 
-        .dcqp__badge {
-            font-size: .6875rem; font-weight: 600; text-transform: uppercase; letter-spacing: .02em;
-            padding: 1px 7px; border-radius: 999px; flex-shrink: 0;
-        }
-        .dcqp__badge--new      { background: var(--cms-warning-light); color: var(--cms-warning-text); }
-        .dcqp__badge--answered { background: var(--cms-border-light);  color: var(--cms-text-secondary); }
+        .dcqp__unread { flex-shrink: 0; width: 8px; height: 8px; border-radius: 50%; background: var(--cms-accent-text); }
 
         .dcqp__agents { display: inline-flex; align-items: center; }
         .dcqp__agents app-user-avatar:not(:first-child) { margin-left: -6px; }
@@ -132,42 +124,21 @@ import { personLabel } from '../identity/person-label';
     `],
 })
 export class DynamicChatQuickPanelComponent implements OnInit {
-    private readonly api        = inject(DynamicChatService);
-    private readonly live       = inject(DynamicChatLiveEventsService);
+    private readonly queue      = inject(VisitorQueueService);
     private readonly router     = inject(Router);
     private readonly destroyRef = inject(DestroyRef);
 
-    readonly conversations = signal<ReadonlyArray<AgentConversationDto>>([]);
-    readonly loading       = signal(true);
+    readonly conversations = this.queue.conversations;
+    readonly loading       = computed(() => !this.queue.settled());
+    /** The ones a visitor waits in first, then the last active. */
+    readonly sorted        = computed(() => sortQueue(this.conversations()));
 
-    /** Re-poll cadence while the (transient) drawer is open. */
-    private static readonly POLL_MS = 15_000;
     /** Cap on handling-agent avatars per row before collapsing to "+N". */
     private static readonly MAX_AGENTS = 2;
 
     ngOnInit(): void {
-        // Realtime-first while the drawer is open: an initial load on open
-        // (`startWith`), then refetch on a `queue.changed` nudge, or on a fallback
-        // timer tick that fires only while the WS is DISCONNECTED (so the open-only
-        // poll is a true no-WS fallback, not a parallel 15s poll).
-        merge(
-            interval(DynamicChatQuickPanelComponent.POLL_MS).pipe(filter(() => !this.live.isConnected())),
-            this.live.watchQueue().pipe(catchError(() => EMPTY)),
-        )
-            .pipe(
-                startWith(0),
-                switchMap(() => this.api.listQueue().pipe(catchError(() => EMPTY))),
-                takeUntilDestroyed(this.destroyRef),
-            )
-            .subscribe(list => {
-                this.loading.set(false);
-                this.conversations.set(list);
-            });
-    }
-
-    /** New (waiting) conversations first, then most-recently-active. */
-    sorted(): readonly AgentConversationDto[] {
-        return sortQueue(this.conversations());
+        this.queue.refresh();
+        this.queue.watch().pipe(takeUntilDestroyed(this.destroyRef)).subscribe();
     }
 
     open(conv: AgentConversationDto): void {
