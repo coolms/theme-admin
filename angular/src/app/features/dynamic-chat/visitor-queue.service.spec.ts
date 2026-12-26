@@ -111,6 +111,22 @@ describe('VisitorQueueService', () => {
         expect(queue.conversations().map((c) => c.id), 'and goes on after it').toEqual(['c']);
     });
 
+    it('says whether an answer came, and that it does not know the list while there were only failures', () => {
+        const said: boolean[] = [];
+        const good = answer;
+        answer = () => throwError(() => new Error('offline'));
+        looks.push(queue.watch().subscribe((came) => said.push(came)));
+        TestBed.tick();
+        expect([queue.settled(), queue.failed()]).toEqual([true, true]);
+        answer = good;
+        changed.next();
+        expect(queue.failed()).toBe(false);
+        answer = () => throwError(() => new Error('offline'));
+        changed.next();
+        expect(queue.failed(), 'the last list is still known').toBe(false);
+        expect(said).toEqual([false, true, false]);
+    });
+
     it('is empty again when the last one stops looking: nothing of it is there for the next person', () => {
         const one = look();
         queue.read('b', 4);

@@ -5,6 +5,9 @@ import { Observable, map } from 'rxjs';
 import { AppConfigState } from '@coolms/core-angular';
 import { AgentConversationDto, ChatAttachmentDto, ChatMessageDto } from './dynamic-chat.types';
 
+/** How many ended conversations the server gives at a time; fewer is the last page. */
+export const ENDED_PAGE = 50;
+
 /**
  * DynamicChat agent panel -- thin API client.
  *
@@ -20,9 +23,6 @@ import { AgentConversationDto, ChatAttachmentDto, ChatMessageDto } from './dynam
  * {@link unwrap} guard handles both shapes regardless, so a future content-
  * negotiation change can't break the page.
  */
-/** How many ended conversations the server gives at a time; fewer is the last page. */
-export const ENDED_PAGE = 50;
-
 @Injectable({ providedIn: 'root' })
 export class DynamicChatService {
     private readonly http  = inject(HttpClient);

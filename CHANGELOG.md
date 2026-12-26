@@ -17,6 +17,11 @@ major number means here.
   hearing of changes.
 - **An operator can end a conversation.** It leaves the list and stands under the new tab Closed, where it can be read
   without being taken. When its visitor writes again it is back in the list, with its messages.
+  One that another operator ends stays open on the screen, with the reply that was not sent.
+- **An unsent reply to a visitor waits with its conversation** while another one is open. It was cleared.
+- **Visitor Chat on a narrow page** shows the list or the open conversation, with a button that leads back to the list.
+- **A link to a visitor's conversation opens it once.** A link to one that was not in the list took it later by itself,
+  as soon as its visitor wrote.
 - **The times in the list of conversations** are written as in Mail and Chat, in the person's language, clock and date
   format.
 - **A document made from a template lies beside it unless a folder is chosen**: the wizard put every document into the

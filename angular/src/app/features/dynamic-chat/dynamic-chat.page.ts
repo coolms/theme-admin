@@ -7,6 +7,7 @@ import {
     ViewChild,
     computed,
     inject,
+    linkedSignal,
     signal,
 } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
@@ -35,6 +36,7 @@ import { DynamicChatLiveEventsService } from './dynamic-chat-live-events.service
 import { DynamicChatService } from './dynamic-chat.service';
 import { AgentConversationDto, ChatAttachmentDto, ChatMessageDto, QueueAgentDto, RoomNudge } from './dynamic-chat.types';
 import { EndedConversations } from './ended-conversations';
+import { ReplyDrafts } from './reply-drafts';
 import { VisitorQueueService } from './visitor-queue.service';
 import { personLabel } from '../identity/person-label';
 import { SEND_TITLE, sendsMessage } from '../messages/composer-send';
@@ -63,7 +65,11 @@ import { callIcon, type CallNotice, callNoticeOf, callWentWrong, callWords } fro
  *
  * **Ended conversations** leave the queue and stand under Closed. Opening one
  * there reads it and takes nothing; when its visitor writes again it is back in
- * the queue, and the operator is offered to take it up.
+ * the queue, and the operator is offered to take it up. One that another
+ * operator ends while it is open here stays on the screen, with what was typed.
+ *
+ * **A narrow page** shows one pane at a time: the list, or the open conversation
+ * with the way back to it.
  *
  * **XSS.** Message bodies render through Angular interpolation (`{{ }}`),
  * which HTML-escapes -- never `[innerHTML]`. `white-space: pre-wrap` keeps
@@ -94,7 +100,7 @@ import { callIcon, type CallNotice, callNoticeOf, callWentWrong, callWords } fro
                 (headerActionsChanged)="headerActions.set($event)"
                 (actionClick)="onHeaderAction($event)" />
 
-            <div class="lc-body">
+            <div class="lc-body" [class.lc-body--reading]="selectedConversation() !== null">
                 <!-- - Queue pane - -->
                 <aside class="lc-queue">
                     <!-- Queue tabs: triage by claim state. New customers land
@@ -147,7 +153,7 @@ import { callIcon, type CallNotice, callNoticeOf, callWentWrong, callWords } fro
                                     [class.lc-queue-item--active]="conv.id === selectedId()"
                                     (click)="select(conv)">
                                     <div class="lc-queue-item__row">
-                                        @if (conv.unread) {
+                                        @if (conv.unread && !isEnded(conv)) {
                                             <span class="lc-unread" role="img" aria-label="Unread" title="You have not read the last message"></span>
                                         }
                                         <span class="lc-queue-item__title">{{ conv.title || 'Visitor' }}</span>
@@ -184,6 +190,10 @@ import { callIcon, type CallNotice, callNoticeOf, callWentWrong, callWords } fro
                 <section class="lc-thread-pane">
                     @if (selectedConversation(); as conv) {
                         <header class="lc-thread-head">
+                            <button type="button" class="lc-back cms-btn cms-btn-ghost" data-test="back-to-list"
+                                    aria-label="Conversations" title="Conversations" (click)="back(conv.id)">
+                                <i class="bi bi-chevron-left" aria-hidden="true"></i>
+                            </button>
                             <div class="lc-thread-head__main">
                                 <span class="lc-thread-head__title">{{ conv.title || 'Visitor' }}</span>
                                 <app-conversation-state [conversation]="conv" />
@@ -266,9 +276,9 @@ import { callIcon, type CallNotice, callNoticeOf, callWentWrong, callWords } fro
                         </div>
 
                         @if (isEnded(conv)) {
-                            <p class="lc-ended">This conversation has ended. It opens again if the visitor writes.</p>
+                            <p class="lc-ended" role="status">This conversation has ended. It opens again if the visitor writes.</p>
                         } @else if (readAsEnded()) {
-                            <p class="lc-ended">
+                            <p class="lc-ended" role="status">
                                 The visitor wrote again.
                                 <button type="button" class="cms-btn cms-btn-primary cms-btn-sm" (click)="open(conv)">Open the conversation</button>
                             </p>
@@ -328,6 +338,19 @@ import { callIcon, type CallNotice, callNoticeOf, callWentWrong, callWords } fro
                                 </div>
                             </form>
                         }
+                        @if (unsent() && (isEnded(conv) || readAsEnded())) {
+                            <div class="lc-unsent">
+                                @if (draft().trim() !== '') {
+                                    <label>
+                                        Your reply was not sent
+                                        <textarea class="cms-field" rows="3" readonly [value]="draft()"></textarea>
+                                    </label>
+                                }
+                                @if (pendingAttachments().length) {
+                                    <span>Files not sent: {{ unsentFiles() }}</span>
+                                }
+                            </div>
+                        }
                     } @else {
                         <div class="lc-empty lc-empty--placeholder">
                             <i class="bi bi-chat-left-dots"></i>
@@ -342,7 +365,7 @@ import { callIcon, type CallNotice, callNoticeOf, callWentWrong, callWords } fro
         :host { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 
         .lc-page { display: flex; flex-direction: column; flex: 1; min-height: 0; }
-        .lc-body { display: flex; flex: 1; min-height: 0; }
+        .lc-body { display: flex; flex: 1; min-height: 0; container: visitorchat / inline-size; }
 
         /* - Queue - */
         .lc-queue {
@@ -449,6 +472,16 @@ import { callIcon, type CallNotice, callNoticeOf, callWentWrong, callWords } fro
             color: var(--cms-text-secondary);
             font-size: .875rem;
         }
+        .lc-unsent {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            padding: 0 16px 14px;
+            background: var(--cms-surface);
+            color: var(--cms-text-secondary);
+            font-size: .8125rem;
+        }
+        .lc-unsent textarea { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; font: inherit; color: var(--cms-text); }
         .lc-queue-item__title {
             flex: 1;
             min-width: 0;
@@ -502,16 +535,18 @@ import { callIcon, type CallNotice, callNoticeOf, callWentWrong, callWords } fro
         }
         .lc-thread-head {
             display: flex;
+            flex-wrap: wrap;
             align-items: center;
             justify-content: space-between;
-            gap: 12px;
+            gap: 8px 12px;
             padding: 10px 18px;
             min-height: 48px;
             border-bottom: 1px solid var(--cms-border);
             background: var(--cms-surface);
             flex-shrink: 0;
         }
-        .lc-thread-head__main { display: flex; align-items: center; gap: 10px; min-width: 0; }
+        .lc-thread-head__main { display: flex; flex: 1 1 180px; align-items: center; gap: 10px; min-width: 0; }
+        .lc-back { display: none; flex-shrink: 0; min-height: var(--cms-touch-target-min); margin-left: -8px; }
         .lc-thread-head__actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
         .lc-thread-head__title {
             font-weight: 600;
@@ -745,6 +780,15 @@ import { callIcon, type CallNotice, callNoticeOf, callWentWrong, callWords } fro
         .lc-empty .bi { font-size: 1.75rem; opacity: .7; }
         .lc-empty--sm { flex: none; padding: 28px 14px; }
         .lc-empty--placeholder { margin: auto; }
+
+        /* Too narrow for two panes: the list; the conversation once one is open. */
+        @container visitorchat (max-width: 599.98px) {
+            .lc-queue { width: 100%; border-right: 0; }
+            .lc-thread-pane { display: none; }
+            .lc-body--reading > .lc-queue { display: none; }
+            .lc-body--reading > .lc-thread-pane { display: flex; }
+            .lc-back { display: inline-flex; }
+        }
     `],
 })
 export class DynamicChatPageComponent implements OnInit {
@@ -766,10 +810,8 @@ export class DynamicChatPageComponent implements OnInit {
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
     /**
-     * Conversation id to auto-select once the queue has loaded it, from a
-     * `?c=<id>` deep-link (the topbar quick-panel, ). One-shot: cleared
-     * after it's applied so a later poll can't yank the agent back to it; a new
-     * `?c=` value re-arms it.
+     * The conversation a `?c=<id>` link names (the panel of the top bar), to be opened once: by the first answer of the
+     * list, or not at all where that answer does not hold it or another one was opened first.
      */
     private pendingPreselect: string | null = null;
 
@@ -797,6 +839,8 @@ export class DynamicChatPageComponent implements OnInit {
     readonly readAsEnded        = signal(false);
     readonly sending            = signal(false);
     readonly draft              = signal('');
+    /** The unsent replies of the other conversations. */
+    private readonly replies    = new ReplyDrafts();
 
     // - Attachment state -
     /** Files uploaded but not yet sent (staged in the composer). */
@@ -812,9 +856,27 @@ export class DynamicChatPageComponent implements OnInit {
     /** All object URLs we minted, revoked on destroy to avoid leaks. */
     private readonly createdUrls  = new Set<string>();
 
-    readonly selectedConversation = computed(() =>
-        [...this.conversations(), ...this.ended.rows()].find(c => c.id === this.selectedId()) ?? null,
-    );
+    /**
+     * The open conversation. One that leaves the list while it is open was ended by another operator: it stays on the
+     * screen as it was known last, closed.
+     */
+    readonly selectedConversation = linkedSignal<
+        { readonly id: string | null; readonly all: readonly AgentConversationDto[] }, AgentConversationDto | null
+    >({
+        source: () => ({ id: this.selectedId(), all: [...this.conversations(), ...this.ended.rows()] }),
+        computation: ({ id, all }, before) => {
+            const known = all.find(c => c.id === id);
+            if (known !== undefined) {
+                return known;
+            }
+            const last = before?.value ?? null;
+            return last !== null && last.id === id ? { ...last, status: 'closed', agentStatus: 'closed' } : null;
+        },
+    }).asReadonly();
+
+    /** Something was written or attached for the open conversation and not sent. */
+    protected readonly unsent = computed(() => this.draft().trim() !== '' || this.pendingAttachments().length > 0);
+    protected readonly unsentFiles = computed(() => this.pendingAttachments().map(file => file.filename).join(', '));
 
     // - Queue triage -
     /** Unassigned = no joined agent; Mine = I claimed it; All = everything. */
@@ -830,6 +892,9 @@ export class DynamicChatPageComponent implements OnInit {
     readonly unassignedCount = computed(() => this.conversations().filter(c => !(c.agents?.length)).length);
     readonly mineCount       = computed(() => this.conversations().filter(c => c.assignedToMe === true).length);
     readonly emptyQueueLabel = computed(() => {
+        if (this.tab() === 'closed' ? this.ended.failed() : this.queue.failed()) {
+            return 'The conversations could not be loaded';
+        }
         switch (this.tab()) {
             case 'unassigned': return 'No unassigned conversations';
             case 'mine':       return 'You have not claimed any conversations';
@@ -843,13 +908,15 @@ export class DynamicChatPageComponent implements OnInit {
      * shows. `agentParticipantId` is set the moment we join (immediate, this
      * session); `assignedToMe` is the backend truth that survives the next poll.
      */
-    readonly claimedHere = computed(() =>
-        !this.readAsEnded()
-        && (this.agentParticipantId() !== null || this.selectedConversation()?.assignedToMe === true),
-    );
+    readonly claimedHere = computed(() => {
+        const conv = this.selectedConversation();
+        return conv !== null && !this.isEnded(conv) && !this.readAsEnded()
+            && (this.agentParticipantId() !== null || conv.assignedToMe === true);
+    });
 
     readonly subtitle = computed(() => {
         if (this.loadingQueue()) return 'Loading the visitor queue…';
+        if (this.queue.failed()) return 'The conversations could not be loaded';
         const n = this.conversations().length;
         return n === 0
             ? 'No open visitor conversations'
@@ -877,7 +944,7 @@ export class DynamicChatPageComponent implements OnInit {
             && !this.joining()
             && !this.sending()
             && !this.uploading()
-            && (this.draft().trim() !== '' || this.pendingAttachments().length > 0);
+            && this.unsent();
     });
 
     constructor() {
@@ -886,8 +953,8 @@ export class DynamicChatPageComponent implements OnInit {
         this.queue.refresh();
         this.queue.watch()
             .pipe(takeUntilDestroyed(this.destroyRef))
-            .subscribe(() => {
-                this.tryApplyPreselect();
+            .subscribe(answered => {
+                this.tryApplyPreselect(answered);
                 if (this.tab() === 'closed') this.ended.again();
             });
 
@@ -895,8 +962,8 @@ export class DynamicChatPageComponent implements OnInit {
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe(() => this.readOpen());
 
-        // `?c=<id>` deep-link from the topbar quick-panel: arm the
-        // preselect on each distinct value; it's applied once the queue contains it.
+        // `?c=<id>` from the panel of the top bar: opened at once where the list at hand holds it; a list from before the
+        // link is asked for anew, and its answer decides.
         this.route.queryParamMap
             .pipe(
                 map(p => p.get('c')),
@@ -905,7 +972,8 @@ export class DynamicChatPageComponent implements OnInit {
             )
             .subscribe(cid => {
                 this.pendingPreselect = cid;
-                this.tryApplyPreselect();
+                this.tryApplyPreselect(false);
+                if (this.pendingPreselect !== null && this.queue.settled()) this.queue.refresh();
             });
 
         // OPEN THREAD -- (re)subscribe to the room channel whenever the
@@ -944,24 +1012,32 @@ export class DynamicChatPageComponent implements OnInit {
         }
     }
 
-    /**
-     * Apply a pending `?c=` preselect once the queue contains that conversation
-     *. One-shot: clears `pendingPreselect` after selecting so a later
-     * poll can't drag the agent back if they navigate to another conversation.
-     */
-    private tryApplyPreselect(): void {
+    /** Opens the conversation of a link where the list holds it; `answered`: this list is newer than the link. */
+    private tryApplyPreselect(answered: boolean): void {
         const cid = this.pendingPreselect;
         if (cid === null) {
             return;
         }
         const conv = this.conversations().find(c => c.id === cid);
-        if (conv === undefined) {
-            return; // not loaded yet — a later poll retries
+        if (conv !== undefined && this.selectedId() !== cid) {
+            this.open(conv);
+        } else if (conv !== undefined || answered) {
+            this.useUpLink();
+        }
+    }
+
+    /**
+     * The link has done its work and leaves the address too: opening takes a conversation, so neither a later answer nor
+     * a page loaded again may do it by itself. The navigation waits for the one that brought the link to end.
+     */
+    private useUpLink(): void {
+        if (this.pendingPreselect === null) {
+            return;
         }
         this.pendingPreselect = null;
-        if (this.selectedId() !== cid) {
-            this.select(conv);
-        }
+        setTimeout(() => void this.router.navigate([], {
+            relativeTo: this.route, queryParams: { c: null }, queryParamsHandling: 'merge', replaceUrl: true,
+        }));
     }
 
     /**
@@ -975,10 +1051,11 @@ export class DynamicChatPageComponent implements OnInit {
         }
         this.queue.replace(next.entries);
         this.tab.set(next.tab);
-        setTimeout(() => {
-            const row = this.host.nativeElement.querySelector(`[data-conversation="${CSS.escape(id)}"]`);
-            row?.scrollIntoView({ block: 'nearest' });
-        });
+        setTimeout(() => this.rowOf(id)?.scrollIntoView({ block: 'nearest' }));
+    }
+
+    private rowOf(id: string): HTMLElement | null {
+        return this.host.nativeElement.querySelector<HTMLElement>(`[data-conversation="${CSS.escape(id)}"]`);
     }
 
     /** Open a conversation: join (-> participant + agentParticipantId), then load history. */
@@ -995,12 +1072,15 @@ export class DynamicChatPageComponent implements OnInit {
 
     /** Opens a conversation from the list, or again the one read under Closed whose visitor has written since. */
     protected open(conv: AgentConversationDto): void {
+        this.useUpLink();
+        this.putAside();
         this.selectedId.set(conv.id);
         this.readAsEnded.set(this.isEnded(conv));
         this.agentParticipantId.set(null);
         this.messages.set([]);
-        this.draft.set('');
-        this.pendingAttachments.set([]);
+        const reply = this.replies.of(conv.id);
+        this.draft.set(reply.text);
+        this.pendingAttachments.set(reply.files);
         this.loadingThread.set(true);
         if (this.isEnded(conv)) {
             this.joining.set(false);
@@ -1063,7 +1143,8 @@ export class DynamicChatPageComponent implements OnInit {
         }
         this.confirm.open({
             title: 'End this conversation?',
-            message: 'It moves to Closed. If the visitor writes again, it opens again with its messages.',
+            message: 'It moves to Closed. If the visitor writes again, it opens again with its messages.'
+                + (this.selectedId() === conv.id && this.unsent() ? ' The reply you have not sent will be lost.' : ''),
             confirmLabel: 'End conversation',
         })
             .pipe(
@@ -1079,6 +1160,7 @@ export class DynamicChatPageComponent implements OnInit {
                     this.ending.set(false);
                     this.toast.success('Conversation ended.');
                     this.leave(conv.id);
+                    this.replies.forget(conv.id);
                     this.queue.replace(this.conversations().filter(c => c.id !== conv.id));
                     this.queue.refresh();
                 },
@@ -1095,11 +1177,26 @@ export class DynamicChatPageComponent implements OnInit {
         this.ended.again();
     }
 
-    /** The conversation is no longer the person's: its messages and an unsent reply go from the screen. */
+    /** From the conversation to the list, where the page shows one of them: it stays the person's. */
+    protected back(id: string): void {
+        this.leave(id);
+        setTimeout(() => this.rowOf(id)?.focus());
+    }
+
+    /** The unsent reply of the open conversation waits there until it is opened again. */
+    private putAside(): void {
+        const id = this.selectedId();
+        if (id !== null) {
+            this.replies.keep(id, { text: this.draft(), files: this.pendingAttachments() });
+        }
+    }
+
+    /** The conversation goes from the screen, its unsent reply put aside. */
     private leave(id: string): void {
         if (this.selectedId() !== id) {
             return;
         }
+        this.putAside();
         this.selectedId.set(null);
         this.agentParticipantId.set(null);
         this.messages.set([]);
@@ -1176,12 +1273,14 @@ export class DynamicChatPageComponent implements OnInit {
             .subscribe({
                 next: msg => {
                     this.sending.set(false);
+                    if (this.selectedId() !== id) {
+                        this.replies.forget(id);
+                        return;
+                    }
                     this.draft.set('');
                     this.pendingAttachments.set([]);
-                    if (this.selectedId() === id) {
-                        this.appendMessages([msg]);
-                        this.hydrateImageAttachments([msg]);
-                    }
+                    this.appendMessages([msg]);
+                    this.hydrateImageAttachments([msg]);
                 },
                 error: err => {
                     this.sending.set(false);
@@ -1324,7 +1423,8 @@ export class DynamicChatPageComponent implements OnInit {
 
     /** Upload each file independently; stage the descriptors as they return. */
     private uploadFiles(files: FileList | readonly File[]): void {
-        if (!this.canAttach()) {
+        const id = this.selectedId();
+        if (id === null || !this.canAttach()) {
             return;
         }
         for (const file of Array.from(files)) {
@@ -1334,7 +1434,11 @@ export class DynamicChatPageComponent implements OnInit {
                 .subscribe({
                     next: att => {
                         this.uploadingCount.update(n => Math.max(0, n - 1));
-                        this.pendingAttachments.set([...this.pendingAttachments(), att]);
+                        if (this.selectedId() === id) {
+                            this.pendingAttachments.set([...this.pendingAttachments(), att]);
+                        } else {
+                            this.replies.attach(id, att);
+                        }
                     },
                     error: err => {
                         this.uploadingCount.update(n => Math.max(0, n - 1));

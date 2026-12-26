@@ -40,7 +40,7 @@ import { VisitorQueueService } from './visitor-queue.service';
             } @else if (conversations().length === 0) {
                 <div class="dcqp__empty">
                     <i class="bi bi-inbox"></i>
-                    <span>No open conversations</span>
+                    <span>{{ failed() ? 'The conversations could not be loaded' : 'No open conversations' }}</span>
                 </div>
             } @else {
                 <div class="dcqp__list">
@@ -130,6 +130,7 @@ export class DynamicChatQuickPanelComponent implements OnInit {
 
     readonly conversations = this.queue.conversations;
     readonly loading       = computed(() => !this.queue.settled());
+    readonly failed        = this.queue.failed;
     /** The ones a visitor waits in first, then the last active. */
     readonly sorted        = computed(() => sortQueue(this.conversations()));
 

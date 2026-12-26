@@ -47,8 +47,19 @@ describe('EndedConversations', () => {
         ended.next();
         expect(ended.rows().length).toBe(ENDED_PAGE);
         expect(ended.more()).toBe(true);
+        expect(ended.failed(), 'there are some, that is known').toBe(false);
         answer = good;
         ended.next();
         expect(ended.rows().length).toBe(all.length);
+    });
+
+    it('says that it does not know while there were only failures', () => {
+        const good = answer;
+        answer = () => throwError(() => new Error('offline'));
+        ended.again();
+        expect([ended.settled(), ended.failed()]).toEqual([true, true]);
+        answer = good;
+        ended.again();
+        expect(ended.failed()).toBe(false);
     });
 });

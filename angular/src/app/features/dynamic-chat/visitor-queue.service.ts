@@ -31,6 +31,10 @@ export class VisitorQueueService {
     private readonly _settled = signal(false);
     /** The list was asked for at least once, and an answer or a failure came. */
     readonly settled = this._settled.asReadonly();
+    private known = false;
+    private readonly _failed = signal(false);
+    /** Only failures so far: whether there is a conversation is not known. */
+    readonly failed = this._failed.asReadonly();
     readonly conversations = computed(() => withRead(this.answered(), this.readUpTo()));
     /** Conversations nobody has, and the person's own where the visitor wrote something they have not opened. */
     readonly waitingForMe = computed(() => countWaitingForMe(this.conversations()));
@@ -39,7 +43,7 @@ export class VisitorQueueService {
      * Asked on the first look, on every change the server tells, when the live connection comes (back), on
      * {@link refresh}, and by the clock only while that connection is down. A failed answer leaves the last list.
      */
-    private readonly kept$: Observable<void> = merge(
+    private readonly kept$: Observable<boolean> = merge(
         timer(0, POLL_MS).pipe(filter(() => !this.live.isConnected())),
         this.ask$,
         this.live.watchQueue().pipe(catchError(() => EMPTY)),
@@ -48,19 +52,23 @@ export class VisitorQueueService {
         switchMap(() => this.api.listQueue().pipe(catchError(() => of(null)))),
         tap((list) => {
             if (list !== null) this.answered.set(list);
+            this.known ||= list !== null;
+            this._failed.set(!this.known);
             this._settled.set(true);
         }),
-        map(() => undefined),
+        map((list) => list !== null),
         finalize(() => {
             this.answered.set([]);
             this.readUpTo.set(new Map());
             this._settled.set(false);
+            this._failed.set(false);
+            this.known = false;
         }),
         share(),
     );
 
-    /** Keeps the list fresh as long as it is subscribed to; says each time an answer came. */
-    watch(): Observable<void> {
+    /** Keeps the list fresh as long as it is subscribed to; says each time it was asked for whether an answer came. */
+    watch(): Observable<boolean> {
         return this.kept$;
     }
 

@@ -15,10 +15,13 @@ export class EndedConversations {
     private readonly api = inject(DynamicChatService);
     private readonly ask$ = new Subject<number>();
     private pages = 1;
+    private known = false;
 
     readonly rows = signal<readonly AgentConversationDto[]>([]);
     readonly more = signal(false);
     readonly settled = signal(false);
+    /** Only failures so far: whether any conversation has ended is not known. */
+    readonly failed = signal(false);
 
     constructor() {
         this.ask$.pipe(
@@ -29,6 +32,8 @@ export class EndedConversations {
             takeUntilDestroyed(),
         ).subscribe((answer) => {
             this.settled.set(true);
+            this.known ||= answer !== null;
+            this.failed.set(!this.known);
             if (answer === null) return;
             this.pages = answer.pages;
             // One that ended between two answers moves the others on by a place: it is in both.
