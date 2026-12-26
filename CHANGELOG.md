@@ -8,6 +8,8 @@ major number means here.
 
 ## Unreleased
 
+- **The list of sites follows its header**: what was typed into the filter of a column, and a click on a column to sort by
+  it, changed nothing. The list shows the sites that match now, in the order chosen, and counts those.
 - **A document made from a template lies beside it unless a folder is chosen**: the wizard put every document into the
   shared folder by itself. It starts on "Beside the template" now, and from someone else's template the document goes to
   your own documents. With several recipients the documents no longer go to each one's own documents by themselves:
