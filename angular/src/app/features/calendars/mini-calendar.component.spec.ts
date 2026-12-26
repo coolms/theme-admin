@@ -73,6 +73,21 @@ describe('MiniCalendarComponent', () => {
         expect(selected!.getDate()).toBe(11);
     });
 
+    it('puts a dot on each day something falls on, and names it for a screen reader', () => {
+        fixture.detectChanges();
+        const dotted = (): string[] => [...(fixture.nativeElement as HTMLElement).querySelectorAll('.cell__dot')]
+            .map(dot => dot.closest('[data-date]')!.getAttribute('data-date')!);
+        expect(dotted()).toEqual([]);
+
+        // The last is a day of April the grid of March draws; the one after it is outside the grid.
+        fixture.componentRef.setInput('marked', new Set(['2030-03-05', '2030-03-11', '2030-04-02', '2030-05-20']));
+        fixture.detectChanges();
+        expect(dotted()).toEqual(['2030-03-05', '2030-03-11', '2030-04-02']);
+        const day = (key: string): Element => (fixture.nativeElement as HTMLElement).querySelector(`[data-date="${key}"]`)!;
+        expect(day('2030-03-05').getAttribute('aria-label')).toBe('5, has events');
+        expect(day('2030-03-06').hasAttribute('aria-label')).toBe(false);
+    });
+
     it('writes the month in the interface language, not the browser\'s', () => {
         fixture.detectChanges();
         expect(navigator.language.startsWith('fr'), 'this spec is vacuous in a French browser').toBe(false);

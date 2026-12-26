@@ -24,6 +24,15 @@ major number means here.
   as soon as its visitor wrote.
 - **The times in the list of conversations** are written as in Mail and Chat, in the person's language, clock and date
   format.
+- **The calendar at the side shows what was chosen in it**: the list under the small calendar shows the day clicked or the
+  month turned to; the next 14 days are only its start. It showed 14 days from today whatever month was turned to. When
+  nothing falls on the days shown, it names them.
+- **The small calendar marks the days with events by a dot**, at the side and on the page of a calendar, also for an
+  event made elsewhere while it is open.
+- **A calendar opens in the view chosen last**: Month, Week or Day is kept for the person on the server, one for a wide
+  window and one for a narrow one.
+- **The list of sites follows its header**: what was typed into the filter of a column, and a click on a column to sort by
+  it, changed nothing. The list shows the sites that match now, in the order chosen, and counts those.
 - **A document made from a template lies beside it unless a folder is chosen**: the wizard put every document into the
   shared folder by itself. It starts on "Beside the template" now, and from someone else's template the document goes to
   your own documents. With several recipients the documents no longer go to each one's own documents by themselves:

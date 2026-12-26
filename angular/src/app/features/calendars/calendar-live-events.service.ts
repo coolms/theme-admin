@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { Observable } from 'rxjs';
+import { Observable, share } from 'rxjs';
 
 import { CentrifugoClientService } from '@coolms/ui-angular';
 
@@ -19,6 +19,8 @@ import { CentrifugoClientService } from '@coolms/ui-angular';
 @Injectable({ providedIn: 'root' })
 export class CalendarLiveEventsService {
     private readonly client = inject(CentrifugoClientService);
+    /** One stream a calendar, shared: the first of several watchers to leave does not end it for the others. */
+    private readonly watched = new Map<string, Observable<void>>();
 
     /**
      * Subscribe to the items channel for a calendar. Emits a void
@@ -32,6 +34,14 @@ export class CalendarLiveEventsService {
      * channels.
      */
     watchItems(calendarId: string): Observable<void> {
+        const known = this.watched.get(calendarId);
+        if (known !== undefined) return known;
+        const stream = this.open(calendarId).pipe(share());
+        this.watched.set(calendarId, stream);
+        return stream;
+    }
+
+    private open(calendarId: string): Observable<void> {
         const channel = `calendar.items.${calendarId}`;
 
         return new Observable<void>(subscriber => {

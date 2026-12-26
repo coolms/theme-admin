@@ -60,7 +60,7 @@ class FooterProbeComponent {
 }
 
 describe('List pages show a failed load in the error banner', () => {
-    const FIRST = { offset: 0, sort: null, reset: true, columnFilters: [] as string[] };
+    const FIRST = { offset: 0, sort: null, reset: true, columnFilters: [] as string[], activeFilters: [] };
     const PAGED = { items: [], totalItems: 0 };
 
     interface Loadable {

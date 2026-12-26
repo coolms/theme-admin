@@ -3,9 +3,11 @@ import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { ErrorHandlerService } from '@coolms/core-angular';
 import { DrawerService, ToastService, UserCalendarPreferencesService } from '@coolms/ui-angular';
-import { of } from 'rxjs';
+import { Subject, of } from 'rxjs';
+import { vi } from 'vitest';
 
 import { type CalendarDto, type CalendarItemDto } from './calendars.types';
+import { CalendarLiveEventsService } from './calendar-live-events.service';
 import { CalendarsApiService } from './calendars-api.service';
 import { CalendarQuickPanelComponent } from './calendar-quick-panel.component';
 
@@ -41,6 +43,9 @@ describe('CalendarQuickPanelComponent', () => {
 
     let fixture: ComponentFixture<CalendarQuickPanelComponent>;
     let rows: CalendarItemDto[];
+    let asked: { from: string; to: string }[];
+    let changed: Subject<void>;
+    let opened: { defaultStart?: string }[];
     const calendar = { id: 'cal-1', slug: 'personal-1', tz: CALENDAR_TZ } as CalendarDto;
 
     const texts = (selector: string): string[] =>
@@ -49,11 +54,27 @@ describe('CalendarQuickPanelComponent', () => {
 
     beforeEach(() => {
         rows = [item()];
+        asked = [];
+        changed = new Subject();
+        opened = [];
+        // Noon of Sunday 10 March in Tokyo: the same day for the browser.
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(new Date('2030-03-10T03:00:00.000Z'));
         TestBed.configureTestingModule({
             imports: [CalendarQuickPanelComponent],
             providers: [
-                { provide: CalendarsApiService, useValue: { listCalendarItems: () => of(rows), getCalendar: () => of(calendar) } },
-                { provide: Dialog, useValue: { open: () => ({ closed: of(undefined) }) } },
+                { provide: CalendarsApiService, useValue: {
+                    listCalendarItems: (opts: { from: string; to: string }) => {
+                        asked.push(opts);
+                        return of(rows);
+                    },
+                    getCalendar: () => of(calendar),
+                } },
+                { provide: CalendarLiveEventsService, useValue: { watchItems: () => changed } },
+                { provide: Dialog, useValue: { open: (_: unknown, config: { data: { defaultStart?: string } }) => {
+                    opened.push(config.data);
+                    return { closed: of(undefined) };
+                } } },
                 { provide: ToastService, useValue: { error: () => undefined } },
                 { provide: ErrorHandlerService, useValue: { humanize: () => 'failed' } },
                 { provide: DrawerService, useValue: { close: () => undefined } },
@@ -79,6 +100,19 @@ describe('CalendarQuickPanelComponent', () => {
         fixture.componentRef.setInput('personalCalendarSlug', 'personal-1');
     });
 
+    afterEach(() => vi.useRealTimers());
+
+    const settle = (): void => {
+        fixture.detectChanges();
+        fixture.detectChanges();
+    };
+    const press = (selector: string): void => {
+        (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(selector)!.click();
+        settle();
+    };
+    const dotted = (): string[] => [...(fixture.nativeElement as HTMLElement).querySelectorAll('.cell__dot')]
+        .map(dot => dot.closest('[data-date]')!.getAttribute('data-date')!);
+
     /** What the panel did before: the browser's day for the bucket, the browser's locale for the clock. */
     const browserWould = () => ({
         day:   new Date(ISO).getDate(),
@@ -86,9 +120,8 @@ describe('CalendarQuickPanelComponent', () => {
     });
 
     it('files the event under the PROFILE\'s day and prints the PROFILE\'s clock, not the browser\'s', () => {
-        // Start the list on Sunday the 10th, the browser's own day for the instant.
-        fixture.componentInstance.onMiniDateSelect(new Date(2030, 2, 10));
-        fixture.detectChanges();
+        // It opens on Sunday the 10th, the browser's own day for the instant.
+        settle();
 
         expect(browserWould().day, 'this spec is vacuous unless the browser puts the instant on another day')
             
@@ -101,18 +134,17 @@ describe('CalendarQuickPanelComponent', () => {
         expect(headings.length).toBe(1);
         expect(headings[0]).toContain('11');
         expect(headings[0]).not.toContain('10');
-        expect(headings[0]).toMatch(/^\S+, /);   // "Mon, Mar 11" -- a far-off day, so never Today/Tomorrow
+        expect(headings[0]).toMatch(/^Tomorrow, /);
 
         expect(texts('.ev__time')).toEqual(['01:00']);
         expect(texts('.horizon')[0]).toContain('23'); // 10 March + 13 days
     });
 
     it('keeps an event that is already today for the person while still yesterday for the browser', () => {
-        // Start the list on Monday the 11th, the person's day for the instant.
-        // The old window began at the BROWSER's midnight of the 11th, which
-        // the instant precedes -- the event vanished from the panel.
-        fixture.componentInstance.onMiniDateSelect(new Date(2030, 2, 11));
-        fixture.detectChanges();
+        // Monday the 11th, the person's day for the instant, clicked. A window that begins at the BROWSER's
+        // midnight of the 11th, which the instant precedes, loses the event.
+        settle();
+        press('[data-date="2030-03-11"]');
 
         expect(browserWould().day, 'this spec is vacuous unless the browser puts the instant on another day')
             
@@ -124,22 +156,20 @@ describe('CalendarQuickPanelComponent', () => {
     });
 
     it('drops an event that is already past the horizon for the person', () => {
-        // 14 days from Monday the 11th is Monday the 25th: 16:00 UTC on the
-        // 24th is 01:00 on the 25th in Tokyo, one day out.
-        rows = [item({ start: '2030-03-24T16:00:00.000Z' })];
-        fixture.componentInstance.onMiniDateSelect(new Date(2030, 2, 11));
-        fixture.detectChanges();
+        // The last of 14 days from Sunday the 10th is Saturday the 23rd: 14:00 UTC on it is 23:00 in Tokyo, two
+        // hours later it is the 24th there, one day out.
+        rows = [item({ title: 'In', start: '2030-03-23T14:00:00.000Z' }), item({ id: 'e2', title: 'Out', start: '2030-03-23T16:00:00.000Z' })];
+        settle();
 
-        expect(texts('.day__title').length).toBe(0);
-        expect(texts('.empty').length).toBe(1);
+        expect(texts('.ev__title')).toEqual(['In']);
+        expect(dotted(), 'the small calendar marks its whole month').toEqual(['2030-03-23', '2030-03-24']);
     });
 
     it('lists an all-day item on its day in the calendar\u2019s zone, not a day early in the person\u2019s', () => {
         // Midnight of Tuesday 12 March in Auckland (UTC+13) is 11:00 UTC on the 11th, 20:00 on the 11th in Tokyo.
         const midnight = '2030-03-11T11:00:00.000Z';
         rows = [item({ id: 'a1', title: 'Away', start: midnight, end: '2030-03-12T11:00:00.000Z', allDay: true })];
-        fixture.componentInstance.onMiniDateSelect(new Date(2030, 2, 10));
-        fixture.detectChanges();
+        settle();
 
         const inPersonZone = new Intl.DateTimeFormat('en-CA', { timeZone: PROFILE_TZ, day: 'numeric' }).format(new Date(midnight));
         expect(inPersonZone, 'this case is vacuous unless the person\u2019s zone puts the midnight on another day').toBe('11');
@@ -156,13 +186,84 @@ describe('CalendarQuickPanelComponent', () => {
             item({ id: 't1', title: 'Standup', start: '2030-03-12T00:00:00.000Z' }),
             item({ id: 'a2', title: 'Conference', start: '2030-03-12', end: '2030-03-14', allDay: true }),
         ];
-        fixture.componentInstance.onMiniDateSelect(new Date(2030, 2, 10));
-        fixture.detectChanges();
+        settle();
 
         const headings = texts('.day__title');
         expect(headings.length).toBe(2);
         expect(headings[0]).toContain('12');
         expect(headings[1]).toContain('13');
         expect(texts('.ev__title')).toEqual(['Conference', 'Standup', 'Conference']);
+    });
+
+    it('lists the month turned to, whole, and marks its days', () => {
+        settle();
+        rows = [
+            item({ id: 'a3', title: 'Trade fair', start: '2030-02-05', end: '2030-02-08', allDay: true }),
+            item({ id: 't3', title: 'Review', start: '2030-02-27T01:00:00.000Z' }),
+            // Seen in February's grid, no day of February.
+            item({ id: 't4', title: 'Next month', start: '2030-03-02T01:00:00.000Z' }),
+        ];
+        press('[aria-label="Previous month"]');
+
+        expect(texts('.ev__title')).toEqual(['Trade fair', 'Trade fair', 'Trade fair', 'Review']);
+        expect(texts('.day__title')).toEqual(['Tue, Feb 5', 'Wed, Feb 6', 'Thu, Feb 7', 'Wed, Feb 27']);
+        expect(dotted()).toEqual(['2030-02-05', '2030-02-06', '2030-02-07', '2030-02-27', '2030-03-02']);
+        expect(texts('.horizon'), 'the line on the next days belongs to the start alone').toEqual([]);
+    });
+
+    it('lists the day clicked and nothing else, without reading the month again', () => {
+        rows = [item({ title: 'Monday' }), item({ id: 'e2', title: 'Tuesday', start: '2030-03-12T01:00:00.000Z' })];
+        settle();
+        expect(texts('.ev__title')).toEqual(['Monday', 'Tuesday']);
+        const reads = asked.length;
+
+        press('[data-date="2030-03-12"]');
+        expect(texts('.ev__title')).toEqual(['Tuesday']);
+        expect(texts('.horizon')).toEqual([]);
+        expect((fixture.nativeElement as HTMLElement).querySelector('.cell--selected')!.getAttribute('data-date')).toBe('2030-03-12');
+        expect(asked.length).toBe(reads);
+
+        press('[aria-label="Next month"]');
+        expect((fixture.nativeElement as HTMLElement).querySelector('.cell--selected'), 'a month turned to has no day chosen').toBeNull();
+    });
+
+    it('names the days it shows when nothing falls on them', () => {
+        rows = [];
+        settle();
+        expect(texts('.empty p')).toEqual(['No events in the next 14 days.']);
+        press('[data-date="2030-03-10"]');
+        expect(texts('.empty p')).toEqual(['No events today.']);
+        press('[data-date="2030-03-15"]');
+        expect(texts('.empty p')).toEqual(['No events on Friday, March 15.']);
+        press('[aria-label="Next month"]');
+        expect(texts('.empty p')).toEqual(['No events in April 2030.']);
+    });
+
+    it('starts a new event on the day shown: the one clicked, today, or the first of another month', () => {
+        const start = (): string | undefined => {
+            fixture.componentInstance.openNewEvent();
+            return opened.at(-1)?.defaultStart;
+        };
+        settle();
+        // Midnight in Tokyo is 15:00 UTC the day before.
+        expect(start()).toBe('2030-03-09T15:00:00.000Z');
+        press('[data-date="2030-03-15"]');
+        expect(start()).toBe('2030-03-14T15:00:00.000Z');
+        press('[aria-label="Next month"]');
+        expect(start()).toBe('2030-03-31T15:00:00.000Z');
+        press('[aria-label="Previous month"]');
+        expect(start(), 'the month of today starts at today').toBe('2030-03-09T15:00:00.000Z');
+    });
+
+    it('shows an event made elsewhere while it is open', () => {
+        rows = [];
+        settle();
+        expect(dotted()).toEqual([]);
+
+        rows = [item()];
+        changed.next();
+        settle();
+        expect(dotted()).toEqual(['2030-03-11']);
+        expect(texts('.ev__title')).toEqual(['Standup']);
     });
 });
