@@ -17,6 +17,7 @@ import { AppConfigState, ErrorHandlerService } from '@coolms/core-angular';
 import { SiteSectionDto } from './sections.types';
 import { SectionsApiService } from './sections-api.service';
 import {
+    type ActiveFilter,
     CmsListPageComponent,
     ConfirmDialogService,
     DataGridComponent,
@@ -28,6 +29,22 @@ import {
 import { SectionFormComponent } from './section-form.component';
 import { SiteWizardComponent } from './site-wizard.component';
 import { ApplyNginxChanges } from './section.actions';
+
+/** Whether a row passes one filter of the header: a part of the text, or the Yes/No of a switch. */
+function passes(row: Record<string, unknown>, filter: ActiveFilter): boolean {
+    const cell = String(row[filter.column] ?? '');
+    return filter.op === 'cn' ? cell.toLowerCase().includes(filter.value.toLowerCase()) : cell === filter.value;
+}
+
+/** The rows in the order of the header: `slug`, or `-slug` the other way round. */
+function inOrder<T extends Record<string, unknown>>(rows: readonly T[], sort: string | null): T[] {
+    if (!sort) return [...rows];
+    const down = sort.startsWith('-');
+    const column = down ? sort.slice(1) : sort;
+    const text = (row: T): string => String(row[column] ?? '');
+    const sorted = [...rows].sort((a, b) => text(a).localeCompare(text(b), undefined, { numeric: true, sensitivity: 'base' }));
+    return down ? sorted.reverse() : sorted;
+}
 
 @Component({
     selector: 'coolms-admin-sections-list',
@@ -74,7 +91,8 @@ export class SectionsListComponent implements OnInit {
     private readonly errors     = inject(ErrorHandlerService);
     private readonly titleSvc    = inject(PageTitleService);
     private readonly destroyRef  = inject(DestroyRef);
-    private lastLoad: Parameters<SectionsListComponent['onLoadMore']>[0] | null = null;
+    /** What the header of the grid asked for last: its filters and its order. */
+    private readonly lastLoad = signal<Parameters<SectionsListComponent['onLoadMore']>[0] | null>(null);
 
     /**
      * Slug of the catch-all/default SiteSection. Kept in lockstep with
@@ -95,9 +113,10 @@ export class SectionsListComponent implements OnInit {
     readonly loaded = signal(false);
     /** Why the list could not be read; null once it was. The banner shows it in place of the grid. */
     readonly loadFailure = signal<unknown>(null);
-    readonly footerLabel = computed(() =>
-        this.loaded() ? `${this.sections().length} section${this.sections().length === 1 ? '' : 's'}` : '',
-    );
+    readonly footerLabel = computed(() => {
+        const shown = this.gridData().items.length;
+        return this.loaded() ? `${shown} section${shown === 1 ? '' : 's'}` : '';
+    });
 
     /** Currently selected datagrid row (null when nothing is selected). */
     readonly selectedRow = signal<Record<string, unknown> | null>(null);
@@ -119,19 +138,26 @@ export class SectionsListComponent implements OnInit {
      * Adds a derived `_isDefault` flag to each row so the datagrid can
      * decorate (badge / lock icon) the catch-all section and the toolbar's
      * row-level actions can be hidden via the `_isDefaultRow` showWhen.
+     *
+     * The list is loaded whole, so the filters and the order of the header are applied here.
      */
-    readonly gridData = computed((): DataGridData => ({
-        items: this.sections().map(s => ({
+    readonly gridData = computed((): DataGridData => {
+        const asked = this.lastLoad();
+        const rows = this.sections().map(s => ({
             ...s,
             slug:        s.slug ?? '',
             _isDefault:  s.slug === SectionsListComponent.DEFAULT_SLUG,
-        })),
-        totalItems: this.sections().length,
-        page:       1,
-        limit:      50,
-        totalPages: 1,
-        hasMore:    this.hasMore(),
-    }));
+        }));
+        const items = inOrder(rows.filter(row => (asked?.activeFilters ?? []).every(f => passes(row, f))), asked?.sort ?? null);
+        return {
+            items,
+            totalItems: items.length,
+            page:       1,
+            limit:      50,
+            totalPages: 1,
+            hasMore:    this.hasMore(),
+        };
+    });
 
     ngOnInit(): void {
         this.titleSvc.set('Sections');
@@ -146,10 +172,11 @@ export class SectionsListComponent implements OnInit {
         sort:          string | null;
         reset:         boolean;
         columnFilters: ReadonlyArray<string>;
+        activeFilters: ReadonlyArray<ActiveFilter>;
     }): void {
         // All sections fetched in one request; skip append calls.
         if (!event.reset && event.offset > 0) return;
-        this.lastLoad = event;
+        this.lastLoad.set(event);
         this.loadFailure.set(null);
 
         const epoch = ++this._loadEpoch;
@@ -172,7 +199,8 @@ export class SectionsListComponent implements OnInit {
 
     /** Reads the list again with the grid's last request, from the top. */
     retryLoad(): void {
-        if (this.lastLoad) this.onLoadMore({ ...this.lastLoad, reset: true, offset: 0 });
+        const last = this.lastLoad();
+        if (last) this.onLoadMore({ ...last, reset: true, offset: 0 });
     }
 
     onRowSelected(row: Record<string, unknown> | null): void {

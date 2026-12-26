@@ -6,15 +6,20 @@ import {
     OnInit,
     ViewChild,
     computed,
+    effect,
     inject,
     signal,
+    untracked,
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Store } from '@ngxs/store';
-import { filter, switchMap } from 'rxjs';
+import { EMPTY, distinctUntilChanged, filter, forkJoin, map, switchMap } from 'rxjs';
 import { CalendarDto } from './calendars.types';
 import { CalendarsApiService } from './calendars-api.service';
+import { CalendarItemsReader, daysAroundMonth, daysWithItems, type ShownMonth } from './calendar-items-reader';
+import { CalendarLiveEventsService } from './calendar-live-events.service';
+import { CalendarViewChoiceService } from './calendar-view-choice.service';
 import { calendarOwnerName, calendarParentName } from './calendar-names';
 import { AuthState, ErrorHandlerService, ConfigService, LayoutConfig } from '@coolms/core-angular';
 import {
@@ -66,6 +71,7 @@ import { MiniCalendarComponent } from './mini-calendar.component';
         CmsDetailFooterComponent,
         MiniCalendarComponent,
     ],
+    providers: [CalendarItemsReader],
     template: `
         @if (loading()) {
             <div class="detail-status">Loading calendar…</div>
@@ -98,6 +104,7 @@ import { MiniCalendarComponent } from './mini-calendar.component';
                     <aside class="sidebar">
                         <app-mini-calendar
                                 [selectedDate]="activeDate()"
+                                [marked]="marked()"
                                 (dateSelect)="onMiniDateSelect($event)"
                                 (monthChange)="onMiniMonthChange($event)" />
 
@@ -371,6 +378,10 @@ export class CalendarDetailPageComponent implements OnInit {
     private readonly store       = inject(Store);
     private readonly config      = inject(ConfigService);
     private readonly userPrefs = inject(UserCalendarPreferencesService);
+    private readonly liveEvents = inject(CalendarLiveEventsService);
+    private readonly viewChoice = inject(CalendarViewChoiceService);
+    /** The events of the month the small calendar shows, for its dots. */
+    private readonly items      = inject(CalendarItemsReader);
 
     /** Backend-defined page chrome (`calendar:detail` layout config). */
     readonly layout    = signal<LayoutConfig | null>(null);
@@ -435,6 +446,17 @@ export class CalendarDetailPageComponent implements OnInit {
     readonly activeMonthLabel = signal<string>('');
     readonly currentView    = signal<CalendarView>('dayGridMonth');
 
+    /** The month the small calendar shows; null until the grid has drawn its first period. */
+    private readonly miniMonth = signal<ShownMonth | null>(null, {
+        equal: (a, b) => a?.year === b?.year && a?.month === b?.month,
+    });
+    /** The days of that month something falls on, a dot each. A read that fails leaves the dots as they were. */
+    readonly marked = computed<ReadonlySet<string>>(() => {
+        const cal = this.calendar();
+        if (cal === null) return new Set();
+        return daysWithItems(this.items.items(), calendarZone({ tz: this.userPrefs.tz() }, { tz: cal.tz }), cal.tz ?? 'UTC');
+    });
+
     readonly viewOptions: ReadonlyArray<{ value: CalendarView; label: string }> = [
         { value: 'dayGridMonth', label: 'Month' },
         { value: 'timeGridWeek', label: 'Week'  },
@@ -481,6 +503,21 @@ export class CalendarDetailPageComponent implements OnInit {
         _canDelete: this.canDelete(),
     }));
 
+    constructor() {
+        effect(() => {
+            const slug = this.calendar()?.slug;
+            const month = this.miniMonth();
+            if (slug && month !== null) untracked(() => this.items.read(slug, daysAroundMonth(month)));
+        });
+        // An event made, moved or deleted anywhere, in this calendar: the dots follow, as the grid does.
+        toObservable(this.calendar).pipe(
+            map(cal => cal?.id ?? null),
+            distinctUntilChanged(),
+            switchMap(id => id === null ? EMPTY : this.liveEvents.watchItems(id)),
+            takeUntilDestroyed(),
+        ).subscribe({ next: () => this.items.again(), error: () => { /* no live channel: the page's own changes still count */ } });
+    }
+
     ngOnInit(): void {
         // Page chrome (footer actions) is backend-defined; fetch once (cached).
         this.config.layout('calendar:detail').pipe(
@@ -508,10 +545,12 @@ export class CalendarDetailPageComponent implements OnInit {
     private loadCalendar(slug: string): void {
         this.loading.set(true);
         this.error.set(null);
-        this.calendarsApi.getCalendar(slug).pipe(
+        forkJoin({ cal: this.calendarsApi.getCalendar(slug), view: this.viewChoice.read() }).pipe(
             takeUntilDestroyed(this.destroyRef),
         ).subscribe({
-            next: cal => {
+            next: ({ cal, view }) => {
+                // Before the calendar: the grid is built with the view it finds.
+                if (view !== null) this.currentView.set(view);
                 this.calendar.set(cal);
                 this.loading.set(false);
                 this.titleSvc.set(cal.label ?? `Calendar ${slug}`);
@@ -636,7 +675,9 @@ export class CalendarDetailPageComponent implements OnInit {
     navPrev():  void { this.eventsCard?.prev(); }
     navNext():  void { this.eventsCard?.next(); }
     navToday(): void { this.eventsCard?.today(); }
+    /** The person chose a view: it is the one their calendars open in from now on, at this width. */
     setView(v: CalendarView): void {
+        this.viewChoice.remember(v);
         this.currentView.set(v);
         this.eventsCard?.changeView(v);
     }
@@ -652,10 +693,11 @@ export class CalendarDetailPageComponent implements OnInit {
         this.eventsCard?.gotoDate(localDayKey(d));
     }
 
-    onMiniMonthChange(_: { year: number; month: number }): void {
-        // No-op: when the user navigates the mini-cal but doesn't click a
+    onMiniMonthChange(month: ShownMonth): void {
+        // The dots are those of the month turned to. When the user navigates the mini-cal but doesn't click a
         // date, we don't move the main grid. The main grid only moves on
         // an explicit dateSelect (which forwards through onMiniDateSelect).
+        this.miniMonth.set(month);
     }
 
     onViewRangeChanged(range: {
@@ -702,13 +744,14 @@ export class CalendarDetailPageComponent implements OnInit {
         // misleading. For Week/Day views the focused day is meaningful
         // so we surface it.
         this.miniCal?.setMonth(cs.getFullYear(), cs.getMonth());
+        this.miniMonth.set({ year: cs.getFullYear(), month: cs.getMonth() });
         this.activeDate.set(
             range.viewType === 'dayGridMonth' ? null : cs,
         );
     }
 
     onEventsChanged(): void {
-        // Reserved: future "next event" badge refresh.
+        this.items.again();
     }
 
     shortenId(id: string | null | undefined): string {
