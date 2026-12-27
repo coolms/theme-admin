@@ -103,8 +103,11 @@ export class LinkPickerHostComponent {
         return crumbs.length === 0 ? '/' : '/ ' + crumbs.map(c => c.label).join(' / ');
     });
 
-    /** True when a label was entered manually; suppresses auto-fill from selection. */
-    private userTouchedLabel = false;
+    /**
+     * True when the label is the author's own: typed here, or the words selected for a new link. It suppresses the
+     * auto-fill from the chosen target.
+     */
+    private userTouchedLabel = this.data.initialTarget === undefined && (this.data.initialConfig?.label ?? '') !== '';
 
     /** External-URL validity message (null = valid; string = error to display). */
     readonly externalError = computed<string | null>(() => externalAddressError(this.externalUrl()));

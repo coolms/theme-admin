@@ -8,6 +8,9 @@ major number means here.
 
 ## Unreleased
 
+- **A link put on selected words keeps them**: in the page editor the words selected before Link was pressed were taken
+  out, and the bare address stood in their place. They are the label of the link now. A picture, several paragraphs or
+  cells of a table stay as they are, and the link goes behind them.
 - **The calendar at the side shows what was chosen in it**: the list under the small calendar shows the day clicked or the
   month turned to; the next 14 days are only its start. It showed 14 days from today whatever month was turned to. When
   nothing falls on the days shown, it names them.

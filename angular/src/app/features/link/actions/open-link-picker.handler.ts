@@ -9,6 +9,7 @@ import type {
 } from '../types/link-picker.types';
 import type { LinkTargetType, LinkWidgetAttrs } from '../types/link-widget.types';
 import { LinkPickerRecentService } from '../services/link-picker-recent.service';
+import { linkPlaceOf } from './link-place';
 
 interface ExistingLink {
     readonly target: { readonly type: LinkTargetType; readonly identifier: string };
@@ -33,8 +34,9 @@ interface ExistingLink {
  *      edits in place rather than inserting a duplicate.
  *   2. Open the picker dialog. The result shape (LinkPickerHostResult)
  *      mirrors LinkWidgetAttrs.
- *   3. Insert (new) or replace (edit) via Tiptap's `insertLink` command
- *      contributed by B1's LinkWidget node.
+ *   3. Insert (new) or replace (edit) the LinkWidget node. Words selected
+ *      beforehand are offered as the label, and a new link takes their place
+ *      (`linkPlaceOf`).
  *   4. On successful insert, record the chosen target in the recent
  *      LRU. Cancellation returns null and skips the LRU update.
  *
@@ -51,11 +53,12 @@ export class OpenLinkPickerHandler implements EditorActionHandler {
     ): Promise<void> {
         const dialog = ctx.injector.get(Dialog);
         const existing = this.detectExistingLink(ctx.editor);
+        const place = linkPlaceOf(ctx.editor.state);
 
         const data: LinkPickerHostData = {
             initialTab: this.initialTabFor(existing),
             initialTarget: existing?.target,
-            initialConfig: existing?.config,
+            initialConfig: existing?.config ?? (place.label === '' ? undefined : { label: place.label }),
         };
 
         const ref = dialog.open<LinkPickerHostResult | null>(LinkPickerHostComponent, {
@@ -89,7 +92,10 @@ export class OpenLinkPickerHandler implements EditorActionHandler {
                 .insertLink(attrs)
                 .run();
         } else {
-            ctx.editor.chain().focus().insertLink(attrs).run();
+            ctx.editor.chain()
+                .focus()
+                .insertContentAt({ from: place.from, to: place.to }, { type: 'linkWidget', attrs })
+                .run();
         }
 
         this.recent.record({
@@ -106,7 +112,8 @@ export class OpenLinkPickerHandler implements EditorActionHandler {
      *
      * Two checks: (1) NodeSelection on a linkWidget; (2) cursor immediately
      * after a linkWidget atom (typical when user just inserted one and
-     * clicked the toolbar to edit).
+     * clicked the toolbar to edit). Words selected right after a link are
+     * not that link.
      */
     private detectExistingLink(editor: Editor): ExistingLink | null {
         const sel = editor.state.selection;
@@ -115,6 +122,8 @@ export class OpenLinkPickerHandler implements EditorActionHandler {
         if (direct && direct.type.name === 'linkWidget') {
             return this.fromAttrs(direct.attrs, sel.from);
         }
+
+        if (!sel.empty) return null;
 
         const before = editor.state.doc.nodeAt(Math.max(0, sel.from - 1));
         if (before && before.type.name === 'linkWidget') {

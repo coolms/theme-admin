@@ -1,0 +1,32 @@
+import { TextSelection, type EditorState } from '@tiptap/pm/state';
+
+/** Where a new link goes: the part of the text it takes the place of, and the words that stood there. */
+export interface LinkPlace {
+    readonly from: number;
+    readonly to: number;
+    /** What the link says unless the author writes something else; empty when no words were selected. */
+    readonly label: string;
+}
+
+/**
+ * Words selected inside one paragraph become the link: it takes their place and says the same, and the spaces at either
+ * end stay outside it. Whatever else is selected (a picture, cells of a table, several paragraphs) stays, and the link
+ * goes behind it; so do words with a brace, which the stored form of a link cannot hold.
+ */
+export function linkPlaceOf({ doc, selection }: EditorState): LinkPlace {
+    const { $from, $to, from, to } = selection;
+    const behind: LinkPlace = { from: to, to, label: '' };
+    if (!(selection instanceof TextSelection) || !$from.sameParent($to)) return behind;
+
+    let onlyWords = true;
+    doc.nodesBetween(from, to, node => {
+        if (node.isLeaf && !node.isText) onlyWords = false;
+    });
+    if (!onlyWords) return behind;
+
+    const selected = doc.textBetween(from, to);
+    const label = selected.trim();
+    if (label === '' || /[{}]/.test(label)) return behind;
+    const start = from + selected.indexOf(label);
+    return { from: start, to: start + label.length, label };
+}
