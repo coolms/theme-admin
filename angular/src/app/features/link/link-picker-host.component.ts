@@ -103,11 +103,10 @@ export class LinkPickerHostComponent {
         return crumbs.length === 0 ? '/' : '/ ' + crumbs.map(c => c.label).join(' / ');
     });
 
-    /**
-     * True when the label is the author's own: typed here, or the words selected for a new link. It suppresses the
-     * auto-fill from the chosen target.
-     */
-    private userTouchedLabel = this.data.initialTarget === undefined && (this.data.initialConfig?.label ?? '') !== '';
+    /** A new link on words selected in the text: they are its label until the author writes another. */
+    private readonly wordsGiven = this.data.initialTarget === undefined && (this.data.initialConfig?.label ?? '') !== '';
+    /** True when the label is the author's own; suppresses the auto-fill from the chosen target. */
+    private userTouchedLabel = this.wordsGiven;
 
     /** External-URL validity message (null = valid; string = error to display). */
     readonly externalError = computed<string | null>(() => externalAddressError(this.externalUrl()));
@@ -281,7 +280,7 @@ export class LinkPickerHostComponent {
             identifier: entry.identifier,
             defaultLabel: entry.label,
         });
-        this.userTouchedLabel = false;
+        this.userTouchedLabel = this.wordsGiven;
     }
 
     navigateVfs(node: VfsNodeDto): void {

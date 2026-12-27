@@ -8,7 +8,7 @@ import { PageService } from '../content/page.service';
 import { SectionsApiService } from '../sections/sections-api.service';
 import { LinkPickerHostComponent } from './link-picker-host.component';
 import { LinkPickerRecentService } from './services/link-picker-recent.service';
-import type { LinkPickerHostData, LinkPickerHostResult } from './types/link-picker.types';
+import type { LinkPickerHostData, LinkPickerHostResult, RecentLink } from './types/link-picker.types';
 
 describe('the label in the link window', () => {
     const open = (data: LinkPickerHostData) => {
@@ -41,6 +41,20 @@ describe('the label in the link window', () => {
         expect(window.configLabel()).toBe('prices');
         window.confirm();
         expect(close.mock.calls[0]?.[0]?.label).toBe('prices');
+    });
+
+    it('stays the words selected in the text when a link used before is chosen, and is the label of that link without them', () => {
+        const used: RecentLink = { type: 'url', identifier: 'https://example.test/old', label: 'Old offer', lastUsedAt: '2026-12-01T10:00:00Z' };
+        const withWords = open({ initialTab: 'recent', initialConfig: { label: 'prices' } });
+        withWords.window.selectRecent(used);
+        TestBed.tick();
+        expect(withWords.window.configLabel()).toBe('prices');
+
+        TestBed.resetTestingModule();
+        const without = open({ initialTab: 'recent' });
+        without.window.selectRecent(used);
+        TestBed.tick();
+        expect(without.window.configLabel()).toBe('Old offer');
     });
 
     it('is the name of the page chosen when no words were selected', () => {

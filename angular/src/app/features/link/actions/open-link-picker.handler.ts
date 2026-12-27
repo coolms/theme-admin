@@ -53,12 +53,12 @@ export class OpenLinkPickerHandler implements EditorActionHandler {
     ): Promise<void> {
         const dialog = ctx.injector.get(Dialog);
         const existing = this.detectExistingLink(ctx.editor);
-        const place = linkPlaceOf(ctx.editor.state);
+        const words = linkPlaceOf(ctx.editor.state).label;
 
         const data: LinkPickerHostData = {
             initialTab: this.initialTabFor(existing),
             initialTarget: existing?.target,
-            initialConfig: existing?.config ?? (place.label === '' ? undefined : { label: place.label }),
+            initialConfig: existing?.config ?? (words === '' ? undefined : { label: words }),
         };
 
         const ref = dialog.open<LinkPickerHostResult | null>(LinkPickerHostComponent, {
@@ -92,9 +92,11 @@ export class OpenLinkPickerHandler implements EditorActionHandler {
                 .insertLink(attrs)
                 .run();
         } else {
+            // Read again: the selection moves with the text, should that change while the window is open.
+            const { from, to, marks } = linkPlaceOf(ctx.editor.state);
             ctx.editor.chain()
                 .focus()
-                .insertContentAt({ from: place.from, to: place.to }, { type: 'linkWidget', attrs })
+                .insertContentAt({ from, to }, { type: 'linkWidget', attrs, marks: marks.map(mark => mark.toJSON()) })
                 .run();
         }
 
