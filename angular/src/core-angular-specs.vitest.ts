@@ -16,6 +16,7 @@ import '../../../core-angular/src/auth/elevated-windows.spec';
 import '../../../core-angular/src/interceptors/section.interceptor.spec';
 import '../../../core-angular/src/loader/cms-loader.component.spec';
 import '../../../core-angular/src/editor-bars/cms-toolbar-row.component.spec';
+import '../../../core-angular/src/editor-bars/cms-side-panel.component.spec';
 import '../../../core-angular/src/editor-bars/cms-editor-statusbar.component.spec';
 import '../../../core-angular/src/auth/auth-refresh.coordinator.spec';
 import '../../../core-angular/src/auth/auth.interceptor.spec';
