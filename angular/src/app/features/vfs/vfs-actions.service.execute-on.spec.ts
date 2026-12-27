@@ -65,8 +65,8 @@ describe('VfsActionsService.executeOn', () => {
         await svc.confirmDelete({ ...node('/plans'), type: 'directory' });
 
         expect(asked.map(data => [data.name, data.message, data.showRecursive])).toEqual([
-            ['plan.docx', "This can't be undone.", false],
-            ['plans', "This can't be undone.", true],
+            ['plan.docx', "You won't be able to restore it yourself.", false],
+            ['plans', "You won't be able to restore it yourself.", true],
         ]);
     });
 

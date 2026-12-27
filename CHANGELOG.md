@@ -8,6 +8,9 @@ major number means here.
 
 ## Unreleased
 
+- **The question before a file, a folder or a page is deleted says what is true now**: "You won't be able to restore it
+  yourself." The server keeps what is deleted for 90 days, out of reach of the person who deleted it. Group presets, which
+  shared the words, still say "This can't be undone.": nothing of them is kept.
 - **The calendar at the side shows what was chosen in it**: the list under the small calendar shows the day clicked or the
   month turned to; the next 14 days are only its start. It showed 14 days from today whatever month was turned to. When
   nothing falls on the days shown, it names them.
