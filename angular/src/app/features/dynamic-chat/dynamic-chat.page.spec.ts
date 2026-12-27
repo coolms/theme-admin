@@ -27,9 +27,11 @@ class OneConversation {
     private read = 0;
     /** The list cannot be asked for now. */
     offline = false;
+    /** The server says who of the senders the visitor is; an older one does not. */
+    saysWhoTheVisitorIs = true;
     uploads = new Subject<ChatAttachmentDto>();
 
-    writes(from: 'visitor' | 'operator', body: string): ChatMessageDto {
+    writes(from: 'visitor' | 'operator' | 'colleague', body: string): ChatMessageDto {
         const seq = this.messages.length + 1;
         const message: ChatMessageDto = {
             id: `m${seq}`, conversationId: 'c1', seq, type: 'text', body, senderParticipantId: from, clientId: null,
@@ -37,7 +39,7 @@ class OneConversation {
         };
         this.messages.push(message);
         if (from === 'operator') this.read = seq;
-        else {
+        else if (from === 'visitor') {
             this.reopened = this.reopened || this.ended;
             this.ended = false;
         }
@@ -54,7 +56,7 @@ class OneConversation {
 
     private row(): AgentConversationDto {
         const last = this.messages.at(-1);
-        const said = last?.senderParticipantId === 'operator' ? 'answered' : 'waiting';
+        const said = last?.senderParticipantId === 'visitor' ? 'waiting' : 'answered';
         return {
             id: 'c1', kind: 'dynamic_chat', title: 'Emma Clark', status: this.ended ? 'closed' : 'active',
             lastSeq: this.messages.length, contextType: null, contextId: null, createdAt: null,
@@ -62,6 +64,7 @@ class OneConversation {
             agents: this.taken ? [me] : [], assignedToMe: this.taken,
             agentStatus: this.ended ? 'closed' : this.taken || this.reopened ? said : 'new',
             unread: this.messages.some((m) => m.senderParticipantId === 'visitor' && m.seq > this.read),
+            ...(this.saysWhoTheVisitorIs ? { visitorParticipantId: 'visitor' } : {}),
         };
     }
 
@@ -153,6 +156,8 @@ describe('Visitor Chat, the page', () => {
     const type = (words: string): void => { fixture.componentInstance.draft.set(words); draw(); };
     const buttons = (): string[] => [...el().querySelectorAll('.lc-thread-head__actions button')].map((b) => (b.textContent ?? '').trim());
     const openIt = (): void => { el().querySelector<HTMLElement>('.lc-queue-item')?.click(); draw(); };
+    /** Whose side each message stands on, from the first to the last. */
+    const sides = (): string[] => [...el().querySelectorAll('.lc-msg')].map((m) => (m.classList.contains('lc-msg--mine') ? 'ours' : 'theirs'));
 
     it('goes from New to Waiting to Answered as the operator takes it and answers, and is read once opened', () => {
         expect(row()).toBe('New, unread');
@@ -211,6 +216,46 @@ describe('Visitor Chat, the page', () => {
         expect(text('.lc-thread')).toContain('One more question.');
         expect(el().querySelector('.lc-composer')).not.toBeNull();
         expect(row()).toBe('Waiting');
+    });
+
+    it('opens a conversation read under Closed by its row too, once the visitor has written again', () => {
+        openIt();
+        press('End conversation');
+        press('Closed');
+        openIt();
+        visitor.writes('visitor', 'One more question.');
+        draw();
+        press('All');
+        visitor.calls.length = 0;
+        openIt();
+        expect(visitor.calls).toContain('join');
+        expect(text('.lc-thread')).toContain('One more question.');
+        expect(el().querySelector('.lc-composer')).not.toBeNull();
+        visitor.calls.length = 0;
+        openIt();
+        expect(visitor.calls, 'open already: a second press asks nothing').toEqual([]);
+    });
+
+    it('shows what any operator wrote on our side, in an open conversation and under Closed', () => {
+        openIt();
+        visitor.writes('operator', 'We do, on Thursdays.');
+        visitor.writes('colleague', 'And on Fridays from May.');
+        draw();
+        expect(sides()).toEqual(['theirs', 'ours', 'ours']);
+        press('End conversation');
+        press('Closed');
+        openIt();
+        expect(sides(), 'read without being taken').toEqual(['theirs', 'ours', 'ours']);
+    });
+
+    it('knows at least its own messages where the server does not say who the visitor is', () => {
+        visitor.saysWhoTheVisitorIs = false;
+        visitor.changed.next();
+        draw();
+        openIt();
+        visitor.writes('operator', 'We do, on Thursdays.');
+        draw();
+        expect(sides()).toEqual(['theirs', 'ours']);
     });
 
     it('keeps a conversation another operator ends on the screen, with what was typed, and goes on when the visitor writes', () => {
