@@ -1,100 +1,75 @@
-import { QueueEntry, afterOpening, countNewConversations, isNewInQueue, lastActivityOf, markTakenByMe, sortQueue, tabAfterTaking } from './agent-queue.util';
+import { type QueueEntry, afterOpening, countWaitingForMe, lastActivityOf, markTakenByMe, sortQueue, tabAfterTaking, waitsForMe, withRead } from './agent-queue.util';
 
-/**
- * The agent queue's count and order -- the first specs the DynamicChat
- * feature has had.
- */
-describe('agent queue', () => {
-    const entry = (agentStatus: string | undefined, updatedAt: string | null = null): QueueEntry =>
-        ({ agentStatus, updatedAt });
+const operator = { userId: 'u-1', displayName: 'Sam Taylor' };
 
- describe('countNewConversations', () => {
- it('counts the conversations waiting for an agent', () => {
-            expect(countNewConversations([entry('new'), entry('answered'), entry('new')])).toBe(2);
-        });
-
- it('counts an ABSENT status as not new', () => {
- // `agentStatus` is optional on the wire. A row the server did not
- // resolve must not inflate the badge and send an agent looking for
- // work that is not there.
-            expect(countNewConversations([entry(undefined), entry('new')])).toBe(1);
-        });
-
- it('is zero for an empty queue rather than anything else', () => {
-            expect(countNewConversations([])).toBe(0);
-        });
-
- it('does not count a status that merely contains "new"', () => {
-            expect(countNewConversations([entry('renewed'), entry('new-ish')])).toBe(0);
-        });
+/** The number on the button of the top bar. */
+describe('what waits for a person', () => {
+    it('is a conversation nobody has taken, whoever wrote last in it', () => {
+        expect(waitsForMe({ agentStatus: 'new', agents: [] })).toBe(true);
+        expect(waitsForMe({ agentStatus: 'waiting', agents: [] })).toBe(true);
+        expect(waitsForMe({ agentStatus: 'answered' }), 'given back after an answer').toBe(true);
     });
 
- describe('isNewInQueue', () => {
- it('is an exact match on the status', () => {
-            expect(isNewInQueue(entry('new'))).toBe(true);
-            expect(isNewInQueue(entry('answered'))).toBe(false);
-            expect(isNewInQueue(entry(undefined))).toBe(false);
-        });
+    it('is their own while the visitor wrote something they have not opened, and no longer once they have', () => {
+        const mine: QueueEntry = { agentStatus: 'waiting', agents: [operator], assignedToMe: true };
+        expect(waitsForMe({ ...mine, unread: true })).toBe(true);
+        expect(waitsForMe({ ...mine, unread: false })).toBe(false);
+        expect(waitsForMe(mine), 'a server that does not say').toBe(false);
     });
 
- describe('sortQueue', () => {
- it('puts conversations waiting for an agent first', () => {
-            const sorted = sortQueue([
-                { id: 'answered', agentStatus: 'answered', updatedAt: '2026-08-13T10:00:00Z' },
-                { id: 'waiting', agentStatus: 'new', updatedAt: '2026-08-01T10:00:00Z' },
-            ]);
+    it("is not somebody else's, read or not, and not one that has ended", () => {
+        expect(waitsForMe({ agentStatus: 'waiting', agents: [operator], assignedToMe: false, unread: true })).toBe(false);
+        expect(waitsForMe({ agentStatus: 'closed', agents: [] })).toBe(false);
+        expect(waitsForMe({ agentStatus: 'closed', agents: [operator], assignedToMe: true, unread: true })).toBe(false);
+    });
 
- // Waiting wins even though it is much older -- the queue is work to
- // pick up, not a activity feed.
-            expect(sorted.map(e => e.id)).toEqual(['waiting', 'answered']);
-        });
+    it('is counted over the list', () => {
+        expect(countWaitingForMe([])).toBe(0);
+        expect(countWaitingForMe([
+            { agentStatus: 'new', agents: [] },
+            { agentStatus: 'waiting', agents: [operator], assignedToMe: true, unread: true },
+            { agentStatus: 'answered', agents: [operator], assignedToMe: true, unread: false },
+        ])).toBe(2);
+    });
+});
 
- it('orders most-recently-active first within the same status', () => {
-            const sorted = sortQueue([
-                { id: 'older', agentStatus: 'new', updatedAt: '2026-08-01T10:00:00Z' },
-                { id: 'newer', agentStatus: 'new', updatedAt: '2026-08-13T10:00:00Z' },
-                { id: 'middle', agentStatus: 'new', updatedAt: '2026-08-07T10:00:00Z' },
-            ]);
+describe('what a person has read', () => {
+    const row = (id: string, lastSeq: number | null, unread: boolean) => ({ id, lastSeq, unread });
 
-            expect(sorted.map(e => e.id)).toEqual(['newer', 'middle', 'older']);
-        });
+    it('takes the mark off a conversation read to its last message, and leaves it on one with a newer message', () => {
+        const rows = [row('a', 4, true), row('b', 5, true), row('c', 2, true), row('d', 1, false)];
+        const after = withRead(rows, new Map([['a', 4], ['b', 4]]));
+        expect(after.map((e) => e.unread)).toEqual([false, true, true, false]);
+        expect(after[3], 'a row with nothing to change is the same row').toBe(rows[3]);
+    });
+});
 
- it('sorts an unknown activity time LAST rather than first', () => {
-            const sorted = sortQueue([
-                { id: 'unknown', agentStatus: 'new', updatedAt: null },
-                { id: 'known', agentStatus: 'new', updatedAt: '2026-08-01T10:00:00Z' },
-            ]);
+describe('the order of the queue', () => {
+    it('puts the conversations a visitor waits in first, the last active first within each', () => {
+        const sorted = sortQueue([
+            { id: 'answered', agentStatus: 'answered', agents: [operator], updatedAt: '2026-08-13T13:00:00Z' },
+            { id: 'waiting', agentStatus: 'waiting', agents: [operator], updatedAt: '2026-08-01T10:00:00Z' },
+            { id: 'older answer', agentStatus: 'answered', agents: [operator], updatedAt: '2026-08-13T12:00:00Z' },
+            { id: 'new', agentStatus: 'new', agents: [], updatedAt: '2026-08-07T10:00:00Z' },
+        ]);
+        expect(sorted.map((e) => e.id)).toEqual(['new', 'waiting', 'answered', 'older answer']);
+    });
 
-            expect(sorted.map(e => e.id)).toEqual(['known', 'unknown']);
-        });
+    it('sorts an unknown activity time last', () => {
+        const sorted = sortQueue([
+            { id: 'unknown', agentStatus: 'new', updatedAt: null },
+            { id: 'known', agentStatus: 'new', updatedAt: '2026-08-01T10:00:00Z' },
+        ]);
+        expect(sorted.map((e) => e.id)).toEqual(['known', 'unknown']);
+    });
 
- it('does NOT mutate the array it was given', () => {
- // These lists come straight out of a signal other views read, and
- // `Array.prototype.sort` sorts in place.
-            const original = [
-                { id: 'answered', agentStatus: 'answered', updatedAt: '2026-08-13T10:00:00Z' },
-                { id: 'waiting', agentStatus: 'new', updatedAt: '2026-08-01T10:00:00Z' },
-            ];
-
-            sortQueue(original);
-
-            expect(original.map(e => e.id)).toEqual(['answered', 'waiting']);
-        });
-
- it('handles an empty queue', () => {
-            expect(sortQueue([])).toEqual([]);
-        });
-
- it('keeps waiting-before-answered across a mixed queue', () => {
-            const sorted = sortQueue([
-                { id: 'a1', agentStatus: 'answered', updatedAt: '2026-08-13T12:00:00Z' },
-                { id: 'n1', agentStatus: 'new', updatedAt: '2026-08-13T09:00:00Z' },
-                { id: 'a2', agentStatus: 'answered', updatedAt: '2026-08-13T13:00:00Z' },
-                { id: 'n2', agentStatus: 'new', updatedAt: '2026-08-13T11:00:00Z' },
-            ]);
-
-            expect(sorted.map(e => e.id)).toEqual(['n2', 'n1', 'a2', 'a1']);
-        });
+    it('does not change the list it was given: other views read the same one', () => {
+        const original = [
+            { id: 'answered', agentStatus: 'answered', updatedAt: '2026-08-13T10:00:00Z' },
+            { id: 'new', agentStatus: 'new', updatedAt: '2026-08-01T10:00:00Z' },
+        ];
+        sortQueue(original);
+        expect(original.map((e) => e.id)).toEqual(['answered', 'new']);
     });
 });
 
@@ -123,6 +98,7 @@ describe('taking a conversation', () => {
         expect(tabAfterTaking('unassigned')).toBe('mine');
         expect(tabAfterTaking('mine')).toBe('mine');
         expect(tabAfterTaking('all')).toBe('all');
+        expect(tabAfterTaking('closed'), 'one that was opened again').toBe('mine');
     });
 
     it("marks only that conversation as the person's, the others as they were", () => {
@@ -149,6 +125,12 @@ describe('taking a conversation', () => {
         expect(next.entries[0]).toBe(list[0]);
         const kept = afterOpening(list, 'unassigned', 'b', { assignedToMe: true });
         expect(kept.entries[1].agents, 'an answer naming no agents keeps the row\'s').toEqual([]);
+    });
+
+    it('the state the answer names is on the row at once', () => {
+        const list: Array<{ id: string; agentStatus?: string }> = [{ id: 'a', agentStatus: 'new' }, { id: 'b', agentStatus: 'new' }];
+        const next = afterOpening(list, 'all', 'b', { assignedToMe: true, agentStatus: 'waiting' });
+        expect(next.entries.map((e) => e.agentStatus)).toEqual(['new', 'waiting']);
     });
 
     it('opening one the server does not say is theirs leaves the tab and the list as they were', () => {

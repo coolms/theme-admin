@@ -1,39 +1,46 @@
 /**
- * How the agent queue is counted and ordered.
- *
- * Both rules were inlined in a component before -- the count in the topbar
- * badge, the order in the quick panel -- so neither had a test and the two could
- * disagree about what "new" means without anything noticing.
+ * How the visitor queue is counted and ordered, and what a person has read of it: one rule for the page, the panel of the
+ * top bar and the number on its button.
  */
+import { stateOf, type Stated } from './conversation-state';
 
-/** The subset of an agent conversation these rules read. */
-export interface QueueEntry {
-    /** `new` (waiting for an agent) | `answered` | ... Absent when not resolved. */
-    readonly agentStatus?: string;
+/** The subset of a visitor conversation these rules read. */
+export interface QueueEntry extends Stated {
     /** ISO-8601 timestamp of the last activity; null when unknown. */
     readonly updatedAt?: string | null;
     readonly lastMessageAt?: string | null;
-}
-
-/** A conversation still waiting for an agent -- what the badge counts. */
-export function isNewInQueue(entry: QueueEntry): boolean {
-    return entry.agentStatus === 'new';
+    /** The person looking is one of its operators. */
+    readonly assignedToMe?: boolean;
+    /** The visitor wrote something the person looking has not opened. */
+    readonly unread?: boolean;
 }
 
 /**
- * How many conversations are waiting for an agent.
- *
- * `agentStatus` is OPTIONAL on the wire, and an absent one is NOT new -- a row
- * whose status the server did not resolve must not inflate the badge and send
- * an agent looking for work that isn't there.
+ * The conversation waits for this person: nobody has it, or it is theirs and the visitor wrote something they have not
+ * opened. One that has ended waits for nobody.
  */
-export function countNewConversations(entries: readonly QueueEntry[]): number {
-    return entries.reduce((n, entry) => n + (isNewInQueue(entry) ? 1 : 0), 0);
+export function waitsForMe(entry: QueueEntry): boolean {
+    if (stateOf(entry) === 'closed') {
+        return false;
+    }
+    return !entry.agents?.length || (entry.assignedToMe === true && entry.unread === true);
+}
+
+/** How many conversations wait for this person: the number on the button of the top bar. */
+export function countWaitingForMe(entries: readonly QueueEntry[]): number {
+    return entries.filter(waitsForMe).length;
+}
+
+/** The list with the unread mark taken off every conversation read as far as it goes (`readUpTo`: id to message number). */
+export function withRead<T extends QueueEntry & { readonly id: string; readonly lastSeq?: number | null }>(
+    entries: readonly T[], readUpTo: ReadonlyMap<string, number>,
+): readonly T[] {
+    return entries.map((e) => (e.unread === true && (readUpTo.get(e.id) ?? -1) >= (e.lastSeq ?? 0) ? { ...e, unread: false } : e));
 }
 
 /**
- * Waiting conversations first, then most-recently-active -- the order an agent
- * works the queue in.
+ * Conversations a visitor waits in first (new, waiting), then the others; within each the last active first -- the order
+ * an operator works the queue in.
  *
  *  Returns a NEW array: `Array.prototype.sort` mutates, and these lists come
  * straight out of a signal that other views read.
@@ -46,12 +53,12 @@ export function countNewConversations(entries: readonly QueueEntry[]): number {
  * conversation whose activity is unknown.
  */
 export function sortQueue<T extends QueueEntry>(entries: readonly T[]): T[] {
-    const rank = (e: QueueEntry): number => (isNewInQueue(e) ? 0 : 1);
+    const rank = (e: QueueEntry): number => (['new', 'waiting'].includes(stateOf(e) ?? '') ? 0 : 1);
 
     return [...entries].sort((a, b) => {
-        const byStatus = rank(a) - rank(b);
+        const byState = rank(a) - rank(b);
 
-        return byStatus !== 0 ? byStatus : (lastActivityOf(b) ?? '').localeCompare(lastActivityOf(a) ?? '');
+        return byState !== 0 ? byState : (lastActivityOf(b) ?? '').localeCompare(lastActivityOf(a) ?? '');
     });
 }
 
@@ -63,12 +70,12 @@ export function lastActivityOf(entry: { readonly lastMessageAt?: string | null; 
     return entry.lastMessageAt ?? entry.updatedAt ?? null;
 }
 
-/** The queue's triage tabs. */
-export type QueueTab = 'unassigned' | 'mine' | 'all';
+/** The tabs of the list; Closed holds the conversations that have ended, the other three the open ones. */
+export type QueueTab = 'unassigned' | 'mine' | 'all' | 'closed';
 
 /**
- * The tab that shows a conversation just taken: All already shows it; from Unassigned (where it no longer belongs) or
- * Mine, the list moves to Mine, so an open conversation is never missing from the list.
+ * The tab that shows a conversation just taken: All already shows it; from any other the list moves to Mine, so an open
+ * conversation is never missing from the list.
  */
 export function tabAfterTaking(current: QueueTab): QueueTab {
     return current === 'all' ? 'all' : 'mine';
@@ -81,17 +88,23 @@ export function markTakenByMe<T extends { readonly id: string; readonly assigned
 
 /**
  * The list and tab after opening a conversation: only when the server's answer says it is the person's
- * (`assignedToMe`) is it marked so, with the agents the answer names (so the counts and the row's avatars are right at
- * once, not at the next poll), and the list moved to show it; any other answer leaves both as they were.
+ * (`assignedToMe`) is it marked so, with the agents and the state the answer names (so the counts, the label and the row's
+ * avatars are right at once, not at the next poll), and the list moved to show it; any other answer leaves both as they
+ * were.
  */
-export function afterOpening<T extends { readonly id: string; readonly assignedToMe?: boolean; readonly agents?: readonly unknown[] }>(
-    entries: readonly T[], tab: QueueTab, id: string, answer: { readonly assignedToMe?: boolean; readonly agents?: T['agents'] },
+export function afterOpening<T extends { readonly id: string; readonly assignedToMe?: boolean; readonly agents?: readonly unknown[]; readonly agentStatus?: string }>(
+    entries: readonly T[], tab: QueueTab, id: string,
+    answer: { readonly assignedToMe?: boolean; readonly agents?: T['agents']; readonly agentStatus?: string },
 ): { readonly entries: readonly T[]; readonly tab: QueueTab; readonly taken: boolean } {
     if (answer.assignedToMe !== true) {
         return { entries, tab, taken: false };
     }
     const marked = markTakenByMe(entries, id)
-        .map((e) => (e.id === id && answer.agents !== undefined ? { ...e, agents: answer.agents } : e));
+        .map((e) => (e.id !== id ? e : {
+            ...e,
+            agents: answer.agents ?? e.agents,
+            agentStatus: answer.agentStatus ?? e.agentStatus,
+        }));
 
     return { entries: marked, tab: tabAfterTaking(tab), taken: true };
 }

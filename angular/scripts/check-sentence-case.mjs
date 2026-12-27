@@ -17,7 +17,7 @@ const APP = join(ROOT, 'src', 'app');
 export const NAMES = [
     'CoolMS', 'Workspace', 'Centrifugo', 'File System', 'Google Fonts', 'Google', 'Microsoft', 'Word', 'Excel',
     'Office', 'LiveKit', 'Asterisk', 'WebDAV', 'OAuth', 'Gmail', 'Markdown', 'Twig', 'Bootstrap', 'Twitter', 'Away',
-    'Cc', 'Bcc', 'Dynamic Chat', 'Gregorian', 'Julian', 'Easter',
+    'Cc', 'Bcc', 'Visitor Chat', 'Gregorian', 'Julian', 'Easter',
 ].sort((a, b) => b.length - a.length);
 
 const LABEL_ATTRS = 'title|label|aria-label|heading|actionLabel|entityLabel';
