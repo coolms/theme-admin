@@ -13,7 +13,7 @@ export interface ModuleSettingsBlockDto {
     /** The owning module SLUG -- the grouping key on the hub page, not a heading. */
     readonly module: string;
     /**
-     * How the module wants to be named in a heading, e.g. `Dynamic Chat`.
+     * How the module wants to be named in a heading, e.g. `Visitor Chat`.
      * Null when it did not say; the hub de-slugifies rather than shout the key.
      */
     readonly moduleLabel: string | null;

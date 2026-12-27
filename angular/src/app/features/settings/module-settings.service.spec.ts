@@ -32,7 +32,7 @@ describe('ModuleSettingsService', () => {
         key: 'dynamic_chat.prechat',
         module: 'dynamic-chat',
         label: 'Pre-chat form policy',
-        moduleLabel: 'Dynamic Chat',
+        moduleLabel: 'Visitor Chat',
         moduleIcon: 'chat-left-dots',
         moduleRoute: 'dynamic-chat',
         formId: 'dynamic_chat_prechat_settings',

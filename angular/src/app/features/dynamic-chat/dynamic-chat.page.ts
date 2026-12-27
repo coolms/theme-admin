@@ -7,14 +7,16 @@ import {
     ViewChild,
     computed,
     inject,
+    linkedSignal,
     signal,
 } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
-import { EMPTY, Subject, catchError, distinctUntilChanged, filter, map, merge, of, switchMap, timer } from 'rxjs';
+import { EMPTY, distinctUntilChanged, filter, fromEvent, map, switchMap } from 'rxjs';
 
 import {
     CmsPageHeaderComponent,
+    ConfirmDialogService,
     DateTimeFormatService,
     DayGroup,
     groupByDay,
@@ -27,18 +29,19 @@ import {
 import { avatarUserFor, ChatAvatarUser } from '../messages/chat-avatar.util';
 import { ErrorHandlerService } from '@coolms/core-angular';
 
-import { afterOpening, lastActivityOf } from './agent-queue.util';
+import { afterOpening, lastActivityOf, type QueueTab } from './agent-queue.util';
+import { ConversationStateComponent } from './conversation-state.component';
+import { stateOf } from './conversation-state';
 import { DynamicChatLiveEventsService } from './dynamic-chat-live-events.service';
 import { DynamicChatService } from './dynamic-chat.service';
 import { AgentConversationDto, ChatAttachmentDto, ChatMessageDto, QueueAgentDto, RoomNudge } from './dynamic-chat.types';
+import { EndedConversations } from './ended-conversations';
+import { ReplyDrafts } from './reply-drafts';
+import { VisitorQueueService } from './visitor-queue.service';
 import { personLabel } from '../identity/person-label';
 import { SEND_TITLE, sendsMessage } from '../messages/composer-send';
 import { eventLine } from '../messages/event-line.util';
 import { callIcon, type CallNotice, callNoticeOf, callWentWrong, callWords } from '../messages/call-notice.util';
-
-/** Queue auto-refresh cadence -- there is no queue-level realtime channel, so
- *  the queue is polled (per-conversation nudges keep the OPEN thread live). */
-const QUEUE_POLL_MS = 12_000;
 
 /**
  * DynamicChat agent inbox (`/admin/dynamic-chat`, -- closes the
@@ -55,10 +58,18 @@ const QUEUE_POLL_MS = 12_000;
  * cursor pull of messages after the local high-water seq. Replies POST to
  * `/chat/messages` and append on the response (idempotent via `clientId`).
  *
- * **Realtime model.** The OPEN thread is live via Centrifugo; the QUEUE is
- * polled every {@link QUEUE_POLL_MS} (+ a manual Refresh) since the backend
- * publishes no queue-level channel. Realtime is best-effort: every read path
- * also works via poll/cursor, so a dropped socket degrades silently.
+ * **Realtime model.** The OPEN thread is live via Centrifugo; the QUEUE is the
+ * shared list of {@link VisitorQueueService} (+ a manual Refresh). Realtime is
+ * best-effort: every read path also works via poll/cursor, so a dropped socket
+ * degrades silently.
+ *
+ * **Ended conversations** leave the queue and stand under Closed. Opening one
+ * there reads it and takes nothing; when its visitor writes again it is back in
+ * the queue, and the operator is offered to take it up. One that another
+ * operator ends while it is open here stays on the screen, with what was typed.
+ *
+ * **A narrow page** shows one pane at a time: the list, or the open conversation
+ * with the way back to it.
  *
  * **XSS.** Message bodies render through Angular interpolation (`{{ }}`),
  * which HTML-escapes -- never `[innerHTML]`. `white-space: pre-wrap` keeps
@@ -68,11 +79,12 @@ const QUEUE_POLL_MS = 12_000;
     selector: 'coolms-admin-dynamic-chat',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [CmsPageHeaderComponent, PageToolbarComponent, UserAvatarComponent],
+    imports: [CmsPageHeaderComponent, ConversationStateComponent, PageToolbarComponent, UserAvatarComponent],
+    providers: [EndedConversations],
     template: `
         <div class="lc-page">
             <cms-page-header
-                title="Dynamic Chat"
+                title="Visitor Chat"
                 icon="chat-left-dots"
                 [subtitle]="subtitle()"
                 [actions]="headerActions()"
@@ -88,7 +100,7 @@ const QUEUE_POLL_MS = 12_000;
                 (headerActionsChanged)="headerActions.set($event)"
                 (actionClick)="onHeaderAction($event)" />
 
-            <div class="lc-body">
+            <div class="lc-body" [class.lc-body--reading]="selectedConversation() !== null">
                 <!-- - Queue pane - -->
                 <aside class="lc-queue">
                     <!-- Queue tabs: triage by claim state. New customers land
@@ -116,10 +128,16 @@ const QUEUE_POLL_MS = 12_000;
                             All
                             @if (conversations().length > 0) { <span class="lc-tab__count">{{ conversations().length }}</span> }
                         </button>
+                        <button type="button" class="lc-tab" role="tab"
+                                [class.lc-tab--active]="tab() === 'closed'"
+                                [attr.aria-selected]="tab() === 'closed'"
+                                (click)="showEnded()">
+                            Closed
+                        </button>
                     </div>
 
                     <div class="lc-queue-list">
-                        @if (loadingQueue()) {
+                        @if (loadingList()) {
                             <div class="lc-empty lc-empty--sm">Loading…</div>
                         } @else if (filteredConversations().length === 0) {
                             <div class="lc-empty lc-empty--sm">
@@ -135,15 +153,14 @@ const QUEUE_POLL_MS = 12_000;
                                     [class.lc-queue-item--active]="conv.id === selectedId()"
                                     (click)="select(conv)">
                                     <div class="lc-queue-item__row">
+                                        @if (conv.unread && !isEnded(conv)) {
+                                            <span class="lc-unread" role="img" aria-label="Unread" title="You have not read the last message"></span>
+                                        }
                                         <span class="lc-queue-item__title">{{ conv.title || 'Visitor' }}</span>
-                                        <span class="lc-queue-item__time">{{ formatTime(lastActivity(conv)) }}</span>
+                                        <span class="lc-queue-item__time" [title]="fullTime(lastActivity(conv))">{{ formatTime(lastActivity(conv)) }}</span>
                                     </div>
                                     <div class="lc-queue-item__row lc-queue-item__row--meta">
-                                        @if (conv.agentStatus === 'answered') {
-                                            <span class="lc-badge lc-badge--answered" title="An agent replied last">Answered</span>
-                                        } @else {
-                                            <span class="lc-badge lc-badge--new" title="The visitor is waiting for a reply">New</span>
-                                        }
+                                        <app-conversation-state [conversation]="conv" />
                                         @if (conv.contextType === 'lead') {
                                             <span class="lc-chip" title="Linked to a captured lead">
                                                 <i class="bi bi-person-lines-fill"></i> Lead
@@ -162,6 +179,9 @@ const QUEUE_POLL_MS = 12_000;
                                     </div>
                                 </button>
                             }
+                            @if (tab() === 'closed' && ended.more()) {
+                                <button type="button" class="cms-btn cms-btn-ghost cms-btn-sm lc-more" (click)="ended.next()">Show more</button>
+                            }
                         }
                     </div>
                 </aside>
@@ -170,18 +190,13 @@ const QUEUE_POLL_MS = 12_000;
                 <section class="lc-thread-pane">
                     @if (selectedConversation(); as conv) {
                         <header class="lc-thread-head">
+                            <button type="button" class="lc-back cms-btn cms-btn-ghost" data-test="back-to-list"
+                                    aria-label="Conversations" title="Conversations" (click)="back(conv.id)">
+                                <i class="bi bi-chevron-left" aria-hidden="true"></i>
+                            </button>
                             <div class="lc-thread-head__main">
                                 <span class="lc-thread-head__title">{{ conv.title || 'Visitor' }}</span>
-                                <span class="lc-badge"
-                                      [class.lc-badge--active]="conv.status === 'active'"
-                                      [class.lc-badge--closed]="conv.status !== 'active'">
-                                    {{ conv.status }}
-                                </span>
-                                @if (conv.agentStatus === 'answered') {
-                                    <span class="lc-badge lc-badge--answered">Answered</span>
-                                } @else {
-                                    <span class="lc-badge lc-badge--new">New</span>
-                                }
+                                <app-conversation-state [conversation]="conv" />
                             </div>
                             <div class="lc-thread-head__actions">
                                 @if (joining()) {
@@ -195,6 +210,13 @@ const QUEUE_POLL_MS = 12_000;
                                             title="Un-claim: return this conversation to the unassigned queue">
                                         <i class="bi bi-box-arrow-left"></i>
                                         <span>{{ releasing() ? 'Releasing…' : 'Release' }}</span>
+                                    </button>
+                                    <button type="button" class="cms-btn cms-btn-ghost cms-btn-sm" data-test="end-conversation"
+                                            [disabled]="ending()"
+                                            (click)="end(conv)"
+                                            title="Close this conversation. It opens again if the visitor writes">
+                                        <i class="bi bi-check2-circle"></i>
+                                        <span>{{ ending() ? 'Ending…' : 'End conversation' }}</span>
                                     </button>
                                 }
                             </div>
@@ -253,60 +275,82 @@ const QUEUE_POLL_MS = 12_000;
                             }
                         </div>
 
-                        <form class="lc-composer"
-                              [class.lc-composer--drag]="dragOver()"
-                              (submit)="$event.preventDefault(); send()"
-                              (dragover)="onDragOver($event)"
-                              (dragleave)="onDragLeave($event)"
-                              (drop)="onDrop($event)">
-                            @if (pendingAttachments().length || uploading()) {
-                                <div class="lc-pending">
-                                    @for (att of pendingAttachments(); track att.vfsNodeId) {
-                                        <span class="lc-pending__chip" [title]="att.filename">
-                                            <i class="bi"
-                                               [class.bi-file-earmark-image]="att.kind === 'image'"
-                                               [class.bi-paperclip]="att.kind !== 'image'"></i>
-                                            <span class="lc-pending__name">{{ att.filename }}</span>
-                                            <button type="button" class="lc-pending__x"
-                                                    (click)="removePending(att)" title="Remove">
-                                                <i class="bi bi-x"></i>
-                                            </button>
-                                        </span>
-                                    }
-                                    @if (uploading()) {
-                                        <span class="lc-pending__chip lc-pending__chip--busy">
-                                            <i class="bi bi-arrow-repeat"></i> Uploading…
-                                        </span>
-                                    }
-                                </div>
-                            }
-                            <div class="lc-composer__row">
-                                <button type="button" class="lc-composer__attach"
-                                        (click)="fileInput.click()"
+                        @if (isEnded(conv)) {
+                            <p class="lc-ended" role="status">This conversation has ended. It opens again if the visitor writes.</p>
+                        } @else if (readAsEnded()) {
+                            <p class="lc-ended" role="status">
+                                The visitor wrote again.
+                                <button type="button" class="cms-btn cms-btn-primary cms-btn-sm" (click)="open(conv)">Open the conversation</button>
+                            </p>
+                        } @else {
+                            <form class="lc-composer"
+                                  [class.lc-composer--drag]="dragOver()"
+                                  (submit)="$event.preventDefault(); send()"
+                                  (dragover)="onDragOver($event)"
+                                  (dragleave)="onDragLeave($event)"
+                                  (drop)="onDrop($event)">
+                                @if (pendingAttachments().length || uploading()) {
+                                    <div class="lc-pending">
+                                        @for (att of pendingAttachments(); track att.vfsNodeId) {
+                                            <span class="lc-pending__chip" [title]="att.filename">
+                                                <i class="bi"
+                                                   [class.bi-file-earmark-image]="att.kind === 'image'"
+                                                   [class.bi-paperclip]="att.kind !== 'image'"></i>
+                                                <span class="lc-pending__name">{{ att.filename }}</span>
+                                                <button type="button" class="lc-pending__x"
+                                                        (click)="removePending(att)" title="Remove">
+                                                    <i class="bi bi-x"></i>
+                                                </button>
+                                            </span>
+                                        }
+                                        @if (uploading()) {
+                                            <span class="lc-pending__chip lc-pending__chip--busy">
+                                                <i class="bi bi-arrow-repeat"></i> Uploading…
+                                            </span>
+                                        }
+                                    </div>
+                                }
+                                <div class="lc-composer__row">
+                                    <button type="button" class="lc-composer__attach"
+                                            (click)="fileInput.click()"
+                                            [disabled]="conv.status !== 'active' || joining()"
+                                            title="Attach a file">
+                                        <i class="bi bi-paperclip"></i>
+                                    </button>
+                                    <input #fileInput type="file" multiple hidden (change)="onFilesSelected($event)">
+                                    <textarea
+                                        class="lc-composer__input cms-field"
+                                        rows="1"
+                                        placeholder="Type a reply, or drop a file"
+                                        [value]="draft()"
                                         [disabled]="conv.status !== 'active' || joining()"
-                                        title="Attach a file">
-                                    <i class="bi bi-paperclip"></i>
-                                </button>
-                                <input #fileInput type="file" multiple hidden (change)="onFilesSelected($event)">
-                                <textarea
-                                    class="lc-composer__input cms-field"
-                                    rows="1"
-                                    placeholder="Type a reply, or drop a file"
-                                    [value]="draft()"
-                                    [disabled]="conv.status !== 'active' || joining()"
-                                    (input)="draft.set($any($event.target).value)"
-                                    (keydown)="onComposerKeydown($event)">
-                                </textarea>
-                                <button
-                                    type="submit"
-                                    class="cms-btn cms-btn-primary lc-composer__send"
-                                    [title]="sendTitle"
-                                    [disabled]="!canSend()">
-                                    <i class="bi bi-send"></i>
-                                    <span>Send</span>
-                                </button>
+                                        (input)="draft.set($any($event.target).value)"
+                                        (keydown)="onComposerKeydown($event)">
+                                    </textarea>
+                                    <button
+                                        type="submit"
+                                        class="cms-btn cms-btn-primary lc-composer__send"
+                                        [title]="sendTitle"
+                                        [disabled]="!canSend()">
+                                        <i class="bi bi-send"></i>
+                                        <span>Send</span>
+                                    </button>
+                                </div>
+                            </form>
+                        }
+                        @if (unsent() && (isEnded(conv) || readAsEnded())) {
+                            <div class="lc-unsent">
+                                @if (draft().trim() !== '') {
+                                    <label>
+                                        Your reply was not sent
+                                        <textarea class="cms-field" rows="3" readonly [value]="draft()"></textarea>
+                                    </label>
+                                }
+                                @if (pendingAttachments().length) {
+                                    <span>Files not sent: {{ unsentFiles() }}</span>
+                                }
                             </div>
-                        </form>
+                        }
                     } @else {
                         <div class="lc-empty lc-empty--placeholder">
                             <i class="bi bi-chat-left-dots"></i>
@@ -321,7 +365,7 @@ const QUEUE_POLL_MS = 12_000;
         :host { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 
         .lc-page { display: flex; flex-direction: column; flex: 1; min-height: 0; }
-        .lc-body { display: flex; flex: 1; min-height: 0; }
+        .lc-body { display: flex; flex: 1; min-height: 0; container: visitorchat / inline-size; }
 
         /* - Queue - */
         .lc-queue {
@@ -342,7 +386,7 @@ const QUEUE_POLL_MS = 12_000;
             background: var(--cms-surface);
         }
         .lc-tab {
-            flex: 1;
+            flex: 1 1 auto;
             display: inline-flex;
             align-items: center;
             justify-content: center;
@@ -407,7 +451,40 @@ const QUEUE_POLL_MS = 12_000;
             gap: 8px;
         }
         .lc-queue-item__row--meta { gap: 6px; justify-content: flex-start; }
+        .lc-unread {
+            flex-shrink: 0;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--cms-accent-text);
+        }
+        .lc-more { margin: 10px auto; }
+        .lc-ended {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            margin: 0;
+            padding: 14px 16px;
+            border-top: 1px solid var(--cms-border);
+            background: var(--cms-surface);
+            color: var(--cms-text-secondary);
+            font-size: .875rem;
+        }
+        .lc-unsent {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            padding: 0 16px 14px;
+            background: var(--cms-surface);
+            color: var(--cms-text-secondary);
+            font-size: .8125rem;
+        }
+        .lc-unsent textarea { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; font: inherit; color: var(--cms-text); }
         .lc-queue-item__title {
+            flex: 1;
+            min-width: 0;
             font-weight: 600;
             white-space: nowrap;
             overflow: hidden;
@@ -419,20 +496,7 @@ const QUEUE_POLL_MS = 12_000;
             color: var(--cms-text-muted);
         }
 
-        /* - Status badge + lead chip - */
-        .lc-badge {
-            font-size: .6875rem;
-            font-weight: 600;
-            text-transform: uppercase;
-            letter-spacing: .02em;
-            padding: 1px 7px;
-            border-radius: 999px;
-        }
-        .lc-badge--active { background: var(--cms-success-light); color: var(--cms-success-text); }
-        .lc-badge--closed { background: var(--cms-border-light);  color: var(--cms-text-secondary); }
-        /* Triage status: New = visitor waiting (attention), Answered = agent replied last (calm). */
-        .lc-badge--new      { background: var(--cms-warning-light); color: var(--cms-warning-text); }
-        .lc-badge--answered { background: var(--cms-border-light);  color: var(--cms-text-secondary); }
+        /* - Lead chip - */
         .lc-chip {
             font-size: .6875rem;
             font-weight: 600;
@@ -471,16 +535,18 @@ const QUEUE_POLL_MS = 12_000;
         }
         .lc-thread-head {
             display: flex;
+            flex-wrap: wrap;
             align-items: center;
             justify-content: space-between;
-            gap: 12px;
+            gap: 8px 12px;
             padding: 10px 18px;
             min-height: 48px;
             border-bottom: 1px solid var(--cms-border);
             background: var(--cms-surface);
             flex-shrink: 0;
         }
-        .lc-thread-head__main { display: flex; align-items: center; gap: 10px; min-width: 0; }
+        .lc-thread-head__main { display: flex; flex: 1 1 180px; align-items: center; gap: 10px; min-width: 0; }
+        .lc-back { display: none; flex-shrink: 0; min-height: var(--cms-touch-target-min); margin-left: -8px; }
         .lc-thread-head__actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
         .lc-thread-head__title {
             font-weight: 600;
@@ -714,6 +780,15 @@ const QUEUE_POLL_MS = 12_000;
         .lc-empty .bi { font-size: 1.75rem; opacity: .7; }
         .lc-empty--sm { flex: none; padding: 28px 14px; }
         .lc-empty--placeholder { margin: auto; }
+
+        /* Too narrow for two panes: the list; the conversation once one is open. */
+        @container visitorchat (max-width: 599.98px) {
+            .lc-queue { width: 100%; border-right: 0; }
+            .lc-thread-pane { display: none; }
+            .lc-body--reading > .lc-queue { display: none; }
+            .lc-body--reading > .lc-thread-pane { display: flex; }
+            .lc-back { display: inline-flex; }
+        }
     `],
 })
 export class DynamicChatPageComponent implements OnInit {
@@ -721,9 +796,10 @@ export class DynamicChatPageComponent implements OnInit {
 
     private readonly api        = inject(DynamicChatService);
     private readonly live       = inject(DynamicChatLiveEventsService);
-
-    /** WS connection state as a stream (built in the injection context, ). */
-    private readonly connected$ = toObservable(this.live.isConnected);
+    private readonly queue      = inject(VisitorQueueService);
+    private readonly confirm    = inject(ConfirmDialogService);
+    /** The conversations that have ended, for the Closed tab. */
+    protected readonly ended    = inject(EndedConversations);
     private readonly toast      = inject(ToastService);
     private readonly errors     = inject(ErrorHandlerService);
     private readonly titleSvc   = inject(PageTitleService);
@@ -734,20 +810,18 @@ export class DynamicChatPageComponent implements OnInit {
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
     /**
-     * Conversation id to auto-select once the queue has loaded it, from a
-     * `?c=<id>` deep-link (the topbar quick-panel, ). One-shot: cleared
-     * after it's applied so a later poll can't yank the agent back to it; a new
-     * `?c=` value re-arms it.
+     * The conversation a `?c=<id>` link names (the panel of the top bar), to be opened once: by the first answer of the
+     * list, or not at all where that answer does not hold it or another one was opened first.
      */
     private pendingPreselect: string | null = null;
 
     // - Queue state -
-    readonly conversations = signal<ReadonlyArray<AgentConversationDto>>([]);
-    readonly loadingQueue  = signal(true);
-    private readonly queueReload$ = new Subject<void>();
+    readonly conversations = this.queue.conversations;
+    readonly loadingQueue  = computed(() => !this.queue.settled());
 
-    /** Queue triage tab: Unassigned (no agent) / Mine (I claimed it) / All. */
-    readonly tab = signal<'unassigned' | 'mine' | 'all'>('all');
+    /** Queue triage tab: Unassigned (no agent) / Mine (I claimed it) / All, and the ones that have ended. */
+    readonly tab = signal<QueueTab>('all');
+    readonly loadingList = computed(() => (this.tab() === 'closed' ? !this.ended.settled() : this.loadingQueue()));
 
     // - Thread state -
     readonly selectedId         = signal<string | null>(null);
@@ -760,8 +834,13 @@ export class DynamicChatPageComponent implements OnInit {
     readonly loadingThread      = signal(false);
     readonly joining            = signal(false);
     readonly releasing          = signal(false);
+    readonly ending             = signal(false);
+    /** The open conversation was opened from Closed: read, and taken by nobody. */
+    readonly readAsEnded        = signal(false);
     readonly sending            = signal(false);
     readonly draft              = signal('');
+    /** The unsent replies of the other conversations. */
+    private readonly replies    = new ReplyDrafts();
 
     // - Attachment state -
     /** Files uploaded but not yet sent (staged in the composer). */
@@ -777,9 +856,27 @@ export class DynamicChatPageComponent implements OnInit {
     /** All object URLs we minted, revoked on destroy to avoid leaks. */
     private readonly createdUrls  = new Set<string>();
 
-    readonly selectedConversation = computed(() =>
-        this.conversations().find(c => c.id === this.selectedId()) ?? null,
-    );
+    /**
+     * The open conversation. One that leaves the list while it is open was ended by another operator: it stays on the
+     * screen as it was known last, closed.
+     */
+    readonly selectedConversation = linkedSignal<
+        { readonly id: string | null; readonly all: readonly AgentConversationDto[] }, AgentConversationDto | null
+    >({
+        source: () => ({ id: this.selectedId(), all: [...this.conversations(), ...this.ended.rows()] }),
+        computation: ({ id, all }, before) => {
+            const known = all.find(c => c.id === id);
+            if (known !== undefined) {
+                return known;
+            }
+            const last = before?.value ?? null;
+            return last !== null && last.id === id ? { ...last, status: 'closed', agentStatus: 'closed' } : null;
+        },
+    }).asReadonly();
+
+    /** Something was written or attached for the open conversation and not sent. */
+    protected readonly unsent = computed(() => this.draft().trim() !== '' || this.pendingAttachments().length > 0);
+    protected readonly unsentFiles = computed(() => this.pendingAttachments().map(file => file.filename).join(', '));
 
     // - Queue triage -
     /** Unassigned = no joined agent; Mine = I claimed it; All = everything. */
@@ -788,15 +885,20 @@ export class DynamicChatPageComponent implements OnInit {
         switch (this.tab()) {
             case 'unassigned': return all.filter(c => !(c.agents?.length));
             case 'mine':       return all.filter(c => c.assignedToMe === true);
+            case 'closed':     return this.ended.rows();
             default:           return all;
         }
     });
     readonly unassignedCount = computed(() => this.conversations().filter(c => !(c.agents?.length)).length);
     readonly mineCount       = computed(() => this.conversations().filter(c => c.assignedToMe === true).length);
     readonly emptyQueueLabel = computed(() => {
+        if (this.tab() === 'closed' ? this.ended.failed() : this.queue.failed()) {
+            return 'The conversations could not be loaded';
+        }
         switch (this.tab()) {
             case 'unassigned': return 'No unassigned conversations';
             case 'mine':       return 'You have not claimed any conversations';
+            case 'closed':     return 'No closed conversations';
             default:           return 'No open conversations';
         }
     });
@@ -806,12 +908,15 @@ export class DynamicChatPageComponent implements OnInit {
      * shows. `agentParticipantId` is set the moment we join (immediate, this
      * session); `assignedToMe` is the backend truth that survives the next poll.
      */
-    readonly claimedHere = computed(() =>
-        this.agentParticipantId() !== null || this.selectedConversation()?.assignedToMe === true,
-    );
+    readonly claimedHere = computed(() => {
+        const conv = this.selectedConversation();
+        return conv !== null && !this.isEnded(conv) && !this.readAsEnded()
+            && (this.agentParticipantId() !== null || conv.assignedToMe === true);
+    });
 
     readonly subtitle = computed(() => {
         if (this.loadingQueue()) return 'Loading the visitor queue…';
+        if (this.queue.failed()) return 'The conversations could not be loaded';
         const n = this.conversations().length;
         return n === 0
             ? 'No open visitor conversations'
@@ -839,48 +944,26 @@ export class DynamicChatPageComponent implements OnInit {
             && !this.joining()
             && !this.sending()
             && !this.uploading()
-            && (this.draft().trim() !== '' || this.pendingAttachments().length > 0);
+            && this.unsent();
     });
 
     constructor() {
-        // QUEUE -- realtime-first: refetch on a `queue.changed` nudge, on
-        // each WS (re)connect, on manual Refresh, OR on a fallback timer tick that
-        // only fires while the WS is DISCONNECTED (so polling is a true no-WS
-        // fallback, not a parallel 12s poll). Errors -> null so a transient failure
-        // leaves the last good list.
-        //  The fallback tick and the connect signal both fire at cold load
-        // (~420ms apart), so `switchMap` aborts the first request mid-flight and
-        // DevTools shows a cancelled `agent/conversations` on every page open.
-        // That is correct behaviour and it was MEASURED not worth removing
-        //: this first tick IS the queue's initial load, so any coalescing
-        // window delays the queue appearing by exactly that window, and the
-        // window has to be wider than the connect gap to suppress anything. A
-        // cancelled request nobody can feel, traded for a queue that paints late
-        // on every open -- the trade is the wrong way round. Left deliberately.
-        merge(
-            timer(0, QUEUE_POLL_MS).pipe(filter(() => !this.live.isConnected())),
-            this.queueReload$,
-            this.live.watchQueue().pipe(catchError(() => EMPTY)),
-            this.connected$.pipe(distinctUntilChanged(), filter(connected => connected)),
-        )
-            .pipe(
-                switchMap(() =>
-                    this.api.listQueue().pipe(
-                        catchError(() => of<AgentConversationDto[] | null>(null)),
-                    ),
-                ),
-                takeUntilDestroyed(this.destroyRef),
-            )
-            .subscribe(list => {
-                this.loadingQueue.set(false);
-                if (list !== null) {
-                    this.conversations.set(list);
-                    this.tryApplyPreselect();
-                }
+        // The queue: the shared list, asked for anew as the page opens. Each answer may bring the conversation of a
+        // deep link, and one that ended or opened again belongs on the other side of the Closed tab.
+        this.queue.refresh();
+        this.queue.watch()
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe(answered => {
+                this.tryApplyPreselect(answered);
+                if (this.tab() === 'closed') this.ended.again();
             });
 
-        // `?c=<id>` deep-link from the topbar quick-panel: arm the
-        // preselect on each distinct value; it's applied once the queue contains it.
+        fromEvent(document, 'visibilitychange')
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe(() => this.readOpen());
+
+        // `?c=<id>` from the panel of the top bar: opened at once where the list at hand holds it; a list from before the
+        // link is asked for anew, and its answer decides.
         this.route.queryParamMap
             .pipe(
                 map(p => p.get('c')),
@@ -889,7 +972,8 @@ export class DynamicChatPageComponent implements OnInit {
             )
             .subscribe(cid => {
                 this.pendingPreselect = cid;
-                this.tryApplyPreselect();
+                this.tryApplyPreselect(false);
+                if (this.pendingPreselect !== null && this.queue.settled()) this.queue.refresh();
             });
 
         // OPEN THREAD -- (re)subscribe to the room channel whenever the
@@ -915,36 +999,45 @@ export class DynamicChatPageComponent implements OnInit {
     }
 
     ngOnInit(): void {
-        this.titleSvc.set('Dynamic Chat');
+        this.titleSvc.set('Visitor Chat');
     }
 
     onHeaderAction(id: string): void {
         if (id === 'refresh') {
-            this.queueReload$.next();
+            this.queue.refresh();
+            if (this.tab() === 'closed') this.ended.again();
         } else if (id === 'settings') {
             // The module's own settings (the module scope), its first open.
             void this.router.navigate(['/dynamic-chat', 'settings']);
         }
     }
 
-    /**
-     * Apply a pending `?c=` preselect once the queue contains that conversation
-     *. One-shot: clears `pendingPreselect` after selecting so a later
-     * poll can't drag the agent back if they navigate to another conversation.
-     */
-    private tryApplyPreselect(): void {
+    /** Opens the conversation of a link where the list holds it; `answered`: this list is newer than the link. */
+    private tryApplyPreselect(answered: boolean): void {
         const cid = this.pendingPreselect;
         if (cid === null) {
             return;
         }
         const conv = this.conversations().find(c => c.id === cid);
-        if (conv === undefined) {
-            return; // not loaded yet — a later poll retries
+        if (conv !== undefined && this.selectedId() !== cid) {
+            this.open(conv);
+        } else if (conv !== undefined || answered) {
+            this.useUpLink();
+        }
+    }
+
+    /**
+     * The link has done its work and leaves the address too: opening takes a conversation, so neither a later answer nor
+     * a page loaded again may do it by itself. The navigation waits for the one that brought the link to end.
+     */
+    private useUpLink(): void {
+        if (this.pendingPreselect === null) {
+            return;
         }
         this.pendingPreselect = null;
-        if (this.selectedId() !== cid) {
-            this.select(conv);
-        }
+        setTimeout(() => void this.router.navigate([], {
+            relativeTo: this.route, queryParams: { c: null }, queryParamsHandling: 'merge', replaceUrl: true,
+        }));
     }
 
     /**
@@ -956,12 +1049,13 @@ export class DynamicChatPageComponent implements OnInit {
         if (!next.taken) {
             return;
         }
-        this.conversations.set([...next.entries]);
+        this.queue.replace(next.entries);
         this.tab.set(next.tab);
-        setTimeout(() => {
-            const row = this.host.nativeElement.querySelector(`[data-conversation="${CSS.escape(id)}"]`);
-            row?.scrollIntoView({ block: 'nearest' });
-        });
+        setTimeout(() => this.rowOf(id)?.scrollIntoView({ block: 'nearest' }));
+    }
+
+    private rowOf(id: string): HTMLElement | null {
+        return this.host.nativeElement.querySelector<HTMLElement>(`[data-conversation="${CSS.escape(id)}"]`);
     }
 
     /** Open a conversation: join (-> participant + agentParticipantId), then load history. */
@@ -969,12 +1063,30 @@ export class DynamicChatPageComponent implements OnInit {
         if (this.selectedId() === conv.id) {
             return;
         }
+        this.open(conv);
+    }
+
+    protected isEnded(conv: AgentConversationDto): boolean {
+        return stateOf(conv) === 'closed';
+    }
+
+    /** Opens a conversation from the list, or again the one read under Closed whose visitor has written since. */
+    protected open(conv: AgentConversationDto): void {
+        this.useUpLink();
+        this.putAside();
         this.selectedId.set(conv.id);
+        this.readAsEnded.set(this.isEnded(conv));
         this.agentParticipantId.set(null);
         this.messages.set([]);
-        this.draft.set('');
-        this.pendingAttachments.set([]);
+        const reply = this.replies.of(conv.id);
+        this.draft.set(reply.text);
+        this.pendingAttachments.set(reply.files);
         this.loadingThread.set(true);
+        if (this.isEnded(conv)) {
+            this.joining.set(false);
+            this.loadThread(conv.id);
+            return;
+        }
         this.joining.set(true);
 
         this.api.join(conv.id)
@@ -1014,14 +1126,8 @@ export class DynamicChatPageComponent implements OnInit {
                     this.releasing.set(false);
                     this.toast.success('Conversation released to the queue.');
                     // We're no longer the agent here -- drop the open thread if it's this one.
-                    if (this.selectedId() === conv.id) {
-                        this.selectedId.set(null);
-                        this.agentParticipantId.set(null);
-                        this.messages.set([]);
-                        this.draft.set('');
-                        this.pendingAttachments.set([]);
-                    }
-                    this.queueReload$.next();
+                    this.leave(conv.id);
+                    this.queue.refresh();
                 },
                 error: err => {
                     this.releasing.set(false);
@@ -1030,6 +1136,83 @@ export class DynamicChatPageComponent implements OnInit {
             });
     }
 
+    /** End a conversation: asked first, then it leaves the list and stands under Closed. */
+    end(conv: AgentConversationDto): void {
+        if (this.ending()) {
+            return;
+        }
+        this.confirm.open({
+            title: 'End this conversation?',
+            message: 'It moves to Closed. If the visitor writes again, it opens again with its messages.'
+                + (this.selectedId() === conv.id && this.unsent() ? ' The reply you have not sent will be lost.' : ''),
+            confirmLabel: 'End conversation',
+        })
+            .pipe(
+                filter(yes => yes),
+                switchMap(() => {
+                    this.ending.set(true);
+                    return this.api.end(conv.id);
+                }),
+                takeUntilDestroyed(this.destroyRef),
+            )
+            .subscribe({
+                next: () => {
+                    this.ending.set(false);
+                    this.toast.success('Conversation ended.');
+                    this.leave(conv.id);
+                    this.replies.forget(conv.id);
+                    this.queue.replace(this.conversations().filter(c => c.id !== conv.id));
+                    this.queue.refresh();
+                },
+                error: err => {
+                    this.ending.set(false);
+                    this.toast.error(this.errors.humanize(err));
+                },
+            });
+    }
+
+    /** The Closed tab: its list is asked for when it is looked at. */
+    showEnded(): void {
+        this.tab.set('closed');
+        this.ended.again();
+    }
+
+    /** From the conversation to the list, where the page shows one of them: it stays the person's. */
+    protected back(id: string): void {
+        this.leave(id);
+        setTimeout(() => this.rowOf(id)?.focus());
+    }
+
+    /** The unsent reply of the open conversation waits there until it is opened again. */
+    private putAside(): void {
+        const id = this.selectedId();
+        if (id !== null) {
+            this.replies.keep(id, { text: this.draft(), files: this.pendingAttachments() });
+        }
+    }
+
+    /** The conversation goes from the screen, its unsent reply put aside. */
+    private leave(id: string): void {
+        if (this.selectedId() !== id) {
+            return;
+        }
+        this.putAside();
+        this.selectedId.set(null);
+        this.agentParticipantId.set(null);
+        this.messages.set([]);
+        this.draft.set('');
+        this.pendingAttachments.set([]);
+    }
+
+    /** The messages on the screen are read: told once for each new one, and not while the window is out of sight. */
+    private readOpen(): void {
+        const id = this.selectedId();
+        if (id !== null && this.agentParticipantId() !== null && document.visibilityState !== 'hidden' && this.maxSeq() > 0) {
+            this.queue.read(id, this.maxSeq());
+        }
+    }
+
+    /** The history: of a conversation this person has taken, or of an ended one, which any operator may read. */
     private loadThread(conversationId: string): void {
         this.api.listMessages(conversationId, 0)
             .pipe(takeUntilDestroyed(this.destroyRef))
@@ -1040,6 +1223,7 @@ export class DynamicChatPageComponent implements OnInit {
                     }
                     this.messages.set([...msgs].sort((a, b) => a.seq - b.seq));
                     this.loadingThread.set(false);
+                    this.readOpen();
                     this.hydrateImageAttachments(msgs);
                     this.scrollToBottomSoon();
                 },
@@ -1089,12 +1273,14 @@ export class DynamicChatPageComponent implements OnInit {
             .subscribe({
                 next: msg => {
                     this.sending.set(false);
+                    if (this.selectedId() !== id) {
+                        this.replies.forget(id);
+                        return;
+                    }
                     this.draft.set('');
                     this.pendingAttachments.set([]);
-                    if (this.selectedId() === id) {
-                        this.appendMessages([msg]);
-                        this.hydrateImageAttachments([msg]);
-                    }
+                    this.appendMessages([msg]);
+                    this.hydrateImageAttachments([msg]);
                 },
                 error: err => {
                     this.sending.set(false);
@@ -1118,14 +1304,14 @@ export class DynamicChatPageComponent implements OnInit {
         return me !== null && msg.senderParticipantId === me;
     }
 
-    /**
-     * Today -> time; older -> date + time, in the user's tz + 12h/24h pref.
-     * Delegates to the shared {@link DateTimeFormatService} so the queue rows +
-     * thread bubbles match the Calendar (was a raw `toLocaleTimeString` that
-     * ignored the saved pref -> always the browser locale's 12h).
-     */
+    /** A row's time as every list of the console writes it: in the person's language, time zone, clock and date format. */
     formatTime(iso: string | null): string {
-        return this.dtf.auto(iso);
+        return this.dtf.row(iso);
+    }
+
+    /** The whole date and time, shown over a row's short one. */
+    fullTime(iso: string | null): string {
+        return this.dtf.dateTime(iso);
     }
 
     /** The row's time: the last message's, as team Chat's list shows. */
@@ -1237,7 +1423,8 @@ export class DynamicChatPageComponent implements OnInit {
 
     /** Upload each file independently; stage the descriptors as they return. */
     private uploadFiles(files: FileList | readonly File[]): void {
-        if (!this.canAttach()) {
+        const id = this.selectedId();
+        if (id === null || !this.canAttach()) {
             return;
         }
         for (const file of Array.from(files)) {
@@ -1247,7 +1434,11 @@ export class DynamicChatPageComponent implements OnInit {
                 .subscribe({
                     next: att => {
                         this.uploadingCount.update(n => Math.max(0, n - 1));
-                        this.pendingAttachments.set([...this.pendingAttachments(), att]);
+                        if (this.selectedId() === id) {
+                            this.pendingAttachments.set([...this.pendingAttachments(), att]);
+                        } else {
+                            this.replies.attach(id, att);
+                        }
                     },
                     error: err => {
                         this.uploadingCount.update(n => Math.max(0, n - 1));
@@ -1324,6 +1515,7 @@ export class DynamicChatPageComponent implements OnInit {
             return;
         }
         this.messages.set([...this.messages(), ...fresh].sort((a, b) => a.seq - b.seq));
+        this.readOpen();
         this.hydrateImageAttachments(fresh);
         this.scrollToBottomSoon();
     }

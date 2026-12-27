@@ -8,6 +8,24 @@ major number means here.
 
 ## Unreleased
 
+- **Dynamic Chat is called Visitor Chat** on every screen of the console. Addresses and rights keep their names.
+- **A visitor's conversation says where it stands**: New until an operator takes it, Waiting when the visitor wrote last,
+  Answered when an operator did, Closed when it has ended. New stayed on a conversation that was taken and answered.
+- **A dot marks a conversation with something not read yet**, and goes when it is opened. The number on the button of the
+  top bar counts what waits for the person: conversations nobody has taken, and their own with something not read. The
+  page, the panel and the button share one list, so the number falls at once; closing the panel stopped the button from
+  hearing of changes.
+- **An operator can end a conversation.** It leaves the list and stands under the new tab Closed, where it can be read
+  without being taken. When its visitor writes again it is back in the list, with its messages.
+  One that another operator ends stays open on the screen, with the reply that was not sent.
+- **An unsent reply to a visitor waits with its conversation** while another one is open. It was cleared.
+- **Visitor Chat on a narrow page** shows the list or the open conversation, with a button that leads back to the list.
+- **A link to a visitor's conversation opens it once.** A link to one that was not in the list took it later by itself,
+  as soon as its visitor wrote.
+- **The times in the list of conversations** are written as in Mail and Chat, in the person's language, clock and date
+  format.
+- **The title of a week in a calendar** joins its first and last day by a word, "May 25 to 31, 2026", not by a dash.
+  It comes with `@coolms/calendar-client` 0.1.0-alpha.19.
 - **The calendar at the side shows what was chosen in it**: the list under the small calendar shows the day clicked or the
   month turned to; the next 14 days are only its start. It showed 14 days from today whatever month was turned to. When
   nothing falls on the days shown, it names them.
