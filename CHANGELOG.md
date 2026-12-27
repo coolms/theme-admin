@@ -8,6 +8,9 @@ major number means here.
 
 ## Unreleased
 
+- **A link put on selected words keeps them**: in the page editor the words selected before Link was pressed were taken
+  out, and the bare address stood in their place. They are the label of the link now. A picture, several paragraphs or
+  cells of a table stay as they are, and the link goes behind them.
 - **Dynamic Chat is called Visitor Chat** on every screen of the console. Addresses and rights keep their names.
 - **A visitor's conversation says where it stands**: New until an operator takes it, Waiting when the visitor wrote last,
   Answered when an operator did, Closed when it has ended. New stayed on a conversation that was taken and answered.
