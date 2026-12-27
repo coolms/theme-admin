@@ -24,6 +24,8 @@ major number means here.
   as soon as its visitor wrote.
 - **The times in the list of conversations** are written as in Mail and Chat, in the person's language, clock and date
   format.
+- **The title of a week in a calendar** joins its first and last day by a word, "May 25 to 31, 2026", not by a dash.
+  It comes with `@coolms/calendar-client` 0.1.0-alpha.19.
 - **The calendar at the side shows what was chosen in it**: the list under the small calendar shows the day clicked or the
   month turned to; the next 14 days are only its start. It showed 14 days from today whatever month was turned to. When
   nothing falls on the days shown, it names them.
