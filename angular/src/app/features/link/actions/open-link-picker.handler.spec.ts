@@ -5,6 +5,7 @@ import type { EditorActionContext } from '@coolms/editor-angular';
 import { Editor, Node } from '@tiptap/core';
 import { Bold } from '@tiptap/extension-bold';
 import { Document } from '@tiptap/extension-document';
+import { Link } from '@tiptap/extension-link';
 import { Paragraph } from '@tiptap/extension-paragraph';
 import { Table } from '@tiptap/extension-table';
 import { TableCell } from '@tiptap/extension-table-cell';
@@ -42,7 +43,7 @@ describe('the link button of the page editor', () => {
     afterEach(() => editor.destroy());
 
     const open = (content: string): void => {
-        editor = new Editor({ extensions: [Document, Paragraph, Text, Bold, Table, TableRow, TableHeader, TableCell, Mark, Figure, LinkWidget], content });
+        editor = new Editor({ extensions: [Document, Paragraph, Text, Bold, Link, Table, TableRow, TableHeader, TableCell, Mark, Figure, LinkWidget], content });
     };
     const select = (words: string): void => {
         let from = -1;
@@ -159,6 +160,26 @@ describe('the link button of the page editor', () => {
         await press();
         expect(seen()).toBe('Look at [the prices].');
         expect(editor.getHTML()).not.toContain('<strong>');
+    });
+
+    it('puts the new link beside an ordinary one it is made in, never inside, so the words around keep their address', async () => {
+        const addresses = (): string[] => {
+            const found: string[] = [];
+            editor.state.doc.descendants(node => {
+                const old = node.marks.find(mark => mark.type.name === 'link')?.attrs['href'];
+                if (node.isInline) found.push(`${node.isText ? node.text ?? '' : String(node.attrs['label'])}: ${String(old ?? node.attrs['targetId'] ?? 'none')}`);
+            });
+            return found;
+        };
+        open('<p>Our <a href="https://example.test/old">new <strong>prices</strong> today</a>.</p>');
+        select('prices');
+        await press();
+        const wanted = ['Our : none', 'new : https://example.test/old', `prices: ${ADDRESS}`, ' today: https://example.test/old', '.: none'];
+        expect(addresses()).toEqual(wanted);
+        expect(editor.getHTML()).toMatch(/<strong><a [^>]*data-widget="link"[^>]*>prices<\/a><\/strong>/);
+
+        editor.commands.setContent(editor.getHTML());
+        expect(addresses()).toEqual(wanted);
     });
 
     it('keeps a picture between the selected words', async () => {

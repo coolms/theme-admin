@@ -7,7 +7,10 @@ export interface LinkPlace {
     readonly to: number;
     /** What the link says unless the author writes something else; empty when no words were selected. */
     readonly label: string;
-    /** How all of the words are written, as bold: the link in their place is written the same. */
+    /**
+     * How all of the words are written, as bold: the link in their place is written the same. An ordinary link on them is
+     * not taken along: a link inside a link would end it there, and the words behind would lose their address on the next load.
+     */
     readonly marks: readonly Mark[];
 }
 
@@ -26,7 +29,7 @@ export function linkPlaceOf({ doc, selection }: EditorState): LinkPlace {
     doc.nodesBetween(from, to, node => {
         if (!node.isInline) return;
         if (!node.isText) onlyWords = false;
-        marks = marks === null ? node.marks : marks.filter(mark => mark.isInSet(node.marks));
+        marks = (marks ?? node.marks).filter(mark => mark.type.name !== 'link' && mark.isInSet(node.marks));
     });
     if (!onlyWords) return behind;
 
