@@ -25,7 +25,7 @@ import { VfsChownDialogComponent, ChownPayload } from './dialogs/vfs-chown-dialo
 import { VfsResourceMetaDialogComponent } from './dialogs/vfs-resource-meta-dialog.component';
 import { validateFilename } from './validators/filename.validator';
 import { EditAddress } from '../edit/edit-address';
-import { NO_WAY_BACK } from '../../shared/delete-question';
+import { KEPT_OUT_OF_REACH } from '../../shared/delete-question';
 
 @Injectable()
 export class VfsActionsService {
@@ -385,7 +385,7 @@ export class VfsActionsService {
             {
                 data: {
                     name:           node.name,
-                    message:        NO_WAY_BACK,
+                    message:        KEPT_OUT_OF_REACH,
                     showRecursive:  isDir,
                     recursiveLabel: 'Delete all contents recursively',
                 } satisfies DeleteNodeDialogData,

@@ -6,7 +6,7 @@ import { Observable, Subject, of, throwError } from 'rxjs';
 import { ELEVATION_REQUIRED_PROBLEM_TYPE, ErrorHandlerService } from '@coolms/core-angular';
 import { ConfirmDialogService, PageTitleService, RELOAD_PAGE, ToastService } from '@coolms/ui-angular';
 import { GroupPresetsListComponent } from './group-presets-list.component';
-import { deleteQuestion } from '../../shared/delete-question';
+import { deleteForGoodQuestion } from '../../shared/delete-question';
 import { IdentityApiService } from './identity-api.service';
 import type { GroupPresetDto } from './identity.types';
 
@@ -104,7 +104,7 @@ describe('GroupPresetsListComponent -- what it reads', () => {
 
         page.onRowAction({ action: 'delete', row: { id: 'a' } });
 
-        expect(questions).toEqual([deleteQuestion([page.presets()[0].name])]);
+        expect(questions).toEqual([deleteForGoodQuestion(page.presets()[0].name)]);
     });
 
     it('says why for any other failure', () => {

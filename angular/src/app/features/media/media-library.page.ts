@@ -63,7 +63,7 @@ import { MediaPageStateService } from './media-page-state.service';
 import { downloadMediaAsset } from './media-download';
 import { VfsDownloadService } from '../vfs/vfs-download.service';
 import { VfsLiveEventsService } from '../vfs/vfs-live-events.service';
-import { deleteQuestion, NO_WAY_BACK } from '../../shared/delete-question';
+import { deleteQuestion, KEPT_OUT_OF_REACH } from '../../shared/delete-question';
 
 export type ToolbarContext =
     | { type: 'none' }
@@ -437,7 +437,7 @@ export class MediaLibraryPage implements OnInit {
                 const ref = this.dialog.open<DeleteNodeDialogResult | null>(DeleteNodeDialogComponent, {
                     data: {
                         name:           colName,
-                        message:        NO_WAY_BACK,
+                        message:        KEPT_OUT_OF_REACH,
                         showRecursive:  true,
                         recursiveLabel: 'Delete all files inside this collection',
                     },

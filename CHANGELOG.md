@@ -8,6 +8,9 @@ major number means here.
 
 ## Unreleased
 
+- **The question before a file, a folder or a page is deleted says what is true now**: "You won't be able to restore it
+  yourself." The server keeps what is deleted for 90 days, out of reach of the person who deleted it. Group presets, which
+  shared the words, still say "This can't be undone.": nothing of them is kept.
 - **The console no longer asks to listen to a channel that nobody may hear.** Every page asked for it once and was refused.
   Who is online is read from the server, as it was after each refusal.
 - **The list of users follows changes by others after an elevation.** It asked to hear of them before the session was
