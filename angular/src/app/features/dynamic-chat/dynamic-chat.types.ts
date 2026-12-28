@@ -41,6 +41,8 @@ export interface AgentConversationDto {
     readonly lastMessageAt?: string | null;
     /** The agent's participant id -- populated only by the join response. */
     readonly agentParticipantId?: string | null;
+    /** The visitor among the senders of the messages: whoever else wrote is an operator. Absent on an older server. */
+    readonly visitorParticipantId?: string | null;
     /**
      * The staff agents who have JOINED this conversation -- so the queue
      * shows who is already handling a visitor and a second agent doesn't
