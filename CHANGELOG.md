@@ -8,6 +8,12 @@ major number means here.
 
 ## Unreleased
 
+- **The console no longer asks to listen to a channel that nobody may hear.** Every page asked for it once and was refused.
+  Who is online is read from the server, as it was after each refusal.
+- **The list of users follows changes by others after an elevation.** It asked to hear of them before the session was
+  elevated, was refused, and did not ask again. The lists of group presets and of deletions asked for something the server
+  never tells, and ask no more.
+- **The console has an icon in the tab of the browser.** It named none, and the browser asked for one that is not there.
 - **A link put on selected words keeps them**: in the page editor the words selected before Link was pressed were taken
   out, and the bare address stood in their place. They are the label of the link now. A picture, several paragraphs or
   cells of a table stay as they are, and the link goes behind them.

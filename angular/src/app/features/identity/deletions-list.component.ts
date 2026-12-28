@@ -69,7 +69,6 @@ type DeletionsTab = 'deletions' | 'holds';
             @if (tab() === 'deletions') {
                 <coolms-datagrid [rowMenu]="listPage"
                     gridId="identity:deletions"
-                    entityAlias="accountDeletion"
                     [configBaseUrl]="configBaseUrl()"
                     [externalData]="gridData()"
                     (rowActionTriggered)="onRowAction($event)"
