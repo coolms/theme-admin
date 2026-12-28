@@ -9,8 +9,8 @@ import { IdentityApiService } from './identity-api.service';
 describe('IdentityApiService, invitations', () => {
     const URLS = {
         invitationsUrl: '/api/v1/auth/invitations',
-        invitationSpacesUrl: '/api/v1/auth/invitations/spaces',
         invitationSectionsUrl: '/api/v1/auth/invitations/sections',
+        invitationSectionUrl: '/api/v1/auth/invitations/sections/{key}',
         groupPresetsUrl: '/api/v1/auth/group-presets',
     };
 
@@ -26,19 +26,30 @@ describe('IdentityApiService, invitations', () => {
         return { api: TestBed.inject(IdentityApiService), http: TestBed.inject(HttpTestingController) };
     }
 
-    it('unwraps the sections and the spaces from the collections the server answers', () => {
+    it('unwraps the sections from the collection the server answers', () => {
         const { api, http } = service(URLS);
         const got: unknown[] = [];
         api.getInvitationSections().subscribe(v => got.push(v));
-        api.getInvitationSpaces().subscribe(v => got.push(v));
         const sections = [{ key: 'workspace', label: 'Workspace' }];
-        const spaces = [{ key: 'shared', label: 'Shared', modules: [] }];
-        for (const [url, member] of [[URLS.invitationSectionsUrl, sections], [URLS.invitationSpacesUrl, spaces]] as const) {
-            const asked = http.expectOne(url);
-            expect(asked.request.headers.get('Accept')).toBe('application/ld+json');
-            asked.flush({ '@type': 'Collection', member, totalItems: member.length });
-        }
-        expect(got).toEqual([sections, spaces]);
+        const asked = http.expectOne(URLS.invitationSectionsUrl);
+        expect(asked.request.headers.get('Accept')).toBe('application/ld+json');
+        asked.flush({ '@type': 'Collection', member: sections, totalItems: 1 });
+        expect(got).toEqual([sections]);
+        http.verify();
+    });
+
+    it('reads what a section offers at its own address, and that of the first section where none is named', () => {
+        const { api, http } = service(URLS);
+        const got: unknown[] = [];
+        const offer = { key: 'workspace', label: 'Workspace', apps: [], spaces: [] };
+        api.getSectionOffer('workspace').subscribe(v => got.push(v));
+        http.expectOne('/api/v1/auth/invitations/sections/workspace').flush(offer);
+        api.getFirstSectionOffer().subscribe(v => got.push(v));
+        http.expectOne(URLS.invitationSectionsUrl).flush({ member: [{ key: 'workspace', label: 'Workspace' }] });
+        http.expectOne('/api/v1/auth/invitations/sections/workspace').flush(offer);
+        api.getFirstSectionOffer().subscribe(v => got.push(v));
+        http.expectOne(URLS.invitationSectionsUrl).flush({ member: [] });
+        expect(got).toEqual([offer, offer, null]);
         http.verify();
     });
 
@@ -80,7 +91,7 @@ describe('IdentityApiService, invitations', () => {
 
     it('takes invitations only from a server that sends all three addresses', () => {
         expect(service(URLS).api.hasInvitations).toBe(true);
-        for (const missing of ['invitationsUrl', 'invitationSpacesUrl', 'invitationSectionsUrl']) {
+        for (const missing of ['invitationsUrl', 'invitationSectionUrl', 'invitationSectionsUrl']) {
             TestBed.resetTestingModule();
             expect(service({ ...URLS, [missing]: undefined }).api.hasInvitations, missing).toBe(false);
         }
