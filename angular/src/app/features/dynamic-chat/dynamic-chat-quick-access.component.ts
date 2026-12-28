@@ -14,12 +14,11 @@ import { VisitorQueueService } from './visitor-queue.service';
  * of the ambient-chat redesign). Opens {@link DynamicChatQuickPanelComponent}
  * in the global right drawer -- a from-anywhere visitor-queue launcher. As of
  * this is the PRIMARY entry (it has no left-sidebar item); the icon carries
- * the number of conversations that wait for this person: the ones nobody has
- * taken, and their own where the visitor wrote something they have not opened.
+ * the number of conversations in which a visitor waits for an answer, among the
+ * ones nobody has taken and the person's own.
  *
- * The number comes from the shared list of {@link VisitorQueueService}: a failed
- * fetch leaves the last count rather than flashing to zero. Hidden until a user
- * is in scope.
+ * The server counts it ({@link VisitorQueueService}): a failed fetch leaves the
+ * last number rather than flashing to zero. Hidden until a user is in scope.
  */
 @Component({
     selector: 'app-dynamic-chat-quick-access',
@@ -81,12 +80,12 @@ export class DynamicChatQuickAccessComponent {
 
     constructor() {
         // Watched while a person is signed in who may read it; without one (the login render before AuthState hydrates)
-        // nothing is asked, and the list of the person before is gone.
+        // nothing is asked, and the number of the person before is gone.
         combineLatest([this.store.select(AuthState.currentUser), toObservable(this.offered)])
             .pipe(
                 map(([user, offered]) => (offered ? user?.id ?? null : null)),
                 distinctUntilChanged(),
-                switchMap(meId => (meId === null ? EMPTY : this.queue.watch())),
+                switchMap(meId => (meId === null ? EMPTY : this.queue.watchWaiting())),
                 takeUntilDestroyed(this.destroyRef),
             )
             .subscribe();
