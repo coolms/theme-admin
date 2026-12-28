@@ -365,7 +365,6 @@ describe('VfsFilesComponent -- two homes with one name show their owners', () =>
                 { provide: ToastService,         useValue: {} },
                 { provide: VfsUploadService,     useValue: {} },
                 { provide: VfsClipboardService,  useValue: { hasAny: () => false } },
-                { provide: VfsHomeLabelService,  useValue: { labelFor: (name: string) => signal(name) } },
                 { provide: VfsIconService,       useValue: {} },
                 { provide: VfsActionsService,    useValue: {} },
                 { provide: ElevationService,     useValue: {} },
