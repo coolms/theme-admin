@@ -149,11 +149,14 @@ export class DocumentSpaceAccordionComponent implements OnInit {
     /**
      * rootPath of the currently active space, for the embedded folders tree.
      *
-     * The `?? '/docs'` is a *rendering* default only -- the tree input needs
-     * some string during the moment before the spaces response lands. Do not
-     * reuse it to drive the currentPath bridge below; see the note there.
+     * Empty before the spaces response lands, and the tree then draws and asks for nothing: the server names the
+     * shared folder only to a person who may open it. Do not reuse it to drive the currentPath bridge below; see the
+     * note there.
      */
-    readonly activeRootPath = computed(() => this.store.activeRootPath() ?? '/docs');
+    readonly activeRootPath = computed(() => this.store.activeRootPath() ?? '');
+
+    /** The folder to begin with: the open one, else the shared one, where the server names it among the spaces. */
+    private readonly beginWith = (): string => this.state.currentPath() || '/docs';
 
     constructor() {
         // Keep DocumentPageStateService.currentPath in sync with the
@@ -206,7 +209,7 @@ export class DocumentSpaceAccordionComponent implements OnInit {
         this.store.load({
             url: this.ngxs.selectSnapshot(AppConfigState.manifest)?.document?.spacesUrl,
             fallback: () => this.legacyFallback(),
-            currentPath: () => this.state.currentPath(),
+            currentPath: this.beginWith,
         });
     }
 
@@ -259,7 +262,7 @@ export class DocumentSpaceAccordionComponent implements OnInit {
                 this.store.load({
                     url: this.ngxs.selectSnapshot(AppConfigState.manifest)?.document?.spacesUrl,
                     fallback: () => this.legacyFallback(),
-                    currentPath: () => this.state.currentPath(),
+                    currentPath: this.beginWith,
                 });
             },
             error: (err: HttpErrorResponse) => {

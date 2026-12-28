@@ -213,12 +213,10 @@ export class DocumentPageStateService {
             this.instancesViewMode.set(restoredInstances);
         }
 
-        // Unlike Articles, `/docs` is a REAL value (the Shared space root),
-        // not an empty bootstrap sentinel -- so there is nothing to skip
-        // persisting. Writing it on a first visit records the truth.
+        // Empty means "not known yet", and is no place to come back to.
         effect(() => {
             const path = this.currentPath();
-            untracked(() => this.prefs.setPageState('documents', { lastPath: path }));
+            if (path !== '') untracked(() => this.prefs.setPageState('documents', { lastPath: path }));
         });
 
         // Separate effects, one key each. `setPageState` MERGES
@@ -261,8 +259,11 @@ export class DocumentPageStateService {
     /** True while the templates list is being fetched. */
     readonly loading = signal(false);
 
-    /** Active folder path; drives the folder-content view in the main panel. */
-    readonly currentPath = signal<string>('/docs');
+    /**
+     * Active folder path; drives the folder-content view in the main panel. Empty until the first folder is known: not
+     * everybody may open the shared one, so none is taken for granted, and nothing is asked of the server for it.
+     */
+    readonly currentPath = signal<string>('');
 
     /**
      * Root of the space `currentPath` sits in, published by the space

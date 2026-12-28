@@ -100,6 +100,9 @@ function isTemplateNameConflict(err: unknown): err is { status: 409; error: Temp
         && e.error.type.includes('template-name-conflict');
 }
 
+/** The actions that make something in the open folder. */
+const MAKES_IN_THE_FOLDER: ReadonlySet<string> = new Set(['upload', 'new-folder', 'new-document', 'upload-document', 'new-template']);
+
 /**
  * Document Library admin page -- the shell.
  *
@@ -559,6 +562,11 @@ export class DocumentLibraryPage implements OnInit {
     }
 
     protected onToolbarAction(action: string): void {
+        // For a moment after the page opened its first folder is not known: what is made then would lie in none.
+        if (this.state.currentPath() === '' && MAKES_IN_THE_FOLDER.has(action)) {
+            this.toast.info('Your folders are still loading. Try again in a moment.');
+            return;
+        }
         switch (action) {
             case 'upload':
                 this.openUploadDialog();
