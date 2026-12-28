@@ -50,7 +50,7 @@ import { UserEditDialogComponent } from './user-edit-dialog.component';
             <cms-declared-rows-notice [source]="rows" />
             <coolms-datagrid [rowMenu]="listPage"
                 gridId="identity:users"
-                entityAlias="user"
+                [entityAlias]="liveAlias()"
                 [hidden]="!rows.showsRows()"
                 [configBaseUrl]="configBaseUrl()"
                 [externalData]="rows.data()"
@@ -89,6 +89,12 @@ export class UsersListComponent implements OnInit {
     });
     readonly users   = computed(() => this.rows.data().items as unknown as IdentityUserDto[]);
     readonly total   = computed((): number | null => (this.rows.loaded() ? this.rows.data().totalItems : null));
+
+    /**
+     * The list whose changes the grid listens for: none until the server says that this session may read the list, as only
+     * who may read it may hear of its changes. Asked before the elevation it was refused, and not asked again after it.
+     */
+    readonly liveAlias = computed(() => ('allowed' === this.rows.availability() ? 'user' : ''));
 
     /** True after the first load so the footer count stays blank until then. */
     readonly loaded = this.rows.loaded;

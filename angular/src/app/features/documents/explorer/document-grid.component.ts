@@ -38,11 +38,13 @@ import { InstancesBrowserComponent } from './instances-browser.component';
              grid view (folder content OR instances browser). Anchored to
              the main slot's left edge so its position is stable as the
              toolbar above shifts with contextual actions. -->
-        <app-explorer-toolbar-row
-            [path]="breadcrumbPath()"
-            [labelOverrides]="BREADCRUMB_LABELS"
-            [navigableFrom]="spaceRoot()"
-            (navigate)="onNavigate($event)" />
+        @if (state.currentPath() !== '') {
+            <app-explorer-toolbar-row
+                [path]="breadcrumbPath()"
+                [labelOverrides]="BREADCRUMB_LABELS"
+                [navigableFrom]="spaceRoot()"
+                (navigate)="onNavigate($event)" />
+        }
 
         <div class="document-grid-body">
             @if (showInstances()) {

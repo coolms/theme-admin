@@ -20,7 +20,6 @@ import {
 } from '@coolms/ui-angular';
 
 import { RtcCallService } from '../rtc/rtc-call.service';
-import { ChatPresenceLiveService } from './chat-presence-live.service';
 import { MessagesLiveEventsService } from './messages-live-events.service';
 import { ChatAddressFake } from './chat-address.fake';
 import { MessagesPageComponent } from './messages.page';
@@ -99,7 +98,6 @@ describe('MessagesPageComponent -- attach from Files', () => {
                     useValue: { listChildren: () => of({ member: folderRows, hasMore: false, nextCursor: null }) },
                 },
                 { provide: MessagesLiveEventsService, useValue: { watchRoom: () => NEVER, watchUser: () => NEVER, isConnected: signal(false) } },
-                { provide: ChatPresenceLiveService, useValue: { live: signal(true), online: signal(new Set<string>()) } },
                 {
                     provide: Store,
                     useValue: {

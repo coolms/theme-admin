@@ -27,7 +27,6 @@ import { AppConfigState, AuthState, CmsLoaderComponent, FloatingMenus, NaviGraph
 import { CmsFilterMenuComponent, CmsPageHeaderComponent, CmsPaneSplitterComponent, ContextMenuService, type ContextMenuItem, DateTimeFormatService, DateTimePipe, DayGroup, FLOATING_BELOW_THEN_ABOVE, FLOATING_BELOW_THEN_ABOVE_END, groupByDay, PageToolbarComponent, ToastService, ToolbarAction, UserAvatarComponent, UserSearchSelectComponent, formatFilesPickerSize, CmsFilesPickerService, VfsTreeService, type FilesPickerChoice } from '@coolms/ui-angular';
 import { VfsSecureImgDirective } from '../vfs/vfs-secure-img.directive';
 import { avatarUserFor, ChatAvatarUser } from './chat-avatar.util';
-import { ChatPresenceLiveService } from './chat-presence-live.service';
 import { firstInboxPage, InboxPage, nextInboxPage, refreshWindow } from './inbox-paging.util';
 import { listFilterInForce, listFiltersOf } from '../tree-list-filters';
 import { CONVERSATION_FILTER_VALUES, conversationsShown } from './conversation-filter.util';
@@ -1349,7 +1348,6 @@ const SETTINGS = 'settings';
 export class MessagesPageComponent implements OnInit, OnDestroy {
     private readonly api       = inject(MessagesService);
     private readonly live      = inject(MessagesLiveEventsService);
-    private readonly presenceLive = inject(ChatPresenceLiveService);
     private readonly store     = inject(Store);
     private readonly toast     = inject(ToastService);
     private readonly route     = inject(ActivatedRoute);
@@ -1872,19 +1870,11 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
      * {@link myStatus}/`presenceStatus`: this is "actually here right now".
      * {@link effectiveStatus} overlays the self-set away/busy on top.
      *
-     * PUSHED: the shared `presence.chat` channel reports join/leave,
-     * so this is whatever {@link ChatPresenceLiveService} last saw. The polled
-     * set below is the fallback for a client whose socket is down.
+     * Read from `GET /chat/presence`, which tells a person only of the people they may see.
      */
-    readonly presencePolled = signal<ReadonlySet<string>>(new Set());
-    readonly presenceOnline = computed<ReadonlySet<string>>(
-        () => (this.presenceLive.live() ? this.presenceLive.online() : this.presencePolled()),
-    );
+    readonly presenceOnline = signal<ReadonlySet<string>>(new Set());
 
-    /**
-     * How often online presence is re-polled (ms) while push is unavailable.
-     * Connection-state changes slowly, and this now runs only as a fallback.
-     */
+    /** How often it is read again (ms), while the page is in front. */
     private readonly PRESENCE_POLL_MS = 20_000;
 
     /** The presence options offered by the status control (value -> label + dot color). */
@@ -2161,19 +2151,7 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
                 .subscribe({ next: n => this.onListTyping(n), error: () => { /* realtime down: no line */ } });
         }
 
-        // Online presence FALLBACK. The live answer arrives pushed
-        // on the shared `presence.chat` channel; this queries
-        // `GET /chat/presence` for the counterparts the list shows, and ONLY while
-        // push is unavailable -- a client whose socket is down, or one that
-        // subscribed but could not read the initial roster.
-        //
-        //  Both gates matter. `presenceLive.live()` is the rule (poll is
-        // the no-realtime fallback, never a parallel path); `visibilityState` is
-        // the rule (a backgrounded tab has no dot to update, and each tick
-        // costs the server a Centrifugo round trip). Before push existed, the
-        // first gate could not be applied at all -- nothing published presence --
-        // which is what made a left-open tab the most expensive idle client in
-        // the product.
+        // Who of the people in the list is online. A page in the background has no dot to draw and does not ask.
         merge(
             toObservable(this.conversations).pipe(debounceTime(500)),
             interval(this.PRESENCE_POLL_MS),
@@ -2182,13 +2160,13 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
             fromEvent(document, 'visibilitychange'),
         )
             .pipe(
-                filter(() => !this.presenceLive.live() && 'hidden' !== document.visibilityState),
+                filter(() => 'hidden' !== document.visibilityState),
                 map(() => this.counterpartUids()),
                 switchMap(uids => this.api.fetchOnline(uids).pipe(catchError(() => EMPTY))),
                 takeUntilDestroyed(this.destroyRef),
             )
             .subscribe(onlineMap =>
-                this.presencePolled.set(
+                this.presenceOnline.set(
                     new Set(Object.keys(onlineMap).filter(uid => onlineMap[uid])),
                 ),
             );

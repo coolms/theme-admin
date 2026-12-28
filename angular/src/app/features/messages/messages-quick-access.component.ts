@@ -4,7 +4,6 @@ import { Store } from '@ngxs/store';
 import { catchError, combineLatest, distinctUntilChanged, EMPTY, filter, map, merge, of, switchMap, timer } from 'rxjs';
 import { AuthState, ElevationService, NaviGraphService } from '@coolms/core-angular';
 import { DrawerService } from '@coolms/ui-angular';
-import { ChatPresenceLiveService } from './chat-presence-live.service';
 import { MessagesService } from './messages.service';
 import { MessagesLiveEventsService } from './messages-live-events.service';
 import { MessagesQuickPanelComponent } from './messages-quick-panel.component';
@@ -61,7 +60,6 @@ export class MessagesQuickAccessComponent {
     private readonly store      = inject(Store);
     private readonly api        = inject(MessagesService);
     private readonly live       = inject(MessagesLiveEventsService);
-    private readonly presence   = inject(ChatPresenceLiveService);
     private readonly destroyRef = inject(DestroyRef);
     private readonly elevation  = inject(ElevationService);
     private readonly nav        = inject(NaviGraphService).adminNav;
@@ -85,19 +83,6 @@ export class MessagesQuickAccessComponent {
     private static readonly POLL_MS = 30_000;
 
     constructor() {
-        // Join the shared presence channel -- from HERE, the topbar, and
-        // not from the Messages page. Being subscribed is what makes you appear
-        // online to everyone else, and "online" has to keep meaning "has the
-        // admin shell open", not "is looking at Messages right now": started on
-        // the page, your dot would blink off the moment you opened Pages.
-        combineLatest([this.store.select(AuthState.currentUser), toObservable(this.offered)])
-            .pipe(
-                map(([user, offered]) => (offered ? user?.id ?? null : null)),
-                distinctUntilChanged(),
-                takeUntilDestroyed(this.destroyRef),
-            )
-            .subscribe(meId => (meId === null ? this.presence.stop() : this.presence.start()));
-
         // Re-derive the badge whenever the signed-in user changes; for a signed-in
         // user, recompute on a poll tick OR a live `chat.user.{uid}` nudge ([]).
         combineLatest([this.store.select(AuthState.currentUser), toObservable(this.offered)])

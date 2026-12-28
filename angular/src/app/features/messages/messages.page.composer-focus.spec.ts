@@ -11,7 +11,6 @@ import { EDITOR_MANIFEST_PROVIDER, provideCoolmsEditor } from '@coolms/editor-an
 import { ContextMenuService, DateTimeFormatService, ToastService } from '@coolms/ui-angular';
 
 import { RtcCallService } from '../rtc/rtc-call.service';
-import { ChatPresenceLiveService } from './chat-presence-live.service';
 import { MessagesLiveEventsService } from './messages-live-events.service';
 import { ChatAddressFake } from './chat-address.fake';
 import { MessagesPageComponent } from './messages.page';
@@ -88,7 +87,6 @@ describe('MessagesPageComponent -- the composer\'s focus', () => {
                     } as Record<string, unknown>, { get: (known, name) => known[String(name)] ?? (() => NEVER) }),
                 },
                 { provide: MessagesLiveEventsService, useValue: { watchRoom: () => NEVER, watchUser: () => NEVER, isConnected: signal(false) } },
-                { provide: ChatPresenceLiveService, useValue: { live: signal(true), online: signal(new Set<string>()) } },
                 {
                     provide: Store,
                     useValue: {

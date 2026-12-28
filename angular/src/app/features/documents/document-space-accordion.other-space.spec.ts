@@ -28,16 +28,31 @@ describe('DocumentSpaceAccordionComponent: a folder in another space', () => {
         component.ngOnInit();
         return component;
     }
-    function answer(): void {
+    const shared = space('shared', '/docs', 20);
+    function answer(...named: object[]): void {
         TestBed.inject(HttpTestingController).expectOne('/api/v1/document/spaces').flush({
-            member: [space('personal', '/home/u1/docs', 10), space('shared', '/docs', 20), space('site', '/docs-site', 30)],
+            member: [space('personal', '/home/u1/docs', 10), ...named, space('site', '/docs-site', 30)],
         });
         TestBed.tick();
     }
 
+    it('a first visit takes no folder for granted, and begins in the shared one where the server names it', () => {
+        const component = build('');
+        TestBed.tick();
+        expect([component.activeRootPath(), currentPath()], 'nothing to ask for before the spaces are known').toEqual(['', '']);
+        answer(shared);
+        expect([component.activeSpaceKey(), component.activeRootPath(), currentPath()]).toEqual(['shared', '/docs', '/docs']);
+    });
+
+    it('a first visit of a person who may not open the shared one begins in their own', () => {
+        const component = build('');
+        answer();
+        expect([component.activeSpaceKey(), component.activeRootPath(), currentPath()]).toEqual(['personal', '/home/u1/docs', '/home/u1/docs']);
+    });
+
     it('opens the space of a folder opened later, and leaves the folder open', () => {
         const component = build('/home/u1/docs');
-        answer();
+        answer(shared);
         expect(component.activeSpaceKey()).toBe('personal');
         currentPath.set('/docs/hr');
         TestBed.tick();
@@ -46,7 +61,7 @@ describe('DocumentSpaceAccordionComponent: a folder in another space', () => {
 
     it('takes a folder for its own space, not for one whose root only begins alike', () => {
         const component = build('/docs');
-        answer();
+        answer(shared);
         currentPath.set('/docs-site/a');
         TestBed.tick();
         expect([component.activeSpaceKey(), currentPath()]).toEqual(['site', '/docs-site/a']);
@@ -56,13 +71,13 @@ describe('DocumentSpaceAccordionComponent: a folder in another space', () => {
         const component = build('/home/u1/docs');
         currentPath.set('/docs/hr');
         TestBed.tick();
-        answer();
+        answer(shared);
         expect([component.activeSpaceKey(), currentPath()]).toEqual(['shared', '/docs/hr']);
     });
 
     it('a space chosen in the list opens at its root', () => {
         const component = build('/docs/hr');
-        answer();
+        answer(shared);
         component.onSpaceChange('personal');
         TestBed.tick();
         expect([component.activeSpaceKey(), currentPath()]).toEqual(['personal', '/home/u1/docs']);
