@@ -239,8 +239,8 @@ import { callIcon, type CallNotice, callNoticeOf, callWentWrong, callWords } fro
                                         }
                                     } @else {
                                         <div class="lc-msg"
-                                             [class.lc-msg--mine]="isMine(msg)"
-                                             [class.lc-msg--them]="!isMine(msg)">
+                                             [class.lc-msg--mine]="isOurs(msg)"
+                                             [class.lc-msg--them]="!isOurs(msg)">
                                             @if (msg.body) {
                                                 <div class="lc-bubble">{{ msg.body }}</div>
                                             }
@@ -381,6 +381,7 @@ import { callIcon, type CallNotice, callNoticeOf, callWentWrong, callWords } fro
         /* Queue triage tabs */
         .lc-tabs {
             display: flex;
+            flex-wrap: wrap;
             flex-shrink: 0;
             border-bottom: 1px solid var(--cms-border);
             background: var(--cms-surface);
@@ -390,8 +391,8 @@ import { callIcon, type CallNotice, callNoticeOf, callWentWrong, callWords } fro
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            gap: 6px;
-            padding: 9px 6px;
+            gap: 4px;
+            padding: 9px 4px;
             border: 0;
             border-bottom: 2px solid transparent;
             background: transparent;
@@ -784,6 +785,7 @@ import { callIcon, type CallNotice, callNoticeOf, callWentWrong, callWords } fro
         /* Too narrow for two panes: the list; the conversation once one is open. */
         @container visitorchat (max-width: 599.98px) {
             .lc-queue { width: 100%; border-right: 0; }
+            .lc-tab { font-size: .75rem; }
             .lc-thread-pane { display: none; }
             .lc-body--reading > .lc-queue { display: none; }
             .lc-body--reading > .lc-thread-pane { display: flex; }
@@ -826,6 +828,8 @@ export class DynamicChatPageComponent implements OnInit {
     // - Thread state -
     readonly selectedId         = signal<string | null>(null);
     readonly agentParticipantId = signal<string | null>(null);
+    /** The visitor among the senders of the open conversation; null where the server does not say. */
+    private readonly visitorParticipantId = signal<string | null>(null);
     readonly messages           = signal<ReadonlyArray<ChatMessageDto>>([]);
     /** Thread bucketed into per-day groups for the WhatsApp-style date separators. */
     readonly dayGroups = computed<DayGroup<ChatMessageDto>[]>(
@@ -1060,7 +1064,8 @@ export class DynamicChatPageComponent implements OnInit {
 
     /** Open a conversation: join (-> participant + agentParticipantId), then load history. */
     select(conv: AgentConversationDto): void {
-        if (this.selectedId() === conv.id) {
+        // Already on the screen. One read under Closed whose visitor has written since is opened by its row too.
+        if (this.selectedId() === conv.id && (!this.readAsEnded() || this.isEnded(conv))) {
             return;
         }
         this.open(conv);
@@ -1077,6 +1082,7 @@ export class DynamicChatPageComponent implements OnInit {
         this.selectedId.set(conv.id);
         this.readAsEnded.set(this.isEnded(conv));
         this.agentParticipantId.set(null);
+        this.visitorParticipantId.set(conv.visitorParticipantId ?? null);
         this.messages.set([]);
         const reply = this.replies.of(conv.id);
         this.draft.set(reply.text);
@@ -1299,7 +1305,12 @@ export class DynamicChatPageComponent implements OnInit {
         }
     }
 
-    isMine(msg: ChatMessageDto): boolean {
+    /** An operator wrote it, this one or another. Where the server does not say who the visitor is, only one's own is known. */
+    isOurs(msg: ChatMessageDto): boolean {
+        const visitor = this.visitorParticipantId();
+        if (visitor !== null) {
+            return msg.senderParticipantId !== null && msg.senderParticipantId !== visitor;
+        }
         const me = this.agentParticipantId();
         return me !== null && msg.senderParticipantId === me;
     }
