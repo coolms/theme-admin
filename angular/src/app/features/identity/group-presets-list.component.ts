@@ -54,7 +54,6 @@ interface LoadEvent {
             <coolms-datagrid [rowMenu]="listPage"
                 [hidden]="elevationRequired()"
                 gridId="identity:group_presets"
-                entityAlias="groupPreset"
                 [configBaseUrl]="configBaseUrl()"
                 [externalData]="gridData()"
                 (rowActionTriggered)="onRowAction($event)"

@@ -5,7 +5,10 @@ import { map, type Observable } from 'rxjs';
 import { filesCommands, filesPath, type FilesSpace } from './files-address';
 import { FilesSpaces } from './files-spaces.service';
 
-/** A page that shows one folder at a time: where it stands in the admin, the folder open on it, and how it opens one. */
+/**
+ * A page that shows one folder at a time: where it stands in the admin, the folder open on it (empty while it has none
+ * yet, and then no address is written), and how it opens one.
+ */
 export interface FolderPage {
     readonly base: string;
     readonly currentPath: Signal<string>;
@@ -48,7 +51,7 @@ export class FilesAddressSync {
         effect(() => {
             const path = this.page.currentPath();
             const spaces = this.spaces();
-            if (spaces !== null) untracked(() => this.write(path, spaces));
+            if (spaces !== null && path !== '') untracked(() => this.write(path, spaces));
         }, { injector: this.injector });
         this.route.url.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(url => this.read(url));
     }

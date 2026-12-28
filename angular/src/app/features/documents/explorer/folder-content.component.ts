@@ -549,7 +549,7 @@ export class FolderContentComponent implements OnDestroy {
      */
     protected readonly dropzoneConfig = computed<CmsDropzoneConfig>(() => ({
         multiple: true,
-        disabled: this.state.rightPanelMode() === 'instances',
+        disabled: this.state.rightPanelMode() === 'instances' || this.currentPath() === '',
     }));
 
     /** Emitted when files are dropped on the list; the page uploads them into the open folder. */
@@ -761,6 +761,11 @@ export class FolderContentComponent implements OnDestroy {
     private loadedKey: string | null = null;
 
     private loadFolder(path: string, filter: 'all' | 'documents' | 'templates'): void {
+        // The first folder is not known yet: the list waits for it as it waits for an answer.
+        if (path === '') {
+            this.loadingFolder.set(true);
+            return;
+        }
         const token = ++this.loadToken;
         const key = `${filter} ${path}`;
         const refresh = key === this.loadedKey;

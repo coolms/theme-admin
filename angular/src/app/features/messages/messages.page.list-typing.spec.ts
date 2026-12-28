@@ -10,7 +10,6 @@ import { EDITOR_MANIFEST_PROVIDER, provideCoolmsEditor } from '@coolms/editor-an
 import { ContextMenuService, DateTimeFormatService, ToastService } from '@coolms/ui-angular';
 
 import { RtcCallService } from '../rtc/rtc-call.service';
-import { ChatPresenceLiveService } from './chat-presence-live.service';
 import { MessagesLiveEventsService, type ChatInboxNudge, type ChatInboxTyping } from './messages-live-events.service';
 import { ChatAddressFake } from './chat-address.fake';
 import { MessagesPageComponent } from './messages.page';
@@ -61,7 +60,6 @@ describe('MessagesPageComponent -- who is typing, in the conversation list', () 
                     } as Record<string, unknown>, { get: (known, name) => known[String(name)] ?? (() => NEVER) }),
                 },
                 { provide: MessagesLiveEventsService, useValue: { watchRoom: () => NEVER, watchUser: () => told, isConnected: signal(true) } },
-                { provide: ChatPresenceLiveService, useValue: { live: signal(true), online: signal(new Set<string>()) } },
                 {
                     provide: Store,
                     useValue: {

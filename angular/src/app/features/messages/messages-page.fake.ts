@@ -9,7 +9,6 @@ import { ContextMenuService, DateTimeFormatService, ToastService } from '@coolms
 
 import { RtcCallService } from '../rtc/rtc-call.service';
 import { type ChatAddressFake } from './chat-address.fake';
-import { ChatPresenceLiveService } from './chat-presence-live.service';
 import { MessagesLiveEventsService } from './messages-live-events.service';
 import { MessagesService } from './messages.service';
 import type { ChatConversationDto } from './messages.types';
@@ -67,7 +66,6 @@ export function chatPageProviders(server: FakeChatServer, address: ChatAddressFa
             useValue: new Proxy(known, { get: (target, name) => target[String(name)] ?? (() => NEVER) }),
         },
         { provide: MessagesLiveEventsService, useValue: { watchRoom: () => NEVER, watchUser: () => NEVER, isConnected: signal(false) } },
-        { provide: ChatPresenceLiveService, useValue: { live: signal(true), online: signal(new Set<string>()) } },
         {
             provide: Store,
             useValue: {

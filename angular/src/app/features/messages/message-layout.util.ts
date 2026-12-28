@@ -1,7 +1,7 @@
 import { ChatMessageDto } from './messages.types';
 
 /**
- * How a conversation's messages are laid out: a visitor conversation (Dynamic Chat) as bubbles, every other kind as
+ * How a conversation's messages are laid out: a visitor conversation (Visitor Chat) as bubbles, every other kind as
  * flat rows (avatar, name, time and the text at full width; one's own messages on the left like everyone's).
  */
 export type MessageLayout = 'rows' | 'bubbles';

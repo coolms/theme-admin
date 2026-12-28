@@ -118,6 +118,17 @@ describe('FolderContentComponent -- documents and templates in one list', () => 
         expect(text(f), 'a template that lies in another folder is not here').not.toContain('Elsewhere');
     });
 
+    it('asks for nothing and says it is loading while the first folder is not known, then reads that one', () => {
+        state.currentPath.set('');
+        const f = opened();
+        expect(calls).toEqual([]);
+        expect((f.componentInstance as unknown as { loadingFolder(): boolean }).loadingFolder()).toBe(true);
+        state.currentPath.set('/docs/hr');
+        f.detectChanges();
+        expect(calls).toEqual([{ path: '/docs/hr', kind: undefined }]);
+        expect(text(f)).toContain('Offer.docx');
+    });
+
     it('the menu of a document is told whether its kind has an editor here, and what its row answers', () => {
         FileEditorRegistry.register('application/x-test-words', { component: class {} as never });
         const f = opened();

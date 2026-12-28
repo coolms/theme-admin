@@ -18,14 +18,17 @@ describe('DocumentPageStateService: the open folder\'s node', () => {
     let http: HttpTestingController;
     let state: DocumentPageStateService;
 
+    const kept: unknown[] = [];
+
     beforeEach(() => {
+        kept.length = 0;
         TestBed.configureTestingModule({
             providers: [
                 provideHttpClient(),
                 provideHttpClientTesting(),
                 DocumentPageStateService,
                 { provide: Store, useValue: { selectSnapshot: (sel: unknown) => (sel === AppConfigState.manifest ? { apiBase: '/api/v1' } : null) } },
-                { provide: UserPreferencesService, useValue: { getPageState: () => null, setPageState: (): void => undefined } },
+                { provide: UserPreferencesService, useValue: { getPageState: () => null, setPageState: (_page: string, one: unknown): void => { kept.push(one); } } },
                 { provide: ConsoleSettingsService, useValue: { explorerView: () => null } },
                 { provide: NaviGraphService, useValue: {} },
                 { provide: VfsLiveEventsService, useValue: { watch: () => EMPTY } },
@@ -33,6 +36,16 @@ describe('DocumentPageStateService: the open folder\'s node', () => {
         });
         http = TestBed.inject(HttpTestingController);
         state = TestBed.inject(DocumentPageStateService);
+    });
+
+    it('asks for no folder and keeps none before the first one is known', () => {
+        TestBed.tick();
+        expect(http.match(() => true).map((r) => r.request.urlWithParams)).toEqual([]);
+        expect(kept.filter((one) => 'lastPath' in (one as object))).toEqual([]);
+        state.selectFolder('/home/u1/docs');
+        TestBed.tick();
+        expect(http.match(() => true).map((r) => r.request.urlWithParams)).toEqual(['/api/v1/vfs/files?path=%2Fhome%2Fu1%2Fdocs']);
+        expect(kept).toContainEqual({ lastPath: '/home/u1/docs' });
     });
 
     it('is read when a folder opens, and its capabilities are the subject of the folder\'s buttons', () => {

@@ -10,7 +10,6 @@ import { AppConfigState, AuthState, NaviGraphService, type NaviGraphNode } from 
 import { ContextMenuService, DateTimeFormatService, ToastService } from '@coolms/ui-angular';
 
 import { RtcCallService } from '../rtc/rtc-call.service';
-import { ChatPresenceLiveService } from './chat-presence-live.service';
 import { conversationsShown } from './conversation-filter.util';
 import { MessagesLiveEventsService } from './messages-live-events.service';
 import { ChatAddressFake } from './chat-address.fake';
@@ -120,7 +119,6 @@ describe('MessagesPageComponent -- the header and the list\'s filter', () => {
                     },
                 },
                 { provide: MessagesLiveEventsService, useValue: { watchRoom: () => NEVER, watchUser: () => NEVER, isConnected: signal(false) } },
-                { provide: ChatPresenceLiveService, useValue: { live: signal(true), online: signal(new Set<string>()) } },
                 {
                     provide: Store,
                     useValue: {

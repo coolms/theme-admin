@@ -44,8 +44,6 @@ export const EXCEPTIONS = {
         'reads metaVersion(), a signal bumped on every change of metaByLayer',
     'theme-admin/app/features/vfs/vfs-tree.component.ts#VfsTreeComponent.flatNodes':
         'pathHasMore is written beside every childrenMap update, which it reads; rootPath is bound once, statically',
-    'editor-angular/lib/editor.component.ts#CoolmsEditorComponent.currentPage':
-        'reads stateTick(), a signal bumped on every editor transaction',
 };
 
 const ASYNC_CALLS = new Set(['subscribe', 'then', 'catch', 'finally', 'tap', 'finalize', 'setTimeout', 'setInterval',

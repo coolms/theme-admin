@@ -6,7 +6,6 @@ import { Store } from '@ngxs/store';
 import { NEVER, type Observable, of, Subject } from 'rxjs';
 import { AppConfigState, AuthState } from '@coolms/core-angular';
 import { DateTimeFormatService } from '@coolms/ui-angular';
-import { ChatPresenceLiveService } from './chat-presence-live.service';
 import { MessagesLiveEventsService } from './messages-live-events.service';
 import { MessagesQuickPanelComponent } from './messages-quick-panel.component';
 import { MessagesService } from './messages.service';
@@ -26,6 +25,8 @@ const said = (conversationId: string, seq: number, body: string): ChatMessageDto
 /** What the next reply is answered with, and what the panel posted. */
 let postReply: () => Observable<ChatMessageDto> = () => NEVER;
 const posted: unknown[][] = [];
+/** Of whom the panel asked whether they are online. */
+const asked: string[][] = [];
 
 /**
  * The quick panel keeps what is written with its conversation, as the page does: each conversation its own unsent
@@ -40,6 +41,7 @@ describe('MessagesQuickPanelComponent -- a reply, its draft and its refusal belo
 
     beforeEach(() => {
         posted.length = 0;
+        asked.length = 0;
         postReply = () => NEVER;
         TestBed.configureTestingModule({
             imports: [MessagesQuickPanelComponent],
@@ -50,11 +52,11 @@ describe('MessagesQuickPanelComponent -- a reply, its draft and its refusal belo
                     useValue: new Proxy({
                         listConversations: () => of([conversation('d1'), conversation('d2'), conversation('x1', deleted)]),
                         listLatest: () => of([]),
+                        fetchOnline: (ids: string[]) => { asked.push(ids); return of({ 'u-d1': true, 'u-d2': false }); },
                         postMessage: (...args: unknown[]) => { posted.push(args); return postReply(); },
                     } as Record<string, unknown>, { get: (known, name) => known[String(name)] ?? (() => NEVER) }),
                 },
                 { provide: MessagesLiveEventsService, useValue: { watchRoom: () => NEVER, watchUser: () => NEVER, isConnected: signal(false) } },
-                { provide: ChatPresenceLiveService, useValue: { live: signal(true), online: signal(new Set<string>()) } },
                 {
                     provide: Store,
                     useValue: {
@@ -122,6 +124,12 @@ describe('MessagesQuickPanelComponent -- a reply, its draft and its refusal belo
         expect(panel().threadMessages().map(m => m.conversationId), 'nothing of d1 drawn into d2').not.toContain('d1');
         go('d1');
         expect(panel().composerText(), 'the sent reply is gone from d1').toBe('');
+    });
+
+    it('reads who is online from the server, of the people in the list and not of oneself', () => {
+        expect(asked.length, 'asked as soon as the list is there').toBeGreaterThan(0);
+        expect([...asked[0]].sort()).toEqual(['u-d1', 'u-d2', 'u-x']);
+        expect([...panel().presenceOnline()]).toEqual(['u-d1']);
     });
 
     it('says why in place of the reply box when the other person\'s account no longer exists', () => {

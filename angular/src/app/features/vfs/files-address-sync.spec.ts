@@ -83,6 +83,14 @@ describe('FilesAddressSync', () => {
         expect([address(), current()]).toEqual(['/files/shared/b', '/docs/b']);
     });
 
+    it('a page that has no folder yet writes no address, and writes the first one when it comes', async () => {
+        await open('/files/personal/docs');
+        current.set(''); await settle();
+        expect(address()).toBe('/files/personal/docs');
+        state.open('/docs'); await settle();
+        expect(address()).toBe('/files/shared');
+    });
+
     it('a name that is none opens the folder the page falls back to', async () => {
         await open('/files/a%2Fb');
         expect(opened).toEqual(['/home/u1']);

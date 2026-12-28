@@ -16,7 +16,7 @@ export interface LinkPickerHostData {
         readonly identifier: string;
     };
 
-    /** Pre-fill the config row when editing an existing link. */
+    /** Pre-fill the config row: of an existing link, or with the words selected for a new one as its label. */
     readonly initialConfig?: {
         readonly label?: string;
         readonly target?: '_self' | '_blank';

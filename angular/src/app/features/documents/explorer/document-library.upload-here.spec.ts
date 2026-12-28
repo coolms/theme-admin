@@ -34,6 +34,8 @@ describe('DocumentLibraryPage: Upload here', () => {
     let mayBeTemplate: boolean;
     let said: string[];
     let here: Subject<unknown>;
+    let open: ReturnType<typeof signal<string>>;
+    let page: { onToolbarAction(action: string): void };
 
     beforeEach(() => {
         kept = [];
@@ -41,6 +43,7 @@ describe('DocumentLibraryPage: Upload here', () => {
         mayBeTemplate = false;
         said = [];
         here = new Subject<unknown>();
+        open = signal('/home/u1/docs/current');
         // The person chooses one file at once.
         vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(function (this: HTMLInputElement): void {
             const files = new DataTransfer();
@@ -54,7 +57,7 @@ describe('DocumentLibraryPage: Upload here', () => {
             selectedTemplate: signal(null),
             selectedDocument: signal(null),
             selectedId: signal(null),
-            currentPath: signal('/home/u1/docs/current'),
+            currentPath: open,
             rightPanelMode: signal('properties'),
             instancesScopePath: signal(null),
             loading: signal(false),
@@ -77,7 +80,7 @@ describe('DocumentLibraryPage: Upload here', () => {
                 { provide: Dialog, useValue: { open: () => { dialogs++; return { closed: of(mayBeTemplate ? 'templates' : null) }; } } },
                 { provide: FormatInfoService, useValue: { loadFormatInfo: () => of(null) } },
                 { provide: DocumentAggregatorService, useValue: { listTemplates: () => of([]) } },
-                { provide: ToastService, useValue: { success: (words: string) => said.push(words), error: () => undefined } },
+                { provide: ToastService, useValue: { success: (words: string) => said.push(words), info: (words: string) => said.push(words), error: () => undefined } },
                 ...[
                     DocumentInstanceService, ContextMenuService, VfsDownloadService, HttpClient, Store, FileEditorRegistry, EditAddress,
                     ElevationService, NativeDialogService, VfsApiService, ConfirmDialogService, DocumentSaveAsService,
@@ -93,7 +96,9 @@ describe('DocumentLibraryPage: Upload here', () => {
                 { provide: FilesAddressSync, useValue: { asked: () => null, follow: () => undefined } },
             ],
         } });
-        TestBed.createComponent(DocumentLibraryPage).detectChanges();
+        const f = TestBed.createComponent(DocumentLibraryPage);
+        f.detectChanges();
+        page = f.componentInstance as unknown as typeof page;
     });
     afterEach(() => vi.restoreAllMocks());
 
@@ -111,6 +116,17 @@ describe('DocumentLibraryPage: Upload here', () => {
     ])('says where the file went: %s', async (_what, folder, words) => {
         here.next(folder);
         await vi.waitFor(() => expect(said).toEqual([words]));
+    });
+
+    it('makes nothing while the first folder is not known, and says so; with a folder the same press makes it', async () => {
+        open.set('');
+        for (const action of ['upload', 'new-folder', 'new-document', 'upload-document', 'new-template']) page.onToolbarAction(action);
+        expect([kept, dialogs]).toEqual([[], 0]);
+        expect(said).toEqual(Array(5).fill('Your folders are still loading. Try again in a moment.'));
+
+        open.set('/home/u1/docs/current');
+        page.onToolbarAction('upload-document');
+        await vi.waitFor(() => expect(kept).toEqual([[chosen, '/home/u1/docs/current', 'document', false]]));
     });
 
     it('says it of a file kept as a template too', async () => {

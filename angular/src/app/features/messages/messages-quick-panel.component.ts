@@ -17,7 +17,6 @@ import {
 } from '@coolms/ui-angular';
 import { chatCommands } from './chat-address';
 import { ChatAvatarUser } from './chat-avatar.util';
-import { ChatPresenceLiveService } from './chat-presence-live.service';
 import { byLastMessage, conversationAvatar, conversationLabel, presenceDot, unreadFor } from './conversation-row.util';
 import { advanceReadOverride, mayMarkRead } from './mark-read.util';
 import { firstInboxPage, InboxPage, nextInboxPage, refreshWindow } from './inbox-paging.util';
@@ -211,7 +210,6 @@ import { TextDrafts } from './conversation-drafts';
 export class MessagesQuickPanelComponent implements OnInit {
     private readonly api        = inject(MessagesService);
     private readonly live       = inject(MessagesLiveEventsService);
-    private readonly presenceLive = inject(ChatPresenceLiveService);
     private readonly store      = inject(Store);
     private readonly router     = inject(Router);
     private readonly dtf        = inject(DateTimeFormatService);
@@ -276,22 +274,12 @@ export class MessagesQuickPanelComponent implements OnInit {
     private readonly threadScroll = viewChild<ElementRef<HTMLElement>>('threadScroll');
 
     /**
-     * Connection-derived ONLINE set -- the counterparts holding a live
-     * realtime connection, polled from `GET /chat/presence`; combined with the
-     * self-set status via {@link effectiveStatus} for the avatar dot.
+     * The counterparts who hold a live connection now, as `GET /chat/presence` answers it: the server tells a person only
+     * of the people they may see. Together with the status each has set ({@link effectiveStatus}) it is the avatar dot.
      */
-    readonly presencePolled = signal<ReadonlySet<string>>(new Set());
+    readonly presenceOnline = signal<ReadonlySet<string>>(new Set());
 
-    /**
-     * PUSHED -- the shared `presence.chat` channel, held open by the
-     * topbar for the whole session. {@link presencePolled} is the fallback for a
-     * client whose socket is down.
-     */
-    readonly presenceOnline = computed<ReadonlySet<string>>(
-        () => (this.presenceLive.live() ? this.presenceLive.online() : this.presencePolled()),
-    );
-
-    /** Fallback re-poll cadence, used only while push is unavailable. */
+    /** How often it is read again while the panel is open. */
     private readonly PRESENCE_POLL_MS = 20_000;
 
     /** Fallback list-refresh cadence -- used ONLY while realtime is down. */
@@ -414,15 +402,8 @@ export class MessagesQuickPanelComponent implements OnInit {
         return presenceDot(userId, manual, this.presenceOnline());
     }
 
-    /**
-     * FALLBACK poll of `/chat/presence` for the rows' counterparts; keep the last
-     * set on error. A no-op while the pushed channel is live -- the poll
-     * is the no-realtime path, never a parallel one.
-     */
+    /** Reads who of the rows' counterparts is online; on an error the last answer stands. */
     private refreshPresence(): void {
-        if (this.presenceLive.live()) {
-            return;
-        }
         const me = this.meId;
         const ids = new Set<string>();
         for (const c of this.conversations()) {
@@ -433,11 +414,11 @@ export class MessagesQuickPanelComponent implements OnInit {
             }
         }
         if (ids.size === 0) {
-            this.presencePolled.set(new Set());
+            this.presenceOnline.set(new Set());
             return;
         }
         this.api.fetchOnline([...ids]).subscribe({
-            next: map => this.presencePolled.set(new Set(Object.keys(map).filter(uid => map[uid]))),
+            next: map => this.presenceOnline.set(new Set(Object.keys(map).filter(uid => map[uid]))),
             error: () => { /* presence down — keep the last set, the dots just go stale */ },
         });
     }

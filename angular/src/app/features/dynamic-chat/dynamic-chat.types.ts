@@ -23,7 +23,7 @@ export interface QueueAgentDto {
     readonly presenceStatus?: string | null;
 }
 
-/** A row in the agent queue (one active DynamicChat conversation). */
+/** A visitor's conversation as a row of the queue, or of the ones that have ended. */
 export interface AgentConversationDto {
     readonly id: string;
     readonly kind: string;
@@ -41,6 +41,8 @@ export interface AgentConversationDto {
     readonly lastMessageAt?: string | null;
     /** The agent's participant id -- populated only by the join response. */
     readonly agentParticipantId?: string | null;
+    /** The visitor among the senders of the messages: whoever else wrote is an operator. Absent on an older server. */
+    readonly visitorParticipantId?: string | null;
     /**
      * The staff agents who have JOINED this conversation -- so the queue
      * shows who is already handling a visitor and a second agent doesn't
@@ -53,12 +55,10 @@ export interface AgentConversationDto {
      * button.
      */
     readonly assignedToMe?: boolean;
-    /**
-     * Triage status: `'new'` (the visitor sent the latest message and
-     * is waiting) or `'answered'` (an agent replied last). Drives the per-row
-     * status badge; independent of who claimed it.
-     */
+    /** Where it stands: `new`, `waiting`, `answered` or `closed`, read through `stateOf`. */
     readonly agentStatus?: string;
+    /** The visitor wrote something the person asking has not opened; reading the conversation takes the mark off. */
+    readonly unread?: boolean;
 }
 
 /**
