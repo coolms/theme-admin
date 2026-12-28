@@ -1,6 +1,7 @@
 import { CANNOT_OPEN, openEditor, parseEditorAddress, SessionEndedError, switchMode, type EditorAddress, type EditorShellState, type Session } from '@coolms/ui-client';
 import { callApi, type FetchLike } from '../session/page-api';
 import { factsOf, factsPath, type PageEditors } from './file-facts';
+import { SHARED_FILE_NAME, sharedFactsOf, sharedFactsPath } from './shared-file';
 
 /** The sentence a page shows when Workspace's sign-in is not there (never signed in, signed out, or ended). */
 export const SIGNED_OUT = 'You are signed out.';
@@ -36,16 +37,18 @@ export async function openPage(deps: OpenDeps): Promise<PageOpening> {
     const state = await deps.session.start();
     if (state.status !== 'signed-in') return { kind: 'signed-out', sentence: SIGNED_OUT };
     const path = reading.address.path;
+    // A file somebody shared is known by its id: it has no path among the person's own files.
+    const shared = reading.address.space !== undefined;
     let answer;
     try {
-        answer = await callApi(deps.session, deps.fetch, deps.origin, 'GET', factsPath(path));
+        answer = await callApi(deps.session, deps.fetch, deps.origin, 'GET', shared ? sharedFactsPath(path) : factsPath(path));
     } catch (error) {
         if (error instanceof SessionEndedError) return { kind: 'signed-out', sentence: SIGNED_OUT };
         throw error;
     }
-    const facts = factsOf(path, answer, deps.editors);
+    const facts = (shared ? sharedFactsOf : factsOf)(path, answer, deps.editors);
     if (facts.kind === 'refused') {
-        const name = path.split('/').pop() ?? path;
+        const name = shared ? SHARED_FILE_NAME : (path.split('/').pop() ?? path);
         const refused = openEditor({
             path, name, rights: { read: false, write: false }, opensWith: { editor: null, viewer: null }, version: '',
             refusal: facts.sentence ?? CANNOT_OPEN,
