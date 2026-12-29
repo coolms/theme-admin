@@ -30,3 +30,27 @@ describe('VfsIconService -- folders', () => {
         expect(icons.nodeIcon(folder({}))).toBe('bi-folder-fill');
     });
 });
+
+/** A file is drawn by its kind's icon, which the server names on the node. */
+describe('VfsIconService -- files', () => {
+    const icons = new VfsIconService();
+    const file = (o: Record<string, unknown>) => ({ type: 'file', name: 'a', ...o } as unknown as VfsNodeDto);
+
+    it('draws a Word file, a spreadsheet and a template by the icon the server names', () => {
+        expect(icons.nodeIcon(file({ icon: 'file-word' }))).toBe('bi-file-earmark-word');
+        expect(icons.nodeIcon(file({ icon: 'file-spreadsheet' }))).toBe('bi-file-earmark-spreadsheet');
+        expect(icons.nodeIcon(file({ icon: 'file-template' }))).toBe('bi-file-earmark-break');
+    });
+
+    it('goes by that icon alone, never by the name or the type of the file', () => {
+        const picture = { name: 'a.docx', extension: 'docx', mimeType: 'application/pdf' };
+        expect(icons.nodeIcon(file({ ...picture, icon: 'file-image' }))).toBe('bi-file-earmark-image');
+        expect(icons.nodeIcon(file({ ...picture, icon: null }))).toBe('bi-file-earmark');
+    });
+
+    it('draws the plain file for no icon and for one it does not know', () => {
+        expect(icons.nodeIcon(file({}))).toBe('bi-file-earmark');
+        expect(icons.nodeIcon(file({ icon: 'constructor' }))).toBe('bi-file-earmark');
+        expect(icons.nodeIcon(file({ icon: 7 }))).toBe('bi-file-earmark');
+    });
+});

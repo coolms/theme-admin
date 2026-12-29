@@ -57,6 +57,16 @@ export class VfsHomeLabelService {
     }
 
     /**
+     * The name a node is shown by, the same in the tree, the tiles and the list. For a home folder it is the name the
+     * server keeps for it (`title`), the one the address above the list shows too: it is there on the first answer and on
+     * any way in. A home without one is shown by its owner's identifier, once a listing of /home told it. Any other node
+     * is shown by its own name. For showing only: a rename starts from `name`.
+     */
+    nameOf(node: VfsNodeDto): string {
+        return VfsHomeLabelService.isHomeDir(node) ? node.title || this.labelFor(node.name)() : node.name;
+    }
+
+    /**
      * Returns `true` when path-`segment[index]` is a UUID that follows a
      * `home` segment -- i.e. the breadcrumb slot that should show a username.
      *
