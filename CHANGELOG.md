@@ -8,6 +8,11 @@ major number means here.
 
 ## Unreleased
 
+- **An invitation says which apps a person uses, and what they see in which spaces.** The window opens with the saved
+  presets as cards and says what the chosen one gives; "Custom" shows a chip for each app and a box for each space, with a
+  level for each app that keeps content there. What can be given is the server's answer for the section, and no app or space
+  is named in the console. The user dialog and the presets show the same two blocks. A server that does not answer it shows
+  no invitation button.
 - **The question before a file, a folder or a page is deleted says what is true now**: "You won't be able to restore it
   yourself." The server keeps what is deleted for 90 days, out of reach of the person who deleted it. Group presets, which
   shared the words, still say "This can't be undone.": nothing of them is kept.
