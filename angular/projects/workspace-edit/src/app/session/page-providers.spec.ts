@@ -1,4 +1,4 @@
-import { HttpBackend } from '@angular/common/http';
+import { HttpBackend, HttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { Store } from '@ngxs/store';
@@ -7,6 +7,7 @@ import { UserCalendarPreferencesService } from '@coolms/ui-angular';
 import { kitConfigOf } from './editors-config';
 import { PageHttpBackend } from './page-http-backend';
 import { PAGE_SESSION, providePage } from './page-providers';
+import { UnreadableFile } from './unreadable-file';
 
 /**
  * The page runs on one session: HttpClient is sent through it (so a hosted editor's calls go as Workspace's person),
@@ -69,5 +70,54 @@ describe('the editors page\'s providers', () => {
         for (const url of [settingsUrl, settingsUrl + '/declared']) http.expectOne(url).flush(null, { status: 503, statusText: 'Unavailable' });
         expect([person.dateFormat(), person.timeFormat()]).toEqual(['yyyy-MM-dd', '24h']);
         expect(failed).not.toHaveBeenCalled();
+    });
+});
+
+/** What the page hears of the read a hosted editor makes: whether the file can be read at all, and nothing that happens later. */
+describe('the read of a file\'s content', () => {
+    const DOCX = '/api/v1/document/docx/content?path=%2Fold.docx', SHARED = '/api/v1/document/xlsx/shared/01a2b8ef-7f74-7734-8f8c-329c6f45523d';
+    let http: HttpTestingController, file: UnreadableFile;
+    beforeEach(() => {
+        TestBed.configureTestingModule({
+            providers: [...providePage((async () => new Response(null, { status: 404 })) as typeof fetch, 'https://example.test'), provideHttpClientTesting()],
+        });
+        http = TestBed.inject(HttpTestingController);
+        file = TestBed.inject(UnreadableFile);
+    });
+
+    /** One read, answered so; what the editor that asked gets. */
+    const answered = (url: string, status: number, body: object | null): unknown => {
+        let got: unknown;
+        TestBed.inject(HttpClient).get(url).subscribe({ next: (value) => (got = value), error: (err: { status: number }) => (got = err.status) });
+        http.expectOne(url).flush(body, { status, statusText: 'x' });
+
+        return got;
+    };
+
+    it('says a file the server cannot read, with its sentence or without one, and the editor hears it too', () => {
+        expect(answered(DOCX, 422, { detail: 'This is not a Word file.' })).toBe(422);
+        expect(file.said()).toEqual({ reason: 'This is not a Word file.' });
+    });
+
+    it('says it for a workbook somebody shared, and makes up no sentence', () => {
+        answered(SHARED, 422, { title: 'Unprocessable Content' });
+        expect(file.said()).toEqual({ reason: null });
+    });
+
+    it('says nothing for a missing right, a missing file or a fault of the server, and goes on listening', () => {
+        for (const status of [403, 404, 429, 500, 503]) {
+            answered(DOCX, status, { detail: 'Not now.' });
+            expect(file.said(), String(status)).toBeNull();
+        }
+        answered(DOCX, 422, null);
+        expect(file.said()).toEqual({ reason: null });
+    });
+
+    it('says nothing once the file was read, nor for another address', () => {
+        answered('/api/v1/document/templates/01a2b8ef-7f74-7734-8f8c-329c6f45523d/data', 422, { detail: 'No template.' });
+        expect(file.said()).toBeNull();
+        expect(answered(DOCX, 200, { html: '' })).toEqual({ html: '' });
+        answered(DOCX, 422, { detail: 'This is not a Word file.' });
+        expect(file.said(), 'the person may have written in it by now').toBeNull();
     });
 });
