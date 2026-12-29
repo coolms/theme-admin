@@ -46,6 +46,7 @@ describe('CalendarQuickPanelComponent', () => {
     let asked: { from: string; to: string }[];
     let changed: Subject<void>;
     let opened: { defaultStart?: string }[];
+    let dateFormat = 'yyyy-MM-dd';
     const calendar = { id: 'cal-1', slug: 'personal-1', tz: CALENDAR_TZ } as CalendarDto;
 
     const texts = (selector: string): string[] =>
@@ -87,7 +88,7 @@ describe('CalendarQuickPanelComponent', () => {
                     useValue: {
                         ensureLoaded: () => undefined,
                         tz:           () => PROFILE_TZ,
-                        dateFormat:   () => 'yyyy-MM-dd',
+                        dateFormat:   () => dateFormat,
                         timeFormat:   () => '24h',
                         language:     () => 'en',
                         weekStart:    () => 'monday',
@@ -100,7 +101,10 @@ describe('CalendarQuickPanelComponent', () => {
         fixture.componentRef.setInput('personalCalendarSlug', 'personal-1');
     });
 
-    afterEach(() => vi.useRealTimers());
+    afterEach(() => {
+        vi.useRealTimers();
+        dateFormat = 'yyyy-MM-dd';
+    });
 
     const settle = (): void => {
         fixture.detectChanges();
@@ -138,6 +142,15 @@ describe('CalendarQuickPanelComponent', () => {
 
         expect(texts('.ev__time')).toEqual(['01:00']);
         expect(texts('.horizon')[0]).toContain('23'); // 10 March + 13 days
+    });
+
+    it.each([
+        ['yyyy-MM-dd', '03-11', '03-23'], ['dd.MM.yyyy', '11.03', '23.03'], ['MM/dd/yyyy', '03/11', '03/23'], ['d MMM yyyy', '11 Mar', '23 Mar'],
+    ])('writes its days in the format the person chose: %s', (chosen, tomorrow, last) => {
+        dateFormat = chosen;
+        settle();
+        expect(texts('.day__title')).toEqual([`Tomorrow, ${tomorrow}`]);
+        expect(texts('.horizon')[0]).toMatch(new RegExp(`${last.replaceAll('.', '\\.')}$`));
     });
 
     it('keeps an event that is already today for the person while still yesterday for the browser', () => {
@@ -206,7 +219,7 @@ describe('CalendarQuickPanelComponent', () => {
         press('[aria-label="Previous month"]');
 
         expect(texts('.ev__title')).toEqual(['Trade fair', 'Trade fair', 'Trade fair', 'Review']);
-        expect(texts('.day__title')).toEqual(['Tue, Feb 5', 'Wed, Feb 6', 'Thu, Feb 7', 'Wed, Feb 27']);
+        expect(texts('.day__title')).toEqual(['Tue, 02-05', 'Wed, 02-06', 'Thu, 02-07', 'Wed, 02-27']);
         expect(dotted()).toEqual(['2030-02-05', '2030-02-06', '2030-02-07', '2030-02-27', '2030-03-02']);
         expect(texts('.horizon'), 'the line on the next days belongs to the start alone').toEqual([]);
     });
@@ -234,7 +247,7 @@ describe('CalendarQuickPanelComponent', () => {
         press('[data-date="2030-03-10"]');
         expect(texts('.empty p')).toEqual(['No events today.']);
         press('[data-date="2030-03-15"]');
-        expect(texts('.empty p')).toEqual(['No events on Friday, March 15.']);
+        expect(texts('.empty p')).toEqual(['No events on Friday, 03-15.']);
         press('[aria-label="Next month"]');
         expect(texts('.empty p')).toEqual(['No events in April 2030.']);
     });

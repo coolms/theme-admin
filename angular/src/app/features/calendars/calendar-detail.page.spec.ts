@@ -47,6 +47,7 @@ describe('CalendarDetailPageComponent', () => {
     let asked: { from: string; to: string }[];
     let chosen: CalendarView | null;
     let kept: CalendarView[];
+    let dateFormat: string;
 
     beforeEach(() => {
         rows = [{
@@ -57,6 +58,7 @@ describe('CalendarDetailPageComponent', () => {
         asked = [];
         chosen = null;
         kept = [];
+        dateFormat = 'yyyy-MM-dd';
         TestBed.configureTestingModule({
             imports: [CalendarDetailPageComponent],
             providers: [
@@ -72,7 +74,7 @@ describe('CalendarDetailPageComponent', () => {
                 { provide: CalendarViewChoiceService, useValue: { read: () => of(chosen), remember: (view: CalendarView) => kept.push(view) } },
                 { provide: UserCalendarPreferencesService, useValue: {
                     ensureLoaded: () => of(null),
-                    tz: () => 'Europe/Minsk', dateFormat: () => 'yyyy-MM-dd', timeFormat: () => '24h', weekStart: () => 'monday', language: () => 'en',
+                    tz: () => 'Europe/Minsk', dateFormat: () => dateFormat, timeFormat: () => '24h', weekStart: () => 'monday', language: () => 'en',
                 } },
                 { provide: ActivatedRoute, useValue: { paramMap: of(convertToParamMap({ slug: 'personal-1' })) } },
                 { provide: Router, useValue: { navigate: () => Promise.resolve(true) } },
@@ -98,6 +100,7 @@ describe('CalendarDetailPageComponent', () => {
         fixture.detectChanges();
     };
     const page = (): HTMLElement => fixture.nativeElement as HTMLElement;
+    const title = (): string => page().querySelector('.toolbar__title')!.textContent!.trim();
     const card = (): EventsCardStub => fixture.debugElement.query(By.directive(EventsCardStub)).componentInstance as EventsCardStub;
     const viewButton = (label: string): HTMLButtonElement =>
         [...page().querySelectorAll<HTMLButtonElement>('.toolbar__views button')].find(b => b.textContent?.trim() === label)!;
@@ -134,6 +137,21 @@ describe('CalendarDetailPageComponent', () => {
         gridShows('timeGridDay', '2026-11-09', '2026-11-10');
         expect(viewButton('Day').getAttribute('aria-pressed')).toBe('true');
         expect(kept).toEqual(['timeGridWeek']);
+    });
+
+    it.each([
+        ['yyyy-MM-dd', '2026-11-09 to 2026-11-15', 'Monday 2026-11-09'],
+        ['dd.MM.yyyy', '09.11.2026 to 15.11.2026', 'Monday 09.11.2026'],
+        ['MMM d, yyyy', 'Nov 9, 2026 to Nov 15, 2026', 'Monday Nov 9, 2026'],
+    ])('titles a week and a day in the format the person chose, and a month by its name: %s', (chosenFormat, week, day) => {
+        dateFormat = chosenFormat;
+        open();
+        gridShows('timeGridWeek', '2026-11-09', '2026-11-16');
+        expect(title()).toBe(week);
+        gridShows('timeGridDay', '2026-11-09', '2026-11-10');
+        expect(title()).toBe(day);
+        gridShows('dayGridMonth', '2026-11-01', '2026-12-01');
+        expect(title()).toBe('November 2026');
     });
 
     it('marks in the small calendar the days with events, of the month it shows', () => {

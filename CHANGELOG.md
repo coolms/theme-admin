@@ -8,6 +8,9 @@ major number means here.
 
 ## Unreleased
 
+- **The calendar writes every date in the format of the person's profile**: the title of a week and of a day, the heads of
+  the columns, the heading of the events a day of the month does not show, and the days in the quick panel. The title said
+  "November 9 to 15, 2026" whatever the person had chosen. A month keeps its name and year.
 - **The question before a file, a folder or a page is deleted says what is true now**: "You won't be able to restore it
   yourself." The server keeps what is deleted for 90 days, out of reach of the person who deleted it. Group presets, which
   shared the words, still say "This can't be undone.": nothing of them is kept.
