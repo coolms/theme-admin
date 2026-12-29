@@ -1,5 +1,4 @@
 import { NO_ERRORS_SCHEMA } from '@angular/core';
-import { ElevatedWindows } from '@coolms/core-angular';
 import { TestBed } from '@angular/core/testing';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { Store } from '@ngxs/store';
@@ -26,8 +25,6 @@ describe('UserEditDialogComponent -- Save and Cancel in the footer', () => {
         TestBed.resetTestingModule();
         TestBed.configureTestingModule({
             providers: [
-                // An account is read in an elevated session: its Save reads Save.
-                { provide: ElevatedWindows, useValue: { register: () => () => undefined, saveLabel: (label = 'Save') => label } },
                 { provide: DIALOG_DATA, useValue: userId === undefined ? {} : { userId } },
                 { provide: DialogRef, useValue: { close: (): void => {}, backdropClick: NEVER, keydownEvents: NEVER } },
                 { provide: Store, useValue: { selectSnapshot: () => null } },
@@ -63,6 +60,10 @@ describe('UserEditDialogComponent -- Save and Cancel in the footer', () => {
         const ends = (component as unknown as { tabEnds(): Record<string, unknown> }).tabEnds();
         expect(Object.keys(ends)).toEqual(['Profile']);
         expect(host.querySelector('.cms-dialog-body > section.ued-deletion')).toBeNull();
+    });
+
+    it('covers the window, not closes it, when the elevation ends', () => {
+        expect(dialog('u1').querySelector('.cms-dialog > cms-elevation-cover')).not.toBeNull();
     });
 
     it('asks the form to draw no buttons of its own', () => {

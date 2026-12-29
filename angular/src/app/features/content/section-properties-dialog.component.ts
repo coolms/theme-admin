@@ -20,6 +20,7 @@ import { PageService } from './page.service';
 import { PageTypeDto } from './page.types';
 import { ErrorHandlerService, isElevationRefusal } from '@coolms/core-angular';
 import {
+    ElevationCoverComponent,
     ConfirmDialogService, ElevationRequiredComponent, MultiOptionSelectComponent, TabStripComponent,
     type TabStripItem, ToastService,
 } from '@coolms/ui-angular';
@@ -89,11 +90,13 @@ const TABS: readonly TabStripItem[] = [
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [
+        ElevationCoverComponent,
         ElevationRequiredComponent, FormsModule, MultiOptionSelectComponent, TabStripComponent,
         PageHistoryPanelComponent, PagePropertiesPanelComponent,
     ],
     template: `
         <div class="cms-dialog spd">
+            <cms-elevation-cover />
             <div class="cms-dialog-header">
                 <i class="bi bi-folder2-open"></i>
                 <span>Section: {{ label }}</span>

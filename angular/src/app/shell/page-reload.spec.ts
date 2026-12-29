@@ -1,9 +1,13 @@
-import { signal } from '@angular/core';
+import { Dialog } from '@angular/cdk/dialog';
+import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { type ElevationChange, ElevationService } from '@coolms/core-angular';
 import { UnsavedChangesService } from '@coolms/ui-angular';
 import { Subject } from 'rxjs';
 import { PageReload } from './page-reload';
+
+@Component({ standalone: true, template: '' })
+class WindowComponent {}
 
 /**
  * After a grant the page in the main area loads again, once no refused write still waits for its repeat; a page
@@ -55,6 +59,18 @@ describe('PageReload after a grant', () => {
 
         pending.set(0);
         settled.next();
+        await turn();
+        expect(reload.generation()).toBe(1);
+    });
+
+    it('waits for the windows over the page to close before loading it again', async () => {
+        reload.shown({});
+        const form = TestBed.inject(Dialog).open(WindowComponent);
+        granted();
+        await turn();
+        expect(reload.generation()).toBe(0);
+
+        form.close();
         await turn();
         expect(reload.generation()).toBe(1);
     });
