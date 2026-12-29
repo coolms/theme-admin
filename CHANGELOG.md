@@ -8,6 +8,8 @@ major number means here.
 
 ## Unreleased
 
+- **A task's form opens with what its process already knows.** The form of a task in the Inbox was empty, and whoever
+  completed it had to type again what the task was about.
 - **The question before a file, a folder or a page is deleted says what is true now**: "You won't be able to restore it
   yourself." The server keeps what is deleted for 90 days, out of reach of the person who deleted it. Group presets, which
   shared the words, still say "This can't be undone.": nothing of them is kept.

@@ -1,9 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { FormsModule } from '@angular/forms';
 
-import { DynamicFormComponent, ModalComponent } from '@coolms/ui-angular';
-import { InboxTaskDto } from './inbox.types';
+import { CmsLoaderComponent } from '@coolms/core-angular';
+import { DynamicFormComponent, ModalComponent, StateComponent } from '@coolms/ui-angular';
+import { InboxService } from './inbox.service';
+import { InboxTaskDto, InboxTaskForm } from './inbox.types';
 import { keepsWhatIsTyped } from '../../shared/keeps-what-is-typed';
 
 /** Data passed in by the consumer page. */
@@ -20,11 +23,11 @@ export interface CompleteDialogResult {
  * FE -- Complete dialog with form-bound rendering.
  *
  * Renders `<app-dynamic-form>` against the task's `formKey` (resolved
- * server-side from the per-instance pinned AST). The
- * dynamic-form component fetches the form definition from
- * `GET /api/v1/forms/{formKey}/render`, builds a reactive
- * FormGroup from the schema, and emits the submitted value through
- * `(submitted)` on validation pass.
+ * server-side from the per-instance pinned AST). The dialog fetches
+ * `GET /api/v1/inbox/tasks/{id}/form`: the form's definition and, in
+ * `values`, the process's variables its fields name. The dynamic-form
+ * component is drawn once they are here, filled with them, and emits the
+ * submitted value through `(submitted)` on validation pass.
  *
  * **Fallback**: when `formKey` is null (AST unavailable -- missing
  * instance, pinned Node gone, or activity no longer a UserTask), the
@@ -37,7 +40,7 @@ export interface CompleteDialogResult {
     selector: 'coolms-inbox-task-complete-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [ModalComponent, DynamicFormComponent, FormsModule],
+    imports: [ModalComponent, DynamicFormComponent, FormsModule, StateComponent, CmsLoaderComponent],
     styles: [`
         .inbox-ctx { margin: 0 0 14px; padding: 10px 12px; border: 1px solid var(--cms-border, #e5e7eb); border-radius: var(--cms-radius-md, 8px); background: var(--cms-canvas, #f3f4f6); }
         .inbox-ctx__title { font-size: .72rem; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--cms-text-muted, #4b5563); margin-bottom: 6px; }
@@ -67,12 +70,20 @@ export interface CompleteDialogResult {
                 <p style="margin: 0 0 12px 0; color: var(--cms-text-muted, #4b5563);">
                     Form: <code>{{ task.formKey }}</code>
                 </p>
-                <app-dynamic-form
-                    [formId]="task.formKey"
-                    [context]="'edit'"
-                    submitLabel="Complete"
-                    (submitted)="onFormSubmit($event)"
-                    (cancelled)="cancel()" />
+                @if (form(); as filled) {
+                    <app-dynamic-form
+                        [formId]="task.formKey"
+                        [context]="'edit'"
+                        [draft]="filled"
+                        [initialValue]="filled.values"
+                        submitLabel="Complete"
+                        (submitted)="onFormSubmit($event)"
+                        (cancelled)="cancel()" />
+                } @else if (formFailure() !== null) {
+                    <cms-state kind="error" title="The form of this task did not open" [error]="formFailure()" actionLabel="Retry" (acted)="loadForm()" />
+                } @else {
+                    <cms-loader [inline]="true" />
+                }
             } @else {
                 <p style="margin: 0 0 12px 0; color: var(--cms-text-muted, #4b5563);">
                     No form binding for this task. Provide <code>formData</code> as JSON.
@@ -117,10 +128,28 @@ export interface CompleteDialogResult {
 export class InboxTaskCompleteDialogComponent {
     readonly data = inject<CompleteDialogData>(DIALOG_DATA);
     private readonly dialogRef = keepsWhatIsTyped(inject<DialogRef<CompleteDialogResult | null>>(DialogRef));
+    private readonly api = inject(InboxService);
+    private readonly destroyRef = inject(DestroyRef);
 
     get task(): InboxTaskDto { return this.data.task; }
 
     readonly modalTitle = computed(() => `Complete task: ${this.task.activityId}`);
+
+    /** The task's form with what its process knows; null until it is here. */
+    readonly form = signal<InboxTaskForm | null>(null);
+    readonly formFailure = signal<unknown>(null);
+
+    constructor() {
+        if (this.task.formKey) this.loadForm();
+    }
+
+    loadForm(): void {
+        this.formFailure.set(null);
+        this.api.taskForm(this.task.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+            next: form => this.form.set(form),
+            error: (err: unknown) => this.formFailure.set(err),
+        });
+    }
 
     /** Raw-JSON fallback path. */
     rawJson = '{}';
