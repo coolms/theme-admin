@@ -44,6 +44,8 @@ describe('FilesAddressSync', () => {
         // The harness does not listen to the history by itself; the running admin does.
         TestBed.inject(Router).setUpLocationChangeListener();
         await harness.navigateByUrl(url);
+        TestBed.inject(HttpTestingController).expectOne('/api/v1/capabilities?actions=vfs.drive.use')
+            .flush({ results: [{ action: 'vfs.drive.use', state: 'allowed' }] });
         TestBed.inject(HttpTestingController).expectOne('/api/v1/vfs/spaces').flush({ spaces: [{ key: 'personal', root: '/home/u1' }, { key: 'shared', root: '/docs' }] });
         await settle();
     }
