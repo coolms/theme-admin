@@ -26,9 +26,13 @@ describe('Dynamic types -- the name and the count that are shown', () => {
 
     let footer: string[];
     let state: DomainExplorerStateService;
+    let asked: string[];
+    let refused: string[];
 
     beforeEach(() => {
         footer = [];
+        asked = [];
+        refused = [];
         TestBed.configureTestingModule({
             providers: [
                 DomainExplorerStateService,
@@ -43,14 +47,14 @@ describe('Dynamic types -- the name and the count that are shown', () => {
                     },
                 },
                 { provide: HttpClient, useValue: { get: () => of({ member: [], totalItems: 0 }) } },
-                { provide: ToastService, useValue: { error: (): void => {}, success: (): void => {} } },
+                { provide: ToastService, useValue: { error: (m: string) => refused.push(m), success: (): void => {} } },
                 { provide: PageFooterService, useValue: { set: (s: { count: string }) => footer.push(s.count), update: (): void => {} } },
                 { provide: UserPreferencesService, useValue: { getPageState: () => ({ viewMode: 'records' }), setPageState: (): void => {} } },
                 { provide: NaviGraphService, useValue: {} },
                 { provide: ContextMenuService, useValue: {} },
                 { provide: DynamicRecordService, useValue: { deleteRecord: () => of(undefined) } },
                 { provide: Dialog, useValue: { open: () => ({ closed: of(true) }) } },
-                { provide: ConfirmDialogService, useValue: { confirmDelete: () => of(true) } },
+                { provide: ConfirmDialogService, useValue: { confirmDelete: (name: string) => { asked.push(name); return of(name !== 'Contract'); } } },
             ],
         });
         TestBed.overrideComponent(DynamicEntitiesPageComponent, { set: { template: '', imports: [], providers: [] } });
@@ -64,6 +68,18 @@ describe('Dynamic types -- the name and the count that are shown', () => {
         state.loadRoot();
         state.selectRuntimeType(contract);
         expect(state.toolbarBreadcrumb()).toBe('Contract');
+    });
+
+    it('deleting a type names it the same way, in the question and in the refusal', () => {
+        state.confirmDeleteType({ ...contract, recordCount: 0 });
+        expect(asked).toEqual(['Contract']);
+        state.confirmDeleteType(contract);
+        state.confirmDeleteType({ ...contract, recordCount: 1 });
+        expect(refused).toEqual([
+            'Type "Contract" has 5 records. Delete all records first.',
+            'Type "Contract" has 1 record. Delete all records first.',
+        ]);
+        expect(asked, 'a type with records is not asked about').toHaveLength(1);
     });
 
     it('the footer counts the list, and says nothing while the list has no answer', () => {

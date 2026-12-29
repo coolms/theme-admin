@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 import { DataGridComponent, DataGridData, DynamicRecordListComponent, StateComponent } from '@coolms/ui-angular';
 import { Store } from '@ngxs/store';
 import { DomainExplorerStateService } from './domain-explorer-state.service';
+import { typeTitle } from './schema.service';
 import { AppConfigState, CmsLoaderComponent } from '@coolms/core-angular';
 /**
  * Main detail panel slot for the Domain Explorer.
@@ -99,7 +100,7 @@ import { AppConfigState, CmsLoaderComponent } from '@coolms/core-angular';
                     <table class="domain-field-table de-child-types-table">
                         <thead>
                             <tr class="domain-field-section-header">
-                                <th colspan="4">Child types</th>
+                                <th colspan="3">Child types</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -107,10 +108,7 @@ import { AppConfigState, CmsLoaderComponent } from '@coolms/core-angular';
                                 <tr class="domain-field-row">
                                     <td>
                                         <i class="bi bi-grid-3x3-gap-fill text-muted"></i>
-                                        <span class="font-mono">{{ child.slug }}</span>
-                                    </td>
-                                    <td class="text-muted" style="font-size:.8rem;">
-                                        {{ child.label }}
+                                        <span>{{ typeTitle(child) }}</span>
                                     </td>
                                     <td>
                                         <span class="de-module__count de-module__count--records">
@@ -492,7 +490,6 @@ import { AppConfigState, CmsLoaderComponent } from '@coolms/core-angular';
         .de-module__count--records { background: var(--cms-info-subtle); color: var(--cms-info-text); }
 
         /* Utilities */
-        .font-mono   { font-family: var(--cms-font-mono, monospace); }
         .text-muted  { color: var(--cms-text-muted) !important; }
         .py-3        { padding-top: 12px; padding-bottom: 12px; }
         .text-center { text-align: center; }
@@ -555,6 +552,7 @@ import { AppConfigState, CmsLoaderComponent } from '@coolms/core-angular';
 })
 export class DomainExplorerDetailComponent {
     readonly st            = inject(DomainExplorerStateService);
+    protected readonly typeTitle = typeTitle;
     private readonly store = inject(Store);
 
     readonly showDynamicTypes = input<boolean>(false);
@@ -578,7 +576,7 @@ export class DomainExplorerDetailComponent {
             ? all.find(t => t.id === rt.parentId)
             : (rt.parentAlias ? all.find(t => t.slug === rt.parentAlias) : undefined);
         if (!parent) return '';
-        return parent.label || parent.name || parent.slug;
+        return typeTitle(parent);
     });
 
     /**
