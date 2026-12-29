@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core
 import { CmsLoaderComponent } from '@coolms/core-angular';
 import { StateComponent } from '@coolms/ui-angular';
 import { DomainExplorerStateService } from './domain-explorer-state.service';
+import { typeTitle } from './schema.service';
 
 /**
  * Left-panel slot for the Domain Explorer.
@@ -134,7 +135,7 @@ import { DomainExplorerStateService } from './domain-explorer-state.service';
                             }
                             <i class="bi bi-grid-3x3-gap-fill de-type-row__icon"></i>
                             <span class="de-type-row__name">
-                                {{ node.type.label || node.type.slug }}
+                                {{ typeTitle(node.type) }}
                             </span>
                         </div>
                     }
@@ -359,6 +360,8 @@ export class DomainExplorerTreeComponent {
     readonly st               = inject(DomainExplorerStateService);
     readonly showDynamicTypes = input<boolean>(false);
     readonly showEntities     = input<boolean>(true);
+
+    protected readonly typeTitle = typeTitle;
 
     onBgClick(): void { this.st.clearSelection(); }
 }
