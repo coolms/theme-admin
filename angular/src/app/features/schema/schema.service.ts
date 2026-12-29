@@ -34,6 +34,11 @@ export type {
     FieldTypeOptions,
 };
 
+/** What a person calls a dynamic type: its label, else its name; the internal name only where it has neither. */
+export function typeTitle(type: { label?: string | null; name?: string | null; slug: string }): string {
+    return type.label || type.name || type.slug;
+}
+
 @Injectable({ providedIn: 'root' })
 export class SchemaService {
     private readonly http  = inject(HttpClient);

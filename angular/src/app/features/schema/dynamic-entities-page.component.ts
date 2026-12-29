@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, OnInit } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@angular/core';
 import {
     ExplorerLayoutComponent,
     PageActionsService,
@@ -45,16 +45,10 @@ import { DomainExplorerStateService } from './domain-explorer-state.service';
 export class DynamicEntitiesPageComponent implements OnInit {
     readonly state = inject(DomainExplorerStateService);
 
-    readonly headerActions = computed((): ToolbarAction[] => {
-        if (this.state.viewMode() === 'records') {
-            return [
-                { id: 'new-record', icon: 'plus-lg', label: 'New record', primary: true },
-            ];
-        }
-        return [
-            { id: 'new-type', icon: 'plus-lg', label: 'New type', primary: true },
-        ];
-    });
+    /** The page makes types; a record is added from the toolbar of the type it belongs to. */
+    readonly headerActions = signal<ToolbarAction[]>([
+        { id: 'new-type', icon: 'plus-lg', label: 'New type', primary: true },
+    ]).asReadonly();
 
     ngOnInit(): void {
         this.state.showDynamicTypes.set(true);
@@ -63,8 +57,7 @@ export class DynamicEntitiesPageComponent implements OnInit {
     }
 
     onHeaderAction(id: string): void {
-        if (id === 'new-type')   this.state.openCreateType();
-        if (id === 'new-record') this.state.openAddRecord();
+        if (id === 'new-type') this.state.openCreateType();
     }
 
     onToolbarAction(id: string): void {

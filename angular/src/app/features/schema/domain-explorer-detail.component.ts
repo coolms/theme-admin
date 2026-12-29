@@ -21,7 +21,8 @@ import { AppConfigState, CmsLoaderComponent } from '@coolms/core-angular';
         <!-- -- Sticky breadcrumb band (above all content) ------------------ -->
         @if (st.toolbarBreadcrumb()) {
             <nav class="de-breadcrumb-band">
-                <span class="crumb crumb--phpname">
+                <span class="crumb" [class.crumb--phpname]="!st.activeRuntimeType()"
+                      [class.crumb--title]="st.activeRuntimeType()">
                     {{ st.toolbarBreadcrumb() }}
                 </span>
                 @if (st.activeEntity(); as entity) {
@@ -67,6 +68,9 @@ import { AppConfigState, CmsLoaderComponent } from '@coolms/core-angular';
                     <app-dynamic-record-list
                         [typeAlias]="rt.slug"
                         [embedded]="true"
+                        [revision]="st.recordsRevision()"
+                        (totalChange)="st.recordsTotal.set($event)"
+                        (loadFailed)="st.recordsTotal.set(null)"
                         (createRequested)="st.openAddRecord()"
                         (rowSelected)="onRecordSelected($event)"
                         (recordRowContextMenu)="onRecordRowCtx($event)"
@@ -142,6 +146,9 @@ import { AppConfigState, CmsLoaderComponent } from '@coolms/core-angular';
                         <app-dynamic-record-list
                             [typeAlias]="entity.dynamicAlias!"
                             [embedded]="true"
+                            [revision]="st.recordsRevision()"
+                            (totalChange)="st.recordsTotal.set($event)"
+                            (loadFailed)="st.recordsTotal.set(null)"
                             (createRequested)="st.openAddRecord()"
                             (rowSelected)="onRecordSelected($event)"
                             (recordRowContextMenu)="onRecordRowCtx($event)"
@@ -154,7 +161,7 @@ import { AppConfigState, CmsLoaderComponent } from '@coolms/core-angular';
                         <!-- A failed read of the records stands in place of the grid, with Retry reading them
                              again; a grid already shown stays mounted, hidden, so it keeps its sort and filters. -->
                         @if (st.recordsFailure() !== null) {
-                            <cms-state kind="error" title="Failed to load records" [error]="st.recordsFailure()" actionLabel="Retry" (acted)="st.retryEntityRecords()" />
+                            <cms-state kind="error" title="The records could not be loaded" [error]="st.recordsFailure()" actionLabel="Try again" (acted)="st.retryEntityRecords()" />
                         }
                         @if (!st.entityRecordsData() || !entityRecordsGridId()) {
                             @if (st.recordsFailure() === null) {
@@ -260,6 +267,12 @@ import { AppConfigState, CmsLoaderComponent } from '@coolms/core-angular';
             font-family: var(--cms-font-mono, monospace);
             font-size: .85rem;
             color: var(--cms-text-muted);
+        }
+        /* A dynamic type is named as a person names it, in the page's own letters. */
+        .crumb--title {
+            font-family: var(--cms-font-sans, inherit);
+            font-weight: 600;
+            color: var(--cms-text);
         }
         .crumb-badge {
             display: inline-flex;
