@@ -20,6 +20,12 @@ describe('editorTrail', () => {
         ]);
     });
 
+    it('a file somebody shared: Home and Shared with me, whatever follows in the address', () => {
+        const trail = [{ label: 'Home', href: '/workspace/' }, { label: 'Shared with me', href: '/workspace/drive/shared-with-me' }];
+        expect(editorTrail('/workspace/drive/shared-with-me', '/workspace/')).toEqual(trail);
+        expect(editorTrail('/workspace/drive/shared-with-me/0192f0c1-7a5e-7c3d-9b1e-3f2a4d5c6b7a', '/workspace/')).toEqual(trail);
+    });
+
     it('a name with a hash or a space reads as written, and keeps its own address', () => {
         expect(editorTrail('/workspace/documents/own/Offer%20%232', '/workspace/').at(-1)).toEqual({ label: 'Offer #2', href: '/workspace/documents/own/Offer%20%232' });
     });
