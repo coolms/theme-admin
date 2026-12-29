@@ -445,11 +445,9 @@ export class VfsTreeComponent implements OnInit {
 
     // -- Node label -------------------------------------------------------------
 
-    /** /home/{uuid} dirs resolve to the owning user's identifier. */
+    /** A home folder by the name of its owner, any other node by its own ({@link VfsHomeLabelService.nameOf}). */
     protected nodeLabel(node: VfsNodeDto): string {
-        return VfsHomeLabelService.isHomeDir(node)
-            ? this.homeLabels.labelFor(node.name)()
-            : node.name;
+        return this.homeLabels.nameOf(node);
     }
 
     // -- Auto-expand ------------------------------------------------------------

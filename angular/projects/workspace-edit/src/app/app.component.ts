@@ -41,6 +41,7 @@ import { TextEditorComponent } from './editors/text-editor.component';
 import { readText, saveText } from './editors/text-io';
 import type { PageEditors } from './open/file-facts';
 import { openPage, type PageOpening } from './open/open-page';
+import { NOT_AVAILABLE, sharedAddress } from './open/shared-file';
 import { kitConfigOf, readEditorsPart, type EditorsPart } from './session/editors-config';
 import { PAGE_FETCH, PAGE_SESSION } from './session/page-providers';
 import { Store } from '@ngxs/store';
@@ -63,6 +64,9 @@ export const TEXT_SAVE_AS_REASON = 'This file can only be saved in place here.';
 
 /** Said beside a deleted file whose editor can make no copy without it. */
 export const KEEP_YOUR_TEXT = 'Copy the text you want to keep before you close.';
+
+/** Said once the file with the changes is on the person's own computer: nothing of them is on the server. */
+export const KEPT_ON_THIS_COMPUTER = 'Downloaded with your changes. They are not saved in the shared file.';
 
 /** Why a document is not opened: without its profile the editor would drop what it does not know, and a save would lose it. */
 export const NO_DOCUMENT_EDITOR = 'Documents cannot be edited here yet.';
@@ -95,12 +99,15 @@ export const NO_DOCUMENT_EDITOR = 'Documents cannot be edited here yet.';
                                 (pressed)="run($event)" (trailChosen)="go($event)" />
                 @if (state()!.problem; as problem) {
                     <div class="we-problem">
-                        <p role="alert" data-test="we-problem">{{ problem.sentence }}@if (problem.kind === 'deleted' && !copies()) { {{ keepYourText }}}</p>
+                        <p role="alert" data-test="we-problem">{{ problemSaid() }}</p>
                         @if (problem.kind === 'conflict') {
                             <button type="button" class="cms-btn cms-btn-sm" data-test="we-reload" [disabled]="busy()" (click)="reload()">Reload</button>
                         }
                         @if (problem.kind !== 'failed' && copies()) {
                             <button type="button" class="cms-btn cms-btn-sm" data-test="we-copy" [disabled]="busy()" (click)="saveCopy()">Save as a copy</button>
+                        }
+                        @if (keepsChanges()) {
+                            <button type="button" class="cms-btn cms-btn-sm" data-test="we-keep-changes" [disabled]="busy()" (click)="keepChanges()">Download with my changes</button>
                         }
                     </div>
                 }
@@ -163,7 +170,6 @@ export class AppComponent implements OnInit {
     private readonly hostedSlot = viewChild('hosted', { read: ViewContainerRef });
     /** The kit editor drawn, as it registered itself; the page saves through it. */
     private readonly hosted = signal<HostedEditor | null>(null);
-    protected readonly keepYourText = KEEP_YOUR_TEXT;
     /** The file is read again or a copy is written: nothing is typed and nothing else is pressed until it is answered. */
     protected readonly busy = signal(false);
     /** Why the file could not be read again, or no copy was made. The refused save is still said above it. */
@@ -176,6 +182,21 @@ export class AppComponent implements OnInit {
     protected readonly copies = computed(() => {
         const editor = this.hosted();
         return editor?.copy !== undefined && this.noCopyFrom() !== editor && !(this.state()?.problem?.kind === 'deleted' && editor.copyNeedsOriginal === true);
+    });
+    /** Whether the person can take the file with their changes in it, after a save that was refused: of a shared file. */
+    protected readonly keepsChanges = computed(() => {
+        const editor = this.hosted();
+        const problem = this.state()?.problem ?? null;
+        return problem !== null && problem.kind !== 'deleted' && editor?.withChanges !== undefined && this.noCopyFrom() !== editor;
+    });
+    /** What the page says of a save that was refused. */
+    protected readonly problemSaid = computed(() => {
+        const problem = this.state()?.problem ?? null;
+        const o = this.opening();
+        if (problem === null) return '';
+        if (problem.kind !== 'deleted') return problem.sentence;
+        if (o?.kind === 'opened' && o.address.space !== undefined) return NOT_AVAILABLE;
+        return this.copies() ? problem.sentence : `${problem.sentence} ${KEEP_YOUR_TEXT}`;
     });
     private readonly host = shellEditorHost(this.state, this.busy, (editor) => this.hosted.set(editor), (commands) => this.offered.set(commands));
     private readonly injector = inject(Injector);
@@ -375,7 +396,30 @@ export class AppComponent implements OnInit {
     }
 
     /**
-     * Reload or a copy carried out: nothing is typed or pressed while it runs, and a refusal is said under the refused
+     * The file as it was opened with the changes made here, to the person's own computer. Nothing is written on the
+     * server and the edits stay, so another way on is still open.
+     */
+    protected async keepChanges(): Promise<void> {
+        const s = this.state();
+        const editor = this.hosted();
+        if (this.busy() || s === null || editor?.withChanges === undefined) return;
+        const { version, name } = s;
+        this.copied.set(null);
+        await this.wayOn(async () => {
+            const file = await editor.withChanges!(version);
+            const url = URL.createObjectURL(file);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = name;
+            link.click();
+            // On the next tick: the browser reads the address after the click returns.
+            setTimeout(() => URL.revokeObjectURL(url), 0);
+            this.copied.set([KEPT_ON_THIS_COMPUTER]);
+        });
+    }
+
+    /**
+     * Reload, a copy or a download carried out: nothing is typed or pressed while it runs, and a refusal is said under the refused
      * save, which stays with its ways on. `written` answers the copy that is stored though it could not be opened.
      */
     private async wayOn(act: () => Promise<void>, written: () => HostedCopy | null = () => null): Promise<void> {
@@ -480,12 +524,14 @@ export class AppComponent implements OnInit {
         this.hosted.set(null);
         this.offered.set(null);
         slot.clear();
+        // A file somebody shared is read and saved by its id, at addresses of its own.
+        const address = o.address.space === undefined ? null : sharedAddress(o.address.path, o.mimeType);
         slot.createComponent(component, {
             injector: Injector.create({
                 parent: this.injector,
                 providers: [
                     { provide: DIALOG_DATA, useValue: { node } },
-                    { provide: EDITOR_HOST, useValue: this.host },
+                    { provide: EDITOR_HOST, useValue: address === null ? this.host : { ...this.host, address } },
                 ],
             }),
         });

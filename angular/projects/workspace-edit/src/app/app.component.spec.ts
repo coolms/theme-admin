@@ -3,8 +3,9 @@ import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { EditorView } from '@codemirror/view';
 import { Store } from '@ngxs/store';
 import { EDITOR_HOST, HostedSaveRefused, NativeDialogService, ToastService, type HostedCopy, type HostedEditor } from '@coolms/ui-angular';
-import { AppComponent, KEEP_YOUR_TEXT } from './app.component';
+import { AppComponent, KEEP_YOUR_TEXT, KEPT_ON_THIS_COMPUTER } from './app.component';
 import { KIT_EDITOR } from './editors/page-kit-editors';
+import { NOT_AVAILABLE } from './open/shared-file';
 import { pageSession, type FetchLike } from './session/page-api';
 import { PAGE_FETCH, PAGE_SESSION, providePage } from './session/page-providers';
 
@@ -40,9 +41,14 @@ describe('the editors page after a save that was refused', () => {
         if (at.pathname === '/api/v1/workspace/manifest') return answer(200, {});
         await held;
         if (failing !== null) return answer(failing, { detail: 'Not now.' });
-        const path = at.searchParams.get('path') ?? '';
+        const byId = /^\/api\/v1\/vfs\/files(\/[0-9a-f-]{36})\/place$/.exec(at.pathname);
+        const path = byId?.[1] ?? at.searchParams.get('path') ?? '';
         const file = files.get(path);
         if (file === undefined) return answer(404, { detail: 'There is no such file.' });
+        if (byId !== null) {
+            const entry = { path, name: 'Budget.xlsx', mimeType: file.mimeType, contentHash: file.hash, permissions: { read: true, write: true } };
+            return answer(200, { space: 'shared-with-me', pathInSpace: path, folder: null, entry });
+        }
         if (at.pathname !== '/api/v1/vfs/files/content') {
             return answer(200, { path, name: path.split('/').pop(), mimeType: file.mimeType, contentHash: file.hash, permissions: { read: true, write: true } });
         }
@@ -92,8 +98,8 @@ describe('the editors page after a save that was refused', () => {
     };
     const view = (): EditorView => EditorView.findFromDOM((fixture.nativeElement as HTMLElement).querySelector('.cm-editor') as HTMLElement)!;
 
-    async function open(path: string): Promise<void> {
-        history.replaceState(null, '', `/workspace/edit/?path=${encodeURIComponent(path)}&return=/workspace/drive/#edit`);
+    async function open(path: string, more = ''): Promise<void> {
+        history.replaceState(null, '', `/workspace/edit/?path=${encodeURIComponent(path)}&return=/workspace/drive/${more}#edit`);
         fixture = TestBed.createComponent(AppComponent);
         fixture.detectChanges();
         await settle();
@@ -298,6 +304,105 @@ describe('the editors page after a save that was refused', () => {
         await refused(404);
         expect(q('we-copy')).toBeNull();
         expect(q('we-problem')!.textContent).toContain(KEEP_YOUR_TEXT);
+    });
+
+    describe('of a file somebody shared', () => {
+        const ID = '/0192f0c1-7a5e-7c3d-9b1e-3f2a4d5c6b7a', AT = `/api/v1/document/xlsx/shared${ID}`;
+        const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+        let withChanges: ReturnType<typeof vi.fn<(version: string) => Promise<Blob>>>;
+        let downloaded: string[];
+
+        async function refusedShared(status: number, sentence: string | null = null): Promise<void> {
+            files.set(ID, { mimeType: XLSX, content: '', hash: 'h1' });
+            withChanges = vi.fn(async () => new Blob(['PK']));
+            FakeKitEditor.more = { withChanges };
+            await open(ID, '&space=shared-with-me');
+            FakeKitEditor.last!.save.mockRejectedValueOnce(new HostedSaveRefused(status, sentence));
+            FakeKitEditor.last!.host.changed();
+            fixture.detectChanges();
+            expect(q('we-keep-changes'), 'nothing was refused yet').toBeNull();
+            await pressSave();
+        }
+
+        beforeEach(() => {
+            downloaded = [];
+            Object.assign(URL, { createObjectURL: () => 'blob:made', revokeObjectURL: () => undefined });
+            vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+                downloaded.push(`${this.getAttribute('href')} ${this.download}`);
+            });
+        });
+
+        it('its editor is given the addresses of its id; a file of one\'s own is given none', async () => {
+            await refusedShared(412);
+            expect(FakeKitEditor.last!.host.address).toEqual({ open: AT, save: AT, withChanges: AT });
+            fixture.destroy();
+            FakeKitEditor.more = {};
+            await open('/home/u/a.png');
+            expect(FakeKitEditor.last!.host.address).toBeUndefined();
+        });
+
+        // Every refusal of the server that leaves the file there: what is said, and which ways on there are.
+        it.each<[number, string | null, string, boolean]>([
+            [412, null, 'Someone saved this file after you opened it.', true],
+            [403, 'This file is shared with you for reading only.', 'This file is shared with you for reading only.', false],
+            [403, 'You may not change templates.', 'You may not change templates.', false],
+            [422, 'This content does not fit the kind of this file, so it was not saved.', 'This content does not fit the kind of this file, so it was not saved.', false],
+            [507, 'The owner of this file has no room left for this change.', 'The owner of this file has no room left for this change.', false],
+        ])('a save refused with %i says "%s", and the file with the changes can be downloaded', async (status, sentence, said, reload) => {
+            await refusedShared(status, sentence);
+            expect(q('we-problem')!.textContent).toBe(said);
+            expect([q('we-reload') !== null, q('we-copy')]).toEqual([reload, null]);
+
+            await press('we-keep-changes');
+            expect(withChanges, 'over the version that was opened').toHaveBeenCalledWith('h1');
+            expect(downloaded).toEqual(['blob:made Budget.xlsx']);
+            expect(q('we-copied')!.textContent!.trim()).toBe(KEPT_ON_THIS_COMPUTER);
+            expect(q('we-problem'), 'it is still not saved').not.toBeNull();
+            expect([FakeKitEditor.drawn, FakeKitEditor.last!.host.readOnly()], 'and the edits are here').toEqual([1, false]);
+        });
+
+        it('no longer there (404): one sentence, no way on that would fail too, and the edits stay', async () => {
+            await refusedShared(404);
+            expect(q('we-problem')!.textContent).toBe(NOT_AVAILABLE);
+            expect([q('we-reload'), q('we-copy'), q('we-keep-changes')]).toEqual([null, null, null]);
+            expect(FakeKitEditor.drawn).toBe(1);
+        });
+
+        it('the share ended before the download, or before the reload: the same sentence from then on', async () => {
+            await refusedShared(412);
+            withChanges.mockRejectedValueOnce(new HostedSaveRefused(404, 'This file is not there, or you may not see it.'));
+            await press('we-keep-changes');
+            expect([q('we-problem')!.textContent, downloaded.length, q('we-keep-changes'), q('we-copied')]).toEqual([NOT_AVAILABLE, 0, null, null]);
+            fixture.destroy();
+
+            await refusedShared(412);
+            files.delete(ID);
+            asked.confirm.mockResolvedValueOnce(true);
+            await press('we-reload');
+            expect([q('we-problem')!.textContent, q('we-way-on-refused')]).toEqual([NOT_AVAILABLE, null]);
+        });
+
+        it('the version opened is not kept any more (410): said once, and the download is not offered again', async () => {
+            await refusedShared(412);
+            withChanges.mockRejectedValueOnce(new HostedSaveRefused(410, 'The version you opened is no longer kept, so no file can be made from it.'));
+            await press('we-keep-changes');
+            expect(q('we-way-on-refused')!.textContent).toBe(`The version you opened is no longer kept, so no file can be made from it. ${KEEP_YOUR_TEXT}`);
+            expect([q('we-keep-changes'), q('we-reload') !== null, downloaded.length]).toEqual([null, true, 0]);
+        });
+
+        it('Reload reads it by its id again, and a frame hears of a save under the address it opened', async () => {
+            await refusedShared(412);
+            files.set(ID, { mimeType: XLSX, content: '', hash: 'h9' });
+            asked.confirm.mockResolvedValueOnce(true);
+            await press('we-reload');
+            const now = FakeKitEditor.last!;
+            expect([FakeKitEditor.drawn, now.host.address?.save, q('we-problem')]).toEqual([2, AT, null]);
+            now.host.changed();
+            fixture.detectChanges();
+            const told = await toldWhile(pressSave);
+            expect(now.save).toHaveBeenCalledWith('h9');
+            expect(told).toContainEqual({ type: 'coolms.editor.saved', path: ID });
+        });
     });
 });
 
