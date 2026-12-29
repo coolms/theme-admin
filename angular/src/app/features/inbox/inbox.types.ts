@@ -22,6 +22,8 @@ export interface InboxTaskDto {
     readonly id:                   string;
     readonly processInstanceId:    string;
     readonly activityId:           string;
+    /** What its process calls the task. A server from before it was sent leaves it out. */
+    readonly name?:                string | null;
     readonly state:                TaskState;
     /** Frozen Form snapshot pointer (reserved; null today). */
     readonly formConfigVersionId:  string | null;
@@ -51,6 +53,11 @@ export interface InboxTaskDto {
     readonly context?:             ReadonlyArray<{ readonly label: string; readonly value: string }>;
     /** One-line join of the leading {@link context} values (shown in the grid "Context" column). */
     readonly contextSummary?:      string | null;
+}
+
+/** What a page calls the task. */
+export function taskName(task: InboxTaskDto): string {
+    return task.name ?? task.activityId;
 }
 
 /** Options for the paged list call. */

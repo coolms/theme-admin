@@ -24,7 +24,7 @@ describe('InboxTaskCompleteDialogComponent', () => {
     let http: HttpTestingController;
     let closed: (CompleteDialogResult | null | undefined)[];
 
-    function open(formKey: string | null): HTMLElement {
+    function open(formKey: string | null, says: Partial<InboxTaskDto> = {}): HTMLElement {
         closed = [];
         TestBed.configureTestingModule({
             imports: [InboxTaskCompleteDialogComponent],
@@ -32,7 +32,7 @@ describe('InboxTaskCompleteDialogComponent', () => {
                 provideHttpClient(),
                 provideHttpClientTesting(),
                 { provide: Store, useValue: { selectSnapshot: () => ({ apiBase: '/api/v1' }) } },
-                { provide: DIALOG_DATA, useValue: { task: { id: 'task-1', activityId: 'task.check', formKey } as InboxTaskDto } },
+                { provide: DIALOG_DATA, useValue: { task: { id: 'task-1', activityId: 'task.check', formKey, ...says } as InboxTaskDto } },
                 { provide: DialogRef, useValue: { close: (r: CompleteDialogResult | null) => closed.push(r), backdropClick: NEVER, keydownEvents: NEVER } },
             ],
         });
@@ -94,6 +94,15 @@ describe('InboxTaskCompleteDialogComponent', () => {
 
         expect(el.querySelector('cms-state')).toBeNull();
         expect(typed(el, 'customer').value).toBe('Westbrook Studio');
+    });
+
+    it('is called by the name of the task, as text, and by its id only while the server sends no name', () => {
+        const el = open(null, { name: 'Check the <b>order</b>' });
+        expect(el.textContent).toContain('Complete task: Check the <b>order</b>');
+        expect(el.textContent).not.toContain('task.check');
+
+        TestBed.resetTestingModule();
+        expect(open(null).textContent).toContain('Complete task: task.check');
     });
 
     it('asks for no form where the task names none', () => {

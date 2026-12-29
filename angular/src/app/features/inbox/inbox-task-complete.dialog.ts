@@ -6,7 +6,7 @@ import { FormsModule } from '@angular/forms';
 import { CmsLoaderComponent } from '@coolms/core-angular';
 import { DynamicFormComponent, ModalComponent, StateComponent } from '@coolms/ui-angular';
 import { InboxService } from './inbox.service';
-import { InboxTaskDto, InboxTaskForm } from './inbox.types';
+import { InboxTaskDto, InboxTaskForm, taskName } from './inbox.types';
 import { keepsWhatIsTyped } from '../../shared/keeps-what-is-typed';
 
 /** Data passed in by the consumer page. */
@@ -133,7 +133,7 @@ export class InboxTaskCompleteDialogComponent {
 
     get task(): InboxTaskDto { return this.data.task; }
 
-    readonly modalTitle = computed(() => `Complete task: ${this.task.activityId}`);
+    readonly modalTitle = computed(() => `Complete task: ${taskName(this.task)}`);
 
     /** The task's form with what its process knows; null until it is here. */
     readonly form = signal<InboxTaskForm | null>(null);

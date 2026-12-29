@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Dialog } from '@angular/cdk/dialog';
 import { Store } from '@ngxs/store';
-import { of } from 'rxjs';
+import { NEVER, of } from 'rxjs';
 import { AuthState, ErrorHandlerService } from '@coolms/core-angular';
 import { ConfirmDialogService, PageTitleService, ToastService } from '@coolms/ui-angular';
 import { InboxListComponent } from './inbox-list.page';
@@ -26,9 +26,12 @@ function task(fields: Partial<InboxTaskDto>): InboxTaskDto {
 describe('InboxListComponent -- Claim', () => {
     /** What the server lists, read again at each load. */
     let list: InboxTaskDto[];
+    /** What the page said in a toast, and what it handed to a dialog. */
+    let told: unknown[];
 
     function build(tab: InboxTab, listed: InboxTaskDto): InboxListComponent {
         list = [listed];
+        told = [];
         TestBed.configureTestingModule({
             providers: [
                 { provide: InboxService, useValue: { listTasks: () => of({ items: list, totalItems: list.length }) } },
@@ -39,9 +42,9 @@ describe('InboxListComponent -- Claim', () => {
                 },
                 { provide: Router, useValue: {} },
                 { provide: ActivatedRoute, useValue: {} },
-                { provide: Dialog, useValue: {} },
+                { provide: Dialog, useValue: { open: (_: unknown, asked: { data: unknown }) => { told.push(asked.data); return { closed: NEVER }; } } },
                 { provide: ConfirmDialogService, useValue: {} },
-                { provide: ToastService, useValue: {} },
+                { provide: ToastService, useValue: { info: (text: string) => told.push(text) } },
                 { provide: ErrorHandlerService, useValue: {} },
                 { provide: PageTitleService, useValue: {} },
             ],
@@ -61,6 +64,14 @@ describe('InboxListComponent -- Claim', () => {
     function claimOffered(page: InboxListComponent): { toolbar: unknown; row: unknown } {
         return { toolbar: page.toolbarContext()['_canClaim'], row: page.gridData().items[0]['_canClaim'] };
     }
+
+    it('calls the task by its name when it is opened or delegated', () => {
+        const page = build('assigned', task({ activityId: 'task.approve', name: 'Approve the order' }));
+        page.onToolbarAction('open');
+        page.onToolbarAction('delegate');
+
+        expect(told).toEqual(['Task: Approve the order', { taskId: 'task-1', name: 'Approve the order' }]);
+    });
 
     it('is offered for a task given to a group the person is in', () => {
         const page = build('claimable', task({ candidateGroupIds: [EDITORS] }));
