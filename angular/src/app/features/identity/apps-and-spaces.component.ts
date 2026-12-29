@@ -198,6 +198,8 @@ export class AppsAndSpacesComponent {
         if (space === null || this.disabled()) return;
         this.kept.set(new Set([...this.kept(), space.key]));
         this.wanted.set('');
+        // A change like any other, though it gives nothing yet.
+        this.groupsChange.emit(new Set(this.groups()));
     }
 
     /** A box is closed by Remove alone: one whose last level is taken away stays, so that it can be given again. */

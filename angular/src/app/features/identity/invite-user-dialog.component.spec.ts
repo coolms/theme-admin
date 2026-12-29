@@ -234,6 +234,17 @@ describe('InviteUserDialogComponent', () => {
             expect(sent()).toEqual(['g-doc', 'g-mail', 'g-shared', 'g-site']);
         });
 
+        it('a space added is a choice of its own already, and gives nothing by itself', () => {
+            mount([TEAM]);
+            click('[data-test="invite-change"]');
+            expect(el().textContent).toContain('Preset: Team member.');
+            fill('offer-find-space', 'main');
+            click('[data-test="offer-add-space"]');
+            expect(boxes()).toEqual(['shared', 'site:default']);
+            expect(el().textContent).toContain('Preset: Custom.');
+            expect(sent()).toEqual(['g-doc', 'g-mail', 'g-shared']);
+        });
+
         it('what may not be given says why, and holds the invitation back until it is taken away', () => {
             vi.useFakeTimers();
             try {
