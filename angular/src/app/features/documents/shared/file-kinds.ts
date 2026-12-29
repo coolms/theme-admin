@@ -84,8 +84,12 @@ const DRAWN: Readonly<Record<string, string>> = {
     'file-web':          'bi-globe2',
 };
 
-/** The Bootstrap icon class that draws a kind, by the kind's icon id; the plain file for an id not known here. */
+/** The Bootstrap icon class that draws one of the server's icon ids; the plain file for none, or one not known here. */
+export function drawnIcon(icon: string | null | undefined): string {
+    return icon && Object.hasOwn(DRAWN, icon) ? DRAWN[icon] : PLAIN_FILE;
+}
+
+/** The Bootstrap icon class that draws a kind, by the icon id its row in the table carries. */
 export function kindIconClass(kinds: ReadonlyMap<string, FileKindRow>, kindId: string | null | undefined): string {
-    const icon = kindId ? kinds.get(kindId)?.icon ?? '' : '';
-    return Object.hasOwn(DRAWN, icon) ? DRAWN[icon] : PLAIN_FILE;
+    return drawnIcon(kindId ? kinds.get(kindId)?.icon : null);
 }

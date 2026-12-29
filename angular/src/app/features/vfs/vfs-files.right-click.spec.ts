@@ -97,7 +97,7 @@ describe('VfsFilesComponent -- a right-click on a row', () => {
                 { provide: ToastService,         useValue: {} },
                 { provide: VfsUploadService,     useValue: {} },
                 { provide: VfsClipboardService,  useValue: { hasAny: () => false, hasCut: () => false, clipboard: () => null } },
-                { provide: VfsHomeLabelService,  useValue: { labelFor: () => () => '' } },
+                { provide: VfsHomeLabelService,  useValue: { nameOf: () => '' } },
                 {
                     provide: VfsIconService,
                     useValue: { nodeIcon: () => 'bi-file-earmark', nodeIconClass: () => '', nodeIconBadge: () => null, readLock: () => null },
