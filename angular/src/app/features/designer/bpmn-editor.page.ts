@@ -27,6 +27,7 @@ import {
     BpmnLiteSelectionController,
     ConnectMode,
     ConnectHandleController,
+    DeclaredActions,
     MoveElementController,
     Palette,
     PanMode,
@@ -60,6 +61,9 @@ import { DraftConflictBannerComponent } from './shared/draft-conflict-banner.com
 import { ModuleShippedCardComponent } from './shared/module-shipped-card.component';
 import { draftConflictOf, type DraftConflict } from './shared/draft-conflict';
 import { DesignerI18nService } from './designer-i18n.service';
+import { ActionFormHost } from './shared/action-form-host';
+import { declaredActionsOf, stepRefusalsOf } from './shared/declared-actions';
+import { RefusedStepsComponent, type RefusedStep } from './shared/refused-steps.component';
 import { PendingEdit } from './shared/pending-edit';
 import { ElevationService, UserPreferencesService } from '@coolms/core-angular';
 import { rememberPanelWidth } from './panel-width';
@@ -131,6 +135,7 @@ import { panToKeepInView } from './keep-in-view';
     LoadingComponent,
     DraftConflictBannerComponent,
     ModuleShippedCardComponent,
+    RefusedStepsComponent,
 ],
     template: `
         @if (!embedded()) {
@@ -151,6 +156,9 @@ import { panToKeepInView } from './keep-in-view';
             }
             @if (conflict(); as c) {
                 <app-draft-conflict [kind]="c" (reload)="reloadAfterConflict()" />
+            }
+            @if (refusedSteps().length > 0) {
+                <app-refused-steps [steps]="refusedSteps()" (chosen)="selectStep($event)" (closed)="refusedSteps.set([])" />
             }
 
             <!--
@@ -304,6 +312,11 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
     private readonly prefs = inject(UserPreferencesService);
     private readonly definitions = inject(DefinitionsApiService);
     private readonly dialogs = inject(Dialog);
+    private readonly actionHost = inject(ActionFormHost);
+    /** The actions that declare a form: a tile in the palette, and their fields on the step. */
+    private readonly actions = new DeclaredActions();
+    /** The steps the last deploy refused, until the next one. */
+    protected readonly refusedSteps = signal<ReadonlyArray<RefusedStep>>([]);
     /** This definition's catalog row, read one read at a time: where its draft stands, for the footer. */
     private readonly catalog = new CatalogRowReader(this.destroyRef);
     readonly catalogRow = this.catalog.row;
@@ -687,6 +700,7 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
             this.palette = new Palette({
                 host: paletteHost,
                 editor: this.bpmnEditor,
+                actions: this.actions,
             });
         }
         if (this.shellEditor.sidebar !== undefined) {
@@ -695,6 +709,8 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
                 host: this.shellEditor.sidebar.propertyHost,
                 editor: this.bpmnEditor,
                 xrefs: this.xrefs,
+                actions: this.actions,
+                actionHost: this.actionHost,
                 // A viewer has every canvas gesture suppressed already;
                 // leaving the property fields typable told the author
                 // they could change something this surface will never
@@ -1269,6 +1285,7 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
 
         const handlersTask = firstValueFrom(this.designer.listWorkflowHandlers())
             .then((response) => {
+                this.actions.replace(declaredActionsOf(response.member));
                 xrefs.registerLookup(
                     'workflow.handlers',
                     response.member.map((row) => ({
@@ -1392,18 +1409,22 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
      */
     /**
      * Pan across just enough that the element stays inside the canvas as it is laid out now (read after the
-     * properties panel has opened and narrowed it). Nothing moves when it is in view already.
+     * properties panel has opened and narrowed it), and up or down too when asked. Nothing moves when it is in view
+     * already.
      */
-    private keepInView(id: string): void {
+    private keepInView(id: string, upAndDown = false): void {
         if (this.bpmnEditor === undefined || this.shellEditor === undefined) return;
         const element = this.bpmnEditor.findElement(id);
         const svg = this.shellEditor.canvasGroup.ownerSVGElement;
         if (element === null || svg === null) return;
-        const { panX, zoom } = this.shellEditor.viewport.state;
-        const left = element.position.x * zoom + panX;
-        const right = (element.position.x + element.size.width) * zoom + panX;
-        const dx = panToKeepInView(left, right, svg.getBoundingClientRect().width);
-        if (dx !== 0) this.shellEditor.viewport.panBy(dx, 0);
+        const { panX, panY, zoom } = this.shellEditor.viewport.state;
+        const { position, size } = element;
+        const canvas = svg.getBoundingClientRect();
+        const left = position.x * zoom + panX;
+        const top = position.y * zoom + panY;
+        const dx = panToKeepInView(left, left + size.width * zoom, canvas.width);
+        const dy = upAndDown ? panToKeepInView(top, top + size.height * zoom, canvas.height) : 0;
+        if (dx !== 0 || dy !== 0) this.shellEditor.viewport.panBy(dx, dy);
     }
 
     private fitToContent(): void {
@@ -1480,6 +1501,7 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
      */
     protected async onDeploy(): Promise<void> {
         if (!this.bpmnEditor || this.draftUnread() || this.conflict() !== null) return;
+        this.refusedSteps.set([]);
         try {
             await this.onSave();
         } catch {
@@ -1500,8 +1522,21 @@ export class BpmnEditorPage implements AfterViewInit, OnDestroy {
                 await this.settleOlderDraft();
                 return;
             }
+            const refused = stepRefusalsOf(err);
+            if (refused !== null) {
+                const names = new Map(this.bpmnEditor.state.elements.map((element) => [element.id, element.label]));
+                this.refusedSteps.set(refused.map((step) => ({ ...step, name: names.get(step.elementId) || step.elementId })));
+                return;
+            }
             this.toast.error(`Deploy failed: ${errorMessage(err)}`);
         }
+    }
+
+    protected selectStep(id: string): void {
+        if (!this.bpmnEditor?.findElement(id)) return;
+        this.bpmnEditor.selection.select({ kind: 'element', id });
+        // Chosen by its name and not on the canvas, so it can stand above or below what is seen.
+        this.keepInView(id, true);
     }
 }
 

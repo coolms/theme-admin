@@ -8,6 +8,10 @@ major number means here.
 
 ## Unreleased
 
+- **A process step can be an action with a form of its own.** An action that declares its settings stands in the palette
+  under its group, and its step shows them: a file and a folder are chosen with the usual pickers, the fields of a template
+  are listed to be filled from the process, and each result may be saved under a name for the next steps. When a deploy
+  refuses a step, the page names it with the reason, and the name opens the step.
 - **The question before a file, a folder or a page is deleted says what is true now**: "You won't be able to restore it
   yourself." The server keeps what is deleted for 90 days, out of reach of the person who deleted it. Group presets, which
   shared the words, still say "This can't be undone.": nothing of them is kept.
