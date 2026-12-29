@@ -1128,11 +1128,11 @@ export class DomainExplorerStateService {
         }
         if (type.recordCount > 0) {
             this.toast.error(
-                `Type "${type.slug}" has ${type.recordCount} records. Delete all records first.`,
+                `Type "${typeTitle(type)}" has ${type.recordCount} ${type.recordCount === 1 ? 'record' : 'records'}. Delete all records first.`,
             );
             return;
         }
-        this.confirmSvc.confirmDelete(type.label || type.slug)
+        this.confirmSvc.confirmDelete(typeTitle(type))
             .pipe(
                 filter(Boolean),
                 switchMap(() => this.schemaSvc.deleteType(type.id!)),

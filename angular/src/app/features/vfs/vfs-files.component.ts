@@ -994,32 +994,9 @@ export class VfsFilesComponent {
         return idx <= 0 ? '/' : trimmed.slice(0, idx);
     }
 
-    /**
-     * Returns the display label for a node.
-     *
-     * ONLY `/home/{uuid}` is relabelled. Everything else shows `name`, and
-     * deliberately so: this is a file explorer, and a node's title is a
-     * free-text label that has nothing to do with its filename -- the dev data
-     * has a file `i18nNodeSmoke.txt` titled "Intro video". Preferring `title`
-     * globally would hide real filenames behind labels.
-     *
-     * Within the home-directory case, `title` wins over the uname-derived map
-     * because it is resolved and persisted server-side: it is present on the
-     * first render and on ANY entry point, including deep-linking straight to
-     * /home/{uuid} without ever listing /home. The map is only populated once
-     * a listing containing the /home children has loaded, which is exactly why
-     * it alone left a raw UUID on direct navigation. It stays as a fallback
-     * for directories whose title has not been stamped yet.
-     *
-     * Display only -- `name` remains the rename identity, which is why the
-     * rename dialog pre-fills from `node.name` and shows the UUID.
-     */
+    /** A home folder by the name of its owner, any other node by its own ({@link VfsHomeLabelService.nameOf}). */
     nodeLabel(node: VfsNodeDto): string {
-        if (!VfsHomeLabelService.isHomeDir(node)) {
-            return node.name;
-        }
-
-        return node.title || this.homeLabels.labelFor(node.name)();
+        return this.homeLabels.nameOf(node);
     }
 
     /**
