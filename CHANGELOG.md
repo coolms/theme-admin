@@ -19,6 +19,9 @@ major number means here.
 - **Documents asks for the shared folder only where a person may open it.** Before the places of the person were known the
   page took the shared folder for granted, and for some people each visit began with three refused requests.
 - **The console has an icon in the tab of the browser.** It named none, and the browser asked for one that is not there.
+- **The editors page tells the window around it that a file cannot be read** (`coolms.editor.unreadable`), once, when it is
+  opened: the Workspace then shows the file in its own viewer. A missing right, a missing file or a server that does not answer
+  is not said so.
 - **A link put on selected words keeps them**: in the page editor the words selected before Link was pressed were taken
   out, and the bare address stood in their place. They are the label of the link now. A picture, several paragraphs or
   cells of a table stay as they are, and the link goes behind them.
