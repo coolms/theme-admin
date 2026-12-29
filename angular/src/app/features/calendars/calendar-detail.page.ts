@@ -359,7 +359,12 @@ import { MiniCalendarComponent } from './mini-calendar.component';
 
 
         @media (max-width: 800px) {
-            .page__body { flex-direction: column; padding: 8px; }
+            /* The body scrolls and the calendar has a height of its own: beside the panel above it no room was left.
+               The settings lie over the page then, which stands still while its body scrolls. */
+            .page { position: relative; }
+            .page__body { flex-direction: column; padding: 8px; overflow-y: auto; position: static; }
+            .main { flex: none; height: max(420px, 70vh); }
+            .toolbar__actions { flex-wrap: wrap; }
             .sidebar { width: 100%; flex-direction: row; flex-wrap: wrap; }
             .sidebar > * { flex: 1; min-width: 220px; }
         }
