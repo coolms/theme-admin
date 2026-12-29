@@ -25,7 +25,7 @@ import {
 } from './schema.service';
 import { FieldDefinitionFormComponent } from './field-definition-form.component';
 import { DynamicTypeDialogComponent } from './dynamic-type-dialog.component';
-import { NaviGraphService, NaviGraphNode, UserPreferencesService } from '@coolms/core-angular';
+import { ElevationService, isElevationRefusal, NaviGraphService, NaviGraphNode, UserPreferencesService } from '@coolms/core-angular';
 import { HydraCollection } from '@coolms/core-angular';
 
 export interface TypeTreeNode {
@@ -53,6 +53,7 @@ export class DomainExplorerStateService {
     private readonly destroyRef = inject(DestroyRef);
     private readonly http       = inject(HttpClient);
     private readonly prefs      = inject(UserPreferencesService);
+    private readonly elevation  = inject(ElevationService);
 
     // -- Lazy-tree constants ---------------------------------------------------
     private readonly ROOT_KEY   = 'root';
@@ -85,6 +86,8 @@ export class DomainExplorerStateService {
     readonly viewMode          = signal<'structure' | 'records'>('structure');
     /** How many records the shown list of a dynamic type holds, as its last answer said; null while none is known. */
     readonly recordsTotal      = signal<number | null>(null);
+    /** The shown list is refused until the session is elevated. */
+    private readonly recordsClosed = signal(false);
     /** Raised when a record was added, changed or removed here, so the shown list reads its rows again. */
     readonly recordsRevision   = signal(0);
 
@@ -567,7 +570,36 @@ export class DomainExplorerStateService {
         this.fetchChildren(parentId);
     }
 
+    /** The list answered with this many records. */
+    recordsRead(total: number): void {
+        this.recordsClosed.set(false);
+        this.recordsTotal.set(total);
+    }
+
+    /** The list could not be read: it has no count, and it may be closed until the session is elevated. */
+    recordsUnread(refusal: unknown): void {
+        this.recordsClosed.set(isElevationRefusal(refusal));
+        this.recordsTotal.set(null);
+    }
+
+    /** Another list is shown, or the same one made anew: nothing is known of it until it answers. */
+    private forgetRecords(): void {
+        this.recordsClosed.set(false);
+        this.recordsTotal.set(null);
+    }
+
+    /** Where the list is closed until the session is elevated, a record is added after the same request. */
     openAddRecord(): void {
+        if (!this.recordsClosed() || this.elevation.elevated()) {
+            this.openRecordForm();
+            return;
+        }
+        this.elevation.offerFor().pipe(takeUntilDestroyed(this.destroyRef)).subscribe(granted => {
+            if (granted || this.elevation.elevated()) this.openRecordForm();
+        });
+    }
+
+    private openRecordForm(): void {
         const rt     = this.activeRuntimeType();
         const entity = this.activeEntity();
         const alias  = rt?.slug ?? (entity?.isDynamic ? (entity.dynamicAlias ?? null) : null);
@@ -818,7 +850,7 @@ export class DomainExplorerStateService {
      */
     private switchViewMode(mode: 'structure' | 'records'): void {
         // The list is made anew when it is shown again, and says its count then.
-        if (mode !== this.viewMode()) this.recordsTotal.set(null);
+        if (mode !== this.viewMode()) this.forgetRecords();
         this.viewMode.set(mode);
         this.selectedField.set(null);
         this.selectedRecord.set(null);
@@ -1013,7 +1045,7 @@ export class DomainExplorerStateService {
     selectEntity(entity: DomainEntityItem): void {
         const current = this.activeEntity();
         const changed = current?.className !== entity.className;
-        if (changed) this.recordsTotal.set(null);
+        if (changed) this.forgetRecords();
 
         this.activeEntity.set(entity);
         this.activeRuntimeType.set(null);
@@ -1054,7 +1086,7 @@ export class DomainExplorerStateService {
 
     selectRuntimeType(type: DynamicEntityTypeDto): void {
         // The same type chosen again keeps its list, and with it the count.
-        if (this.activeRuntimeType()?.slug !== type.slug) this.recordsTotal.set(null);
+        if (this.activeRuntimeType()?.slug !== type.slug) this.forgetRecords();
         this.activeRuntimeType.set(type);
         this.activeEntity.set(null);
         this.activeSchema.set(null);

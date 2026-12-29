@@ -1,8 +1,8 @@
 import { TestBed } from '@angular/core/testing';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Dialog } from '@angular/cdk/dialog';
 import { of } from 'rxjs';
-import { NaviGraphService, UserPreferencesService } from '@coolms/core-angular';
+import { ElevationService, NaviGraphService, UserPreferencesService } from '@coolms/core-angular';
 import {
     ConfirmDialogService,
     ContextMenuService,
@@ -28,11 +28,19 @@ describe('Dynamic types -- the name and the count that are shown', () => {
     let state: DomainExplorerStateService;
     let asked: string[];
     let refused: string[];
+    let elevated: boolean;
+    let grants: boolean;
+    let prompts: number;
+    let forms: number;
 
     beforeEach(() => {
         footer = [];
         asked = [];
         refused = [];
+        elevated = false;
+        grants = true;
+        prompts = 0;
+        forms = 0;
         TestBed.configureTestingModule({
             providers: [
                 DomainExplorerStateService,
@@ -51,9 +59,10 @@ describe('Dynamic types -- the name and the count that are shown', () => {
                 { provide: PageFooterService, useValue: { set: (s: { count: string }) => footer.push(s.count), update: (): void => {} } },
                 { provide: UserPreferencesService, useValue: { getPageState: () => ({ viewMode: 'records' }), setPageState: (): void => {} } },
                 { provide: NaviGraphService, useValue: {} },
+                { provide: ElevationService, useValue: { elevated: () => elevated, offerFor: () => { prompts++; elevated = grants; return of(grants); } } },
                 { provide: ContextMenuService, useValue: {} },
                 { provide: DynamicRecordService, useValue: { deleteRecord: () => of(undefined) } },
-                { provide: Dialog, useValue: { open: () => ({ closed: of(true) }) } },
+                { provide: Dialog, useValue: { open: () => { forms++; return { closed: of(true) }; } } },
                 { provide: ConfirmDialogService, useValue: { confirmDelete: (name: string) => { asked.push(name); return of(name !== 'Contract'); } } },
             ],
         });
@@ -118,6 +127,38 @@ describe('Dynamic types -- the name and the count that are shown', () => {
         state.selectedRecord.set({ id: 'r1' });
         state.confirmDeleteRecord();
         expect(state.recordsRevision()).toBe(3);
+    });
+
+    describe('adding a record while the list is closed until the session is elevated', () => {
+        const closed = new HttpErrorResponse({ status: 403, error: { type: '/errors/elevation-required', status: 403 } });
+
+        it('asks for the elevation first, and opens the form once it is granted', () => {
+            state.selectRuntimeType(contract);
+            state.recordsUnread(closed);
+            state.openAddRecord();
+            expect([prompts, forms]).toEqual([1, 1]);
+        });
+
+        it('opens no form when the request is turned down', () => {
+            grants = false;
+            state.selectRuntimeType(contract);
+            state.recordsUnread(closed);
+            state.openAddRecord();
+            expect([prompts, forms]).toEqual([1, 0]);
+        });
+
+        it('does not ask where the list was read, failed for another reason, or belongs to another type', () => {
+            state.selectRuntimeType(contract);
+            state.recordsUnread(closed);
+            state.recordsRead(5);
+            state.openAddRecord();
+            state.recordsUnread(new HttpErrorResponse({ status: 500 }));
+            state.openAddRecord();
+            state.recordsUnread(closed);
+            state.selectRuntimeType(invoice);
+            state.openAddRecord();
+            expect([prompts, forms]).toEqual([0, 3]);
+        });
     });
 
     it('the head of the page makes types only: a record is added from the toolbar', () => {
