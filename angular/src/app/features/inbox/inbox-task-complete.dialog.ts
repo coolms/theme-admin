@@ -67,9 +67,6 @@ export interface CompleteDialogResult {
                 </div>
             }
             @if (task.formKey) {
-                <p style="margin: 0 0 12px 0; color: var(--cms-text-muted, #4b5563);">
-                    Form: <code>{{ task.formKey }}</code>
-                </p>
                 @if (form(); as filled) {
                     <app-dynamic-form
                         [formId]="task.formKey"

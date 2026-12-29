@@ -308,11 +308,9 @@ export class InboxListComponent implements OnInit {
         return this.tab() === 'claimable' && state === 'pending';
     }
 
-    /** Lightweight "Open" -- shows the task's name + form info as a toast for MVP. */
+    /** Lightweight "Open" -- shows the task's name as a toast for MVP. */
     private openTaskInfo(task: InboxTaskDto): void {
-        this.toast.info(
-            `Task: ${taskName(task)}` + (task.formKey ? ` · Form: ${task.formKey}` : ''),
-        );
+        this.toast.info(`Task: ${taskName(task)}`);
     }
 
     private claim(task: InboxTaskDto): void {

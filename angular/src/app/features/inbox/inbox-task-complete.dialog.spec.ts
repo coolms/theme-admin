@@ -53,6 +53,7 @@ describe('InboxTaskCompleteDialogComponent', () => {
         draw();
 
         expect(typed(el, 'customer').value).toBe('Westbrook Studio');
+        expect(el.textContent).not.toContain('orders.check');
         typed(el, 'delivery').value = '21 January 2027';
         typed(el, 'delivery').dispatchEvent(new Event('input'));
         draw();

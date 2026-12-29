@@ -66,7 +66,7 @@ describe('InboxListComponent -- Claim', () => {
     }
 
     it('calls the task by its name when it is opened or delegated', () => {
-        const page = build('assigned', task({ activityId: 'task.approve', name: 'Approve the order' }));
+        const page = build('assigned', task({ activityId: 'task.approve', name: 'Approve the order', formKey: 'orders.check' }));
         page.onToolbarAction('open');
         page.onToolbarAction('delegate');
 
