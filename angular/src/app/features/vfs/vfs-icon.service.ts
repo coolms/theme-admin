@@ -1,9 +1,11 @@
 import { Injectable } from '@angular/core';
 import { VfsNodeDto } from '@coolms/ui-angular';
+import { drawnIcon } from '../documents/shared/file-kinds';
 
 /**
  * Shared icon logic for VFS nodes. A folder that belongs to the API (a route node) is drawn as an outline, an ordinary
- * folder filled; the lock of a folder the person may not read ({@link readLock}) stands on either.
+ * folder filled; the lock of a folder the person may not read ({@link readLock}) stands on either. A file is drawn by
+ * the icon of its kind, as the server names it on the node.
  *
  * Used by VfsFilesComponent and VfsTreeComponent so the icon/color
  * semantics are defined in a single place.
@@ -23,20 +25,17 @@ export class VfsIconService {
         return typeof said === 'boolean' ? said : node.isSystem;
     }
 
-    /** Bootstrap Icons class name for the primary icon of a node. */
+    /**
+     * Bootstrap Icons class name for the primary icon of a node. A file's is the server's own (`icon`, the icon id of the
+     * file's kind), never guessed here from its name or its type.
+     */
     nodeIcon(node: VfsNodeDto): string {
         if (node.type === 'directory') return this.isRoute(node) ? 'bi-folder2' : 'bi-folder-fill';
         if (node.type === 'package')   return 'bi-file-earmark-text';
         if (node.type === 'resource')  return 'bi-link-45deg';
         if (node.type === 'symlink')   return 'bi-arrow-return-right';
-        const mime = node.mimeType ?? '';
-        if (mime.startsWith('image/'))                    return 'bi-file-earmark-image';
-        if (mime.startsWith('text/'))                     return 'bi-file-earmark-text';
-        if (mime.startsWith('video/'))                    return 'bi-file-earmark-play';
-        if (mime.startsWith('audio/'))                    return 'bi-file-earmark-music';
-        if (mime.includes('pdf'))                         return 'bi-file-earmark-pdf';
-        if (mime.includes('zip') || mime.includes('tar')) return 'bi-file-earmark-zip';
-        return 'bi-file-earmark';
+        const icon = (node as unknown as { icon?: unknown }).icon;
+        return drawnIcon(typeof icon === 'string' ? icon : null);
     }
 
     /**

@@ -21,6 +21,7 @@ import {
     EntityTypeSchema,
     FieldSchemaItem,
     SchemaService,
+    typeTitle,
 } from './schema.service';
 import { FieldDefinitionFormComponent } from './field-definition-form.component';
 import { DynamicTypeDialogComponent } from './dynamic-type-dialog.component';
@@ -82,6 +83,10 @@ export class DomainExplorerStateService {
     readonly showDynamicTypes  = signal<boolean>(false);
     readonly showEntities      = signal<boolean>(true);
     readonly viewMode          = signal<'structure' | 'records'>('structure');
+    /** How many records the shown list of a dynamic type holds, as its last answer said; null while none is known. */
+    readonly recordsTotal      = signal<number | null>(null);
+    /** Raised when a record was added, changed or removed here, so the shown list reads its rows again. */
+    readonly recordsRevision   = signal(0);
 
     // -- Load failures ---------------------------------------------------------
     // Why each piece could not be read; null once it was. The component that shows the piece shows the failure in
@@ -245,13 +250,19 @@ export class DomainExplorerStateService {
      * viewMode 'structure' -> "N fields"
      * viewMode 'records'   -> "N of M records" (or "N records" when all loaded)
      *
-     * Returns null for runtime-dynamic entities in records view (they populate
-     * entityRecordsData from a different code path) so the last-written footer
-     * value is preserved.
+     * The records of a dynamic type are counted by the list that shows them (`recordsTotal`), never by the type's own
+     * count, which knows nothing of what the person may read: '' while the list has no answer.
+     * Returns null while a static entity's records are being read, so the last-written footer value is preserved.
      */
     readonly footerText = computed((): string | null => {
         const entity = this.activeEntity();
-        if (!entity) return null;
+        const type   = this.activeRuntimeType();
+        if (!entity && !type) return null;
+
+        if (this.viewMode() === 'records' && (type || (entity?.isDynamic && entity.dynamicOrigin === 'runtime'))) {
+            const total = this.recordsTotal();
+            return total === null ? '' : `${total} record${total === 1 ? '' : 's'}`;
+        }
 
         if (this.viewMode() === 'records') {
             const data = this.entityRecordsData();
@@ -264,7 +275,7 @@ export class DomainExplorerStateService {
             return `${shown} of ${total} records`;
         }
 
-        const fields = this.activeSchema()?.fields ?? entity.fields ?? [];
+        const fields = this.activeSchema()?.fields ?? entity?.fields ?? type?.fields ?? [];
         const count  = fields.length;
         return `${count} field${count === 1 ? '' : 's'}`;
     });
@@ -571,6 +582,7 @@ export class DomainExplorerStateService {
         }).closed
             .pipe(filter(Boolean), takeUntilDestroyed(this.destroyRef))
             .subscribe(() => {
+                this.recordsRevision.update(n => n + 1);
                 // Reload the active runtime type so record counts refresh
                 if (rt?.id) {
                     this.schemaSvc.getType(rt.id)
@@ -578,9 +590,6 @@ export class DomainExplorerStateService {
                         .subscribe(refreshed => {
                             this.activeRuntimeType.set(refreshed);
                             this.updateTypeInMap(refreshed);
-                            this.footer?.set({
-                                count: `${refreshed.recordCount} record${refreshed.recordCount === 1 ? '' : 's'}`,
-                            });
                         });
                 }
             });
@@ -611,6 +620,7 @@ export class DomainExplorerStateService {
             .pipe(filter(Boolean), takeUntilDestroyed(this.destroyRef))
             .subscribe(() => {
                 this.selectedRecord.set(null);
+                this.recordsRevision.update(n => n + 1);
                 if (rt?.id) {
                     this.schemaSvc.getType(rt.id)
                         .pipe(takeUntilDestroyed(this.destroyRef))
@@ -650,6 +660,7 @@ export class DomainExplorerStateService {
                 next: () => {
                     this.toast.success('Record deleted');
                     this.selectedRecord.set(null);
+                    this.recordsRevision.update(n => n + 1);
                 },
                 error: (e: { error?: { detail?: string } }) =>
                     this.toast.error(e?.error?.detail ?? 'Delete failed'),
@@ -806,6 +817,8 @@ export class DomainExplorerStateService {
      * neither `none` nor `field` nor `record` matches the active surface.
      */
     private switchViewMode(mode: 'structure' | 'records'): void {
+        // The list is made anew when it is shown again, and says its count then.
+        if (mode !== this.viewMode()) this.recordsTotal.set(null);
         this.viewMode.set(mode);
         this.selectedField.set(null);
         this.selectedRecord.set(null);
@@ -1000,6 +1013,7 @@ export class DomainExplorerStateService {
     selectEntity(entity: DomainEntityItem): void {
         const current = this.activeEntity();
         const changed = current?.className !== entity.className;
+        if (changed) this.recordsTotal.set(null);
 
         this.activeEntity.set(entity);
         this.activeRuntimeType.set(null);
@@ -1039,16 +1053,14 @@ export class DomainExplorerStateService {
     }
 
     selectRuntimeType(type: DynamicEntityTypeDto): void {
+        // The same type chosen again keeps its list, and with it the count.
+        if (this.activeRuntimeType()?.slug !== type.slug) this.recordsTotal.set(null);
         this.activeRuntimeType.set(type);
         this.activeEntity.set(null);
         this.activeSchema.set(null);
         this.activeSchema.set({ alias: type.slug, label: type.label, fields: type.fields });
 
-        // viewMode is preserved from user preferences -- no reset here.
-
-        this.footer?.set({
-            count: `${type.recordCount} record${type.recordCount === 1 ? '' : 's'}`,
-        });
+        // viewMode is preserved from user preferences -- no reset here. The footer follows `footerText`.
 
         // If a search is active, clear it and reveal the type in tree
         if (this.filterText() !== '') {
@@ -1116,11 +1128,11 @@ export class DomainExplorerStateService {
         }
         if (type.recordCount > 0) {
             this.toast.error(
-                `Type "${type.slug}" has ${type.recordCount} records. Delete all records first.`,
+                `Type "${typeTitle(type)}" has ${type.recordCount} ${type.recordCount === 1 ? 'record' : 'records'}. Delete all records first.`,
             );
             return;
         }
-        this.confirmSvc.confirmDelete(type.label || type.slug)
+        this.confirmSvc.confirmDelete(typeTitle(type))
             .pipe(
                 filter(Boolean),
                 switchMap(() => this.schemaSvc.deleteType(type.id!)),
@@ -1243,9 +1255,8 @@ export class DomainExplorerStateService {
     // -- Private helpers -------------------------------------------------------
 
     /**
-     * Build the full ancestor path for a type, joined with backslash.
-     * Uses name if available, falls back to slug.
-     * Example: root "Product" -> child "Catalog" -> "Product\Catalog"
+     * Build the full ancestor path for a type, by the names a person knows them by.
+     * Example: root "Product" -> child "Catalog" -> "Product / Catalog"
      */
     private buildTypePath(type: DynamicEntityTypeDto): string {
         const types = this.runtimeTypes();
@@ -1253,7 +1264,7 @@ export class DomainExplorerStateService {
         let current: DynamicEntityTypeDto | undefined = type;
 
         while (current) {
-            parts.unshift(current.name || current.slug);
+            parts.unshift(typeTitle(current));
             if (!current.parentId && !current.parentAlias) break;
             // Try parentId first, fall back to parentAlias
             current = current.parentId
@@ -1262,7 +1273,7 @@ export class DomainExplorerStateService {
             if (!current) break;
         }
 
-        return parts.join('\\');
+        return parts.join(' / ');
     }
 
     /**
