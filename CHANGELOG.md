@@ -8,6 +8,10 @@ major number means here.
 
 ## Unreleased
 
+- **A task's form opens with what its process already knows.** The form of a task in the Inbox was empty, and whoever
+  completed it had to type again what the task was about.
+- **The Inbox calls a task by its name**, as "Approve the order", when it is opened, completed or delegated. It showed the
+  id of the step, and the key of the form beside it.
 - **The question before a file, a folder or a page is deleted says what is true now**: "You won't be able to restore it
   yourself." The server keeps what is deleted for 90 days, out of reach of the person who deleted it. Group presets, which
   shared the words, still say "This can't be undone.": nothing of them is kept.
@@ -19,6 +23,9 @@ major number means here.
 - **Documents asks for the shared folder only where a person may open it.** Before the places of the person were known the
   page took the shared folder for granted, and for some people each visit began with three refused requests.
 - **The console has an icon in the tab of the browser.** It named none, and the browser asked for one that is not there.
+- **The editors page tells the window around it that a file cannot be read** (`coolms.editor.unreadable`), once, when it is
+  opened: the Workspace then shows the file in its own viewer. A missing right, a missing file or a server that does not answer
+  is not said so.
 - **A link put on selected words keeps them**: in the page editor the words selected before Link was pressed were taken
   out, and the bare address stood in their place. They are the label of the link now. A picture, several paragraphs or
   cells of a table stay as they are, and the link goes behind them.
