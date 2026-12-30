@@ -46,6 +46,7 @@ describe('CalendarDetailPageComponent', () => {
     let rows: CalendarItemDto[];
     let asked: { from: string; to: string }[];
     let chosen: CalendarView | null;
+    let capabilities: Record<string, string> | undefined;
     let kept: CalendarView[];
 
     beforeEach(() => {
@@ -56,12 +57,13 @@ describe('CalendarDetailPageComponent', () => {
         }];
         asked = [];
         chosen = null;
+        capabilities = undefined;
         kept = [];
         TestBed.configureTestingModule({
             imports: [CalendarDetailPageComponent],
             providers: [
                 { provide: CalendarsApiService, useValue: {
-                    getCalendar: () => of({ id: 'cal-1', slug: 'personal-1', label: 'Personal', tz: 'Europe/Minsk', ownerId: null } as CalendarDto),
+                    getCalendar: () => of({ id: 'cal-1', slug: 'personal-1', label: 'Personal', tz: 'Europe/Minsk', ownerId: null, capabilities } as CalendarDto),
                     listCalendars: () => of([]),
                     listCalendarItems: (opts: { from: string; to: string }) => {
                         asked.push(opts);
@@ -165,5 +167,18 @@ describe('CalendarDetailPageComponent', () => {
         card().eventsChanged.emit();
         settle();
         expect(dotted()).toEqual(['2026-11-17']);
+    });
+
+    it('leads to the holiday rules only where they may be read', () => {
+        const words = (): string => (fixture.nativeElement as HTMLElement).textContent ?? '';
+
+        open();
+        expect(words()).toContain('Holiday rules');
+
+        fixture.destroy();
+        capabilities = { 'calendar.holiday.read': 'denied' };
+        open();
+        expect(words()).toContain('Manage shares');
+        expect(words()).not.toContain('Holiday rules');
     });
 });

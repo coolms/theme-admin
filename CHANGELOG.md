@@ -13,7 +13,7 @@ major number means here.
 - **Ownership in File System says what it needs**: the names of people and groups are read in an elevated session only, and
   without one the window opened with two empty lists. It offers to elevate now, or says the server's refusal.
 - **A calendar asks for its holidays only where the person may read them**, by the calendar's own answer; the tab of the
-  holiday rules is shown to them alone. The tabs of the calendar's settings stand whole on a phone.
+  holiday rules and the button that leads to it are shown to them alone. The tabs of the calendar's settings stand whole on a phone.
 - **Whoever chooses the access of a group is told whom it includes**: File System (Permissions and Ownership) and the
   Media library (an image and a collection) show under the group what the server says of it. For the group that every
   account is in this is "Everyone who is signed in, including customers". Nothing is shown where the server says nothing.

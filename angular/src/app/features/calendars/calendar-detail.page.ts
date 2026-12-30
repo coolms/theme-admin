@@ -15,7 +15,7 @@ import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Store } from '@ngxs/store';
 import { EMPTY, distinctUntilChanged, filter, forkJoin, map, switchMap } from 'rxjs';
-import { CalendarDto } from './calendars.types';
+import { CalendarDto, mayReadHolidays } from './calendars.types';
 import { CalendarsApiService } from './calendars-api.service';
 import { CalendarItemsReader, daysAroundMonth, daysWithItems, type ShownMonth } from './calendar-items-reader';
 import { CalendarLiveEventsService } from './calendar-live-events.service';
@@ -130,10 +130,12 @@ import { MiniCalendarComponent } from './mini-calendar.component';
                                     (click)="openSettings('shares')">
                                 <i class="bi bi-share"></i> Manage shares
                             </button>
-                            <button type="button" class="side-card__btn"
-                                    (click)="openSettings('rules')">
-                                <i class="bi bi-calendar-event"></i> Holiday rules
-                            </button>
+                            @if (readsHolidays(cal)) {
+                                <button type="button" class="side-card__btn"
+                                        (click)="openSettings('rules')">
+                                    <i class="bi bi-calendar-event"></i> Holiday rules
+                                </button>
+                            }
                         </section>
                     </aside>
 
@@ -569,6 +571,9 @@ export class CalendarDetailPageComponent implements OnInit {
             next: rows => this.allCalendars.set(rows),
         });
     }
+
+    /** The rules are led to only where their tab is. */
+    protected readonly readsHolidays = mayReadHolidays;
 
     /** Open the in-page settings side panel on a specific tab. */
     openSettings(tab: 'settings' | 'hours' | 'rules' | 'shares' = 'settings'): void {
