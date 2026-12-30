@@ -43,7 +43,7 @@ function problemType(err: unknown): string | null {
                 <div class="iud-body">
                     @if (offer()?.lettersKept) {
                         <div class="iud-note iud-note--warning" data-test="invite-kept">
-                            Email stays on this machine and reaches nobody. Invite from the public address of the site.
+                            Email stays on this machine and reaches nobody. Invite from the public address.
                         </div>
                     }
                     <div class="iud-fields" [class.iud-fields--side]="detailed()">

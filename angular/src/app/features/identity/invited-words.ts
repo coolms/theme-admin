@@ -15,7 +15,7 @@ export function invitedWords({ email, mailed, kept }: InvitedPerson): ToastInput
     if (kept) {
         return {
             type: 'warning',
-            message: `${email} is invited, but the email stays on this machine. Invite from the public address of the site.`,
+            message: `${email} is invited, but the email stays on this machine. Invite from the public address.`,
         };
     }
     return { type: 'success', message: `The invitation is on its way to ${email}` };
