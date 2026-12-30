@@ -7,7 +7,7 @@ import { DialogRef } from '@angular/cdk/dialog';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Store } from '@ngxs/store';
 import { AppConfigState, ErrorHandlerService } from '@coolms/core-angular';
-import { ModalComponent } from '@coolms/ui-angular';
+import { ElevationCoverComponent, ModalComponent } from '@coolms/ui-angular';
 import { ApplyNginxChanges, CreateSection, LoadSections } from './section.actions';
 import { keepsWhatIsTyped } from '../../shared/keeps-what-is-typed';
 
@@ -50,9 +50,10 @@ import { keepsWhatIsTyped } from '../../shared/keeps-what-is-typed';
     selector: 'app-site-wizard',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.Eager,
-    imports: [ModalComponent, FormsModule],
+    imports: [ElevationCoverComponent, ModalComponent, FormsModule],
     template: `
         <app-modal title="New section" [width]="620">
+            <cms-elevation-cover />
             <ol class="wiz-steps" aria-label="Steps">
                 @for (s of stepLabels; track s; let i = $index) {
                     <li [class.is-done]="i < step()" [class.is-current]="i === step()">

@@ -3,7 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { Subject, debounceTime, distinctUntilChanged, filter, switchMap } from 'rxjs';
 import { ErrorHandlerService, isElevationRefusal } from '@coolms/core-angular';
-import { ElevationRequiredComponent, ToastService } from '@coolms/ui-angular';
+import { ElevationCoverComponent, ElevationRequiredComponent, ToastService } from '@coolms/ui-angular';
 import { IdentityApiService } from './identity-api.service';
 import type { GroupMemberCandidateDto, GroupMemberDto, IdentityGroupDto } from './identity.types';
 
@@ -18,9 +18,10 @@ import type { GroupMemberCandidateDto, GroupMemberDto, IdentityGroupDto } from '
     selector: 'app-group-members-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [ElevationRequiredComponent],
+    imports: [ElevationCoverComponent, ElevationRequiredComponent],
     template: `
         <div class="cms-dialog gm">
+            <cms-elevation-cover />
             <div class="cms-dialog-header">
                 <i class="bi bi-people"></i>
                 <span>Members: {{ title }}</span>

@@ -8,17 +8,22 @@ import { ErrorHandlerService } from '@coolms/core-angular';
 import { ConfirmDialogService, ToastService } from '@coolms/ui-angular';
 import { GroupPresetDialogComponent } from './group-preset-dialog.component';
 import { IdentityApiService } from './identity-api.service';
-import type { GroupPresetDto, InvitationSpaceDto } from './identity.types';
+import { AppsAndSpacesComponent } from './apps-and-spaces.component';
+import type { GroupPresetDto, SectionOfferDto } from './identity.types';
 
 /** A preset holds a name, a line on what it is for, and only groups an invitation may give. */
 describe('GroupPresetDialogComponent', () => {
-    const SPACES: InvitationSpaceDto[] = [
-        { key: 'shared', label: 'Shared', modules: [
+    const OFFER: SectionOfferDto = {
+        key: 'workspace', label: 'Workspace',
+        apps: [
             { key: 'calendar', label: 'Calendar', description: 'Can use Calendar.', groupId: 'g-cal', on: true },
             { key: 'document', label: 'Documents', description: null, groupId: 'g-doc', on: false },
-        ] },
-        { key: 'empty', label: 'Empty space', modules: [] },
-    ];
+        ],
+        spaces: [{ key: 'shared', label: 'Shared', on: true, apps: [{ key: 'document', label: 'Documents', levels: [
+            { key: 'none', label: 'None', groupId: null, on: false },
+            { key: 'edit', label: 'Can edit', groupId: 'g-shared', on: true },
+        ] }] }],
+    };
     let fixture: ComponentFixture<GroupPresetDialogComponent>;
     let createGroupPreset: ReturnType<typeof vi.fn>;
     let updateGroupPreset: ReturnType<typeof vi.fn>;
@@ -35,12 +40,12 @@ describe('GroupPresetDialogComponent', () => {
                 { provide: DialogRef, useValue: { close, backdropClick: new Subject<MouseEvent>(), keydownEvents } },
                 { provide: ConfirmDialogService, useValue: { confirmDiscard } },
                 { provide: DIALOG_DATA, useValue: { preset } },
-                { provide: IdentityApiService, useValue: { createGroupPreset, updateGroupPreset, getInvitationSpaces: () => of(SPACES) } },
+                { provide: IdentityApiService, useValue: { createGroupPreset, updateGroupPreset, getFirstSectionOffer: () => of(OFFER) } },
                 { provide: ErrorHandlerService, useValue: { humanize: (e: HttpErrorResponse) => `refused ${e.status}: ${String(e.error?.detail ?? '')}` } },
                 { provide: ToastService, useValue: { success: vi.fn(), error: vi.fn() } },
             ],
         });
-        TestBed.overrideComponent(GroupPresetDialogComponent, { set: { imports: [], schemas: [NO_ERRORS_SCHEMA] } });
+        TestBed.overrideComponent(GroupPresetDialogComponent, { set: { imports: [AppsAndSpacesComponent], schemas: [NO_ERRORS_SCHEMA] } });
         fixture = TestBed.createComponent(GroupPresetDialogComponent);
         fixture.detectChanges();
     }
@@ -58,29 +63,20 @@ describe('GroupPresetDialogComponent', () => {
         field.dispatchEvent(new Event('input', { bubbles: true }));
         fixture.detectChanges();
     };
-    const tick = (groupId: string): void => {
-        const box = q<HTMLInputElement>(`[data-group="${groupId}"]`);
-        box.checked = !box.checked;
-        box.dispatchEvent(new Event('change', { bubbles: true }));
+    const tick = (app: string): void => {
+        q<HTMLButtonElement>(`[data-app="${app}"]`).click();
         fixture.detectChanges();
     };
     const save = (): HTMLButtonElement => q<HTMLButtonElement>('[data-test="group-preset-save"]');
 
-    it('writes the name of a space no larger than the groups in it', () => {
+    it('offers what an invitation offers, begins empty, and creates a preset with its name, line and groups', () => {
         mount(null);
-        const size = (selector: string): number => parseFloat(getComputedStyle(q(selector)).fontSize);
-
-        expect(size('.gpd__space legend')).toBeLessThanOrEqual(size('.gpd__module'));
-    });
-
-    it('offers the groups an invitation offers, by space, and creates a preset with its name, line and groups', () => {
-        mount(null);
-        expect([...el().querySelectorAll('[data-space]')].map(s => s.getAttribute('data-space')), 'a space with no module is not offered').toEqual(['shared']);
+        expect([...el().querySelectorAll('[data-app]')].map(a => a.getAttribute('aria-pressed'))).toEqual(['false', 'false']);
         expect(save().disabled, 'no name, no group: nothing to save').toBe(true);
 
         type('group-preset-name', '  Office staff ');
         expect(save().disabled, 'a name but no group').toBe(true);
-        tick('g-cal');
+        tick('calendar');
         type('group-preset-description', '');
         expect(save().disabled).toBe(false);
         save().click();
@@ -95,6 +91,13 @@ describe('GroupPresetDialogComponent', () => {
         save().click();
 
         expect(updateGroupPreset).toHaveBeenCalledWith('p9', { name: 'Old', description: 'For the old team', groupIds: ['g-doc'] });
+    });
+
+    it('an older preset that names a level alone is saved with the app it needs', () => {
+        mount({ id: 'p9', name: 'Old', description: null, groupIds: ['g-shared'] });
+        save().click();
+
+        expect(updateGroupPreset).toHaveBeenCalledWith('p9', { name: 'Old', description: null, groupIds: ['g-shared', 'g-doc'] });
     });
 
     it('asks before Escape drops what was typed, and stays when the answer is no', () => {
@@ -113,7 +116,7 @@ describe('GroupPresetDialogComponent', () => {
         createGroupPreset = vi.fn().mockReturnValue(throwError(() => new HttpErrorResponse({ status: 422, error: { detail: 'Calendar may not be given' } })));
         mount(null);
         type('group-preset-name', 'Too much');
-        tick('g-cal');
+        tick('calendar');
         save().click();
         fixture.detectChanges();
 

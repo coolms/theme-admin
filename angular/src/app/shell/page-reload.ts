@@ -1,3 +1,4 @@
+import { Dialog } from '@angular/cdk/dialog';
 import { DestroyRef, inject, Injectable, Injector, runInInjectionContext, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ElevationService } from '@coolms/core-angular';
@@ -11,7 +12,8 @@ import { filter, firstValueFrom, isObservable, of, switchMap, take } from 'rxjs'
  * grant without a browser reload, which would end the elevation.
  *
  * After every grant the page loads again too, since what it read before may have been cut by rights: once no refused
- * write still waits for its repeat, so the reload never cancels one. A page holding unsaved work is not made anew; it
+ * write still waits for its repeat, so the reload never cancels one, and once no window is open over it, so what the
+ * page does when a form closes (its list read again after a save) is not lost. A page holding unsaved work is not made anew; it
  * says that a reload shows everything the person can now access, and that reload asks the shared unsaved-changes
  * guard first. Reloads asked for in the same turn are one reload.
  */
@@ -19,6 +21,7 @@ import { filter, firstValueFrom, isObservable, of, switchMap, take } from 'rxjs'
 export class PageReload {
     private readonly injector   = inject(Injector);
     private readonly elevation  = inject(ElevationService);
+    private readonly dialog     = inject(Dialog);
 
     readonly generation = signal(0);
 
@@ -34,6 +37,8 @@ export class PageReload {
             switchMap(() => this.elevation.retriesPending() === 0
                 ? of(undefined)
                 : this.elevation.retriesSettled$.pipe(take(1))),
+            // Emits at once when none is open.
+            switchMap(() => this.dialog.afterAllClosed.pipe(take(1))),
             takeUntilDestroyed(inject(DestroyRef)),
         ).subscribe(() => this.afterGrant());
     }

@@ -18,7 +18,9 @@ const me = { userId: 'u-1', displayName: 'Sam Taylor' };
 class OneConversation {
     readonly calls: string[] = [];
     readonly changed = new Subject<void>();
-    readonly nudges = new Subject<RoomNudge>();
+    readonly nudges = new Subject<RoomNudge | 'live'>();
+    /** The live channels that were asked for, and whether one was refused. */
+    readonly rooms: string[] = [];
     private readonly messages: ChatMessageDto[] = [];
     private taken = false;
     private ended = false;
@@ -31,7 +33,7 @@ class OneConversation {
     saysWhoTheVisitorIs = true;
     uploads = new Subject<ChatAttachmentDto>();
 
-    writes(from: 'visitor' | 'operator' | 'colleague', body: string): ChatMessageDto {
+    writes(from: 'visitor' | 'operator' | 'colleague', body: string, heard = true): ChatMessageDto {
         const seq = this.messages.length + 1;
         const message: ChatMessageDto = {
             id: `m${seq}`, conversationId: 'c1', seq, type: 'text', body, senderParticipantId: from, clientId: null,
@@ -43,7 +45,7 @@ class OneConversation {
             this.reopened = this.reopened || this.ended;
             this.ended = false;
         }
-        this.nudges.next({ type: 'message.posted', conversationId: 'c1', messageId: message.id, seq, messageType: 'text', senderParticipantId: from });
+        if (heard) this.nudges.next({ type: 'message.posted', conversationId: 'c1', messageId: message.id, seq, messageType: 'text', senderParticipantId: from });
         this.changed.next();
         return message;
     }
@@ -90,6 +92,12 @@ class OneConversation {
         postMessage: (_id: string, body: string) => of(this.writes('operator', body)),
     };
 
+    /** The live channel of the conversation: asked for by somebody who does not take part in it, it is refused. */
+    readonly room = (id: string): Observable<RoomNudge | 'live'> => {
+        this.rooms.push(this.taken ? id : `${id} refused`);
+        return this.nudges;
+    };
+
     readonly markRead = (_id: string, seq: number): Observable<void> => { this.calls.push(`read ${seq}`); this.read = seq; return of(undefined); };
 }
 
@@ -127,7 +135,7 @@ describe('Visitor Chat, the page', () => {
             providers: [
                 { provide: DynamicChatService, useValue: visitor.api },
                 { provide: DynamicChatLiveEventsService, useValue: {
-                    isConnected: signal(true), watchQueue: () => visitor.changed, watchRoom: () => visitor.nudges,
+                    isConnected: signal(true), watchQueue: () => visitor.changed, watchRoom: (id: string) => visitor.room(id),
                 } },
                 { provide: MessagesService, useValue: { markRead: visitor.markRead } },
                 { provide: ActivatedRoute, useValue: { queryParamMap: address } },
@@ -164,6 +172,7 @@ describe('Visitor Chat, the page', () => {
         openIt();
         expect(row()).toBe('Waiting');
         expect(visitor.calls).toEqual(['join', 'read 1']);
+        expect(visitor.rooms, 'the live channel is asked for once it is taken').toEqual(['c1']);
         fixture.componentInstance.draft.set('Yes, on Thursdays.');
         fixture.componentInstance.send();
         draw();
@@ -173,6 +182,19 @@ describe('Visitor Chat, the page', () => {
         draw();
         expect(row(), 'read as it comes, on the open page').toBe('Waiting');
         expect(text('.lc-thread')).toContain('Thank you.');
+    });
+
+    it('shows what was written before the live channel stood, once and in its place', () => {
+        openIt();
+        visitor.writes('visitor', 'Are you there?', false);
+        draw();
+        expect(text('.lc-thread')).not.toContain('Are you there?');
+        visitor.nudges.next('live');
+        visitor.nudges.next('live');
+        draw();
+        const shown = [...el().querySelectorAll('.lc-msg')].map((m) => m.textContent ?? '');
+        expect(shown).toHaveLength(2);
+        expect(shown[1]).toContain('Are you there?');
     });
 
     it("writes a row's time as the other lists do, the whole date over it", () => {
@@ -201,8 +223,10 @@ describe('Visitor Chat, the page', () => {
         press('End conversation');
         press('Closed');
         visitor.calls.length = 0;
+        visitor.rooms.length = 0;
         openIt();
         expect(visitor.calls, 'neither taken nor marked as read').toEqual([]);
+        expect(visitor.rooms, 'and no live channel is asked for').toEqual([]);
         expect(text('.lc-thread')).toContain('Do you deliver to Leeds?');
         expect(text('.lc-ended')).toContain('This conversation has ended.');
         expect(el().querySelector('.lc-composer')).toBeNull();

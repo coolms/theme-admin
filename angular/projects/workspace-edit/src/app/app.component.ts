@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, Injector, OnInit, ViewContainerRef, type Signal, type Type, afterNextRender, computed, effect, inject, signal, viewChild } from '@angular/core';
+import { afterNextRender, ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, Injector, OnInit, type Signal, signal, type Type, untracked, viewChild, ViewContainerRef } from '@angular/core';
 import { DIALOG_DATA } from '@angular/cdk/dialog';
 import {
     changed,
@@ -44,6 +44,7 @@ import { openPage, type PageOpening } from './open/open-page';
 import { NOT_AVAILABLE, sharedAddress } from './open/shared-file';
 import { kitConfigOf, readEditorsPart, type EditorsPart } from './session/editors-config';
 import { PAGE_FETCH, PAGE_SESSION } from './session/page-providers';
+import { UnreadableFile } from './session/unreadable-file';
 import { Store } from '@ngxs/store';
 import { SetAppConfig } from '@coolms/core-angular';
 
@@ -210,6 +211,8 @@ export class AppComponent implements OnInit {
     /** The host has been told the page is ready: from then on it hears the mode. */
     private readonly ready = signal(false);
     private readonly tellMode = modeTeller(window);
+    /** Whether the server could read the file. */
+    private readonly unreadable = inject(UnreadableFile);
     /** Set when the page closed: what a leave the host asked for came to. */
     private closed = false;
     /** Where a chosen trail link leads, while the page closes to go there. */
@@ -237,6 +240,12 @@ export class AppComponent implements OnInit {
         effect(() => {
             const mode = this.state()?.mode;
             if (this.ready() && (mode === 'edit' || mode === 'view')) this.tellMode(mode);
+        });
+        effect(() => {
+            const said = this.unreadable.said();
+            const o = untracked(this.opening);
+            if (!this.ready() || said === null || o?.kind !== 'opened') return;
+            tellFrame(window, { type: 'coolms.editor.unreadable', path: o.address.path, reason: said.reason });
         });
         const heard = (event: MessageEvent): void => {
             if (asksToLeave(event, window)) this.leave();

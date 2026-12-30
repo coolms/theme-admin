@@ -12,6 +12,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
+    ElevationCoverComponent,
     DateTimeFormatService,
     DynamicFormComponent,
     ElevationRequiredComponent,
@@ -24,7 +25,7 @@ import { forkJoin } from 'rxjs';
 import { IdentityApiService } from './identity-api.service';
 import { readValue } from './memberships-field.component';
 import { CreateUserDto, IdentityUserDto, type MembershipsValue } from './identity.types';
-import { AppConfigState, CmsLoaderComponent, ElevatedWindows, ErrorHandlerService, isElevationRefusal } from '@coolms/core-angular';
+import { AppConfigState, CmsLoaderComponent, ErrorHandlerService, isElevationRefusal } from '@coolms/core-angular';
 import { UserDeletionPanelComponent } from './user-deletion-panel.component';
 
 interface UserEditDialogData {
@@ -37,9 +38,10 @@ interface UserEditDialogData {
     selector: 'app-user-edit-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [CmsLoaderComponent, DynamicFormComponent, ElevationRequiredComponent, UserDeletionPanelComponent],
+    imports: [ElevationCoverComponent, CmsLoaderComponent, DynamicFormComponent, ElevationRequiredComponent, UserDeletionPanelComponent],
     template: `
         <div class="cms-dialog ued-dialog" [class.cms-dialog--wide]="wide()" [class.cms-dialog--medium]="!wide()" data-test="user-edit-dialog">
+            <cms-elevation-cover />
             <div class="cms-dialog-header">
                 <span>
                     <i class="bi bi-{{ triggerIcon }} me-1"></i>
@@ -110,7 +112,7 @@ interface UserEditDialogData {
                     <button type="button" class="cms-btn" (click)="close()">Cancel</button>
                     <button type="button" class="cms-btn cms-btn-primary" data-test="user-dialog-save"
                             [disabled]="!canSave()" (click)="form()?.submit()">
-                        {{ form()?.saving() ? 'Saving…' : (isCreateMode ? 'Create' : windows.saveLabel()) }}
+                        {{ form()?.saving() ? 'Saving…' : (isCreateMode ? 'Create' : 'Save') }}
                     </button>
                 </div>
             }
@@ -146,8 +148,6 @@ export class UserEditDialogComponent implements OnInit {
     }
 
     private readonly dialogRef  = inject(DialogRef);
-    /** The rule for an elevated window: closed with its page when the elevation ends, unless it holds changes. */
-    protected readonly windows = inject(ElevatedWindows);
     /** Whether the form holds changes not saved yet. */
     protected readonly dirty = signal(false);
     private readonly dialogData = inject(DIALOG_DATA) as UserEditDialogData;
@@ -215,9 +215,6 @@ export class UserEditDialogComponent implements OnInit {
     }
 
     ngOnInit(): void {
-        // An account is read and changed in an elevated session only: the window follows the elevation's end.
-        const off = this.windows.register({ dirty: () => this.dirty(), close: () => this.dialogRef.close(this.deletionChanged ? true : null) });
-        this.destroyRef.onDestroy(off);
         if (this.isCreateMode) {
             this.loadingUser.set(false);
             return;
