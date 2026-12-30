@@ -179,33 +179,6 @@ describe('MessagesPageComponent -- the composer\'s focus', () => {
         expect(el().querySelector('.msg__send')?.getAttribute('title')).toBe('Send (Enter)');
     });
 
-    it('with the bar open, Enter is a new line and Ctrl+Enter or Cmd+Enter sends', async () => {
-        posted.length = 0;
-        await show();
-        TestBed.inject(ChatFormatBar).open.set(true);
-        fixture.detectChanges();
-        const text = el().querySelector<HTMLElement>('.msg__composer-shell [contenteditable="true"]')!;
-        text.focus();
-        const press = (held: KeyboardEventInit): void => {
-            fixture.componentInstance.composerHtml.set('<p>Hello</p>');
-            text.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ...held, bubbles: true, cancelable: true }));
-        };
-        press({});
-        expect(posted.length, 'Enter').toBe(0);
-        press({ ctrlKey: true });
-        expect(posted.length, 'Ctrl+Enter').toBe(1);
-        expect(el().querySelector('.msg__send')?.getAttribute('title')).toBe('Send (Ctrl+Enter)');
-
-        // A send still under way takes no other: Cmd+Enter on the conversation opened anew.
-        fixture.destroy();
-        await show();
-        const again = el().querySelector<HTMLElement>('.msg__composer-shell [contenteditable="true"]')!;
-        again.focus();
-        fixture.componentInstance.composerHtml.set('<p>Hello</p>');
-        again.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', metaKey: true, bubbles: true, cancelable: true }));
-        expect(posted.length, 'Cmd+Enter').toBe(2);
-    });
-
     it('Shift+Enter is one new line in the text, and twice an empty one between', async () => {
         await show();
         const text = el().querySelector<HTMLElement>('.msg__composer-shell [contenteditable="true"]')!;
@@ -223,18 +196,74 @@ describe('MessagesPageComponent -- the composer\'s focus', () => {
         expect(fixture.componentInstance.composerHtml()).toBe('<p>one<br>two<br><br>three</p>');
     });
 
-    it('with the bar open, Enter is one new line too', async () => {
-        await show();
-        TestBed.inject(ChatFormatBar).open.set(true);
-        fixture.detectChanges();
-        const text = el().querySelector<HTMLElement>('.msg__composer-shell [contenteditable="true"]')!;
-        text.focus();
-        document.execCommand('insertText', false, 'one');
-        await settled();
-        text.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true }));
-        document.execCommand('insertText', false, 'two');
-        await settled();
-        expect(fixture.componentInstance.composerHtml()).toBe('<p>one<br>two</p>');
+    describe.each([['open', true], ['closed', false]] as const)('Enter by where the cursor stands, with the bar %s', (_bar, open) => {
+        const list = (name: string): object => ({
+            id: `block:${name}`, group: 'block', priority: 1, icon: 'bi bi-list', label: name, actionType: 'tiptap.toggleNode',
+            actionParams: { name }, extensions: [name, 'listItem'], stateKeys: [name],
+        });
+        let text: HTMLElement;
+
+        beforeEach(async () => {
+            posted.length = 0;
+            TestBed.overrideProvider(EDITOR_MANIFEST_PROVIDER, { useValue: {
+                getProfile: () => ({ contributors: [list('bulletList'), list('orderedList')], allowedWidgets: [] }),
+            } });
+            await show();
+            TestBed.inject(ChatFormatBar).open.set(open);
+            fixture.detectChanges();
+            text = el().querySelector<HTMLElement>('.msg__composer-shell [contenteditable="true"]')!;
+            text.focus();
+        });
+        // One sign at a time: the editor reads what was typed after each, as it does from a keyboard.
+        const type = async (words: string): Promise<void> => {
+            for (const sign of words) {
+                document.execCommand('insertText', false, sign);
+                await new Promise(resolve => setTimeout(resolve));
+            }
+            await settled();
+        };
+        const enter = async (held: KeyboardEventInit = {}): Promise<void> => {
+            text.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', ...held, bubbles: true, cancelable: true }));
+            await settled();
+        };
+        const written = (): string => fixture.componentInstance.composerHtml();
+
+        it('sends outside a list, and Send says so', async () => {
+            await type('Hello');
+            await enter();
+            expect(posted.map(one => one.slice(0, 2))).toEqual([['d1', '<p>Hello</p>']]);
+            expect(el().querySelector('.msg__send')?.getAttribute('title')).toBe('Send (Enter)');
+        });
+
+        it.each([['- ', 'ul'], ['1. ', 'ol']])('a line that begins with "%s" is a list; Enter begins its next item, and at an empty one ends it', async (signs, tag) => {
+            await type(`${signs}one`);
+            await enter();
+            await type('two');
+            const bare = (): string => written().replace(/<(ul|ol)[^>]*>/g, '<$1>');
+            expect(bare()).toBe(`<${tag}><li><p>one</p></li><li><p>two</p></li></${tag}>`);
+            await enter();
+            await enter();
+            expect(bare()).toBe(`<${tag}><li><p>one</p></li><li><p>two</p></li></${tag}><p></p>`);
+            expect(posted.length, 'nothing was sent').toBe(0);
+            await enter();
+            expect(posted.length, 'out of the list Enter sends again').toBe(1);
+        });
+
+        it('Shift+Enter breaks the line, in an item too, and Ctrl+Enter sends from one', async () => {
+            await type('- one');
+            await enter({ shiftKey: true });
+            await type('more');
+            expect(written()).toMatch(/^<ul[^>]*><li><p>one<br>more<\/p><\/li><\/ul>$/);
+            expect(posted.length).toBe(0);
+            await enter({ ctrlKey: true });
+            expect(posted.length).toBe(1);
+        });
+
+        it('Cmd+Enter sends', async () => {
+            await type('Hello');
+            await enter({ metaKey: true });
+            expect(posted.length).toBe(1);
+        });
     });
 
     it('Aa shows the editor\'s toolbar and hides it again, and keeps the choice in the person\'s settings', async () => {

@@ -8,6 +8,9 @@ major number means here.
 
 ## Unreleased
 
+- **In Chat, Enter does what the place of the cursor asks for**: in a list it begins the next item and at an empty one
+  ends the list, in a block of code it begins a new line, and anywhere else it sends. Whether the formatting bar is open
+  changes nothing any more. Ctrl+Enter always sends, Shift+Enter always begins a new line.
 - **Another person signing in gets a page of their own**: where someone was signed in before in the same tab, the console
   is loaded anew. Until now the date formats, the call and the mail settings of the person before stayed until a reload.
 - **Ownership in File System says what it needs**: the names of people and groups are read in an elevated session only, and

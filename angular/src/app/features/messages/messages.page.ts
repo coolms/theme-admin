@@ -56,7 +56,7 @@ import { CHAT_FILE_MAX_BYTES, CHAT_FILES_MAX, filesNotRefused, filesRefusedWords
 import { FilesPickerSource } from '../vfs/files-picker-source';
 import { rangeOfText } from './quote-range';
 import { failureWords } from '../../shared/failure-words';
-import { composerAction, SEND_TITLE, sendTitle, sendsMessage } from './composer-send';
+import { composerAction, cursorWithin, SEND_TITLE, sendsMessage } from './composer-send';
 import { ChatFormatBar } from './chat-format-bar.service';
 import { compactTime, messageLayoutOf, startsRun as startsRunOf } from './message-layout.util';
 import {
@@ -91,8 +91,8 @@ const SETTINGS = 'settings';
  * link/code) and posts `bodyFormat:html` -- the backend sanitises the HTML to
  * the profile's allow-list on write, so nothing unsafe ever persists.
  * Messages render html via Angular's auto-sanitised `[innerHTML]` (plain bodies
- * still escape through `{{ }}`). The keys follow the chat input's rule ({@link composerAction}),
- * caught before the editor's keys: the bar closed, Enter sends; the bar open (Aa), Ctrl or Cmd with Enter sends.
+ * still escape through `{{ }}`). The keys follow the one rule of every client ({@link composerAction}), caught before
+ * the editor's keys: Enter sends, except in a list or a block of code, whether the formatting bar (Aa) is open or not.
  *
  * Attachments: a 📎 button uploads each picked file to the user's private
  * chat-uploads store (`POST /chat/attachments`, multipart) -> pending chips ->
@@ -695,7 +695,7 @@ const SETTINGS = 'settings';
                                                [content]="composerHtml()"
                                                [mountKey]="composerKey()"
                                                (contentChange)="onComposerInput($event)" />
-                                <button type="button" class="msg__send" [title]="sendTitle()" aria-label="Send"
+                                <button type="button" class="msg__send" [title]="sendTitle" aria-label="Send"
                                         data-test="chat-send"
                                         [disabled]="!canSend()"
                                         (click)="doSend()">
@@ -766,7 +766,7 @@ const SETTINGS = 'settings';
                                   (keydown)="onThreadKeydown($event)"></textarea>
                         <button type="button" class="msg__tp-send"
                                 [disabled]="sendingThreadReply() || !threadReply().trim()"
-                                (click)="sendThreadReply()" aria-label="Send reply" [title]="threadSendTitle"><i class="bi bi-send-fill"></i></button>
+                                (click)="sendThreadReply()" aria-label="Send reply" [title]="sendTitle"><i class="bi bi-send-fill"></i></button>
                     </div>
                     }
                 </aside>
@@ -1914,10 +1914,8 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
     /** Whether the formatting bar is open: the person's, for every client. */
     protected readonly formatBar = inject(ChatFormatBar);
 
-    /** What Send says under the pointer: the key that sends with the bar as it is. */
-    protected readonly sendTitle = computed(() => sendTitle(this.formatBar.open()));
-    /** The thread reply has no formatting bar: it sends as the closed bar does. */
-    protected readonly threadSendTitle = SEND_TITLE;
+    /** What Send says under the pointer, in the message's field and in a thread's reply. */
+    protected readonly sendTitle = SEND_TITLE;
 
     /** The conversation list's tree: the page's title, its header actions and the list's filters. */
     readonly listTree = 'navi.toolbar.chat.list';
@@ -2380,7 +2378,8 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
             }
         }
         if (this.ownKeys.has(ev)) return;
-        const action = composerAction(ev, this.formatBar.open());
+        const within = cursorWithin();
+        const action = composerAction(ev, within);
         if (action === 'send') {
             ev.preventDefault();
             ev.stopPropagation();
@@ -2388,14 +2387,14 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
             return;
         }
         if (action !== 'newline') return;
-        // A new line in a list is its next item, the editor's Enter; elsewhere a line break, the editor's Shift+Enter
-        // (a paragraph, which a message draws one empty line apart, would be Enter).
-        const at = globalThis.getSelection?.()?.anchorNode ?? null;
-        const inList = (at instanceof Element ? at : at?.parentElement ?? null)?.closest('li') != null;
-        if (ev.shiftKey === !inList) return;
+        // The editor's Enter begins the next item of a list, ends the list at an empty one and begins a new line of code
+        // (its Shift+Enter would leave the block). Its Shift+Enter breaks the line anywhere else, in an item too; its Enter
+        // would be a paragraph there, which a message draws one empty line apart.
+        const breaks = within === null || (within === 'list' && (ev.shiftKey || ev.altKey));
+        if (ev.shiftKey === breaks && !ev.altKey) return;
         ev.preventDefault();
         ev.stopPropagation();
-        const own = new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', shiftKey: !inList, bubbles: true, cancelable: true });
+        const own = new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', shiftKey: breaks, bubbles: true, cancelable: true });
         this.ownKeys.add(own);
         ev.target?.dispatchEvent(own);
     };
