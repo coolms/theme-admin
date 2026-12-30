@@ -16,7 +16,8 @@ import {
 } from '@coolms/ui-angular';
 import { IdentityApiService } from './identity-api.service';
 import { GroupPresetDialogComponent, type GroupPresetDialogData } from './group-preset-dialog.component';
-import type { GroupPresetDto, InvitationSpaceDto } from './identity.types';
+import type { GroupPresetDto } from './identity.types';
+import { namesOfGroups } from './section-offer';
 import { deleteForGoodQuestion } from '../../shared/delete-question';
 
 /** What the grid asks for: from the start or on, sorted and filtered as its header says. */
@@ -123,12 +124,12 @@ export class GroupPresetsListComponent implements OnInit {
         const epoch = ++this.loadEpoch;
         forkJoin({
             presets: this.identityApi.getGroupPresets({ filters: event.columnFilters, sort: event.sort ?? undefined }),
-            spaces:  this.identityApi.getInvitationSpaces().pipe(catchError(() => of([] as InvitationSpaceDto[]))),
+            offer:   this.identityApi.getFirstSectionOffer().pipe(catchError(() => of(null))),
         }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-            next: ({ presets, spaces }) => {
+            next: ({ presets, offer }) => {
                 // An answer to an earlier question does not stand in for the last one.
                 if (epoch !== this.loadEpoch) return;
-                this.labels.set(new Map(spaces.flatMap(s => s.modules.map(m => [m.groupId, `${s.label}: ${m.label}`] as const))));
+                this.labels.set(offer === null ? new Map<string, string>() : namesOfGroups(offer));
                 this.presets.set(presets);
                 this.loaded.set(true);
                 this.elevationRequired.set(false);

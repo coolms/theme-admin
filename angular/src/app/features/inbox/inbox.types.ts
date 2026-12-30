@@ -1,3 +1,5 @@
+import type { FormRenderDefinition } from '@coolms/core-angular';
+
 /**
  * Wire-shapes for the Inbox FE. Mirrors `InboxTaskResource`
  * on the backend.
@@ -20,6 +22,8 @@ export interface InboxTaskDto {
     readonly id:                   string;
     readonly processInstanceId:    string;
     readonly activityId:           string;
+    /** What its process calls the task. A server from before it was sent leaves it out. */
+    readonly name?:                string | null;
     readonly state:                TaskState;
     /** Frozen Form snapshot pointer (reserved; null today). */
     readonly formConfigVersionId:  string | null;
@@ -51,6 +55,11 @@ export interface InboxTaskDto {
     readonly contextSummary?:      string | null;
 }
 
+/** What a page calls the task. */
+export function taskName(task: InboxTaskDto): string {
+    return task.name ?? task.activityId;
+}
+
 /** Options for the paged list call. */
 export interface ListInboxTasksOptions {
     tab?:      InboxTab;
@@ -66,6 +75,11 @@ export interface InboxTasksPage {
     readonly totalItems: number;
     readonly page:       number;
     readonly pageSize:   number;
+}
+
+/** GET /inbox/tasks/{id}/form: the form of the task and, by field, what its process knows already. */
+export interface InboxTaskForm extends FormRenderDefinition {
+    readonly values: Record<string, unknown>;
 }
 
 /** Request body for POST /inbox/tasks/{id}/delegate. */

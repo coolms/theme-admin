@@ -8,6 +8,7 @@ import { KIT_EDITOR } from './editors/page-kit-editors';
 import { NOT_AVAILABLE } from './open/shared-file';
 import { pageSession, type FetchLike } from './session/page-api';
 import { PAGE_FETCH, PAGE_SESSION, providePage } from './session/page-providers';
+import { UnreadableFile } from './session/unreadable-file';
 
 /** A kit editor as far as the page knows one. */
 @Component({ standalone: true, template: `<p data-test="kit">drawn</p>` })
@@ -153,6 +154,19 @@ describe('the editors page after a save that was refused', () => {
         fixture.destroy();
         vi.restoreAllMocks();
         history.replaceState(null, '', here);
+    });
+
+    it('a file the server cannot read is said once to the window around the page, after it heard that the page is ready', async () => {
+        const told = await toldWhile(async () => {
+            await open('/home/u/a.png');
+            for (const reason of ['This file is damaged.', 'Another sentence.']) {
+                TestBed.inject(UnreadableFile).refused(422, { detail: reason });
+                await settle();
+            }
+        });
+        const types = told.map((one) => (one as { type: string }).type);
+        expect(types.indexOf('coolms.editor.ready')).toBe(0);
+        expect(told.filter((_, i) => types[i] === 'coolms.editor.unreadable')).toEqual([{ type: 'coolms.editor.unreadable', path: '/home/u/a.png', reason: 'This file is damaged.' }]);
     });
 
     it('Reload of a text file asks, then shows what the other person saved; declined, the edits stay', async () => {
