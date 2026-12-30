@@ -1,10 +1,11 @@
-import { HttpBackend, provideHttpClient } from '@angular/common/http';
+import { HttpBackend, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { InjectionToken, type EnvironmentProviders, type Provider } from '@angular/core';
 import { provideStore } from '@ngxs/store';
 import { AppConfigState } from '@coolms/core-angular';
 import type { Session } from '@coolms/ui-client';
 import { pageSession, type FetchLike } from './page-api';
 import { PageHttpBackend } from './page-http-backend';
+import { followsTheRead } from './unreadable-file';
 import { providePageDocumentEditor } from '../editors/page-editor-profiles';
 
 /** The page's one session: Workspace's sign-in, shared by the page's own calls and its editors' HttpClient calls. */
@@ -23,7 +24,7 @@ export function providePage(fetchFn: typeof fetch, origin: string): Array<Provid
     return [
         { provide: PAGE_SESSION, useValue: session },
         { provide: PAGE_FETCH, useValue: pageFetch },
-        provideHttpClient(),
+        provideHttpClient(withInterceptors([followsTheRead])),
         { provide: HttpBackend, useValue: new PageHttpBackend(session, fetchFn, origin) },
         // Read without code made from text, which the page's policy refuses.
         provideStore([AppConfigState], { compatibility: { strictContentSecurityPolicy: true } }),

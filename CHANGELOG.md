@@ -13,6 +13,10 @@ major number means here.
   level for each app that keeps content there. What can be given is the server's answer for the section, and no app or space
   is named in the console. The user dialog and the presets show the same two blocks. A server that does not answer it shows
   no invitation button.
+- **A task's form opens with what its process already knows.** The form of a task in the Inbox was empty, and whoever
+  completed it had to type again what the task was about.
+- **The Inbox calls a task by its name**, as "Approve the order", when it is opened, completed or delegated. It showed the
+  id of the step, and the key of the form beside it.
 - **The question before a file, a folder or a page is deleted says what is true now**: "You won't be able to restore it
   yourself." The server keeps what is deleted for 90 days, out of reach of the person who deleted it. Group presets, which
   shared the words, still say "This can't be undone.": nothing of them is kept.
@@ -24,16 +28,21 @@ major number means here.
 - **Documents asks for the shared folder only where a person may open it.** Before the places of the person were known the
   page took the shared folder for granted, and for some people each visit began with three refused requests.
 - **The console has an icon in the tab of the browser.** It named none, and the browser asked for one that is not there.
+- **The editors page tells the window around it that a file cannot be read** (`coolms.editor.unreadable`), once, when it is
+  opened: the Workspace then shows the file in its own viewer. A missing right, a missing file or a server that does not answer
+  is not said so.
 - **A link put on selected words keeps them**: in the page editor the words selected before Link was pressed were taken
   out, and the bare address stood in their place. They are the label of the link now. A picture, several paragraphs or
   cells of a table stay as they are, and the link goes behind them.
 - **Dynamic Chat is called Visitor Chat** on every screen of the console. Addresses and rights keep their names.
 - **A visitor's conversation says where it stands**: New until an operator takes it, Waiting when the visitor wrote last,
   Answered when an operator did, Closed when it has ended. New stayed on a conversation that was taken and answered.
-- **A dot marks a conversation with something not read yet**, and goes when it is opened. The number on the button of the
-  top bar counts what waits for the person: conversations nobody has taken, and their own with something not read. The
-  page, the panel and the button share one list, so the number falls at once; closing the panel stopped the button from
-  hearing of changes.
+- **A dot marks a conversation with something not read yet**, and goes when it is opened.
+- **The number on the Visitor Chat button is counted by the server**: the conversations in which a visitor waits for an
+  answer, among the ones nobody has taken and the person's own. The list is loaded only while the page or the panel is
+  open; before, every page of the console loaded it whole.
+- **An open conversation asks for its live channel once the operator takes part in it.** It asked before and was refused.
+  What was written until the channel stands is read then, so no message is missing.
 - **An operator can end a conversation.** It leaves the list and stands under the new tab Closed, where it can be read
   without being taken. When its visitor writes again it is back in the list, with its messages, and a press on its row
   opens it.

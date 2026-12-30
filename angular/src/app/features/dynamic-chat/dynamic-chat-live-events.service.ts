@@ -76,13 +76,17 @@ export class DynamicChatLiveEventsService {
         });
     }
 
-    /** Subscribe to a conversation's room channel; emits each nudge. */
-    watchRoom(conversationId: string): Observable<RoomNudge> {
+    /**
+     * Subscribe to a conversation's room channel; emits each nudge, and 'live' each time the channel stands, the first
+     * time and after a break: nothing written before that is sent again, so the reader asks for it.
+     */
+    watchRoom(conversationId: string): Observable<RoomNudge | 'live'> {
         const channel = `chat.room.${conversationId}`;
 
-        return new Observable<RoomNudge>(subscriber => {
+        return new Observable<RoomNudge | 'live'>(subscriber => {
             let unsubscribed = false;
             let publicationHandler: ((ctx: { data: unknown }) => void) | null = null;
+            const standing = (): void => subscriber.next('live');
 
             this.client.connect()
                 .then(() => {
@@ -98,6 +102,7 @@ export class DynamicChatLiveEventsService {
                         }
                     };
                     sub.on('publication', publicationHandler);
+                    sub.on('subscribed', standing);
                     if (sub.state !== 'subscribed') {
                         sub.subscribe();
                     }
@@ -108,6 +113,7 @@ export class DynamicChatLiveEventsService {
                 unsubscribed = true;
                 const sub = this.tryGetSubscription(channel);
                 if (sub !== null) {
+                    sub.off('subscribed', standing);
                     if (publicationHandler !== null) {
                         sub.off('publication', publicationHandler);
                     }
