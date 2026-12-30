@@ -118,3 +118,4 @@ import '../../../ui-angular/src/ui/range-picker/range-pickers-words.spec';
 import '../../../ui-angular/src/ui/range-picker/datetime-range-picker.choose.spec';
 import '../../../ui-angular/src/ui/dialog/confirm-question.spec';
 import '../../../ui-angular/src/ui/state/elevation-cover.component.spec';
+import '../../../ui-angular/src/ui/editor-host/editor-places.spec';
