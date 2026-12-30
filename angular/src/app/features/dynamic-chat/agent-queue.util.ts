@@ -1,6 +1,5 @@
 /**
- * How the visitor queue is counted and ordered, and what a person has read of it: one rule for the page, the panel of the
- * top bar and the number on its button.
+ * How the visitor queue is ordered, and what a person has read of it: one rule for the page and the panel of the top bar.
  */
 import { stateOf, type Stated } from './conversation-state';
 
@@ -13,22 +12,6 @@ export interface QueueEntry extends Stated {
     readonly assignedToMe?: boolean;
     /** The visitor wrote something the person looking has not opened. */
     readonly unread?: boolean;
-}
-
-/**
- * The conversation waits for this person: nobody has it, or it is theirs and the visitor wrote something they have not
- * opened. One that has ended waits for nobody.
- */
-export function waitsForMe(entry: QueueEntry): boolean {
-    if (stateOf(entry) === 'closed') {
-        return false;
-    }
-    return !entry.agents?.length || (entry.assignedToMe === true && entry.unread === true);
-}
-
-/** How many conversations wait for this person: the number on the button of the top bar. */
-export function countWaitingForMe(entries: readonly QueueEntry[]): number {
-    return entries.filter(waitsForMe).length;
 }
 
 /** The list with the unread mark taken off every conversation read as far as it goes (`readUpTo`: id to message number). */

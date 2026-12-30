@@ -32,10 +32,12 @@ major number means here.
 - **Dynamic Chat is called Visitor Chat** on every screen of the console. Addresses and rights keep their names.
 - **A visitor's conversation says where it stands**: New until an operator takes it, Waiting when the visitor wrote last,
   Answered when an operator did, Closed when it has ended. New stayed on a conversation that was taken and answered.
-- **A dot marks a conversation with something not read yet**, and goes when it is opened. The number on the button of the
-  top bar counts what waits for the person: conversations nobody has taken, and their own with something not read. The
-  page, the panel and the button share one list, so the number falls at once; closing the panel stopped the button from
-  hearing of changes.
+- **A dot marks a conversation with something not read yet**, and goes when it is opened.
+- **The number on the Visitor Chat button is counted by the server**: the conversations in which a visitor waits for an
+  answer, among the ones nobody has taken and the person's own. The list is loaded only while the page or the panel is
+  open; before, every page of the console loaded it whole.
+- **An open conversation asks for its live channel once the operator takes part in it.** It asked before and was refused.
+  What was written until the channel stands is read then, so no message is missing.
 - **An operator can end a conversation.** It leaves the list and stands under the new tab Closed, where it can be read
   without being taken. When its visitor writes again it is back in the list, with its messages, and a press on its row
   opens it.
