@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, inject, ViewChild } fro
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ErrorHandlerService } from '@coolms/core-angular';
-import { DynamicFormComponent, ModalComponent, ToastService } from '@coolms/ui-angular';
+import { ElevationCoverComponent, DynamicFormComponent, ModalComponent, ToastService } from '@coolms/ui-angular';
 import { IdentityApiService } from './identity-api.service';
 
 export interface LegalHoldDialogData {
@@ -20,9 +20,10 @@ export interface LegalHoldDialogData {
     selector: 'app-legal-hold-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [ModalComponent, DynamicFormComponent],
+    imports: [ElevationCoverComponent, ModalComponent, DynamicFormComponent],
     template: `
         <app-modal [title]="'Place a hold on ' + data.accountLabel" [width]="520">
+            <cms-elevation-cover />
             <app-dynamic-form
                 #dynamicForm
                 [formId]="formId"

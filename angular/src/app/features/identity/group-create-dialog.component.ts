@@ -3,7 +3,7 @@ import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { Store } from '@ngxs/store';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ErrorHandlerService, AppConfigState } from '@coolms/core-angular';
-import { DynamicFormComponent, ModalComponent, ToastService } from '@coolms/ui-angular';
+import { ElevationCoverComponent, DynamicFormComponent, ModalComponent, ToastService } from '@coolms/ui-angular';
 import { IdentityApiService } from './identity-api.service';
 import { IdentityGroupDto } from './identity.types';
 
@@ -11,9 +11,10 @@ import { IdentityGroupDto } from './identity.types';
     selector: 'app-group-create-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [ModalComponent, DynamicFormComponent],
+    imports: [ElevationCoverComponent, ModalComponent, DynamicFormComponent],
     template: `
         <app-modal [title]="isEdit ? 'Edit Group' : 'New Group'" style="width:480px">
+            <cms-elevation-cover />
             <app-dynamic-form
                 #dynamicForm
                 [formId]="formId"
