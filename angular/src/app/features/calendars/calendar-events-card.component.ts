@@ -21,7 +21,7 @@ import type { EventApi } from 'fullcalendar';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { filter, forkJoin, of, shareReplay, throwError } from 'rxjs';
 
-import { CalendarDto, CalendarHolidayPreviewDto, CalendarItemDto, CalendarItemStatusCode, CalendarItemTypeCode, CreateCalendarItemDto, HolidayPreviewItemDto } from './calendars.types';
+import { CalendarDto, CalendarHolidayPreviewDto, CalendarItemDto, CalendarItemStatusCode, CalendarItemTypeCode, CreateCalendarItemDto, HolidayPreviewItemDto, mayReadHolidays } from './calendars.types';
 import { CalendarColoursService } from './calendar-colours.service';
 import { calendarItemChangedSinceRead, CalendarItemNotReadError, CalendarsApiService } from './calendars-api.service';
 import { leftBehindMessage } from './series-change.util';
@@ -539,7 +539,7 @@ export class CalendarEventsCardComponent implements OnInit, AfterViewInit, OnDes
         const toIso   = to.toISOString();
 
         // Holiday backgrounds: union of years touched by [from, to).
-        const years = this.uniqueYearsBetween(from, to);
+        const years = mayReadHolidays(this.calendar()) ? this.uniqueYearsBetween(from, to) : [];
         const holidaysObs = forkJoin(
             years.map(y => this.fetchHolidayYear(slug, y)),
         );

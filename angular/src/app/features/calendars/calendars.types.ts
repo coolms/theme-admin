@@ -41,6 +41,16 @@ export interface CalendarDto {
     readonly isDefaultPersonal?: boolean;
     readonly createdAt?:     string;
     readonly updatedAt?:     string;
+    /** What each action on this calendar comes to for the caller: `allowed`, `elevate` or `denied`. */
+    readonly capabilities?: Readonly<Record<string, string>>;
+}
+
+/**
+ * Whether the holidays of a calendar, and the rules they come from, are the caller's to read. Asked for unless the
+ * server's answer says `denied`; an answer that does not name it is asked, and refused by the server where it must be.
+ */
+export function mayReadHolidays(calendar: Pick<CalendarDto, 'capabilities'>): boolean {
+    return calendar.capabilities?.['calendar.holiday.read'] !== 'denied';
 }
 
 /** Holiday rule type, mirrors backend `HolidayRuleType` enum values. */

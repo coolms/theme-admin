@@ -26,6 +26,7 @@ import { provideElevationPrompt } from './shell/elevation-prompt.provider';
 import { providePreferencesNotice } from './shell/preferences-notice.provider';
 import { provideOverlayStacking } from './shell/overlay-stacking.provider';
 import { CallsEndWithTheSession } from './features/rtc/calls-end-with-the-session.service';
+import { APageServesOnePerson } from './shell/a-page-serves-one-person.service';
 import { SectionState } from './features/sections/section.state';
 
 // The shell's own registry binding: the shared dynamic-record list from
@@ -122,6 +123,8 @@ export const appConfig: ApplicationConfig = {
         // A signed-out browser closes its own calls: the server ends a 1:1
         // call by telling the OTHER party, and this one never hears it.
         provideAppInitializer(() => inject(CallsEndWithTheSession).start()),
+        // Another person signing in where someone was signed in before gets a page loaded anew.
+        provideAppInitializer(() => inject(APageServesOnePerson).start()),
         // Centrifugo realtime replaces the
         // 2 s polling stream. `PollingNotificationStreamService` stays
         // in the repo as a fallback reference; remove once

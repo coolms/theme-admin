@@ -8,6 +8,12 @@ major number means here.
 
 ## Unreleased
 
+- **Another person signing in gets a page of their own**: where someone was signed in before in the same tab, the console
+  is loaded anew. Until now the date formats, the call and the mail settings of the person before stayed until a reload.
+- **Ownership in File System says what it needs**: the names of people and groups are read in an elevated session only, and
+  without one the window opened with two empty lists. It offers to elevate now, or says the server's refusal.
+- **A calendar asks for its holidays only where the person may read them**, by the calendar's own answer; the tab of the
+  holiday rules is shown to them alone. The tabs of the calendar's settings stand whole on a phone.
 - **Whoever chooses the access of a group is told whom it includes**: File System (Permissions and Ownership) and the
   Media library (an image and a collection) show under the group what the server says of it. For the group that every
   account is in this is "Everyone who is signed in, including customers". Nothing is shown where the server says nothing.
