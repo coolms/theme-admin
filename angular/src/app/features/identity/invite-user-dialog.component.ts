@@ -42,7 +42,7 @@ function problemType(err: unknown): string | null {
             <form class="iud" (submit)="$event.preventDefault(); submit()">
                 <div class="iud-body">
                     @if (offer()?.lettersKept) {
-                        <div class="iud-note iud-note--first" data-test="invite-kept">
+                        <div class="iud-note iud-note--warning" data-test="invite-kept">
                             Email stays on this machine and reaches nobody. Invite from the public address of the site.
                         </div>
                     }
@@ -179,7 +179,7 @@ function problemType(err: unknown): string | null {
         .iud-said { margin: var(--cms-space-4, 16px) 0 var(--cms-space-2, 8px); color: var(--cms-danger-text); overflow-wrap: anywhere; }
         .iud-note { margin: var(--cms-space-4, 16px) 0 0; padding: var(--cms-space-2, 8px) var(--cms-space-3, 12px); overflow-wrap: anywhere;
             border: 1px solid var(--cms-border); border-radius: var(--cms-radius-md, 8px); background: var(--cms-surface-muted); color: var(--cms-text); }
-        .iud-note--first { margin: 0 0 var(--cms-space-4, 16px); }
+        .iud-note--warning { margin: 0 0 var(--cms-space-4, 16px); border-color: var(--cms-warning-subtle-border); background: var(--cms-warning-subtle); color: var(--cms-warning-text); }
         .iud-save-preset { margin-right: auto; }
         .iud-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--cms-space-2, 8px); margin-top: var(--cms-space-4, 16px); }
         @media (min-width: 560px) {
