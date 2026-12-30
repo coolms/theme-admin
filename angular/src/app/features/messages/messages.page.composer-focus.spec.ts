@@ -201,12 +201,13 @@ describe('MessagesPageComponent -- the composer\'s focus', () => {
             id: `block:${name}`, group: 'block', priority: 1, icon: 'bi bi-list', label: name, actionType: 'tiptap.toggleNode',
             actionParams: { name }, extensions: [name, 'listItem'], stateKeys: [name],
         });
+        const code = { ...list('codeBlock'), extensions: ['codeBlock'] };
         let text: HTMLElement;
 
         beforeEach(async () => {
             posted.length = 0;
             TestBed.overrideProvider(EDITOR_MANIFEST_PROVIDER, { useValue: {
-                getProfile: () => ({ contributors: [list('bulletList'), list('orderedList')], allowedWidgets: [] }),
+                getProfile: () => ({ contributors: [list('bulletList'), list('orderedList'), code], allowedWidgets: [] }),
             } });
             await show();
             TestBed.inject(ChatFormatBar).open.set(open);
@@ -247,6 +248,17 @@ describe('MessagesPageComponent -- the composer\'s focus', () => {
             expect(posted.length, 'nothing was sent').toBe(0);
             await enter();
             expect(posted.length, 'out of the list Enter sends again').toBe(1);
+        });
+
+        // No message holds a block of code today; the rule stands for the day the field offers one.
+        it('begins a new line in a block of code, and Ctrl+Enter sends from one', async () => {
+            await type('``` one');
+            await enter();
+            await type('two');
+            expect(text.querySelector('pre code')?.textContent).toBe('one\ntwo');
+            expect(posted.length, 'nothing was sent').toBe(0);
+            await enter({ ctrlKey: true });
+            expect(posted.length).toBe(1);
         });
 
         it('Shift+Enter breaks the line, in an item too, and Ctrl+Enter sends from one', async () => {
