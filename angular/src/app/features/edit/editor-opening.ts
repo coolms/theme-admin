@@ -28,6 +28,8 @@ export function openingOf(kind: EditorKind, chosen: Readonly<Record<string, unkn
  * The person's choice per editor kind, in their settings (`/auth/me/settings/editors`, key `opening`). Read once; a
  * choice is kept for the person's next opening. Where the settings cannot be read or saved, the choice holds for this
  * visit only and nothing is said: where an editor opens is no reason to stop the person's work.
+ *
+ * Asked for as plain JSON: in the server's own choice of form the section's keys are lost, and no choice would be found.
  */
 @Injectable({ providedIn: 'root' })
 export class EditorOpenings {
@@ -39,7 +41,9 @@ export class EditorOpenings {
     async read(): Promise<Readonly<Record<string, unknown>>> {
         if (this.chosen !== null) return this.chosen;
         try {
-            const answer = await firstValueFrom(this.http.get<{ opening?: unknown }>(this.address(), { observe: 'response' }));
+            const answer = await firstValueFrom(this.http.get<{ opening?: unknown }>(this.address(), {
+                observe: 'response', headers: { Accept: 'application/json' },
+            }));
             const opening = answer.body?.opening;
             this.chosen = opening !== null && typeof opening === 'object' && !Array.isArray(opening) ? { ...(opening as Record<string, unknown>) } : {};
             this.version = answer.headers.get('ETag');
@@ -55,7 +59,11 @@ export class EditorOpenings {
         try {
             const answer = await firstValueFrom(this.http.patch<unknown>(this.address(), { opening: chosen }, {
                 observe: 'response',
-                headers: { 'Content-Type': 'application/merge-patch+json', ...(this.version ? { 'If-Match': this.version } : {}) },
+                headers: {
+                    Accept: 'application/json',
+                    'Content-Type': 'application/merge-patch+json',
+                    ...(this.version ? { 'If-Match': this.version } : {}),
+                },
             }));
             this.version = answer.headers.get('ETag') ?? this.version;
         } catch {
