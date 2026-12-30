@@ -27,6 +27,8 @@ export interface CollectionInfo {
     ownerIsMe: boolean | null;
     /** Whether the caller may change permissions (owner OR ROLE_MEDIA_LIBRARY). */
     canManage: boolean | null;
+    /** Whom its group includes, in the server's words, for a person who may change the access. */
+    groupDescription?: string | null;
 }
 
 @Injectable({ providedIn: 'root' })

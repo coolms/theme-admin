@@ -22,6 +22,8 @@ export interface NodeDto {
     gid:           string;
     /** The name of its group; the id when the group is gone. */
     gname?:        string;
+    /** Whom that group includes, in the server's words, for a person who may change the access; null for anyone else. */
+    groupDescription?: string | null;
     createdAt:     string;
     updatedAt:     string;
     /** Display title (real Node column; admin-facing). Distinct from `pageTitle` which is SSR <title> override. */
