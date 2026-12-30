@@ -7,8 +7,8 @@ import { ModalComponent, UserSearchSelectComponent } from '@coolms/ui-angular';
 /** Data passed into the dialog from the consumer page. */
 export interface DelegateDialogData {
     readonly taskId: string;
-    /** Activity id (BPMN element id) for display in the dialog title. */
-    readonly activityId: string;
+    /** What the dialog's title calls the task. */
+    readonly name: string;
 }
 
 /** Returned via DialogRef.close() on confirm; null on cancel. */
@@ -35,7 +35,7 @@ export interface DelegateDialogResult {
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [ModalComponent, UserSearchSelectComponent],
     template: `
-        <app-modal [title]="'Delegate task: ' + data.activityId" [width]="440">
+        <app-modal [title]="'Delegate task: ' + data.name" [width]="440">
             <p style="margin: 0 0 12px 0; color: var(--cms-text-muted, #4b5563);">
                 Pick the user this task should be handed off to.
             </p>

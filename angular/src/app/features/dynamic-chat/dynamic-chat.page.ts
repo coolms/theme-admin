@@ -980,16 +980,15 @@ export class DynamicChatPageComponent implements OnInit {
                 if (this.pendingPreselect !== null && this.queue.settled()) this.queue.refresh();
             });
 
-        // OPEN THREAD -- (re)subscribe to the room channel whenever the
-        // selected conversation changes. Subscribing needs no membership;
-        // the nudge handler no-ops until we've joined.
-        toObservable(this.selectedId)
+        // The open conversation, live: its channel is for those who take part in it, so it is asked for once this person
+        // has joined, and not at all for an ended one that is only read.
+        toObservable(computed(() => (this.agentParticipantId() === null ? null : this.selectedId())))
             .pipe(
                 switchMap(id => (id === null ? EMPTY : this.live.watchRoom(id))),
                 takeUntilDestroyed(this.destroyRef),
             )
             .subscribe({
-                next: nudge => this.onRoomNudge(nudge),
+                next: nudge => (nudge === 'live' ? this.readOn() : this.onRoomNudge(nudge)),
                 error: () => { /* realtime degrades silently — cursor read covers it */ },
             });
 
@@ -1227,11 +1226,8 @@ export class DynamicChatPageComponent implements OnInit {
                     if (this.selectedId() !== conversationId) {
                         return; // stale — user moved on
                     }
-                    this.messages.set([...msgs].sort((a, b) => a.seq - b.seq));
                     this.loadingThread.set(false);
-                    this.readOpen();
-                    this.hydrateImageAttachments(msgs);
-                    this.scrollToBottomSoon();
+                    this.appendMessages(msgs);
                 },
                 error: err => {
                     this.loadingThread.set(false);
@@ -1248,6 +1244,15 @@ export class DynamicChatPageComponent implements OnInit {
         }
         if (nudge.seq <= this.maxSeq()) {
             return; // already have it (e.g. our own just-posted message)
+        }
+        this.readOn();
+    }
+
+    /** Reads what was written in the open conversation after the last message shown. */
+    private readOn(): void {
+        const id = this.selectedId();
+        if (id === null) {
+            return;
         }
         this.api.listMessages(id, this.maxSeq())
             .pipe(takeUntilDestroyed(this.destroyRef))

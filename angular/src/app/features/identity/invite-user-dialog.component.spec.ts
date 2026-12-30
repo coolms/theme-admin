@@ -1,299 +1,366 @@
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
-import { NgTemplateOutlet } from '@angular/common';
 import { Dialog, DialogRef } from '@angular/cdk/dialog';
 import { HttpErrorResponse } from '@angular/common/http';
 import { of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { ErrorHandlerService } from '@coolms/core-angular';
+import { AppsAndSpacesComponent } from './apps-and-spaces.component';
 import { InviteUserDialogComponent, SUMMARY_WAIT_MS } from './invite-user-dialog.component';
 import { IdentityApiService } from './identity-api.service';
-import type { GroupPresetDto, InvitationSectionDto, InvitationSpaceDto, InvitationSummaryDto } from './identity.types';
+import type { GroupPresetDto, InvitationSectionDto, InvitationSummaryDto, SectionOfferDto } from './identity.types';
 
-/** An invitation names the address, the section and the groups of the ticked modules, as the server offers them. */
+/** An invitation names the address, the section and the groups of what is given, as the server offers it. */
 describe('InviteUserDialogComponent', () => {
     const SECTIONS: InvitationSectionDto[] = [{ key: 'workspace', label: 'Workspace' }, { key: 'partners', label: 'Partners' }];
-    const SPACES: InvitationSpaceDto[] = [
-        { key: 'shared', label: 'Shared', modules: [
-            { key: 'calendar', label: 'Calendar', description: 'Can use Calendar.', groupId: 'g-cal', on: true },
-            { key: 'document', label: 'Documents', description: null, groupId: 'g-doc', on: true },
-            { key: 'media_library', label: 'Media library', description: null, groupId: 'g-med', on: false },
-        ] },
-        { key: 'empty', label: 'Empty space', modules: [] },
+    const levels = (groupId: string, on = false) => [
+        { key: 'none', label: 'None', groupId: null, on: false },
+        { key: 'edit', label: 'Can edit', groupId, on },
     ];
+    const WORKSPACE: SectionOfferDto = {
+        key: 'workspace', label: 'Workspace', groupId: 'g-in',
+        apps: [
+            { key: 'mail', label: 'Mail', description: null, groupId: 'g-mail', on: true },
+            { key: 'document', label: 'Documents', description: 'Can create and edit their own documents.', groupId: 'g-doc', on: true },
+        ],
+        spaces: [
+            { key: 'shared', label: 'Shared', on: true, apps: [{ key: 'document', label: 'Documents', levels: levels('g-shared', true) }] },
+            { key: 'site:default', label: 'Website: Main Site', on: false, apps: [{ key: 'document', label: 'Documents', levels: levels('g-site') }] },
+        ],
+    };
+    const PARTNERS: SectionOfferDto = {
+        key: 'partners', label: 'Partners', spaces: [],
+        apps: [{ key: 'orders', label: 'Orders', description: null, groupId: 'g-orders', on: true }],
+    };
+    const TEAM: GroupPresetDto = { id: 'p1', name: 'Team member', description: 'All apps', groupIds: ['g-mail', 'g-doc', 'g-shared'] };
+    // An older one: it names the level in the space and not the app.
+    const OLDER: GroupPresetDto = { id: 'p2', name: 'Shared only', description: null, groupIds: ['g-shared', 'g-gone'] };
+
     let fixture: ComponentFixture<InviteUserDialogComponent>;
     let invite: ReturnType<typeof vi.fn>;
-    let getInvitationSpaces: ReturnType<typeof vi.fn>;
+    let getSectionOffer: ReturnType<typeof vi.fn>;
     let getInvitationSections: ReturnType<typeof vi.fn>;
-    let close: ReturnType<typeof vi.fn>;
     let getGroupPresets: ReturnType<typeof vi.fn>;
     let invitationSummary: ReturnType<typeof vi.fn>;
     let openDialog: ReturnType<typeof vi.fn>;
+    let close: ReturnType<typeof vi.fn>;
     let hasGroupPresets: boolean;
 
-    const refused = (status: number) => throwError(() => new HttpErrorResponse({ status }));
+    const refused = (status: number, type?: string) => throwError(() => new HttpErrorResponse({ status, error: type ? { type } : null }));
 
-    function mount(): void {
+    function mount(presets: GroupPresetDto[] = []): void {
         close = vi.fn();
+        getGroupPresets = vi.fn().mockReturnValue(of(presets));
         TestBed.configureTestingModule({
             providers: [
                 { provide: DialogRef, useValue: { close } },
-                { provide: IdentityApiService, useValue: { invite, getInvitationSpaces, getInvitationSections, getGroupPresets, invitationSummary, hasGroupPresets } },
+                { provide: IdentityApiService, useValue: { invite, getSectionOffer, getInvitationSections, getGroupPresets, invitationSummary, hasGroupPresets } },
                 { provide: Dialog, useValue: { open: openDialog } },
                 { provide: ErrorHandlerService, useValue: { humanize: (e: HttpErrorResponse) => `refused ${e.status}` } },
             ],
         });
-        TestBed.overrideComponent(InviteUserDialogComponent, { set: { imports: [NgTemplateOutlet], schemas: [NO_ERRORS_SCHEMA] } });
+        TestBed.overrideComponent(InviteUserDialogComponent, { set: { imports: [AppsAndSpacesComponent], schemas: [NO_ERRORS_SCHEMA] } });
         fixture = TestBed.createComponent(InviteUserDialogComponent);
         fixture.detectChanges();
-        // The space's modules open under its chip.
-        const chip = el().querySelector<HTMLButtonElement>('[data-space="shared"]');
-        if (chip !== null) { chip.click(); fixture.detectChanges(); }
     }
 
     beforeEach(() => {
         invite = vi.fn().mockReturnValue(of({ id: 'i1' }));
-        getInvitationSpaces = vi.fn().mockReturnValue(of(SPACES));
+        getSectionOffer = vi.fn().mockImplementation((key: string) => of(key === 'workspace' ? WORKSPACE : PARTNERS));
         getInvitationSections = vi.fn().mockReturnValue(of(SECTIONS));
-        getGroupPresets = vi.fn().mockReturnValue(of([]));
         invitationSummary = vi.fn().mockReturnValue(of(null));
         openDialog = vi.fn();
-        hasGroupPresets = false;
+        hasGroupPresets = true;
     });
 
     const el = (): HTMLElement => fixture.nativeElement as HTMLElement;
     const q = <T extends HTMLElement>(s: string): T | null => el().querySelector<T>(s);
+    const click = (s: string): void => { q<HTMLElement>(s)!.click(); fixture.detectChanges(); };
     const send = (): HTMLButtonElement => q<HTMLButtonElement>('[data-test="invite-send"]')!;
-    const box = (key: string): HTMLInputElement => q<HTMLInputElement>(`[data-module="${key}"]`)!;
-    const write = (value: string): void => {
-        const field = q<HTMLInputElement>('[data-test="invite-email"]')!;
+    const app = (key: string): HTMLButtonElement => q<HTMLButtonElement>(`[data-app="${key}"]`)!;
+    const boxes = (): (string | null)[] => [...el().querySelectorAll('[data-space]')].map(b => b.getAttribute('data-space'));
+    const level = (space: string, key: string): HTMLInputElement => q<HTMLInputElement>(`[data-space="${space}"] [data-level="${key}"]`)!;
+    const fill = (test: string, value: string): void => {
+        const field = q<HTMLInputElement>(`[data-test="${test}"]`)!;
         field.value = value;
         field.dispatchEvent(new Event('input'));
         fixture.detectChanges();
     };
-
-    it('lists the spaces that offer a module as chips, each opening its modules, ticked as the server suggests', () => {
-        mount();
-        const chips = [...el().querySelectorAll<HTMLButtonElement>('[data-space]')];
-        expect(chips.map(c => c.getAttribute('data-space'))).toEqual(['shared']);
-        expect(chips[0]!.getAttribute('aria-expanded')).toBe('true');
-        expect(chips[0]!.textContent!.replace(/\s+/g, ' ').trim()).toBe('Shared 2/3');
-        expect(['calendar', 'document', 'media_library'].map(k => box(k).checked)).toEqual([true, true, false]);
-        expect(el().textContent).toContain('Can use Calendar.');
-        chips[0]!.click();
-        fixture.detectChanges();
-        expect(q('[data-module="calendar"]'), 'closed again').toBeNull();
-    });
-
-    it('a preset ticks exactly its offered groups, and a tick changed afterwards marks it changed', () => {
-        const PRESETS: GroupPresetDto[] = [{ id: 'p1', name: 'Staff', description: 'Most people', groupIds: ['g-med', 'g-gone'] }];
-        getGroupPresets = vi.fn().mockReturnValue(of(PRESETS));
-        mount();
-        const chip = q<HTMLButtonElement>('[data-preset="p1"]')!;
-        chip.click();
-        fixture.detectChanges();
-        expect(['calendar', 'document', 'media_library'].map(k => box(k).checked), 'g-gone is not offered').toEqual([false, false, true]);
-        expect(chip.getAttribute('aria-pressed')).toBe('true');
-        expect(chip.textContent).not.toContain('changed');
-        box('calendar').click();
-        fixture.detectChanges();
-        expect(chip.textContent).toContain('(changed)');
-        write('ann@example.test');
+    const sent = (): string[] => {
+        fill('invite-email', 'ann@example.test');
         send().click();
-        expect(invite, 'groups only, no preset id').toHaveBeenCalledWith('ann@example.test', 'workspace', ['g-med', 'g-cal'], false);
-    });
+        return [...(invite.mock.lastCall![2] as string[])].sort();
+    };
 
-    it('saves the ticks as a preset, which the choice then starts from; the invitation still sends groups', () => {
-        hasGroupPresets = true;
-        openDialog = vi.fn().mockReturnValue({ closed: of({ id: 'p7', name: 'Desk', description: null, groupIds: ['g-cal', 'g-doc'] }) });
-        mount();
-        const save = q<HTMLButtonElement>('[data-test="invite-save-preset"]');
-        expect(save, 'ticks that are no preset yet can be saved as one').not.toBeNull();
-        save!.click();
-        fixture.detectChanges();
+    describe('the presets', () => {
+        it('are cards with the first one chosen, and Custom last', () => {
+            mount([TEAM, OLDER]);
+            const cards = [...el().querySelectorAll('.iud-card')];
+            expect(cards.map(c => c.querySelector('strong')!.textContent)).toEqual(['Team member', 'Shared only', 'Custom']);
+            expect(cards.map(c => c.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'false']);
+            expect(q('[data-test="offer-apps"]'), 'the apps are not shown yet').toBeNull();
+            expect(sent()).toEqual(['g-doc', 'g-mail', 'g-shared']);
+        });
 
-        expect(openDialog.mock.calls[0]?.[1]).toEqual({ data: { preset: null, groupIds: ['g-cal', 'g-doc'] } });
-        const chip = q<HTMLButtonElement>('[data-preset="p7"]')!;
-        expect(chip.getAttribute('aria-pressed'), 'the new preset is the one chosen').toBe('true');
-        expect(q('[data-test="invite-save-preset"]'), 'nothing left to save').toBeNull();
-        write('ann@example.test');
-        send().click();
-        expect(invite).toHaveBeenCalledWith('ann@example.test', 'workspace', ['g-cal', 'g-doc'], false);
-    });
+        it('one that names a level alone gives its app too, and nothing the section does not offer', () => {
+            mount([TEAM, OLDER]);
+            click('[data-preset="p2"]');
+            expect(sent()).toEqual(['g-doc', 'g-shared']);
+        });
 
-    it('offers no saving where the server keeps no presets', () => {
-        mount();
-        expect(q('[data-test="invite-save-preset"]')).toBeNull();
-    });
+        it('say what they give in the words of the server', () => {
+            vi.useFakeTimers();
+            try {
+                const said: InvitationSummaryDto = { lines: [], uses: ['Mail', 'Documents'], sees: ['Shared: documents (can edit)'], refused: [] };
+                invitationSummary = vi.fn().mockReturnValue(of(said));
+                mount([TEAM]);
+                vi.advanceTimersByTime(SUMMARY_WAIT_MS);
+                fixture.detectChanges();
+                expect(q('[data-test="invite-uses"]')!.textContent).toBe('Mail, Documents');
+                expect(q('[data-test="invite-sees"]')!.textContent).toBe('Shared: documents (can edit)');
+                expect(invitationSummary).toHaveBeenCalledExactlyOnceWith('workspace', ['g-mail', 'g-doc', 'g-shared']);
+            } finally {
+                vi.useRealTimers();
+            }
+        });
 
-    it('no presets row where the server offers none', () => {
-        mount();
-        expect(q('[data-test="invite-presets"]')).toBeNull();
-    });
+        it('open filled from the link, stay the choice until something changes, and Custom opens empty', () => {
+            mount([TEAM]);
+            click('[data-test="invite-change"]');
+            expect(app('mail').getAttribute('aria-pressed')).toBe('true');
+            expect(level('shared', 'edit').checked).toBe(true);
+            expect(el().textContent).toContain('Preset: Team member.');
+            app('mail').click();
+            fixture.detectChanges();
+            expect(el().textContent).toContain('Preset: Custom.');
 
-    it('the modules of no space are a block of their own, and their groups are sent like any other', () => {
-        getInvitationSpaces = vi.fn().mockReturnValue(of([...SPACES,
-            { key: 'services', label: 'Services', kind: 'services', modules: [{ key: 'chat', label: 'Chat', description: null, groupId: 'g-chat', on: false }] }]));
-        mount();
-        expect([...el().querySelectorAll('[data-space]')].map(c => c.getAttribute('data-space')), 'not a chip').toEqual(['shared']);
-        expect(q('[data-test="invite-services"] legend')!.textContent).toBe('Services');
-        box('chat').click();
-        write('ann@example.test');
-        send().click();
-        expect(invite).toHaveBeenCalledWith('ann@example.test', 'workspace', ['g-cal', 'g-doc', 'g-chat'], false);
-    });
+            click('[data-test="invite-back"]');
+            expect(q('[data-test="invite-custom"]')!.getAttribute('aria-pressed'), 'the choice made is kept').toBe('true');
+            click('[data-test="invite-custom"]');
+            expect(app('document').getAttribute('aria-pressed')).toBe('true');
 
-    it("says under the choices what the person will get, asked again after each change, and holds back what may not be given", () => {
-        vi.useFakeTimers();
-        try {
-            const said: InvitationSummaryDto = { lines: ['Shared: Calendar and Documents'], refused: [] };
-            invitationSummary = vi.fn().mockReturnValue(of(said));
+            click('[data-test="invite-back"]');
+            click('[data-preset="p1"]');
+            click('[data-test="invite-custom"]');
+            expect(el().querySelectorAll('[aria-pressed="true"]').length, 'from a preset it is empty').toBe(0);
+            expect(boxes()).toEqual([]);
+        });
+
+        it('with none saved it opens on the apps and spaces, as the server suggests them, with no way back', () => {
             mount();
-            vi.advanceTimersByTime(SUMMARY_WAIT_MS);
-            fixture.detectChanges();
-            expect(invitationSummary).toHaveBeenLastCalledWith('workspace', ['g-cal', 'g-doc']);
-            expect(q('[data-test="invite-summary"]')!.textContent).toContain('Shared: Calendar and Documents');
+            expect(app('mail').getAttribute('aria-pressed')).toBe('true');
+            expect(boxes(), 'the website is not given at first').toEqual(['shared']);
+            expect(q('[data-test="invite-back"]')).toBeNull();
+            expect(sent()).toEqual(['g-doc', 'g-mail', 'g-shared']);
+        });
 
-            invitationSummary.mockReturnValue(of({ lines: ['Shared: all three'], refused: [{ groupId: 'g-med', reason: 'Only an administrator gives this.' }] }));
-            box('media_library').click();
+        it('keep the choice made as a new one, which is then the chosen', () => {
+            const made: GroupPresetDto = { id: 'p7', name: 'Mail only', description: null, groupIds: ['g-mail'] };
+            openDialog = vi.fn().mockReturnValue({ closed: of(made) });
+            mount([TEAM]);
+            const save = (): HTMLButtonElement => q<HTMLButtonElement>('[data-test="invite-save-preset"]')!;
+            expect(save().disabled, 'a preset is saved already').toBe(true);
+            click('[data-test="invite-change"]');
+            app('document').click();
             fixture.detectChanges();
-            vi.advanceTimersByTime(SUMMARY_WAIT_MS - 1);
-            expect(invitationSummary, 'waits for the changes to settle').toHaveBeenCalledTimes(1);
-            vi.advanceTimersByTime(1);
+            save().click();
             fixture.detectChanges();
-            expect(invitationSummary).toHaveBeenLastCalledWith('workspace', ['g-cal', 'g-doc', 'g-med']);
-            expect(q('[data-test="invite-refused"]')!.textContent).toBe('Only an administrator gives this.');
-            write('ann@example.test');
-            expect(send().disabled, 'a ticked group that may not be given').toBe(true);
-            box('media_library').click();
+            expect(openDialog.mock.lastCall![1]).toEqual({ data: { preset: null, groupIds: ['g-mail'], section: 'workspace' } });
+            expect(el().textContent).toContain('Preset: Mail only.');
+        });
+    });
+
+    describe('the apps and the spaces', () => {
+        it('a row is there for a ticked app alone, and a box without one says so', () => {
+            mount();
+            expect(q('[data-space="shared"] [data-row="document"]')).not.toBeNull();
+            app('document').click();
             fixture.detectChanges();
+            expect(q('[data-space="shared"] [data-row]')).toBeNull();
+            expect(q('[data-space="shared"]')!.textContent).toContain('No app ticked above keeps content in this space.');
+            expect(sent(), 'the level went with its app').toEqual(['g-mail']);
+        });
+
+        it('an app that needs another can be ticked only with it, and says so', () => {
+            const orders = { key: 'orders', label: 'Orders', description: null, groupId: 'g-orders', on: false, needs: ['mail'] };
+            getSectionOffer = vi.fn().mockReturnValue(of({ ...WORKSPACE, apps: [...WORKSPACE.apps, orders] }));
+            mount();
+            expect(app('orders').disabled).toBe(false);
+            expect(q('[data-test="offer-needs"]')).toBeNull();
+            app('orders').click();
+            fixture.detectChanges();
+            app('mail').click();
+            fixture.detectChanges();
+            expect(app('orders').getAttribute('aria-pressed'), 'it went with the app it needs').toBe('false');
+            expect(app('orders').disabled).toBe(true);
+            expect(q('[data-test="offer-needs"]')!.textContent).toBe('Orders needs Mail.');
+            expect(sent()).toEqual(['g-doc', 'g-shared']);
+        });
+
+        it('one given without the app it needs can still be taken away', () => {
+            const orders = { key: 'orders', label: 'Orders', description: null, groupId: 'g-orders', on: false, needs: ['mail'] };
+            getSectionOffer = vi.fn().mockReturnValue(of({ ...WORKSPACE, apps: [...WORKSPACE.apps, orders] }));
+            mount([{ id: 'p3', name: 'Orders alone', description: null, groupIds: ['g-orders'] }]);
+            click('[data-test="invite-change"]');
+            expect(app('orders').getAttribute('aria-pressed')).toBe('true');
+            expect(app('orders').disabled).toBe(false);
+            expect(q('[data-test="offer-needs"]')!.textContent).toBe('Orders needs Mail.');
+        });
+
+        it('a level set to None leaves the box, Remove takes it away', () => {
+            mount();
+            level('shared', 'none').click();
+            fixture.detectChanges();
+            expect(boxes()).toEqual(['shared']);
+            click('[data-space="shared"] button');
+            expect(boxes()).toEqual([]);
+            expect(sent()).toEqual(['g-doc', 'g-mail']);
+        });
+
+        it('a space is found by a part of its name and added with nothing given in it yet', () => {
+            mount();
+            const add = (): HTMLButtonElement => q<HTMLButtonElement>('[data-test="offer-add-space"]')!;
+            expect(add().disabled).toBe(true);
+            fill('offer-find-space', 'nothing like it');
+            expect(add().disabled).toBe(true);
+            fill('offer-find-space', 'main');
+            add().click();
+            fixture.detectChanges();
+            expect(boxes()).toEqual(['shared', 'site:default']);
+            expect(level('site:default', 'none').checked).toBe(true);
+            expect(q('[data-test="offer-find-space"]'), 'no space is left to add').toBeNull();
+            level('site:default', 'edit').click();
+            fixture.detectChanges();
+            expect(sent()).toEqual(['g-doc', 'g-mail', 'g-shared', 'g-site']);
+        });
+
+        it('a space added is a choice of its own already, and gives nothing by itself', () => {
+            mount([TEAM]);
+            click('[data-test="invite-change"]');
+            expect(el().textContent).toContain('Preset: Team member.');
+            fill('offer-find-space', 'main');
+            click('[data-test="offer-add-space"]');
+            expect(boxes()).toEqual(['shared', 'site:default']);
+            expect(el().textContent).toContain('Preset: Custom.');
+            expect(sent()).toEqual(['g-doc', 'g-mail', 'g-shared']);
+        });
+
+        it('what may not be given says why, and holds the invitation back until it is taken away', () => {
+            vi.useFakeTimers();
+            try {
+                invitationSummary = vi.fn().mockReturnValue(of({ lines: [], refused: [{ groupId: 'g-mail', reason: 'Only an administrator gives this.' }] }));
+                mount();
+                vi.advanceTimersByTime(SUMMARY_WAIT_MS);
+                fixture.detectChanges();
+                expect(q('[data-test="offer-refused"]')!.textContent).toBe('Mail: Only an administrator gives this.');
+                fill('invite-email', 'ann@example.test');
+                expect(send().disabled).toBe(true);
+                app('mail').click();
+                fixture.detectChanges();
+                expect(send().disabled).toBe(false);
+            } finally {
+                vi.useRealTimers();
+            }
+        });
+    });
+
+    describe('the sections', () => {
+        it('are the ones of the server; the one picked brings its own apps, and no preset that gives nothing there', () => {
+            mount([TEAM]);
+            const pick = q<HTMLSelectElement>('[data-test="invite-section"]')!;
+            expect([...pick.options].map(o => o.textContent!.trim())).toEqual(['Workspace', 'Partners']);
+            pick.value = 'partners';
+            pick.dispatchEvent(new Event('change'));
+            fixture.detectChanges();
+            expect(el().textContent).toContain('Apps in Partners');
+            expect(q('[data-test="offer-spaces"]'), 'a section without spaces shows no block for them').toBeNull();
+            fill('invite-email', 'ann@example.test');
+            send().click();
+            expect(invite).toHaveBeenCalledWith('ann@example.test', 'partners', ['g-orders'], false);
+        });
+
+        it('with none there is nothing to send, and it says so', () => {
+            getInvitationSections = vi.fn().mockReturnValue(of([]));
+            mount();
+            fill('invite-email', 'ann@example.test');
+            expect(q('[data-test="invite-load-failure"]')!.textContent).toContain('no section');
+            expect(send().disabled).toBe(true);
+        });
+
+        it('nothing is sent while the offer is unknown; it says why, and asks again', () => {
+            getSectionOffer = vi.fn().mockReturnValueOnce(refused(503)).mockReturnValue(of(WORKSPACE));
+            mount();
+            fill('invite-email', 'ann@example.test');
+            expect(q('[data-test="invite-load-failure"]')!.textContent).toBe('refused 503');
+            expect(send().disabled).toBe(true);
+            click('[data-test="invite-retry"]');
+            expect(q('[data-test="invite-load-failure"]')).toBeNull();
             expect(send().disabled).toBe(false);
-        } finally {
-            vi.useRealTimers();
-        }
+        });
     });
 
-    it('a list longer than eight sits in a box with a search', () => {
-        const many = Array.from({ length: 10 }, (_, i) => ({ key: `m${i}`, label: i === 7 ? 'Wiki' : `Module ${i}`, description: null, groupId: `g${i}`, on: false }));
-        getInvitationSpaces = vi.fn().mockReturnValue(of([{ key: 'shared', label: 'Shared', modules: many }]));
-        mount();
-        const search = q<HTMLInputElement>('[data-search="shared"]')!;
-        expect(search).not.toBeNull();
-        expect(el().querySelectorAll('[data-module]').length).toBe(10);
-        search.value = 'wik';
-        search.dispatchEvent(new Event('input'));
-        fixture.detectChanges();
-        expect([...el().querySelectorAll('[data-module]')].map(b => b.getAttribute('data-module'))).toEqual(['m7']);
-    });
+    describe('the sending', () => {
+        it('takes a written address, trims it, and closes with it', () => {
+            mount([TEAM]);
+            expect(send().disabled).toBe(true);
+            fill('invite-email', 'ann');
+            expect(send().disabled).toBe(true);
+            fill('invite-email', ' ann@example.test ');
+            send().click();
+            expect(invite).toHaveBeenCalledExactlyOnceWith('ann@example.test', 'workspace', ['g-mail', 'g-doc', 'g-shared'], false);
+            expect(close).toHaveBeenCalledWith({ email: 'ann@example.test', mailed: true });
+        });
 
-    it('sends the trimmed address with the groups of the ticked modules only, and closes with the address', () => {
-        mount();
-        expect(send().disabled).toBe(true);
-        write('ann');
-        expect(send().disabled).toBe(true);
-        write(' ann@example.test ');
-        box('calendar').click();
-        box('media_library').click();
-        fixture.detectChanges();
-        send().click();
-        expect(invite).toHaveBeenCalledTimes(1);
-        expect(invite).toHaveBeenCalledWith('ann@example.test', 'workspace', ['g-doc', 'g-med'], false);
-        expect(close).toHaveBeenCalledWith({ email: 'ann@example.test', mailed: true });
-    });
+        it('says when the mail could not be handed over', () => {
+            invite = vi.fn().mockReturnValue(of({ id: 'i1', mailed: false }));
+            mount();
+            sent();
+            expect(close).toHaveBeenCalledWith({ email: 'ann@example.test', mailed: false });
+        });
 
-    it('an address invited before gets a new invitation, with what is chosen then', () => {
-        invite = vi.fn()
-            .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 409, error: { type: '/errors/identity/invitation-not-accepted-yet' } })))
-            .mockReturnValue(of({ id: 'i2', mailed: true }));
-        mount();
-        write('ann@example.test');
-        send().click();
-        fixture.detectChanges();
-        expect(q('[data-test="invite-refusal"]')!.textContent).toBe('refused 409');
-        expect(close).not.toHaveBeenCalled();
-        box('calendar').click();
-        fixture.detectChanges();
-        q<HTMLButtonElement>('[data-test="invite-again"]')!.click();
-        expect(invite).toHaveBeenLastCalledWith('ann@example.test', 'workspace', ['g-doc'], true);
-        expect(close).toHaveBeenCalledWith({ email: 'ann@example.test', mailed: true });
-    });
+        it('with nothing given sends no groups', () => {
+            mount([TEAM]);
+            click('[data-test="invite-custom"]');
+            expect(sent()).toEqual([]);
+        });
 
-    it('offers a new invitation for that address alone, and never for an address with an account', () => {
-        invite = vi.fn().mockReturnValue(throwError(() => new HttpErrorResponse({ status: 409, error: { type: '/errors/identity/invitation-not-accepted-yet' } })));
-        mount();
-        write('ann@example.test');
-        send().click();
-        fixture.detectChanges();
-        expect(q('[data-test="invite-again"]')).not.toBeNull();
-        write('bea@example.test');
-        expect(q('[data-test="invite-again"]'), 'another address was written').toBeNull();
-        invite.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 409, error: { type: '/errors/identity/invitation-has-account' } })));
-        send().click();
-        fixture.detectChanges();
-        expect(q('[data-test="invite-again"]'), 'the address has an account').toBeNull();
-    });
+        it('an address invited before gets a new invitation, with what is chosen then', () => {
+            invite = vi.fn().mockReturnValueOnce(refused(409, '/errors/identity/invitation-not-accepted-yet')).mockReturnValue(of({ id: 'i2', mailed: true }));
+            mount();
+            sent();
+            fixture.detectChanges();
+            expect(q('[data-test="invite-refusal"]')!.textContent).toBe('refused 409');
+            expect(close).not.toHaveBeenCalled();
+            app('mail').click();
+            fixture.detectChanges();
+            click('[data-test="invite-again"]');
+            expect(invite).toHaveBeenLastCalledWith('ann@example.test', 'workspace', ['g-doc', 'g-shared'], true);
+            expect(close).toHaveBeenCalledWith({ email: 'ann@example.test', mailed: true });
+        });
 
-    it('says when the mail could not be handed over', () => {
-        invite = vi.fn().mockReturnValue(of({ id: 'i1', mailed: false }));
-        mount();
-        write('ann@example.test');
-        send().click();
-        expect(close).toHaveBeenCalledWith({ email: 'ann@example.test', mailed: false });
-    });
+        it('offers a new invitation for that address alone, and never for one with an account', () => {
+            invite = vi.fn().mockReturnValue(refused(409, '/errors/identity/invitation-not-accepted-yet'));
+            mount();
+            sent();
+            fixture.detectChanges();
+            expect(q('[data-test="invite-again"]')).not.toBeNull();
+            fill('invite-email', 'bea@example.test');
+            expect(q('[data-test="invite-again"]'), 'another address was written').toBeNull();
+            invite.mockReturnValue(refused(409, '/errors/identity/invitation-has-account'));
+            send().click();
+            fixture.detectChanges();
+            expect(q('[data-test="invite-again"]'), 'the address has an account').toBeNull();
+        });
 
-    it('offers the sections of the server, the first one chosen, and sends the one picked', () => {
-        mount();
-        const pick = q<HTMLSelectElement>('[data-test="invite-section"]')!;
-        expect([...pick.options].map(o => o.textContent)).toEqual(['Workspace', 'Partners']);
-        expect(pick.value).toBe('workspace');
-        write('ann@example.test');
-        pick.value = 'partners';
-        pick.dispatchEvent(new Event('change'));
-        fixture.detectChanges();
-        send().click();
-        expect(invite).toHaveBeenCalledWith('ann@example.test', 'partners', ['g-cal', 'g-doc'], false);
-    });
-
-    it('sends nothing when no section can take an invitation', () => {
-        getInvitationSections = vi.fn().mockReturnValue(of([]));
-        mount();
-        write('ann@example.test');
-        expect(send().disabled).toBe(true);
-    });
-
-    it('an invitation with nothing ticked is sent with no groups', () => {
-        mount();
-        write('ann@example.test');
-        box('calendar').click();
-        box('document').click();
-        fixture.detectChanges();
-        send().click();
-        expect(invite).toHaveBeenCalledWith('ann@example.test', 'workspace', [], false);
-    });
-
-    it("says the server's refusal and stays open with what was written", () => {
-        invite = vi.fn().mockReturnValue(refused(409));
-        mount();
-        write('ann@example.test');
-        send().click();
-        fixture.detectChanges();
-        expect(q('[data-test="invite-refusal"]')!.textContent).toBe('refused 409');
-        expect(close).not.toHaveBeenCalled();
-        expect(send().disabled).toBe(false);
-        expect(q<HTMLInputElement>('[data-test="invite-email"]')!.value).toBe('ann@example.test');
-    });
-
-    it('sends nothing while the spaces are unknown, says why, and asks again', () => {
-        getInvitationSpaces = vi.fn().mockReturnValueOnce(refused(503)).mockReturnValue(of(SPACES));
-        mount();
-        write('ann@example.test');
-        expect(q('[data-test="invite-load-failure"]')!.textContent).toBe('refused 503');
-        expect(send().disabled).toBe(true);
-        q<HTMLButtonElement>('[data-test="invite-retry"]')!.click();
-        fixture.detectChanges();
-        q<HTMLButtonElement>('[data-space="shared"]')!.click();
-        fixture.detectChanges();
-        expect(box('calendar').checked).toBe(true);
-        expect(send().disabled).toBe(false);
+        it("says the server's refusal and stays open with what was written", () => {
+            invite = vi.fn().mockReturnValue(refused(409));
+            mount();
+            sent();
+            fixture.detectChanges();
+            expect(q('[data-test="invite-refusal"]')!.textContent).toBe('refused 409');
+            expect(close).not.toHaveBeenCalled();
+            expect(send().disabled).toBe(false);
+            expect(q<HTMLInputElement>('[data-test="invite-email"]')!.value).toBe('ann@example.test');
+        });
     });
 });
