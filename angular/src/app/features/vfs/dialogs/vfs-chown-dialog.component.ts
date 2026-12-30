@@ -1,13 +1,17 @@
+import { HttpClient } from '@angular/common/http';
 import {
     ChangeDetectionStrategy,
     Component,
     computed,
     inject,
+    signal,
 } from '@angular/core';
+import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { Store } from '@ngxs/store';
 import { DialogRef, DIALOG_DATA } from '@angular/cdk/dialog';
 import { AppConfigState } from '@coolms/core-angular';
 import { ModalComponent, UserSearchSelectComponent } from '@coolms/ui-angular';
+import { catchError, map, of, startWith, switchMap } from 'rxjs';
 
 export interface ChownPayload {
     path:           string;
@@ -54,10 +58,11 @@ export interface ChownDialogData {
                 <label class="field-label">Group</label>
                 <app-user-search-select
                     [apiUrl]="groupsApiUrl()"
-                    [value]="selectedGid"
+                    [value]="selectedGid()"
                     entityLabel="group"
                     placeholder="Select group"
-                    (valueChange)="selectedGid = $event" />
+                    (valueChange)="selectedGid.set($event)" />
+                @if (groupWords(); as words) { <div class="group-words">{{ words }}</div> }
             </div>
 
             @if (data.isDirectory) {
@@ -92,7 +97,7 @@ export interface ChownDialogData {
             <ng-container footer>
                 <button type="button" class="cms-btn" (click)="cancel()">Cancel</button>
                 <button type="button" class="cms-btn cms-btn-primary"
-                        [disabled]="!selectedUid || !selectedGid"
+                        [disabled]="!selectedUid || !selectedGid()"
                         (click)="confirm()">
                     Apply
                 </button>
@@ -102,6 +107,7 @@ export interface ChownDialogData {
     styles: [`
         .field-group    { margin-bottom: 14px; }
         .field-label    { display: block; font-size: .8rem; font-weight: 600; color: var(--cms-text, #111827); margin-bottom: 5px; }
+        .group-words    { font-size: .8rem; color: var(--cms-text-secondary, #525a66); margin-top: 5px; max-width: 420px; }
         .dlg-sep        { margin: 12px 0; border: none; border-top: 1px solid var(--cms-border, #e5e7eb); }
         .chk-row        { display: flex; align-items: center; gap: 8px; font-size: .875rem; color: var(--cms-text, #111827); cursor: pointer; user-select: none; margin-bottom: 6px; }
         .recursive-opts { padding-left: 24px; display: flex; flex-direction: column; }
@@ -111,6 +117,7 @@ export class VfsChownDialogComponent {
     private readonly dialogRef = inject<DialogRef<ChownPayload | null>>(DialogRef);
     readonly data  = inject<ChownDialogData>(DIALOG_DATA);
     private readonly store = inject(Store);
+    private readonly http  = inject(HttpClient);
 
     usersApiUrl = computed(() => {
         const manifest = this.store.selectSnapshot(AppConfigState.manifest);
@@ -123,7 +130,19 @@ export class VfsChownDialogComponent {
     });
 
     selectedUid    = this.data.initialUid;
-    selectedGid    = this.data.initialGid;
+    readonly selectedGid = signal(this.data.initialGid);
+    /** Whom the picked group includes, in the server's words; nothing while they are read or cannot be. */
+    readonly groupWords = toSignal(toObservable(this.selectedGid).pipe(
+        switchMap(gid => {
+            const url = this.groupsApiUrl();
+            if (!gid || !url) return of('');
+            return this.http.get<{ description?: string | null }>(`${url}/${encodeURIComponent(gid)}`).pipe(
+                map(group => group.description ?? ''),
+                catchError(() => of('')),
+                startWith(''),
+            );
+        }),
+    ), { initialValue: '' });
     recursive      = false;
     applyToFiles   = true;
     applyToFolders = true;
@@ -132,7 +151,7 @@ export class VfsChownDialogComponent {
         this.dialogRef.close({
             path:           '',          // filled by caller
             uid:            this.selectedUid,
-            gid:            this.selectedGid,
+            gid:            this.selectedGid(),
             recursive:      this.recursive,
             applyToFiles:   this.applyToFiles,
             applyToFolders: this.applyToFolders,

@@ -22,6 +22,8 @@ export interface ChmodDialogData {
     nodeName:    string;
     initialMode: string;
     isDirectory: boolean;
+    /** Whom the group of the file includes, in the server's words. */
+    groupDescription?: string | null;
 }
 
 interface PermRow { label: string; r: boolean; w: boolean; x: boolean; }
@@ -106,6 +108,8 @@ function rowsToOctal(rows: [PermRow, PermRow, PermRow], special = 0): string {
                     }
                 </tbody>
             </table>
+
+            @if (data.groupDescription; as words) { <div class="group-words">Group: {{ words }}</div> }
 
             <div class="octal-preview">Octal: <code>{{ octalMode() }}</code></div>
 
@@ -228,6 +232,7 @@ function rowsToOctal(rows: [PermRow, PermRow, PermRow], special = 0): string {
         .perm-label           { text-align: left !important; font-size: .875rem; color: var(--cms-text, #111827); min-width: 60px; }
         .perm-table--sm       { font-size: .8rem; }
         .perm-table--sm .perm-label { font-size: .8rem; }
+        .group-words          { font-size: .8rem; color: var(--cms-text-secondary, #525a66); margin-bottom: 8px; max-width: 420px; }
         .octal-preview        { font-size: .8rem; color: var(--cms-text-secondary, #525a66); margin-bottom: 4px; }
         .dlg-sep              { margin: 12px 0; border: none; border-top: 1px solid var(--cms-border, #e5e7eb); }
         /* Checkbox row: wrapper flex label + text */

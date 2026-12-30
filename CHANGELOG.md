@@ -8,6 +8,9 @@ major number means here.
 
 ## Unreleased
 
+- **Whoever chooses the access of a group is told whom it includes**: File System (Permissions and Ownership) and the
+  Media library (an image and a collection) show under the group what the server says of it. For the group that every
+  account is in this is "Everyone who is signed in, including customers". Nothing is shown where the server says nothing.
 - **The lists write this year's dates without the year, in the format of the person's profile**: "22.12" or "12/22", and with the year
   for any other. Mail, chat and every table say it by one rule, which `@coolms/ui-client` 0.1.0-alpha.37 brings.
 - **The calendar writes every date in the format of the person's profile**: the title of a week and of a day, the heads of

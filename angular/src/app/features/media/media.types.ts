@@ -75,6 +75,9 @@ export interface MediaAssetDto {
      *  are creator-owned, this is the uploading user, not the media_library system
      *  user. Falls back to a short uid when the owner can't be resolved. */
     owner?:            string | null;
+    /** Whom the group of its file includes, in the server's words, for a person who may change the access; null for
+     *  anyone else, absent on an older server. */
+    groupDescription?: string | null;
 }
 
 export interface MediaListResponse {

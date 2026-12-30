@@ -145,6 +145,24 @@ describe('The rights dialogs', () => {
         expect(sent).toEqual([['a1', { custom: { original: 0o600, small: 0o600, large: 0o600 } }]]);
     });
 
+    it('say whom the group includes, in the words of the server, and nothing where it says nothing', () => {
+        const EVERYONE = 'Everyone who is signed in, including customers.';
+        const image = of({ mode: '0640', gname: 'user' });
+
+        open(MediaPermissionsComponent, { asset: { ...ASSET, groupDescription: EVERYONE } }, info(0o2750), image);
+        expect(page().textContent).toContain(EVERYONE);
+        TestBed.resetTestingModule();
+        open(CollectionPermissionsComponent, TRIPS, info(0o2750, { groupDescription: EVERYONE }));
+        expect(page().textContent).toContain(EVERYONE);
+
+        TestBed.resetTestingModule();
+        open(MediaPermissionsComponent, { asset: { ...ASSET, groupDescription: null } }, info(0o2750), image);
+        expect(page().textContent).not.toContain('Everyone who is signed in');
+        TestBed.resetTestingModule();
+        open(CollectionPermissionsComponent, TRIPS, info(0o2750, { groupDescription: null }));
+        expect(page().textContent).not.toContain('Everyone who is signed in');
+    });
+
     it('send the rights of an image as modes, for the ones that are ticked', () => {
         open(MediaPermissionsComponent, { asset: ASSET }, info(0o2750), of({ mode: '0644', gname: 'media_library' }));
         const tick = (name: string): void => {
