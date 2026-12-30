@@ -8,6 +8,9 @@ major number means here.
 
 ## Unreleased
 
+- **Whoever chooses the access of a group is told whom it includes**: File System (Permissions and Ownership) and the
+  Media library (an image and a collection) show under the group what the server says of it. For the group that every
+  account is in this is "Everyone who is signed in, including customers". Nothing is shown where the server says nothing.
 - **The question before a file, a folder or a page is deleted says what is true now**: "You won't be able to restore it
   yourself." The server keeps what is deleted for 90 days, out of reach of the person who deleted it. Group presets, which
   shared the words, still say "This can't be undone.": nothing of them is kept.

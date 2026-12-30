@@ -24,6 +24,8 @@ describe('VfsActionsService: a route opened to everyone asks once', () => {
         error: { type: OPENS_TO_EVERYONE, detail: 'It opens routes.', path: '/api/v1/tree', routes, opensToEveryone: 1, sample },
     });
 
+    const opened = vi.fn((_window: unknown, _config: unknown) => ({ closed: of(PAYLOAD) }));
+
     function service(answers: Array<() => unknown>, yes = true): { svc: VfsActionsService; patch: Mock; confirm: Mock } {
         const patch = vi.fn(() => answers.shift()!() as never);
         const confirm = vi.fn(() => Promise.resolve(yes));
@@ -36,7 +38,7 @@ describe('VfsActionsService: a route opened to everyone asks once', () => {
                 { provide: VfsPageStateService, useValue: {} },
                 { provide: ErrorHandlerService, useValue: { humanize: () => 'The server said why.' } },
                 { provide: NativeDialogService, useValue: { confirm } },
-                { provide: Dialog, useValue: { open: () => ({ closed: of(PAYLOAD) }) } },
+                { provide: Dialog, useValue: { open: opened } },
                 { provide: FileEditorRegistry, useValue: {} },
                 { provide: VfsClipboardService, useValue: {} },
                 { provide: ElevationService, useValue: {} },
@@ -69,6 +71,13 @@ describe('VfsActionsService: a route opened to everyone asks once', () => {
         expect(patch).toHaveBeenCalledTimes(2);
         expect(patch.mock.calls[0][1]).not.toHaveProperty('confirmed');
         expect(patch.mock.calls[1][1]).toMatchObject({ mode: '0755', path: '/api/v1/tree', confirmed: true, confirmedRoutes: 2 });
+    });
+
+    it('the window is given the words of the group of the row that was clicked', async () => {
+        const { svc } = service([() => of({})]);
+        await svc.chmod({ ...node, groupDescription: 'Everyone who is signed in, including customers.' });
+
+        expect(opened.mock.lastCall![1]).toMatchObject({ data: { groupDescription: 'Everyone who is signed in, including customers.' } });
     });
 
     it('a no sends nothing more', async () => {

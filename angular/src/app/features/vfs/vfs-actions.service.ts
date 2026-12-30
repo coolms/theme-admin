@@ -24,6 +24,7 @@ import { VfsChmodDialogComponent, ChmodPayload } from './dialogs/vfs-chmod-dialo
 import { VfsChownDialogComponent, ChownPayload } from './dialogs/vfs-chown-dialog.component';
 import { VfsResourceMetaDialogComponent } from './dialogs/vfs-resource-meta-dialog.component';
 import { validateFilename } from './validators/filename.validator';
+import type { NodeDto } from './vfs.types';
 import { EditAddress } from '../edit/edit-address';
 import { KEPT_OUT_OF_REACH } from '../../shared/delete-question';
 
@@ -412,13 +413,14 @@ export class VfsActionsService {
         });
     }
 
-    chmod(node: VfsNodeDto): Promise<void> {
+    chmod(node: VfsNodeDto & Pick<NodeDto, 'groupDescription'>): Promise<void> {
         // A3: opened via CDK Dialog so it renders the platform <app-modal> chrome.
         const ref = this.dialog.open<ChmodPayload | null>(VfsChmodDialogComponent, {
             data: {
                 nodeName:    node.name,
                 initialMode: node.mode,
                 isDirectory: node.type === 'directory',
+                groupDescription: node.groupDescription,
             },
             backdropClass: 'cdk-overlay-dark-backdrop',
         });
