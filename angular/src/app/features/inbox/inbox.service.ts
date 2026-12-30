@@ -9,6 +9,7 @@ import {
     DelegateRequest,
     InboxTab,
     InboxTaskDto,
+    InboxTaskForm,
     InboxTasksPage,
     ListInboxTasksOptions,
 } from './inbox.types';
@@ -85,6 +86,10 @@ export class InboxService {
 
     getTask(id: string): Observable<InboxTaskDto> {
         return this.http.get<InboxTaskDto>(`${this.apiBase}/inbox/tasks/${encodeURIComponent(id)}`);
+    }
+
+    taskForm(id: string): Observable<InboxTaskForm> {
+        return this.http.get<InboxTaskForm>(`${this.apiBase}/inbox/tasks/${encodeURIComponent(id)}/form`);
     }
 
     claim(id: string): Observable<InboxTaskDto> {

@@ -12,7 +12,7 @@ import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 
 import { IdentityApiService } from './identity-api.service';
 import { ErrorHandlerService, isElevationRefusal } from '@coolms/core-angular';
-import { ElevationRequiredComponent, MultiOptionSelectComponent, ToastService } from '@coolms/ui-angular';
+import { ElevationCoverComponent, ElevationRequiredComponent, MultiOptionSelectComponent, ToastService } from '@coolms/ui-angular';
 
 export interface GroupRoleGrantsDialogData {
     readonly id: string;
@@ -46,9 +46,10 @@ export interface GroupRoleGrantsDialogData {
     selector: 'app-group-role-grants-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [ElevationRequiredComponent, MultiOptionSelectComponent],
+    imports: [ElevationCoverComponent, ElevationRequiredComponent, MultiOptionSelectComponent],
     template: `
         <div class="cms-dialog grg">
+            <cms-elevation-cover />
             <div class="cms-dialog-header">
                 <i class="bi bi-diagram-3"></i>
                 <span>Role grants: {{ title }}</span>

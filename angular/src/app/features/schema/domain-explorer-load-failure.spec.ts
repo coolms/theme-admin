@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { Dialog } from '@angular/cdk/dialog';
 import { Observable, of, throwError } from 'rxjs';
-import { NaviGraphService, UserPreferencesService } from '@coolms/core-angular';
+import { ElevationService, NaviGraphService, UserPreferencesService } from '@coolms/core-angular';
 import {
     ConfirmDialogService,
     ContextMenuService,
@@ -69,6 +69,7 @@ describe('DomainExplorerStateService -- a failed read of the domain, the records
                     useValue: { getPageState: () => null, setPageState: (): void => {} },
                 },
                 { provide: NaviGraphService, useValue: {} },
+                { provide: ElevationService, useValue: { elevated: () => true } },
                 { provide: ContextMenuService, useValue: {} },
                 { provide: DynamicRecordService, useValue: {} },
                 { provide: Dialog, useValue: {} },

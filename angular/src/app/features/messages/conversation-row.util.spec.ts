@@ -291,11 +291,11 @@ describe('conversation row', () => {
             expect(rowWhen('not a date', dtf, NOW)).toBe('');
         });
 
- it('says the day and month this year, and the chosen format only for a date before this year', () => {
+ it('says the day and month this year, by the chosen format too, and the year only for another year', () => {
             expect(rowWhen('2026-03-02T03:00:00.000Z', dtf, NOW)).toBe('2 Mar');
             expect(rowWhen('2025-03-02T03:00:00.000Z', dtf, NOW)).toBe('2 Mar 2025');
             chosen = true;
-            expect(rowWhen('2026-03-02T03:00:00.000Z', dtf, NOW), 'this year: day and month, chosen or not').toBe('2 Mar');
+            expect(rowWhen('2026-03-02T03:00:00.000Z', dtf, NOW), 'this year: the chosen format without its year').toBe('03-02');
             expect(rowWhen('2025-03-02T03:00:00.000Z', dtf, NOW), 'before this year: the chosen format').toBe('2025-03-02');
         });
     });

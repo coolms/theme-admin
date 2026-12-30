@@ -9,7 +9,7 @@ import {
 import { FormsModule } from '@angular/forms';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { ErrorHandlerService, isElevationRefusal } from '@coolms/core-angular';
-import { ElevationRequiredComponent, MultiOptionSelectComponent, ToastService } from '@coolms/ui-angular';
+import { ElevationCoverComponent, ElevationRequiredComponent, MultiOptionSelectComponent, ToastService } from '@coolms/ui-angular';
 import { CollectionService } from './collection.service';
 
 interface DistributionDialogData {
@@ -38,9 +38,10 @@ interface DistributionDialogData {
     selector: 'app-collection-distribution-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [ElevationRequiredComponent, FormsModule, MultiOptionSelectComponent],
+    imports: [ElevationCoverComponent, ElevationRequiredComponent, FormsModule, MultiOptionSelectComponent],
     template: `
         <div class="cms-dialog" style="width: 460px;">
+            <cms-elevation-cover />
             <div class="cms-dialog-header">
                 <span>Distribution: {{ label }}</span>
                 <button class="cms-dialog-close" (click)="close()">
