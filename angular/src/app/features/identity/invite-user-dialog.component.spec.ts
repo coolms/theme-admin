@@ -308,14 +308,14 @@ describe('InviteUserDialogComponent', () => {
             fill('invite-email', ' ann@example.test ');
             send().click();
             expect(invite).toHaveBeenCalledExactlyOnceWith('ann@example.test', 'workspace', ['g-mail', 'g-doc', 'g-shared'], false);
-            expect(close).toHaveBeenCalledWith({ email: 'ann@example.test', mailed: true });
+            expect(close).toHaveBeenCalledWith({ email: 'ann@example.test', mailed: true, kept: false });
         });
 
         it('says when the mail could not be handed over', () => {
             invite = vi.fn().mockReturnValue(of({ id: 'i1', mailed: false }));
             mount();
             sent();
-            expect(close).toHaveBeenCalledWith({ email: 'ann@example.test', mailed: false });
+            expect(close).toHaveBeenCalledWith({ email: 'ann@example.test', mailed: false, kept: false });
         });
 
         it('with nothing given sends no groups', () => {
@@ -329,13 +329,15 @@ describe('InviteUserDialogComponent', () => {
             mount();
             sent();
             fixture.detectChanges();
-            expect(q('[data-test="invite-refusal"]')!.textContent).toBe('refused 409');
+            expect(q('[data-test="invite-before"]')!.textContent).toContain('refused 409');
+            expect(q('[data-test="invite-refusal"]'), 'an offer, not an error').toBeNull();
             expect(close).not.toHaveBeenCalled();
             app('mail').click();
             fixture.detectChanges();
-            click('[data-test="invite-again"]');
+            expect(send().textContent).toBe('Send a new invitation');
+            send().click();
             expect(invite).toHaveBeenLastCalledWith('ann@example.test', 'workspace', ['g-doc', 'g-shared'], true);
-            expect(close).toHaveBeenCalledWith({ email: 'ann@example.test', mailed: true });
+            expect(close).toHaveBeenCalledWith({ email: 'ann@example.test', mailed: true, kept: false });
         });
 
         it('offers a new invitation for that address alone, and never for one with an account', () => {
@@ -343,13 +345,46 @@ describe('InviteUserDialogComponent', () => {
             mount();
             sent();
             fixture.detectChanges();
-            expect(q('[data-test="invite-again"]')).not.toBeNull();
+            expect(send().textContent).toBe('Send a new invitation');
             fill('invite-email', 'bea@example.test');
-            expect(q('[data-test="invite-again"]'), 'another address was written').toBeNull();
+            expect(send().textContent, 'another address was written').toBe('Invite');
+            expect(q('[data-test="invite-before"]'), 'what was said is of the other address').toBeNull();
             invite.mockReturnValue(refused(409, '/errors/identity/invitation-has-account'));
             send().click();
             fixture.detectChanges();
-            expect(q('[data-test="invite-again"]'), 'the address has an account').toBeNull();
+            expect(invite).toHaveBeenLastCalledWith('bea@example.test', 'workspace', ['g-mail', 'g-doc', 'g-shared'], false);
+            expect(send().textContent, 'the address has an account').toBe('Invite');
+            expect(q('[data-test="invite-refusal"]')).not.toBeNull();
+        });
+
+        it('says when the mail stays on the machine, before the button and after it', () => {
+            invite = vi.fn().mockReturnValue(of({ id: 'i1', mailed: true, letter: 'kept' }));
+            getSectionOffer = vi.fn().mockReturnValue(of({ ...WORKSPACE, lettersKept: true }));
+            mount();
+            expect(q('[data-test="invite-kept"]')!.textContent).toContain('reaches nobody');
+            expect(q('.iud-body')!.firstElementChild, 'in sight when the window opens').toBe(q('[data-test="invite-kept"]'));
+            sent();
+            expect(close).toHaveBeenCalledWith({ email: 'ann@example.test', mailed: true, kept: true });
+        });
+
+        it('says nothing of it where the mail goes out, or the server does not say', () => {
+            mount();
+            expect(q('[data-test="invite-kept"]')).toBeNull();
+        });
+
+        it.each([
+            ['an address invited before', '/errors/identity/invitation-not-accepted-yet', 'invite-before'],
+            ['a refusal', '/errors/identity/invitation-has-account', 'invite-refusal'],
+        ])('scrolls the answer into sight: %s', async (_what, type, said) => {
+            const scrolled = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(() => undefined);
+            invite = vi.fn().mockReturnValue(refused(409, type));
+            mount();
+            expect(scrolled).not.toHaveBeenCalled();
+            sent();
+            fixture.detectChanges();
+            await fixture.whenStable();
+            expect(scrolled.mock.contexts).toEqual([q(`[data-test="${said}"]`)]);
+            scrolled.mockRestore();
         });
 
         it("says the server's refusal and stays open with what was written", () => {

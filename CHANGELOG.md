@@ -8,6 +8,11 @@ major number means here.
 
 ## Unreleased
 
+- **After an invitation the console says what became of its email.** Where the server keeps mail on its own machine, the
+  window says so before anything is sent, and the notice afterwards is a warning; it was green, though the email reached
+  nobody. Otherwise it is on its way: that it arrived is not known here. An address invited before is an offer to send a new
+  invitation, no longer an error in red, and the main button makes it. A server that does not say where its mail goes is
+  taken as one that sends it.
 - **Whoever chooses the access of a group is told whom it includes**: File System (Permissions and Ownership) and the
   Media library (an image and a collection) show under the group what the server says of it. For the group that every
   account is in this is "Everyone who is signed in, including customers". Nothing is shown where the server says nothing.

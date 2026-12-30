@@ -214,6 +214,8 @@ export interface SectionOfferDto {
     groupId?: string;
     apps:     OfferedAppDto[];
     spaces:   OfferedSpaceDto[];
+    /** Whether the server keeps its mail on its own machine, so that no invitation reaches a person. */
+    lettersKept?: boolean;
 }
 
 /** A named starting point for an invitation: picking it ticks exactly its groups. The invitation stores groups. */
@@ -258,6 +260,11 @@ export interface InvitationDto {
     expiresAt: string;
     /** Whether its mail was handed over for sending; absent from a server that does not say. */
     mailed?:   boolean;
+    /**
+     * Where that mail went: on its way out, or kept on the server's own machine; null when none could be made, absent
+     * from a server that does not say.
+     */
+    letter?:   'handed over' | 'kept' | null;
 }
 
 /** A person's groups as the user dialog edits them: every membership, the primary group among them. */
