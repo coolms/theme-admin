@@ -8,6 +8,8 @@ major number means here.
 
 ## Unreleased
 
+- **The lists write this year's dates without the year, in the format of the person's profile**: "22.12" or "12/22", and with the year
+  for any other. Mail, chat and every table say it by one rule, which `@coolms/ui-client` 0.1.0-alpha.37 brings.
 - **The question before a file, a folder or a page is deleted says what is true now**: "You won't be able to restore it
   yourself." The server keeps what is deleted for 90 days, out of reach of the person who deleted it. Group presets, which
   shared the words, still say "This can't be undone.": nothing of them is kept.
