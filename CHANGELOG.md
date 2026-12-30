@@ -8,6 +8,8 @@ major number means here.
 
 ## Unreleased
 
+- **The lists write this year's dates without the year, in the format of the person's profile**: "22.12" or "12/22", and with the year
+  for any other. Mail, chat and every table say it by one rule, which `@coolms/ui-client` 0.1.0-alpha.37 brings.
 - **The calendar writes every date in the format of the person's profile**: the title of a week and of a day, the heads of
   the columns, the heading of the events a day of the month does not show, and the days in the quick panel. The title said
   "November 9 to 15, 2026" whatever the person had chosen. A month keeps its name and year.
