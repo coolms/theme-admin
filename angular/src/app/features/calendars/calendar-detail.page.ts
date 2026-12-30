@@ -359,7 +359,12 @@ import { MiniCalendarComponent } from './mini-calendar.component';
 
 
         @media (max-width: 800px) {
-            .page__body { flex-direction: column; padding: 8px; }
+            /* The body scrolls and the calendar has a height of its own: beside the panel above it no room was left.
+               The settings lie over the page then, which stands still while its body scrolls. */
+            .page { position: relative; }
+            .page__body { flex-direction: column; padding: 8px; overflow-y: auto; position: static; }
+            .main { flex: none; height: max(420px, 70vh); }
+            .toolbar__actions { flex-wrap: wrap; }
             .sidebar { width: 100%; flex-direction: row; flex-wrap: wrap; }
             .sidebar > * { flex: 1; min-width: 220px; }
         }
@@ -729,12 +734,14 @@ export class CalendarDetailPageComponent implements OnInit {
 
         // Task -- title format adapts to the displayed view:
         //  - Month view -> "May 2026"
-        //  - Week view  -> "May 25 - 31, 2026" (or month-crossing range)
-        //  - Day view   -> "Saturday, May 30, 2026"
+        //  - Week view  -> "25.05.2026 to 31.05.2026", in the person's date format
+        //  - Day view   -> "Saturday 30.05.2026", in it too
         // Without this, every view showed just the month + year, which
         // was useless context in Day view (the user couldn't tell
         // which day they were looking at).
-        this.activeMonthLabel.set(viewTitle(range.viewType, range.currentStart, range.currentEnd, zone, this.userPrefs.language()));
+        this.activeMonthLabel.set(viewTitle(
+            range.viewType, range.currentStart, range.currentEnd, zone, this.userPrefs.language(), undefined, this.userPrefs.dateFormat(),
+        ));
 
         // Sync the mini-cal's displayed month directly via setMonth() so
         // it always tracks the main grid. For Month view we deliberately

@@ -8,6 +8,11 @@ major number means here.
 
 ## Unreleased
 
+- **The calendar writes every date in the format of the person's profile**: the title of a week and of a day, the heads of
+  the columns, the heading of the events a day of the month does not show, and the days in the quick panel. The title said
+  "November 9 to 15, 2026" whatever the person had chosen. A month keeps its name and year.
+- **On a narrow screen the calendar can be seen**: the page scrolls to it, and it has a height of its own. The small month and
+  the card about the calendar took the room, and a strip of a few lines was left.
 - **An invitation says which apps a person uses, and what they see in which spaces.** The window opens with the saved
   presets as cards and says what the chosen one gives; "Custom" shows a chip for each app and a box for each space, with a
   level for each app that keeps content there. What can be given is the server's answer for the section, and no app or space
