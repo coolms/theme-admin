@@ -31,7 +31,7 @@ describe('GroupPresetsListComponent -- what it reads', () => {
         reloaded = 0;
         questions = [];
         const getGroupPresets = (params: unknown) => answers[Math.min(asked.push(params), answers.length) - 1];
-        const getInvitationSpaces = () => of([{ key: 's', label: 'Shared', modules: [{ groupId: 'g-cal', label: 'Calendar' }] }]);
+        const getFirstSectionOffer = () => of({ key: 'w', label: 'Workspace', spaces: [], apps: [{ key: 'calendar', groupId: 'g-cal', label: 'Calendar' }] });
         TestBed.configureTestingModule({
             providers: [
                 { provide: Store, useValue: { selectSnapshot: () => null } },
@@ -40,7 +40,7 @@ describe('GroupPresetsListComponent -- what it reads', () => {
                 { provide: ToastService, useValue: { error: (m: string) => toasts.push(m) } },
                 { provide: ErrorHandlerService, useValue: { humanize: () => 'the reason' } },
                 { provide: PageTitleService, useValue: { set: () => undefined } },
-                { provide: IdentityApiService, useValue: { getGroupPresets, getInvitationSpaces } },
+                { provide: IdentityApiService, useValue: { getGroupPresets, getFirstSectionOffer } },
                 ...(withShell ? [{ provide: RELOAD_PAGE, useValue: () => { reloaded++; } }] : []),
             ],
         });
@@ -54,7 +54,7 @@ describe('GroupPresetsListComponent -- what it reads', () => {
         page.onLoadMore({ ...FIRST, sort: '-name', columnFilters: ['like(name,a)'] });
 
         expect(asked).toEqual([{ sort: '-name', filters: ['like(name,a)'] }]);
-        expect(page.gridData().items.map(row => row['groups'])).toEqual(['Shared: Calendar, g-gone']);
+        expect(page.gridData().items.map(row => row['groups'])).toEqual(['Calendar, g-gone']);
     });
 
     it('keeps the answer to the last question when an earlier one comes later', () => {

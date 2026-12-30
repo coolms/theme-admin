@@ -11,6 +11,22 @@ major number means here.
 - **Whoever chooses the access of a group is told whom it includes**: File System (Permissions and Ownership) and the
   Media library (an image and a collection) show under the group what the server says of it. For the group that every
   account is in this is "Everyone who is signed in, including customers". Nothing is shown where the server says nothing.
+- **The lists write this year's dates without the year, in the format of the person's profile**: "22.12" or "12/22", and with the year
+  for any other. Mail, chat and every table say it by one rule, which `@coolms/ui-client` 0.1.0-alpha.37 brings.
+- **The calendar writes every date in the format of the person's profile**: the title of a week and of a day, the heads of
+  the columns, the heading of the events a day of the month does not show, and the days in the quick panel. The title said
+  "November 9 to 15, 2026" whatever the person had chosen. A month keeps its name and year.
+- **On a narrow screen the calendar can be seen**: the page scrolls to it, and it has a height of its own. The small month and
+  the card about the calendar took the room, and a strip of a few lines was left.
+- **An invitation says which apps a person uses, and what they see in which spaces.** The window opens with the saved
+  presets as cards and says what the chosen one gives; "Custom" shows a chip for each app and a box for each space, with a
+  level for each app that keeps content there. What can be given is the server's answer for the section, and no app or space
+  is named in the console. The user dialog and the presets show the same two blocks. A server that does not answer it shows
+  no invitation button.
+- **A task's form opens with what its process already knows.** The form of a task in the Inbox was empty, and whoever
+  completed it had to type again what the task was about.
+- **The Inbox calls a task by its name**, as "Approve the order", when it is opened, completed or delegated. It showed the
+  id of the step, and the key of the form beside it.
 - **The question before a file, a folder or a page is deleted says what is true now**: "You won't be able to restore it
   yourself." The server keeps what is deleted for 90 days, out of reach of the person who deleted it. Group presets, which
   shared the words, still say "This can't be undone.": nothing of them is kept.
@@ -31,10 +47,12 @@ major number means here.
 - **Dynamic Chat is called Visitor Chat** on every screen of the console. Addresses and rights keep their names.
 - **A visitor's conversation says where it stands**: New until an operator takes it, Waiting when the visitor wrote last,
   Answered when an operator did, Closed when it has ended. New stayed on a conversation that was taken and answered.
-- **A dot marks a conversation with something not read yet**, and goes when it is opened. The number on the button of the
-  top bar counts what waits for the person: conversations nobody has taken, and their own with something not read. The
-  page, the panel and the button share one list, so the number falls at once; closing the panel stopped the button from
-  hearing of changes.
+- **A dot marks a conversation with something not read yet**, and goes when it is opened.
+- **The number on the Visitor Chat button is counted by the server**: the conversations in which a visitor waits for an
+  answer, among the ones nobody has taken and the person's own. The list is loaded only while the page or the panel is
+  open; before, every page of the console loaded it whole.
+- **An open conversation asks for its live channel once the operator takes part in it.** It asked before and was refused.
+  What was written until the channel stands is read then, so no message is missing.
 - **An operator can end a conversation.** It leaves the list and stands under the new tab Closed, where it can be read
   without being taken. When its visitor writes again it is back in the list, with its messages, and a press on its row
   opens it.
