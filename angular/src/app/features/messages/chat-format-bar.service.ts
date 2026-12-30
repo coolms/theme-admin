@@ -22,6 +22,7 @@ export function formatBarOpen(body: unknown): boolean {
  * (`/auth/me/settings/chat`, key `formatBar`). Closed until read. Where the setting cannot be read or saved, the choice
  * holds for this visit only and nothing is said: the bar is no reason to stop the person writing.
  *
+ * Asked for as plain JSON: in the server's own choice of form the section's keys are lost, and the bar would read as closed.
  * The same section keeps the conversation opened last, so it is often saved between the read and the choice: a save that
  * names a version gone by (412) reads the new one and is tried once more, with what the bar is by then.
  */
@@ -69,14 +70,20 @@ export class ChatFormatBar {
     private async save(): Promise<void> {
         const answer = await firstValueFrom(this.http.patch<unknown>(this.address(), { [KEY]: this.open() }, {
             observe: 'response',
-            headers: { 'Content-Type': 'application/merge-patch+json', ...(this.version ? { 'If-Match': this.version } : {}) },
+            headers: {
+                Accept: 'application/json',
+                'Content-Type': 'application/merge-patch+json',
+                ...(this.version ? { 'If-Match': this.version } : {}),
+            },
             context: quietly(),
         }));
         this.version = answer.headers.get('ETag') ?? this.version;
     }
 
     private section(): Promise<HttpResponse<unknown>> {
-        return firstValueFrom(this.http.get<unknown>(this.address(), { observe: 'response', context: quietly() }));
+        return firstValueFrom(this.http.get<unknown>(this.address(), {
+            observe: 'response', headers: { Accept: 'application/json' }, context: quietly(),
+        }));
     }
 
     private address(): string {

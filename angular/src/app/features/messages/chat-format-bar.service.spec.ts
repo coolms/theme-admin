@@ -21,7 +21,9 @@ describe('ChatFormatBar -- the choice is kept', () => {
         bar = TestBed.inject(ChatFormatBar);
         http = TestBed.inject(HttpTestingController);
         const read = bar.read();
-        ask('GET').flush({}, { headers: { ETag: '"one"' } });
+        const first = ask('GET');
+        expect(first.request.headers.get('Accept'), 'another form loses the keys').toBe('application/json');
+        first.flush({}, { headers: { ETag: '"one"' } });
         await read;
     });
     afterEach(() => http.verify());

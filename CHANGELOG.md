@@ -11,8 +11,7 @@ major number means here.
 - **In Chat, Enter does what the place of the cursor asks for**: in a list it begins the next item and at an empty one
   ends the list, in a block of code it begins a new line, and anywhere else it sends. Whether the formatting bar is open
   changes nothing any more. Ctrl+Enter always sends, Shift+Enter always begins a new line.
-- **Chat keeps whether the formatting bar is open** when a conversation was opened just before: the choice was refused then
-  and forgotten at the next visit.
+- **Chat keeps whether the formatting bar is open**: the choice was often refused, and never read again at the next visit.
 - **Another person signing in gets a page of their own**: where someone was signed in before in the same tab, the console
   is loaded anew. Until now the date formats, the call and the mail settings of the person before stayed until a reload.
 - **Ownership in File System says what it needs**: the names of people and groups are read in an elevated session only, and
