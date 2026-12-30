@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, OnInit, afterNextRender, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Dialog, DialogRef } from '@angular/cdk/dialog';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -8,6 +8,7 @@ import { ModalComponent } from '@coolms/ui-angular';
 import { AppsAndSpacesComponent } from './apps-and-spaces.component';
 import { IdentityApiService } from './identity-api.service';
 import { GroupPresetDialogComponent, type GroupPresetDialogData } from './group-preset-dialog.component';
+import type { InvitedPerson } from './invited-words';
 import { offeredGroups, suggestedGroups, withTheirApps } from './section-offer';
 import type { GroupPresetDto, InvitationSectionDto, InvitationSummaryDto, SectionOfferDto } from './identity.types';
 
@@ -22,12 +23,6 @@ function problemType(err: unknown): string | null {
     const body: unknown = err instanceof HttpErrorResponse ? err.error : null;
     const type = body !== null && typeof body === 'object' ? (body as Record<string, unknown>)['type'] : null;
     return typeof type === 'string' ? type : null;
-}
-
-/** Who was invited, and whether the mail with the link could be handed over for sending. */
-export interface InvitedPerson {
-    readonly email:  string;
-    readonly mailed: boolean;
 }
 
 /**
@@ -46,6 +41,11 @@ export interface InvitedPerson {
         <app-modal title="Invite user" [width]="640">
             <form class="iud" (submit)="$event.preventDefault(); submit()">
                 <div class="iud-body">
+                    @if (offer()?.lettersKept) {
+                        <div class="iud-note iud-note--first" data-test="invite-kept">
+                            Email stays on this machine and reaches nobody. Invite from the public address of the site.
+                        </div>
+                    }
                     <div class="iud-fields" [class.iud-fields--side]="detailed()">
                         <div>
                             <label class="cms-label" for="iud-email">Email address</label>
@@ -131,11 +131,13 @@ export interface InvitedPerson {
                     }
 
                     @if (refusal(); as words) {
-                        <div class="iud-said" role="alert" data-test="invite-refusal">{{ words }}</div>
-                        @if (invitedBefore() !== null && invitedBefore() === email().trim()) {
-                            <button type="button" class="cms-btn cms-btn-sm" data-test="invite-again" [disabled]="busy()"
-                                    (click)="submit(true)">Send a new invitation</button>
-                            <div class="cms-field-hint">The earlier link stops working.</div>
+                        @if (waits()) {
+                            <!-- An offer, not a fault: the button below makes it. -->
+                            <div #answer class="iud-note" role="alert" data-test="invite-before">
+                                {{ words }} The earlier link then stops working. Nothing has to be removed first.
+                            </div>
+                        } @else if (invitedBefore() === null) {
+                            <div #answer class="iud-said" role="alert" data-test="invite-refusal">{{ words }}</div>
                         }
                     }
                 </div>
@@ -146,7 +148,7 @@ export interface InvitedPerson {
                     }
                     <button type="button" class="cms-btn" (click)="dialogRef.close(null)">Cancel</button>
                     <button type="submit" class="cms-btn cms-btn-primary" data-test="invite-send" [disabled]="!ready() || busy()"
-                            [title]="refusedChosen().length > 0 ? 'Something chosen may not be given by you.' : ''">Invite</button>
+                            [title]="refusedChosen().length > 0 ? 'Something chosen may not be given by you.' : ''">{{ waits() ? 'Send a new invitation' : 'Invite' }}</button>
                 </div>
             </form>
         </app-modal>
@@ -175,6 +177,9 @@ export interface InvitedPerson {
             text-decoration: underline; cursor: pointer; }
         .iud-refused { color: var(--cms-danger-text); font-size: .8125rem; }
         .iud-said { margin: var(--cms-space-4, 16px) 0 var(--cms-space-2, 8px); color: var(--cms-danger-text); overflow-wrap: anywhere; }
+        .iud-note { margin: var(--cms-space-4, 16px) 0 0; padding: var(--cms-space-2, 8px) var(--cms-space-3, 12px); overflow-wrap: anywhere;
+            border: 1px solid var(--cms-border); border-radius: var(--cms-radius-md, 8px); background: var(--cms-surface-muted); color: var(--cms-text); }
+        .iud-note--first { margin: 0 0 var(--cms-space-4, 16px); }
         .iud-save-preset { margin-right: auto; }
         .iud-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--cms-space-2, 8px); margin-top: var(--cms-space-4, 16px); }
         @media (min-width: 560px) {
@@ -187,6 +192,7 @@ export class InviteUserDialogComponent implements OnInit {
     private readonly errors      = inject(ErrorHandlerService);
     private readonly destroyRef  = inject(DestroyRef);
     private readonly dialog      = inject(Dialog);
+    private readonly injector    = inject(Injector);
     readonly dialogRef           = inject<DialogRef<InvitedPerson | null>>(DialogRef);
 
     /** Whether the server keeps presets: without them there is nothing to save a choice as. */
@@ -209,6 +215,8 @@ export class InviteUserDialogComponent implements OnInit {
     protected readonly refusal     = signal<string | null>(null);
     /** The address the server says was invited before and has not accepted: a new invitation can be sent to it. */
     protected readonly invitedBefore = signal<string | null>(null);
+    /** Whether the address written is that one: the button then sends the new invitation. */
+    protected readonly waits       = computed(() => this.invitedBefore() !== null && this.invitedBefore() === this.email().trim());
     protected readonly busy        = signal(false);
 
     /** The saved presets that give something in this section. */
@@ -225,6 +233,8 @@ export class InviteUserDialogComponent implements OnInit {
     /** A choice worth keeping as a preset: something given, and not a preset already. */
     protected readonly canSavePreset = computed(() => this.offer() !== null && this.preset() === null && this.groups().size > 0);
 
+    /** What the server answered, below everything that can be chosen. */
+    private readonly answer = viewChild<ElementRef<HTMLElement>>('answer');
     private readonly offers = new Subject<string>();
     private readonly asks   = new Subject<{ section: string; groupIds: string[] }>();
 
@@ -336,20 +346,23 @@ export class InviteUserDialogComponent implements OnInit {
             });
     }
 
-    protected submit(again = false): void {
+    protected submit(): void {
         if (!this.ready() || this.busy()) {
             return;
         }
+        const again = this.waits();
         const email = this.email().trim();
         this.busy.set(true);
         this.refusal.set(null);
         this.invitedBefore.set(null);
         this.identityApi.invite(email, this.section(), [...this.groups()], again).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-            next: made => this.dialogRef.close({ email, mailed: made.mailed !== false }),
+            next: made => this.dialogRef.close({ email, mailed: made.mailed !== false, kept: made.letter === 'kept' }),
             error: (err: unknown) => {
                 this.busy.set(false);
                 if (problemType(err) === NOT_ACCEPTED_YET) this.invitedBefore.set(email);
                 this.refusal.set(this.errors.humanize(err));
+                // On a small screen the answer comes below what is in sight.
+                afterNextRender(() => this.answer()?.nativeElement.scrollIntoView({ block: 'nearest' }), { injector: this.injector });
             },
         });
     }

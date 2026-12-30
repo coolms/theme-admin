@@ -8,6 +8,11 @@ major number means here.
 
 ## Unreleased
 
+- **After an invitation the console says what became of its email.** Where the server keeps mail on its own machine, the
+  window says so before anything is sent, and the notice afterwards is a warning; it was green, though the email reached
+  nobody. Otherwise it is on its way: that it arrived is not known here. An address invited before is an offer to send a new
+  invitation, no longer an error in red, and the main button makes it. A server that does not say where its mail goes is
+  taken as one that sends it.
 - **The lists write this year's dates without the year, in the format of the person's profile**: "22.12" or "12/22", and with the year
   for any other. Mail, chat and every table say it by one rule, which `@coolms/ui-client` 0.1.0-alpha.37 brings.
 - **The calendar writes every date in the format of the person's profile**: the title of a week and of a day, the heads of
