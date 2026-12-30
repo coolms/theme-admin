@@ -110,6 +110,7 @@ import { MediaAssetDto } from './media.types';
                                 <div>
                                     <div class="perm-name">{{ groupName() || 'Group' }}</div>
                                     @if (groupName()) { <div class="perm-sub">Group</div> }
+                                    @if (asset().groupDescription; as words) { <div class="perm-sub">{{ words }}</div> }
                                 </div>
                             </div>
                             <div class="cms-select-wrap" style="width: auto">

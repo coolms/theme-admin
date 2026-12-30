@@ -92,7 +92,10 @@ import { MediaService } from './media.service';
                                 <div class="perm-avatar perm-avatar--group">
                                     <i class="bi bi-people-fill"></i>
                                 </div>
-                                <div class="perm-name">Group</div>
+                                <div>
+                                    <div class="perm-name">Group</div>
+                                    @if (groupWords(); as words) { <div class="perm-sub">{{ words }}</div> }
+                                </div>
                             </div>
                             <div class="cms-select-wrap" style="width: auto">
                                 <select class="cms-select-native" aria-label="Group"
@@ -261,6 +264,8 @@ export class CollectionPermissionsComponent implements OnInit {
     owner          = signal('…');
     /** Whether the caller may change permissions (owner OR ROLE_MEDIA_LIBRARY). */
     canManage      = signal(true);
+    /** Whom the collection's group includes, in the server's words. */
+    groupWords     = signal('');
     /** What the dialog shows and Apply sends: the collection's own rights until the person changes them. */
     rights         = signal<Rights>({ group: '', others: '' });
     state          = signal<'reading' | 'known' | 'unread'>('reading');
@@ -325,6 +330,7 @@ export class CollectionPermissionsComponent implements OnInit {
             // Real owner (the creator) + whether the caller may manage perms.
             this.owner.set(info?.ownerIsMe ? 'You' : info?.owner ?? 'No name');
             this.canManage.set(info?.canManage ?? true);
+            this.groupWords.set(info?.groupDescription ?? '');
             this.show(info?.dirMode ?? null, sent);
         });
     }
