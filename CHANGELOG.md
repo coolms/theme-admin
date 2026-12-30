@@ -8,6 +8,11 @@ major number means here.
 
 ## Unreleased
 
+- **An invitation says which apps a person uses, and what they see in which spaces.** The window opens with the saved
+  presets as cards and says what the chosen one gives; "Custom" shows a chip for each app and a box for each space, with a
+  level for each app that keeps content there. What can be given is the server's answer for the section, and no app or space
+  is named in the console. The user dialog and the presets show the same two blocks. A server that does not answer it shows
+  no invitation button.
 - **A task's form opens with what its process already knows.** The form of a task in the Inbox was empty, and whoever
   completed it had to type again what the task was about.
 - **The Inbox calls a task by its name**, as "Approve the order", when it is opened, completed or delegated. It showed the
