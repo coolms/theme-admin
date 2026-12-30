@@ -50,6 +50,16 @@ export class DynamicChatService {
     }
 
     /**
+     * GET /dynamic-chat/agent/waiting -- in how many conversations a visitor waits for an answer, among the ones nobody
+     * has and the person's own. The server's count, over all of them.
+     */
+    countWaiting(): Observable<number> {
+        return this.http
+            .get<{ readonly count?: number }>(`${this.apiBase}/dynamic-chat/agent/waiting`, { headers: this.jsonHeaders })
+            .pipe(map(answer => answer.count ?? 0));
+    }
+
+    /**
      * GET /dynamic-chat/agent/conversations?status=closed -- the ended ones, the last ended first, {@link ENDED_PAGE}
      * a page.
      */

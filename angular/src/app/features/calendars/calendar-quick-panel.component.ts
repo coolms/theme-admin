@@ -40,17 +40,17 @@ import {
     instantOfWall,
     localDateOf,
     localDayKey,
-    monthDayName,
     shiftDayKey,
     utcDayOf,
     weekdayName,
+    writtenDayMonth,
 } from '@coolms/calendar-client';
 import { MiniCalendarComponent } from './mini-calendar.component';
 
 interface DayBucket {
     readonly key:    string;     // YYYY-MM-DD
     readonly date:   Date;
-    readonly label:  string;     // "Today, May 30" / "Tomorrow, May 31" / "Mon, Jun 1"
+    readonly label:  string;     // "Today, 30.05" / "Tomorrow, 31.05" / "Mon, 01.06"
     readonly items:  CalendarItemDto[];
 }
 
@@ -366,7 +366,7 @@ export class CalendarQuickPanelComponent {
         }));
     });
 
-    readonly horizonLabel = computed(() => monthDayName(this.listed().to, this.userPrefs.language()));
+    readonly horizonLabel = computed(() => this.dayMonth(this.listed().to));
 
     /** What the list says when nothing falls on the days it shows: it names them. */
     readonly nothing = computed(() => {
@@ -376,7 +376,7 @@ export class CalendarQuickPanelComponent {
         if (shown.kind === 'upcoming') return `No events in the next ${LOOKAHEAD_DAYS} days.`;
         if (shown.kind === 'month') return `No events in ${named(this.listed().from, { month: 'long', year: 'numeric' })}.`;
         if (shown.day === this.today()) return 'No events today.';
-        return `No events on ${named(shown.day, { weekday: 'long', month: 'long', day: 'numeric' })}.`;
+        return `No events on ${named(shown.day, { weekday: 'long' })}, ${this.dayMonth(shown.day)}.`;
     });
 
     constructor() {
@@ -502,10 +502,15 @@ export class CalendarQuickPanelComponent {
         return item.allDay ? 'All day' : this.dtf.time(item.start);
     }
 
-    /** "Today, Mar 10" / "Tomorrow, Mar 11" / "Mon, Mar 11" -- days of the person's calendar. */
+    /** A day without its year, in the person's date format: "10.03", "Mar 10". */
+    private dayMonth(key: string): string {
+        return writtenDayMonth(key, this.userPrefs.dateFormat(), this.userPrefs.language());
+    }
+
+    /** "Today, 10.03" / "Tomorrow, 11.03" / "Mon, 12.03" -- days of the person's calendar. */
     private dayLabel(key: string, today: string): string {
         const days = calendarDaysBetween(today, key);
-        const md   = monthDayName(key, this.userPrefs.language());
+        const md   = this.dayMonth(key);
         if (days === 0) return `Today, ${md}`;
         if (days === 1) return `Tomorrow, ${md}`;
         return `${weekdayName(key, this.userPrefs.language())}, ${md}`;

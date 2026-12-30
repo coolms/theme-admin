@@ -35,7 +35,7 @@ import {
     InboxTaskDelegateDialogComponent,
     DelegateDialogResult,
 } from './inbox-task-delegate.dialog';
-import { InboxTab, InboxTaskDto, TaskState } from './inbox.types';
+import { InboxTab, InboxTaskDto, taskName, TaskState } from './inbox.types';
 
 /**
  * FE -- Inbox admin list page (/admin/inbox).
@@ -308,11 +308,9 @@ export class InboxListComponent implements OnInit {
         return this.tab() === 'claimable' && state === 'pending';
     }
 
-    /** Lightweight "Open" -- shows the activity + form info as a toast for MVP. */
+    /** Lightweight "Open" -- shows the task's name as a toast for MVP. */
     private openTaskInfo(task: InboxTaskDto): void {
-        this.toast.info(
-            `Activity: ${task.activityId}` + (task.formKey ? ` · Form: ${task.formKey}` : ''),
-        );
+        this.toast.info(`Task: ${taskName(task)}`);
     }
 
     private claim(task: InboxTaskDto): void {
@@ -340,7 +338,7 @@ export class InboxListComponent implements OnInit {
             InboxTaskDelegateDialogComponent,
             {
                 backdropClass: 'cdk-overlay-dark-backdrop',
-                data: { taskId: task.id, activityId: task.activityId },
+                data: { taskId: task.id, name: taskName(task) },
             },
         );
         ref.closed

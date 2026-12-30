@@ -4,7 +4,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable, of, throwError } from 'rxjs';
-import { map, catchError } from 'rxjs/operators';
+import { map, catchError, switchMap } from 'rxjs/operators';
 import { Store } from '@ngxs/store';
 import { AppConfigState, ApiManifest, resolvePattern, IdentityApiClient, type HydraCollection } from '@coolms/core-angular';
 import { everyPage } from '../../shared/every-page';
@@ -23,7 +23,7 @@ import {
     type GroupChoiceDto,
     type InvitationDto,
     type InvitationSectionDto,
-    type InvitationSpaceDto,
+    type SectionOfferDto,
     type GroupPresetDto,
     type GroupPresetInput,
     type InvitationSummaryDto,
@@ -35,8 +35,8 @@ import {
 type IdentityUrls = NonNullable<ApiManifest['identity']> & {
     readonly groupChoicesUrl?: string;
     readonly invitationsUrl?: string;
-    readonly invitationSpacesUrl?: string;
     readonly invitationSectionsUrl?: string;
+    readonly invitationSectionUrl?: string;
     readonly groupPresetsUrl?: string;
     readonly invitationSummaryUrl?: string;
 };
@@ -182,10 +182,10 @@ export class IdentityApiService {
             .pipe(map(r => r['member']));
     }
 
-    /** Whether the server takes invitations: it sends all three of their addresses. */
+    /** Whether the server takes invitations: it sends every address they need. */
     get hasInvitations(): boolean {
         const m = this.identityUrls;
-        return !!(m?.invitationsUrl && m.invitationSpacesUrl && m.invitationSectionsUrl);
+        return !!(m?.invitationsUrl && m.invitationSectionsUrl && m.invitationSectionUrl);
     }
 
     /** The sections a person can be invited to, in the server's order. */
@@ -195,11 +195,14 @@ export class IdentityApiService {
             .pipe(map(r => r['member']));
     }
 
-    /** The spaces an invited person can be given, each with its modules, in the server's order. */
-    getInvitationSpaces(): Observable<InvitationSpaceDto[]> {
-        return this.http
-            .get<HydraCollection<InvitationSpaceDto>>(this.identityUrls!.invitationSpacesUrl!, this.collectionHeaders)
-            .pipe(map(r => r['member']));
+    /** What can be given in a section: its apps and its spaces, in the server's order. */
+    getSectionOffer(key: string): Observable<SectionOfferDto> {
+        return this.http.get<SectionOfferDto>(resolvePattern(this.identityUrls!.invitationSectionUrl!, { key }));
+    }
+
+    /** What can be given in the first section, for a choice made for no section in particular; null without any. */
+    getFirstSectionOffer(): Observable<SectionOfferDto | null> {
+        return this.getInvitationSections().pipe(switchMap(sections => sections[0] ? this.getSectionOffer(sections[0].key) : of(null)));
     }
 
     /** All group presets an invitation may start from; none where the server offers none. */
