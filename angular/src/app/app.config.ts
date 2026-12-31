@@ -1,5 +1,5 @@
 import { type ApplicationConfig, APP_INITIALIZER, inject, provideAppInitializer } from '@angular/core';
-import { provideRouter, withEnabledBlockingInitialNavigation } from '@angular/router';
+import { provideRouter, withEnabledBlockingInitialNavigation, withNavigationErrorHandler } from '@angular/router';
 import { provideHttpClient, withInterceptors, withXhr } from '@angular/common/http';
 import { Store } from '@ngxs/store';
 import { provideCoolmsPdf } from '@coolms/pdf-angular';
@@ -23,6 +23,7 @@ import { CONSOLE_ENTRIES } from './console.registry';
 import { AUTH_AUDIENCE, AuthState, AppConfigState, CURRENT_SECTION, type CurrentSectionPort, authInterceptor, elevationInterceptor, passwordChangeInterceptor, sectionInterceptor, AppInitService, ComponentRegistry, provideConsole } from '@coolms/core-angular';
 import { clientHeaderInterceptor } from './client-header.interceptor';
 import { provideElevationPrompt } from './shell/elevation-prompt.provider';
+import { pageNotOpened } from './shell/page-not-opened';
 import { providePreferencesNotice } from './shell/preferences-notice.provider';
 import { provideOverlayStacking } from './shell/overlay-stacking.provider';
 import { CallsEndWithTheSession } from './features/rtc/calls-end-with-the-session.service';
@@ -91,7 +92,8 @@ export const appConfig: ApplicationConfig = {
         // with AppInitService.load(), so RestoreSession's non-null (but expired)
         // accessToken satisfies isAuthenticated and VFS renders before the
         // interceptor has a chance to dispatch Logout.
-        provideRouter(routes, withEnabledBlockingInitialNavigation()),
+        // A page whose part of the admin is gone since an update says so and offers a reload.
+        provideRouter(routes, withEnabledBlockingInitialNavigation(), withNavigationErrorHandler(pageNotOpened)),
         // Floating elements follow their field whichever box scrolls (the main area, a dialog body, a pane).
         provideFloatingScroll(),
         // A dialog belongs to its page: every open dialog closes when the page changes.
