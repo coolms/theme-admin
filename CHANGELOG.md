@@ -8,6 +8,10 @@ major number means here.
 
 ## Unreleased
 
+- **A process step can be an action with a form of its own.** An action that declares its settings stands in the palette
+  under its group, and its step shows them: a file and a folder are chosen with the usual pickers, the fields of a template
+  are listed to be filled from the process, and each result may be saved under a name for the next steps. When a deploy
+  refuses a step, the page names it with the reason, and the name opens the step.
 - **In Chat, a message just sent stands in the list of conversations at once**: its words, and its conversation at the top.
   Until now the list kept what it said before, "No messages yet" for a first message, until the next one arrived.
 - **A page that is gone since an update says so**: in a tab opened before it, a press on a file or on a page fetched on

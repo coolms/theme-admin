@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import type { DraftConflict } from './draft-conflict';
+import { EditorNoticeComponent } from './editor-notice.component';
 
 /**
  * A draft that moved on since the page read it, said above the canvas: saved by someone else, or deleted. The edits
@@ -10,27 +11,17 @@ import type { DraftConflict } from './draft-conflict';
     selector: 'app-draft-conflict',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [EditorNoticeComponent],
     template: `
-        <div class="draft-conflict" role="alert">
-            <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
-            <span>
-                @if (kind() === 'deleted') {
-                    This draft was deleted since you opened it. Your edits are still on the canvas; saving cannot make it again.
-                } @else {
-                    This draft was saved by someone else since you opened it. Your edits are still on the canvas, and nothing of theirs was overwritten.
-                }
-            </span>
-            <button type="button" class="cms-btn cms-btn-sm" (click)="reload.emit()">Reload, discarding my edits</button>
-        </div>
+        <app-editor-notice>
+            @if (kind() === 'deleted') {
+                This draft was deleted since you opened it. Your edits are still on the canvas; saving cannot make it again.
+            } @else {
+                This draft was saved by someone else since you opened it. Your edits are still on the canvas, and nothing of theirs was overwritten.
+            }
+            <button action type="button" class="cms-btn cms-btn-sm" (click)="reload.emit()">Reload, discarding my edits</button>
+        </app-editor-notice>
     `,
-    styles: [`
-        .draft-conflict {
-            display: flex; align-items: center; gap: 10px; padding: 8px 16px; margin: 0 0 8px;
-            background: var(--cms-warning-light); color: var(--cms-warning-text);
-            border: 1px solid var(--cms-border); border-radius: var(--cms-radius-sm); font-size: .8125rem;
-        }
-        .draft-conflict > span { flex: 1; }
-    `],
 })
 export class DraftConflictBannerComponent {
     readonly kind = input<DraftConflict>('changed');

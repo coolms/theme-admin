@@ -1,3 +1,4 @@
+import type { ActionOutput, ActionSetting } from '@coolms/designer/bpmn-lite';
 import { HttpClient, HttpHeaders, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Store } from '@ngxs/store';
@@ -337,6 +338,11 @@ export class DesignerService {
 
     /* -------------------- XRefs catalogs -------------------- */
 
+    /** Where a stored file is, by its id: the name it has now. Refused to whoever may not see it. */
+    filePlace(id: string): Observable<{ entry?: { name?: unknown } }> {
+        return this.http.get<{ entry?: { name?: unknown } }>(`${this.apiBase}/vfs/files/${encodeURIComponent(id)}/place`);
+    }
+
     /**
      * GET the workflow service-task handler catalog. Feeds the
      * BPMN-Lite property panel's `serviceTask.implementation`
@@ -393,6 +399,11 @@ export interface WorkflowHandlerEntry {
     readonly label: string;
     readonly description?: string;
     readonly fqcn?: string;
+    /** The rest comes only with an action that declares a form. */
+    readonly group?: string;
+    readonly icon?: string;
+    readonly settings?: ReadonlyArray<ActionSetting>;
+    readonly outputs?: ReadonlyArray<ActionOutput>;
 }
 
 /** One row of `GET /api/v1/workflow/forms`: the key a user task stores, and the form's label. */
