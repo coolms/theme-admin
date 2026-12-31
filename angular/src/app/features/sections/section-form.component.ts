@@ -2,17 +2,18 @@ import { Component, inject, ViewChild, ChangeDetectionStrategy } from '@angular/
 import { DialogRef, DIALOG_DATA } from '@angular/cdk/dialog';
 import { Store } from '@ngxs/store';
 import { ErrorHandlerService, AppConfigState } from '@coolms/core-angular';
-import { DynamicFormComponent, ModalComponent } from '@coolms/ui-angular';
+import { ElevationCoverComponent, DynamicFormComponent, ModalComponent } from '@coolms/ui-angular';
 import { CreateSection, LoadSections, UpdateSection } from './section.actions';
 import { SectionRedirectFields, SiteSectionDto } from './sections.types';
 
 @Component({
     selector: 'app-section-form',
     standalone: true,
-    imports: [ModalComponent, DynamicFormComponent],
+    imports: [ElevationCoverComponent, ModalComponent, DynamicFormComponent],
     changeDetection: ChangeDetectionStrategy.Eager,
     template: `
         <app-modal [title]="isEdit ? 'Edit Section' : 'New Section'" style="width:600px">
+            <cms-elevation-cover />
             <app-dynamic-form
                 #dynamicForm
                 [formId]="formId"

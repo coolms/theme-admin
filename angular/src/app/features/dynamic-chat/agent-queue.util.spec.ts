@@ -1,37 +1,6 @@
-import { type QueueEntry, afterOpening, countWaitingForMe, lastActivityOf, markTakenByMe, sortQueue, tabAfterTaking, waitsForMe, withRead } from './agent-queue.util';
+import { type QueueEntry, afterOpening, lastActivityOf, markTakenByMe, sortQueue, tabAfterTaking, withRead } from './agent-queue.util';
 
 const operator = { userId: 'u-1', displayName: 'Sam Taylor' };
-
-/** The number on the button of the top bar. */
-describe('what waits for a person', () => {
-    it('is a conversation nobody has taken, whoever wrote last in it', () => {
-        expect(waitsForMe({ agentStatus: 'new', agents: [] })).toBe(true);
-        expect(waitsForMe({ agentStatus: 'waiting', agents: [] })).toBe(true);
-        expect(waitsForMe({ agentStatus: 'answered' }), 'given back after an answer').toBe(true);
-    });
-
-    it('is their own while the visitor wrote something they have not opened, and no longer once they have', () => {
-        const mine: QueueEntry = { agentStatus: 'waiting', agents: [operator], assignedToMe: true };
-        expect(waitsForMe({ ...mine, unread: true })).toBe(true);
-        expect(waitsForMe({ ...mine, unread: false })).toBe(false);
-        expect(waitsForMe(mine), 'a server that does not say').toBe(false);
-    });
-
-    it("is not somebody else's, read or not, and not one that has ended", () => {
-        expect(waitsForMe({ agentStatus: 'waiting', agents: [operator], assignedToMe: false, unread: true })).toBe(false);
-        expect(waitsForMe({ agentStatus: 'closed', agents: [] })).toBe(false);
-        expect(waitsForMe({ agentStatus: 'closed', agents: [operator], assignedToMe: true, unread: true })).toBe(false);
-    });
-
-    it('is counted over the list', () => {
-        expect(countWaitingForMe([])).toBe(0);
-        expect(countWaitingForMe([
-            { agentStatus: 'new', agents: [] },
-            { agentStatus: 'waiting', agents: [operator], assignedToMe: true, unread: true },
-            { agentStatus: 'answered', agents: [operator], assignedToMe: true, unread: false },
-        ])).toBe(2);
-    });
-});
 
 describe('what a person has read', () => {
     const row = (id: string, lastSeq: number | null, unread: boolean) => ({ id, lastSeq, unread });

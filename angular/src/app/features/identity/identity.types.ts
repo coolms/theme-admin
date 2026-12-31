@@ -170,23 +170,52 @@ export interface GroupChoiceDto {
     assignable?: boolean;
 }
 
-/** A module an invited person can be given in a space: joining its group turns the module on for them there. */
-export interface InvitationModuleDto {
+/** An app a person can be given in a section; `on` when an invitation begins with it. */
+export interface OfferedAppDto {
     key:         string;
     label:       string;
     description: string | null;
     groupId:     string;
-    /** Whether the form starts with it ticked. */
     on:          boolean;
+    /** The keys of the apps this one is of no use without; absent or empty for most. */
+    needs?:      string[];
 }
 
-/** A space of an invitation, with the modules the server offers in it. */
-export interface InvitationSpaceDto {
-    key:     string;
-    label:   string;
-    modules: InvitationModuleDto[];
-    /** `services`: the modules that belong to no space (mail, chat, calls), drawn as a block of their own. */
-    kind?:   'space' | 'services';
+/** How much a person can have of an app in a space; the one with no group gives nothing. */
+export interface OfferedLevelDto {
+    key:          string;
+    label:        string;
+    description?: string | null;
+    groupId:      string | null;
+    /** Whether a space given at first begins with this level. */
+    on?:          boolean;
+}
+
+/** An app that keeps content in a space, under the key it has among the section's apps. */
+export interface OfferedSpaceAppDto {
+    key:    string;
+    label:  string;
+    levels: OfferedLevelDto[];
+}
+
+/** A space of a section; `on` when an invitation begins with it. */
+export interface OfferedSpaceDto {
+    key:   string;
+    label: string;
+    on:    boolean;
+    apps:  OfferedSpaceAppDto[];
+}
+
+/** What can be given in one section: its apps, and its spaces with the apps that keep content in them. */
+export interface SectionOfferDto {
+    key:      string;
+    label:    string;
+    /** The group that lets a person into the section. */
+    groupId?: string;
+    apps:     OfferedAppDto[];
+    spaces:   OfferedSpaceDto[];
+    /** Whether the server keeps its mail on its own machine, so that no invitation reaches a person. */
+    lettersKept?: boolean;
 }
 
 /** A named starting point for an invitation: picking it ticks exactly its groups. The invitation stores groups. */
@@ -209,6 +238,9 @@ export interface GroupPresetInput {
 /** What a choice gives, in the server's words, and the groups the person inviting may not give, with why. */
 export interface InvitationSummaryDto {
     lines:   string[];
+    /** The apps used, and the spaces seen with the levels; absent from an older server. */
+    uses?:   string[];
+    sees?:   string[];
     refused: { groupId: string; reason: string }[];
 }
 
@@ -228,6 +260,11 @@ export interface InvitationDto {
     expiresAt: string;
     /** Whether its mail was handed over for sending; absent from a server that does not say. */
     mailed?:   boolean;
+    /**
+     * Where that mail went: on its way out, or kept on the server's own machine; null when none could be made, absent
+     * from a server that does not say.
+     */
+    letter?:   'handed over' | 'kept' | null;
 }
 
 /** A person's groups as the user dialog edits them: every membership, the primary group among them. */

@@ -1,16 +1,19 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, input, linkedSignal, signal } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { catchError, forkJoin, of } from 'rxjs';
 import { ErrorHandlerService } from '@coolms/core-angular';
 
 import { IdentityApiService } from './identity-api.service';
-import { type GroupChoiceDto, type MembershipsValue } from './identity.types';
+import { AppsAndSpacesComponent } from './apps-and-spaces.component';
+import { type GroupChoiceDto, type MembershipsValue, type SectionOfferDto } from './identity.types';
+import { offeredGroups, withTheirApps } from './section-offer';
 import { CmsDualListboxComponent, type DualListboxLabels } from '@coolms/ui-angular';
 import type { ListboxItem } from '@coolms/ui-client';
 
 /**
- * The user dialog's Groups field (a form field of type `memberships`), the same in Add User and Edit User: every
- * group a person can be given, each with its one-line description, in the kit's Dual Listbox (Groups, and Member of);
+ * The user dialog's Groups field (a form field of type `memberships`), the same in Add User and Edit User: the apps and
+ * spaces of the section people are invited to, as in an invitation, and below them every other group a person can be given, each with its one-line description, in the kit's Dual Listbox (Groups, and Member of);
  * one group the person is in is the primary group, chosen below the lists. The administrators' group is drawn apart, in its own box with the server's note on it (it allows
  * elevation, and elevating needs a second factor). The value is `{ groupIds, primaryGroupId }`: every membership, the
  * primary group among them. A list of ids (the earlier value) is read as memberships with no primary chosen.
@@ -33,6 +36,17 @@ import type { ListboxItem } from '@coolms/ui-client';
             </div>
         } @else {
             <div class="mbf" role="group" aria-label="Groups">
+                @if (offer(); as offered) {
+                    <app-apps-and-spaces [offer]="offered" [groups]="givenOf(offered)" [disabled]="disabled()"
+                                         (groupsChange)="onGiven($event)" />
+                    @if (outsideSection()) {
+                        <div class="mbf__missing" data-test="memberships-not-in-section">
+                            <i class="bi bi-exclamation-circle"></i>
+                            <span>This person cannot enter {{ offered.label }} yet: its group is among the other groups below.</span>
+                        </div>
+                    }
+                    <div class="cms-label mbf__others">Other groups</div>
+                }
                 <cms-dual-listbox data-test="memberships-lists"
                                   [items]="listItems()" [chosen]="chosenOrdinary()" [labels]="listLabels"
                                   (chosenChange)="onChosen($event)" />
@@ -86,9 +100,10 @@ import type { ListboxItem } from '@coolms/ui-client';
             </div>
         </ng-template>
     `,
-    imports: [NgTemplateOutlet, CmsDualListboxComponent],
+    imports: [NgTemplateOutlet, CmsDualListboxComponent, AppsAndSpacesComponent],
     styles: [`
         .mbf { display: flex; flex-direction: column; gap: 2px; }
+        .mbf__others { margin-top: var(--cms-space-4, 16px); }
         .mbf__row {
             display: flex;
             align-items: flex-start;
@@ -143,6 +158,8 @@ export class MembershipsFieldComponent implements OnInit {
     /** Why the groups could not be read; null once they were. */
     protected readonly failure = signal<string | null>(null);
     private readonly choices = signal<GroupChoiceDto[]>([]);
+    /** What can be given in the section people are invited to; null where the server does not say, and the lists hold every group. */
+    protected readonly offer = signal<SectionOfferDto | null>(null);
 
     /** The value as given, read as memberships and a primary group. */
     private readonly current = computed<MembershipsValue>(() => readValue(this.value()));
@@ -162,7 +179,18 @@ export class MembershipsFieldComponent implements OnInit {
         const had = this.everTicked();
         return this.choices().filter(g => g.assignable !== false || had.has(g.id));
     });
-    protected readonly ordinary = computed(() => this.shown().filter(g => !g.admin));
+    protected readonly ordinary = computed(() => {
+        const offer = this.offer();
+        const above = offer === null ? new Set<string>() : offeredGroups(offer);
+        return this.shown().filter(g => !g.admin && !above.has(g.id));
+    });
+    /** Something of the section is given to a person who is not in the group that lets one in. */
+    protected readonly outsideSection = computed(() => {
+        const offer = this.offer();
+        if (offer === null || !offer.groupId || this.ticked().has(offer.groupId)) return false;
+        const offered = offeredGroups(offer);
+        return this.current().groupIds.some(id => offered.has(id));
+    });
     protected readonly admins = computed(() => this.shown().filter(g => g.admin));
     /** The ordinary groups as the two lists show them; while the field is disabled nothing moves. */
     protected readonly listItems = computed<ListboxItem[]>(() => this.ordinary().map(g => ({
@@ -214,8 +242,12 @@ export class MembershipsFieldComponent implements OnInit {
         }
         this.loading.set(true);
         this.failure.set(null);
-        this.identityApi.getGroupChoices().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-            next: groups => {
+        forkJoin({
+            groups: this.identityApi.getGroupChoices(),
+            offer: this.identityApi.hasInvitations ? this.identityApi.getFirstSectionOffer().pipe(catchError(() => of(null))) : of(null),
+        }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+            next: ({ groups, offer }) => {
+                this.offer.set(offer);
                 this.choices.set(groups);
                 this.loading.set(false);
             },
@@ -236,11 +268,25 @@ export class MembershipsFieldComponent implements OnInit {
         this.valueChange()({ groupIds: ids, primaryGroupId: primary } satisfies MembershipsValue);
     }
 
-    /** The ordinary memberships after a move; the administrators' group stays as it is. */
+    /** The person's groups as the apps and spaces show them: the app of a level they have counts as theirs. */
+    protected givenOf(offer: SectionOfferDto): ReadonlySet<string> {
+        return withTheirApps(offer, this.ticked());
+    }
+
+    /** The memberships after a change of the apps or the spaces; the other groups stay as they are. */
+    protected onGiven(given: ReadonlySet<string>): void {
+        const v = this.current();
+        const ids = [...v.groupIds.filter(id => given.has(id)), ...[...given].filter(id => !v.groupIds.includes(id))];
+        let primary = v.primaryGroupId !== null && ids.includes(v.primaryGroupId) ? v.primaryGroupId : null;
+        if (v.groupIds.length === 0 && ids.length === 1) primary = ids[0];
+        this.valueChange()({ groupIds: ids, primaryGroupId: primary } satisfies MembershipsValue);
+    }
+
+    /** The memberships after a move in the lists; what the lists do not show stays as it is. */
     protected onChosen(ordinary: string[]): void {
         const v = this.current();
-        const adminIds = new Set(this.admins().map(g => g.id));
-        const ids = [...ordinary, ...v.groupIds.filter(id => adminIds.has(id))];
+        const listed = new Set(this.ordinary().map(g => g.id));
+        const ids = [...ordinary, ...v.groupIds.filter(id => !listed.has(id))];
         let primary = v.primaryGroupId !== null && ids.includes(v.primaryGroupId) ? v.primaryGroupId : null;
         // The first group given to a person with none is their primary group: there is nothing else it could be.
         if (v.groupIds.length === 0 && ids.length === 1) primary = ids[0];

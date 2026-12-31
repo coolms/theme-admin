@@ -27,8 +27,12 @@ import {
     type DataGridLoadRequest,
 } from '@coolms/ui-angular';
 import { ConsoleSettingsService } from '../settings/console-settings.service';
-import { InviteUserDialogComponent, type InvitedPerson } from './invite-user-dialog.component';
+import { InviteUserDialogComponent } from './invite-user-dialog.component';
+import { invitedWords, type InvitedPerson } from './invited-words';
 import { UserEditDialogComponent } from './user-edit-dialog.component';
+
+/** How long what became of an invitation is shown: it may ask for another way. */
+const INVITED_MS = 10_000;
 
 @Component({
     selector: 'app-users-list',
@@ -208,9 +212,7 @@ export class UsersListComponent implements OnInit {
     private openInvite(): void {
         this.dialog.open<InvitedPerson | null>(InviteUserDialogComponent)
             .closed.pipe(filter(Boolean), takeUntilDestroyed(this.destroyRef))
-            .subscribe(({ email, mailed }) => mailed
-                ? this.toast.success(`${email} is invited`)
-                : this.toast.error(`${email} is invited, but the email could not be sent`));
+            .subscribe(invited => this.toast.show(invitedWords(invited), INVITED_MS));
     }
 
     private openEdit(user: IdentityUserDto): void {
