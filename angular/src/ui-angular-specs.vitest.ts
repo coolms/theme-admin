@@ -16,8 +16,6 @@
  * disagree. Add a spec to the package, add it here -- or let the check tell
  * you that you did not.
  */
-import '../../../ui-angular/src/context-menu/context-menu.component.spec';
-import '../../../ui-angular/src/context-menu/context-menu.service.spec';
 import '../../../ui-angular/src/datagrid/any-of.spec';
 import '../../../ui-angular/src/datagrid/column-chooser.component.spec';
 import '../../../ui-angular/src/datagrid/datagrid-dates-never-cut.spec';
@@ -36,7 +34,6 @@ import '../../../ui-angular/src/dynamic-form/fields/relation-field.component.spe
 import '../../../ui-angular/src/dynamic-form/fields/select-field.component.spec';
 import '../../../ui-angular/src/dynamic-form/fields/select-lists-in-overlay.spec';
 import '../../../ui-angular/src/dynamic-form/dynamic-layout-tabs-one-height.spec';
-import '../../../ui-angular/src/ui/capability-state.spec';
 import '../../../ui-angular/src/ui/cms-page-header.component.spec';
 import '../../../ui-angular/src/ui/code-editor/code-editor.versioned-save.spec';
 import '../../../ui-angular/src/ui/dialog/destructive-confirm-focus.spec';
@@ -50,8 +47,6 @@ import '../../../ui-angular/src/ui/dual-listbox/cms-dual-listbox.component.spec'
 import '../../../ui-angular/src/ui/dropzone/cms-dropzone.directive.spec';
 import '../../../ui-angular/src/ui/dtmpl-token-input/cms-dtmpl-token-input.component.spec';
 import '../../../ui-angular/src/ui/entity-picker/cms-entity-picker.component.spec';
-import '../../../ui-angular/src/ui/esc-coordinator/esc-coordinator.service.spec';
-import '../../../ui-angular/src/ui/keyboard-scope/keyboard-scope.service.spec';
 import '../../../ui-angular/src/ui/explorer-accordion/space-selection.store.spec';
 import '../../../ui-angular/src/ui/files-picker/cms-files-picker.component.spec';
 import '../../../ui-angular/src/ui/filter-builder/cms-filter-builder.component.spec';
@@ -100,7 +95,6 @@ import '../../../ui-angular/src/ui/bulk-capabilities.spec';
 import '../../../ui-angular/src/ui/cms-list-page.bulk.spec';
 import '../../../ui-angular/src/ui/cms-list-page.elevation.spec';
 import '../../../ui-angular/src/ui/row-menu-source.spec';
-import '../../../ui-angular/src/ui/selection-cardinality.spec';
 import '../../../ui-angular/src/ui/disabled-reason.directive.spec';
 import '../../../ui-angular/src/ui/code-editor/code-editor.copy-name.spec';
 import '../../../ui-angular/src/ui/explorer-accordion/space-title.spec';
