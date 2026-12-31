@@ -8,7 +8,7 @@
 import '../../../image-editor-angular/src/components/coolms-image-editor.keyboard.spec';
 import '../../../image-editor-angular/src/components/coolms-image-editor.shortcuts.spec';
 import '../../../image-editor-angular/src/components/properties-panel/properties-panel.component.spec';
-import '../../../image-editor-angular/src/components/tool-rail/tool-rail.component.spec';
+import '../../../image-editor-angular/src/components/editor-tabs/editor-tabs.component.spec';
 import '../../../image-editor-angular/src/core/tools.spec';
 import '../../../image-editor-angular/src/services/image-editor-http.service.spec';
 import '../../../image-editor-angular/src/engine/fabric-engine.dimensions.spec';

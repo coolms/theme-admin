@@ -13,7 +13,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { filter, switchMap } from 'rxjs/operators';
 
-import { CalendarDto, HolidayRuleDto, WeekdayHoursDto } from './calendars.types';
+import { CalendarDto, HolidayRuleDto, mayReadHolidays, WeekdayHoursDto } from './calendars.types';
 import { CalendarsApiService } from './calendars-api.service';
 import { ErrorHandlerService } from '@coolms/core-angular';
 import {
@@ -99,11 +99,13 @@ const WEEKDAYS: ReadonlyArray<{ day: WeekdayHoursDto['day']; label: string }> = 
                         (click)="setTab('hours')">
                     <i class="bi bi-clock"></i> Hours
                 </button>
-                <button type="button" role="tab"
-                        [class.tabs__btn--active]="activeTab() === 'rules'"
-                        (click)="setTab('rules')">
-                    <i class="bi bi-calendar-event"></i> Holidays
-                </button>
+                @if (readsHolidays()) {
+                    <button type="button" role="tab"
+                            [class.tabs__btn--active]="activeTab() === 'rules'"
+                            (click)="setTab('rules')">
+                        <i class="bi bi-calendar-event"></i> Holidays
+                    </button>
+                }
                 <button type="button" role="tab"
                         [class.tabs__btn--active]="activeTab() === 'shares'"
                         (click)="setTab('shares')">
@@ -323,7 +325,8 @@ const WEEKDAYS: ReadonlyArray<{ day: WeekdayHoursDto['day']; label: string }> = 
         }
         .tabs {
             display: grid;
-            grid-template-columns: repeat(4, 1fr);
+            grid-auto-flow: column;
+            grid-auto-columns: minmax(0, 1fr);
             gap: 2px;
             background: var(--cms-surface-muted);
             border-radius: var(--cms-radius, 6px);
@@ -345,6 +348,10 @@ const WEEKDAYS: ReadonlyArray<{ day: WeekdayHoursDto['day']; label: string }> = 
             line-height: 1;
         }
         .tabs button i { font-size: .9rem; }
+        /* On a phone the sign stands over the word, so that every tab is whole. */
+        @media (max-width: 480px) {
+            .tabs button { flex-direction: column; }
+        }
         .tabs button:hover { color: var(--cms-text); }
         .tabs__btn--active {
             background: var(--cms-surface, #fff) !important;
@@ -504,6 +511,8 @@ export class CalendarSettingsPanelComponent implements OnInit {
     );
 
     readonly rules = signal<HolidayRuleDto[]>([]);
+    /** Without the right to read them there is no tab of holidays, and they are not asked for. */
+    protected readonly readsHolidays = computed(() => mayReadHolidays(this.calendar()));
 
     // Settings form state
     settingsLabel    = '';
@@ -523,7 +532,8 @@ export class CalendarSettingsPanelComponent implements OnInit {
     readonly hoursError  = signal<string | null>(null);
 
     ngOnInit(): void {
-        this.activeTab.set(this.initialTab());
+        const tab = this.initialTab();
+        this.activeTab.set(tab === 'rules' && !this.readsHolidays() ? 'settings' : tab);
         this.hydrate(this.calendar());
         this.loadRules();
     }
@@ -561,7 +571,7 @@ export class CalendarSettingsPanelComponent implements OnInit {
 
     private loadRules(): void {
         const slug = this.calendar().slug;
-        if (!slug) return;
+        if (!slug || !this.readsHolidays()) return;
         this.calendarsApi.listHolidayRules(slug).pipe(
             takeUntilDestroyed(this.destroyRef),
         ).subscribe({
