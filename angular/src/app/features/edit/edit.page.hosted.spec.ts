@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, type Type } from '@angular/core';
 import { EDITOR_KINDS, EditorOpenings, type EditorKind } from './editor-opening';
 import { CrumbNamesService } from '../../shell/crumb-names.service';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
@@ -39,6 +39,9 @@ class FakeHostedEditor {
  * refusal is said under the bar, read only follows the mode, and Close removes the editor before returning.
  */
 const kinds = new Map<unknown, EditorKind>();
+/** What the registry answers for the file, and the function that fetches an editor. */
+let registered: { component: Type<unknown> } | { load: () => Promise<Type<unknown>> };
+const fetchEditor = vi.fn<() => Promise<Type<unknown>>>();
 const openings = { chosen: {} as Record<string, unknown>, read: async function (this: { chosen: Record<string, unknown> }) { return openings.chosen; }, choose: vi.fn(async () => undefined) };
 
 describe('the admin edit address draws a hosted editor', () => {
@@ -62,6 +65,8 @@ describe('the admin edit address draws a hosted editor', () => {
         asked.confirm.mockReset();
         asked.input.mockReset();
         kinds.clear();
+        registered = { component: FakeHostedEditor };
+        fetchEditor.mockReset();
         openings.chosen = {};
         openings.choose.mockClear();
         redrawn.clear();
@@ -82,8 +87,8 @@ describe('the admin edit address draws a hosted editor', () => {
                 { provide: ActivatedRoute, useValue: route },
                 { provide: FilesSpaces, useValue: { all: () => of([{ key: 'personal', rootPath: '/home/u1' }]) } },
                 { provide: Store, useValue: { selectSnapshot: () => ({ apiBase: '/api/v1' }) } },
-                { provide: FileEditorRegistry, useValue: { resolve: () => ({ component: FakeHostedEditor }), openFor: vi.fn() } },
-                { provide: HOSTED_EDITORS, useValue: new Set([FakeHostedEditor]) },
+                { provide: FileEditorRegistry, useValue: { resolve: () => registered, openFor: vi.fn() } },
+                { provide: HOSTED_EDITORS, useValue: new Set([FakeHostedEditor, fetchEditor]) },
                 { provide: REDRAWN_ON_MODE, useValue: redrawn },
             ],
         });
@@ -116,6 +121,61 @@ describe('the admin edit address draws a hosted editor', () => {
         const f = await open();
         expect(q(f, 'cms-editor-bar-opening')).toBeNull();
         expect((f.nativeElement as HTMLElement).classList.contains('edit--window')).toBe(false);
+    });
+
+    it('an editor that is fetched is drawn in the page as one that is here: its kind, its place, its unsaved changes', async () => {
+        registered = { load: fetchEditor };
+        kinds.set(fetchEditor, { kind: 'sheet', opening: 'window' });
+        let here: (editor: Type<unknown>) => void = () => undefined;
+        fetchEditor.mockReturnValue(new Promise(resolve => { here = resolve; }));
+        const f = await open();
+        // It is on its way: the page says so and draws no editor yet.
+        expect(q(f, 'state-spinner')).not.toBeNull();
+        expect(FakeHostedEditor.drawn).toBe(0);
+        here(FakeHostedEditor);
+        await f.whenStable(); f.detectChanges();
+        await f.whenStable(); f.detectChanges();
+        expect(q(f, 'state-spinner')).toBeNull();
+        expect(FakeHostedEditor.drawn).toBe(1);
+        expect(fetchEditor).toHaveBeenCalledTimes(1);
+        expect((f.nativeElement as HTMLElement).classList.contains('edit--window')).toBe(true);
+    });
+
+    it('left while its editor is on its way, the page draws nothing', async () => {
+        registered = { load: fetchEditor };
+        let here: (editor: Type<unknown>) => void = () => undefined;
+        fetchEditor.mockReturnValue(new Promise(resolve => { here = resolve; }));
+        const f = await open();
+        f.destroy();
+        here(FakeHostedEditor);
+        await new Promise(resolve => setTimeout(resolve, 0));
+        expect(FakeHostedEditor.drawn).toBe(0);
+        expect(dialog.open).not.toHaveBeenCalled();
+    });
+
+    it('an editor that is gone since an update is said, with a button that loads the page again', async () => {
+        registered = { load: fetchEditor };
+        fetchEditor.mockRejectedValue(new TypeError('Failed to fetch dynamically imported module: https://example.test/chunk-A.js'));
+        const f = await open();
+        await f.whenStable(); f.detectChanges();
+        const said = q(f, 'edit-not-fetched')!.textContent!;
+        expect(said).toContain('This file could not be opened');
+        expect(said).toContain('The admin may have been updated since you opened it.');
+        const again = vi.spyOn(f.componentInstance as unknown as { loadAgain: () => void }, 'loadAgain').mockImplementation(() => undefined);
+        (q(f, 'state-action') as HTMLButtonElement).click();
+        expect(again).toHaveBeenCalledTimes(1);
+        expect(FakeHostedEditor.drawn).toBe(0);
+    });
+
+    it('with no connection it does not speak of an update', async () => {
+        const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+        registered = { load: fetchEditor };
+        fetchEditor.mockRejectedValue(new TypeError('Failed to fetch dynamically imported module: https://example.test/chunk-A.js'));
+        const f = await open();
+        await f.whenStable(); f.detectChanges();
+        online.mockRestore();
+        expect(q(f, 'edit-not-fetched')!.textContent).toContain('There is no connection. Try again when you are connected.');
+        expect(q(f, 'edit-not-fetched')!.textContent).not.toContain('updated');
     });
 
     async function open(write = true): Promise<ComponentFixture<EditPage>> {

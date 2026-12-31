@@ -42,6 +42,7 @@ import {
     CodeEditorComponent,
     EDITOR_HOST,
     FileEditorRegistry,
+    StateComponent,
     HostedSaveRefused,
     NativeDialogService,
     copyNameOffer,
@@ -55,10 +56,11 @@ import {
     type VfsNodeDto,
 } from '@coolms/ui-angular';
 import { DtmplEditorDialogComponent } from '@coolms/dtmpl-angular';
-import { SheetEditorDialogComponent } from '@coolms/sheet-editor-angular';
 import { CoolmsImageEditorHostComponent } from '@coolms/image-editor-angular';
 import { DesignerEditorDialogComponent } from '../designer/designer-editor-dialog.component';
 import { failureWords } from '../../shared/failure-words';
+import { MAY_BE_UPDATED, NO_CONNECTION, partNotFetched } from '../../shared/part-not-fetched';
+import { loadSpreadsheetEditor } from '../../shared/spreadsheet-editor';
 import { FILES_PATH, filesCommands, filesPath } from '../vfs/files-address';
 import { FilesSpaces } from '../vfs/files-spaces.service';
 import { EditAddress } from './edit-address';
@@ -80,19 +82,22 @@ export const NO_FILE = 'This address names no file.';
 /** What the edit page says when it opens nothing. */
 export const NO_EDITOR = 'No editor is installed for this kind of file.';
 
+/** What stands for a registered editor here: its component, or the function that fetches it. */
+export type EditorKey = Type<unknown> | (() => Promise<Type<unknown>>);
+
 /** The editors drawn in the page under the bar; every other editor opens as its dialog over the page. */
-export const HOSTED_EDITORS = new InjectionToken<ReadonlySet<Type<unknown>>>('HOSTED_EDITORS', {
+export const HOSTED_EDITORS = new InjectionToken<ReadonlySet<EditorKey>>('HOSTED_EDITORS', {
     providedIn: 'root',
-    factory: () => new Set<Type<unknown>>([
-        CodeEditorComponent, DtmplEditorDialogComponent, SheetEditorDialogComponent, DesignerEditorDialogComponent,
+    factory: () => new Set<EditorKey>([
+        CodeEditorComponent, DtmplEditorDialogComponent, loadSpreadsheetEditor, DesignerEditorDialogComponent,
         CoolmsImageEditorHostComponent,
     ]),
 });
 
 /** Each hosted editor's kind for the person's settings, and where it opens when the person chose nothing. */
-export const HOSTED_EDITOR_KINDS = (): ReadonlyMap<Type<unknown>, EditorKind> => new Map<Type<unknown>, EditorKind>([
+export const HOSTED_EDITOR_KINDS = (): ReadonlyMap<EditorKey, EditorKind> => new Map<EditorKey, EditorKind>([
     [DtmplEditorDialogComponent, { kind: 'document', opening: 'content' }],
-    [SheetEditorDialogComponent, { kind: 'sheet', opening: 'content' }],
+    [loadSpreadsheetEditor, { kind: 'sheet', opening: 'content' }],
     [CoolmsImageEditorHostComponent, { kind: 'image', opening: 'window' }],
     [DesignerEditorDialogComponent, { kind: 'designer', opening: 'window' }],
     [CodeEditorComponent, { kind: 'text', opening: 'window' }],
@@ -102,10 +107,10 @@ export const HOSTED_EDITOR_KINDS = (): ReadonlyMap<Type<unknown>, EditorKind> =>
  * The hosted editors that take their mode when they are drawn and cannot switch it afterwards: the page draws them
  * again when the mode changes. The shell only changes the mode with nothing unsaved, so drawing again loses nothing.
  */
-export const REDRAWN_ON_MODE = new InjectionToken<ReadonlySet<Type<unknown>>>('REDRAWN_ON_MODE', {
+export const REDRAWN_ON_MODE = new InjectionToken<ReadonlySet<EditorKey>>('REDRAWN_ON_MODE', {
     providedIn: 'root',
     // The designer builds its engines read only or editable once: it is drawn again in each new mode.
-    factory: () => new Set<Type<unknown>>([DesignerEditorDialogComponent]),
+    factory: () => new Set<EditorKey>([DesignerEditorDialogComponent]),
 });
 
 /** Said beside a deleted file whose editor can make no copy without it. */
@@ -133,11 +138,18 @@ export function routerReturn(returnTo: string | null, base: string): string {
     selector: 'app-edit-page',
     host: { '[class.edit--window]': "opening() === 'window'" },
     standalone: true,
-    imports: [CmsEditorBarComponent],
+    imports: [CmsEditorBarComponent, StateComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
         @if (said(); as sentence) {
             <div class="cms-page-body"><p role="alert" data-test="edit-refused">{{ sentence }}</p></div>
+        }
+        @if (loading()) {
+            <cms-state kind="loading" placement="page" title="Opening the file" />
+        }
+        @if (notFetched(); as why) {
+            <cms-state kind="error" placement="page" title="This file could not be opened" [description]="why" actionLabel="Reload"
+                       data-test="edit-not-fetched" (acted)="loadAgain()" />
         }
         @if (state(); as s) {
             <cms-editor-bar [state]="s" [commands]="commands()" [saveAsReason]="saveAsReason" [opening]="opening()" (pressed)="run($event)" />
@@ -175,6 +187,10 @@ export function routerReturn(returnTo: string | null, base: string): string {
 })
 export class EditPage implements OnInit {
     protected readonly said = signal<string | null>(null);
+    /** The file is read, or its editor is fetched. */
+    protected readonly loading = signal(false);
+    /** Why the editor could not be fetched. */
+    protected readonly notFetched = signal<string | null>(null);
     /** Where the hosted editor is open, a window or the content area; null until a hosted editor is drawn. */
     protected readonly opening = signal<EditorOpening | null>(null);
     private readonly kinds = inject(EDITOR_KINDS, { optional: true }) ?? HOSTED_EDITOR_KINDS();
@@ -216,6 +232,8 @@ export class EditPage implements OnInit {
     protected readonly copied = signal<readonly string[] | null>(null);
     private node: VfsNodeDto | null = null;
     private component: Type<unknown> | null = null;
+    /** What the open editor is registered as. */
+    private key: EditorKey | null = null;
     private readonly hosted = signal<HostedEditor | null>(null);
 
     /** The commands of the editor drawn, for the bar. */
@@ -283,11 +301,14 @@ export class EditPage implements OnInit {
             else void this.router.navigate(this.commandsTo(path.slice(0, path.lastIndexOf('/')) || '/'), { state: { select: this.node?.name ?? names.at(-1) } satisfies FolderState });
         };
         let node: VfsNodeDto;
+        this.loading.set(true);
         try {
             node = await this.read(path);
         } catch (err: unknown) {
             this.said.set(failureWords(err));
             return;
+        } finally {
+            this.loading.set(false);
         }
         if (this.left) return;
         const descriptor = this.registry.resolve(node);
@@ -300,15 +321,38 @@ export class EditPage implements OnInit {
             this.back();
             return;
         }
-        if (this.hostedEditors.has(descriptor.component)) {
-            this.openHosted(node, descriptor.component);
+        // One that is here is drawn at once: only a fetched one is waited for.
+        const component = descriptor.component ?? await this.editorOf(descriptor.load);
+        if (component === null || this.left) return;
+        const key = descriptor.component ?? descriptor.load;
+        if (this.hostedEditors.has(key)) {
+            this.openHosted(node, component, key);
             return;
         }
-        this.ref = this.dialog.open(descriptor.component, { data: { node }, panelClass: 'cms-editor-dialog' });
+        this.ref = this.dialog.open(component, { data: { node }, panelClass: 'cms-editor-dialog' });
         this.ref.closed.subscribe(() => {
             this.ref = null;
             if (!this.left) this.back();
         });
+    }
+
+    /** The editor, fetched; null when it could not be, which the page then says. */
+    private async editorOf(load: () => Promise<Type<unknown>>): Promise<Type<unknown> | null> {
+        this.loading.set(true);
+        try {
+            return await load();
+        } catch (err: unknown) {
+            if (!partNotFetched(err)) throw err;
+            this.notFetched.set(this.document.defaultView?.navigator.onLine === false ? NO_CONNECTION : MAY_BE_UPDATED);
+            return null;
+        } finally {
+            this.loading.set(false);
+        }
+    }
+
+    /** The browser loads this address again: nothing is open yet, so nothing can be lost. */
+    protected loadAgain(): void {
+        this.document.location.reload();
     }
 
     /** The file as the server has it now. */
@@ -332,7 +376,7 @@ export class EditPage implements OnInit {
     }
 
     /** The file drawn in the page under the bar: the shell opens it from the rights the server answered. */
-    private openHosted(node: VfsNodeDto, component: Type<unknown>): void {
+    private openHosted(node: VfsNodeDto, component: Type<unknown>, key: EditorKey): void {
         const state = this.opened(node);
         if (state.mode === 'refused') {
             this.said.set(state.reason);
@@ -340,7 +384,8 @@ export class EditPage implements OnInit {
         }
         this.node = node;
         this.component = component;
-        const kind = this.kinds.get(component);
+        this.key = key;
+        const kind = this.kinds.get(key);
         if (kind !== undefined) void this.openings.read().then(chosen => this.opening.set(openingOf(kind, chosen)));
         this.state.set(this.route.snapshot.fragment === 'view' ? switchMode(state, 'view')[0] : state);
         this.draw();
@@ -406,7 +451,7 @@ export class EditPage implements OnInit {
     /** Moves the editor between a window and the page, in place, and keeps the choice for its kind. */
     private toggleOpening(): void {
         const now = this.opening();
-        const kind = this.component === null ? undefined : this.kinds.get(this.component);
+        const kind = this.key === null ? undefined : this.kinds.get(this.key);
         if (now === null || kind === undefined) return;
         const next: EditorOpening = now === 'window' ? 'content' : 'window';
         this.opening.set(next);
@@ -437,7 +482,7 @@ export class EditPage implements OnInit {
     /** An editor that cannot switch its mode in place is drawn again in the new one, once nothing is unsaved. */
     private followMode(): void {
         const s = this.state();
-        if (s === null || this.component === null || !this.redrawnOnMode.has(this.component)) return;
+        if (s === null || this.key === null || !this.redrawnOnMode.has(this.key)) return;
         if (s.mode === this.drawnMode || s.dirty) return;
         this.draw();
     }
