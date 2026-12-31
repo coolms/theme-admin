@@ -32,17 +32,18 @@ export class ChatFormatBar {
     private readonly store = inject(Store);
     private version: string | null = null;
     private reading: Promise<boolean> | null = null;
+    private pressed = false;
 
     /** Whether the bar is open now. */
     readonly open = signal(false);
 
-    /** Reads the person's setting once; later calls answer the same read. */
+    /** Reads the person's setting once; later calls answer the same read. A bar pressed before the answer stays as pressed. */
     read(): Promise<boolean> {
         this.reading ??= (async () => {
             try {
                 const answer = await this.section();
                 this.version = answer.headers.get('ETag');
-                this.open.set(formatBarOpen(answer.body));
+                if (!this.pressed) this.open.set(formatBarOpen(answer.body));
             } catch {
                 // Not served or not readable: closed, as for a person who never opened it.
             }
@@ -53,7 +54,9 @@ export class ChatFormatBar {
 
     /** Opens a closed bar and closes an open one, then keeps the choice for the person's other clients. */
     async toggle(): Promise<void> {
+        this.pressed = true;
         this.open.update(open => !open);
+        await this.reading;
         try {
             await this.save();
         } catch (refused) {
