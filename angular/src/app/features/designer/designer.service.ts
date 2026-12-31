@@ -338,6 +338,11 @@ export class DesignerService {
 
     /* -------------------- XRefs catalogs -------------------- */
 
+    /** Where a stored file is, by its id: the name it has now. Refused to whoever may not see it. */
+    filePlace(id: string): Observable<{ entry?: { name?: unknown } }> {
+        return this.http.get<{ entry?: { name?: unknown } }>(`${this.apiBase}/vfs/files/${encodeURIComponent(id)}/place`);
+    }
+
     /**
      * GET the workflow service-task handler catalog. Feeds the
      * BPMN-Lite property panel's `serviceTask.implementation`

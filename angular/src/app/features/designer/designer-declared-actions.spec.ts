@@ -4,6 +4,7 @@ import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { Store } from '@ngxs/store';
 import { of, throwError, type Observable } from 'rxjs';
 import { ElevationService, UserPreferencesService } from '@coolms/core-angular';
 import {
@@ -80,6 +81,7 @@ describe('What the form of an action asks the admin', () => {
                 provideHttpClient(), provideHttpClientTesting(),
                 { provide: Dialog, useValue: { open } },
                 { provide: VfsTreeService, useValue: { resolvePath } },
+                { provide: Store, useValue: { selectSnapshot: () => ({ apiBase: '/own/v1' }) } },
             ],
         });
         host = TestBed.inject(ActionFormHost);
@@ -122,10 +124,10 @@ describe('What the form of an action asks the admin', () => {
 
     it('says the name of a kept file, and nothing of one it cannot see', async () => {
         const known = host.describe(file, '7');
-        http.expectOne('/api/v1/vfs/files/7/place').flush({ entry: { name: 'Reminder.tpl' } });
+        http.expectOne('/own/v1/vfs/files/7/place').flush({ entry: { name: 'Reminder.tpl' } });
         expect(await known).toBe('Reminder.tpl');
         const unknown = host.describe(file, '8');
-        http.expectOne('/api/v1/vfs/files/8/place').flush({}, { status: 404, statusText: 'Not Found' });
+        http.expectOne('/own/v1/vfs/files/8/place').flush({}, { status: 404, statusText: 'Not Found' });
         expect(await unknown).toBeNull();
     });
 

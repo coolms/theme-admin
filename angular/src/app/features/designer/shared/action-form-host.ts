@@ -4,6 +4,7 @@ import { Dialog } from '@angular/cdk/dialog';
 import { firstValueFrom } from 'rxjs';
 import { CmsFilePickerDialogComponent, VfsTreeService, type FilePickerDialogData } from '@coolms/ui-angular';
 import type { ActionHost, ActionSetting, ChosenValue, MapFields } from '@coolms/designer/bpmn-lite';
+import { DesignerService } from '../designer.service';
 import { errorMessage } from './error-message';
 import { FolderDialogComponent, type FolderDialogData } from './folder-dialog.component';
 
@@ -17,6 +18,7 @@ export class ActionFormHost implements ActionHost {
     private readonly dialog = inject(Dialog);
     private readonly tree = inject(VfsTreeService);
     private readonly http = inject(HttpClient);
+    private readonly designer = inject(DesignerService);
 
     async choose(setting: ActionSetting, current: string): Promise<ChosenValue | null> {
         return setting.kind === 'folder' ? this.chooseFolder(setting, current) : this.chooseFile(setting);
@@ -25,9 +27,7 @@ export class ActionFormHost implements ActionHost {
     async describe(setting: ActionSetting, value: string): Promise<string | null> {
         if (setting.kind === 'folder') return value;
         try {
-            const place = await firstValueFrom(this.http.get<{ entry?: { name?: unknown } }>(
-                `/api/v1/vfs/files/${encodeURIComponent(value)}/place`,
-            ));
+            const place = await firstValueFrom(this.designer.filePlace(value));
             return typeof place?.entry?.name === 'string' ? place.entry.name : null;
         } catch {
             return null;
