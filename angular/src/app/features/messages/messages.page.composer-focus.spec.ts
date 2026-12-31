@@ -286,10 +286,14 @@ describe('MessagesPageComponent -- the composer\'s focus', () => {
         expect(getComputedStyle(toolbar()).display, 'closed at first').toBe('none');
         expect(aa.getAttribute('aria-pressed')).toBe('false');
 
+        for (const read of http.match(r => r.method === 'GET' && r.url === '/api/v1/auth/me/settings/chat')) read.flush({});
+        await new Promise(resolve => setTimeout(resolve));
+
         aa.click();
         fixture.detectChanges();
         expect(getComputedStyle(toolbar()).display, 'open').not.toBe('none');
         expect(aa.getAttribute('aria-pressed')).toBe('true');
+        await new Promise(resolve => setTimeout(resolve));
         const saved = http.expectOne(r => r.method === 'PATCH' && r.url === '/api/v1/auth/me/settings/chat');
         expect(saved.request.body).toEqual({ formatBar: true });
         saved.flush({});
@@ -297,6 +301,7 @@ describe('MessagesPageComponent -- the composer\'s focus', () => {
         aa.click();
         fixture.detectChanges();
         expect(getComputedStyle(toolbar()).display, 'closed again').toBe('none');
+        await new Promise(resolve => setTimeout(resolve));
         expect(http.expectOne(r => r.method === 'PATCH').request.body).toEqual({ formatBar: false });
     });
 
