@@ -1,4 +1,4 @@
-import { HttpClient, HttpContext } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpErrorResponse, type HttpResponse } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
 import { Store } from '@ngxs/store';
 import { firstValueFrom } from 'rxjs';
@@ -21,6 +21,10 @@ export function formatBarOpen(body: unknown): boolean {
  * Whether the chat's formatting bar (Aa) is open, kept once per person for every client in their settings
  * (`/auth/me/settings/chat`, key `formatBar`). Closed until read. Where the setting cannot be read or saved, the choice
  * holds for this visit only and nothing is said: the bar is no reason to stop the person writing.
+ *
+ * Asked for as plain JSON: in the server's own choice of form the section's keys are lost, and the bar would read as closed.
+ * The same section keeps the conversation opened last, so it is often saved between the read and the choice: a save that
+ * names a version gone by (412) reads the new one and is tried once more, with what the bar is by then.
  */
 @Injectable({ providedIn: 'root' })
 export class ChatFormatBar {
@@ -28,17 +32,18 @@ export class ChatFormatBar {
     private readonly store = inject(Store);
     private version: string | null = null;
     private reading: Promise<boolean> | null = null;
+    private pressed = false;
 
     /** Whether the bar is open now. */
     readonly open = signal(false);
 
-    /** Reads the person's setting once; later calls answer the same read. */
+    /** Reads the person's setting once; later calls answer the same read. A bar pressed before the answer stays as pressed. */
     read(): Promise<boolean> {
         this.reading ??= (async () => {
             try {
-                const answer = await firstValueFrom(this.http.get<unknown>(this.address(), { observe: 'response', context: quietly() }));
+                const answer = await this.section();
                 this.version = answer.headers.get('ETag');
-                this.open.set(formatBarOpen(answer.body));
+                if (!this.pressed) this.open.set(formatBarOpen(answer.body));
             } catch {
                 // Not served or not readable: closed, as for a person who never opened it.
             }
@@ -49,18 +54,39 @@ export class ChatFormatBar {
 
     /** Opens a closed bar and closes an open one, then keeps the choice for the person's other clients. */
     async toggle(): Promise<void> {
-        const next = !this.open();
-        this.open.set(next);
+        this.pressed = true;
+        this.open.update(open => !open);
+        await this.reading;
         try {
-            const answer = await firstValueFrom(this.http.patch<unknown>(this.address(), { [KEY]: next }, {
-                observe: 'response',
-                headers: { 'Content-Type': 'application/merge-patch+json', ...(this.version ? { 'If-Match': this.version } : {}) },
-                context: quietly(),
-            }));
-            this.version = answer.headers.get('ETag') ?? this.version;
-        } catch {
-            // Kept for this visit only.
+            await this.save();
+        } catch (refused) {
+            if (!(refused instanceof HttpErrorResponse) || refused.status !== 412) return;
+            try {
+                this.version = (await this.section()).headers.get('ETag');
+                await this.save();
+            } catch {
+                // Kept for this visit only.
+            }
         }
+    }
+
+    private async save(): Promise<void> {
+        const answer = await firstValueFrom(this.http.patch<unknown>(this.address(), { [KEY]: this.open() }, {
+            observe: 'response',
+            headers: {
+                Accept: 'application/json',
+                'Content-Type': 'application/merge-patch+json',
+                ...(this.version ? { 'If-Match': this.version } : {}),
+            },
+            context: quietly(),
+        }));
+        this.version = answer.headers.get('ETag') ?? this.version;
+    }
+
+    private section(): Promise<HttpResponse<unknown>> {
+        return firstValueFrom(this.http.get<unknown>(this.address(), {
+            observe: 'response', headers: { Accept: 'application/json' }, context: quietly(),
+        }));
     }
 
     private address(): string {
