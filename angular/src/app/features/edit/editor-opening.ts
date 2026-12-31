@@ -16,7 +16,7 @@ export interface EditorKind {
  * they are worked on beside the admin; a picture, a diagram and a text file in a window over it. Filled in by the page
  * (the editors are imported there).
  */
-export const EDITOR_KINDS = new InjectionToken<ReadonlyMap<Type<unknown>, EditorKind>>('EDITOR_KINDS');
+export const EDITOR_KINDS = new InjectionToken<ReadonlyMap<Type<unknown> | (() => Promise<Type<unknown>>), EditorKind>>('EDITOR_KINDS');
 
 /** Where an editor opens: the person's own choice for its kind, else the kind's default. */
 export function openingOf(kind: EditorKind, chosen: Readonly<Record<string, unknown>>): EditorOpening {

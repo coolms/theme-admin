@@ -15,7 +15,8 @@ import { MembershipsFieldComponent } from './features/identity/memberships-field
 import { provideVfsNodeWatch } from './features/vfs/vfs-node-watch.provider';
 import { provideImageEditorRailMode } from './features/image-editor/image-editor-rail-mode.provider';
 import { provideImageEditorSideWidth } from './features/image-editor/image-editor-side-width.provider';
-import { SHEET_DOCUMENT_MIME, SheetEditorDialogComponent, XLSX_MIME, XLTX_MIME } from '@coolms/sheet-editor-angular';
+import { loadSpreadsheetEditor } from './shared/spreadsheet-editor';
+import { SHEET_DOCUMENT_MIME, XLSX_MIME, XLTX_MIME } from './shared/spreadsheet-formats';
 import { provideDtmplEditors } from '@coolms/dtmpl-angular';
 import { CoolmsImageEditorHostComponent, IMAGE_EDITOR_MIMES } from '@coolms/image-editor-angular';
 import { routes } from './app.routes';
@@ -56,11 +57,12 @@ FileEditorRegistry.register('application/xml',  { component: CodeEditorComponent
 // nothing registers, so `application/x-coolms-sheet+json` would otherwise miss
 // every lookup and the Documents library would show "No editor is registered
 // for this template format".
-FileEditorRegistry.register(SHEET_DOCUMENT_MIME, { component: SheetEditorDialogComponent });
+// It is fetched when the first spreadsheet is opened, not with the admin.
+FileEditorRegistry.register(SHEET_DOCUMENT_MIME, { load: loadSpreadsheetEditor });
 // An Office spreadsheet and its template open in the same grid, read and saved in place through the document xlsx
 // endpoints.
-FileEditorRegistry.register(XLSX_MIME, { component: SheetEditorDialogComponent });
-FileEditorRegistry.register(XLTX_MIME, { component: SheetEditorDialogComponent });
+FileEditorRegistry.register(XLSX_MIME, { load: loadSpreadsheetEditor });
+FileEditorRegistry.register(XLTX_MIME, { load: loadSpreadsheetEditor });
 // An image opened at its own address (`/files/.../photo.jpg#edit`) is drawn in the page; File System's double click
 // still opens its dialog.
 for (const mime of IMAGE_EDITOR_MIMES) FileEditorRegistry.register(mime, { component: CoolmsImageEditorHostComponent });
