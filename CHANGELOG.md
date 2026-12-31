@@ -8,6 +8,12 @@ major number means here.
 
 ## Unreleased
 
+- **Another person signing in gets a page of their own**: where someone was signed in before in the same tab, the console
+  is loaded anew. Until now the date formats, the call and the mail settings of the person before stayed until a reload.
+- **Ownership in File System says what it needs**: the names of people and groups are read in an elevated session only, and
+  without one the window opened with two empty lists. It offers to elevate now, or says the server's refusal.
+- **A calendar asks for its holidays only where the person may read them**, by the calendar's own answer; the tab of the
+  holiday rules and the button that leads to it are shown to them alone. The tabs of the calendar's settings stand whole on a phone.
 - **After an invitation the console says what became of its email.** Where the server keeps mail on its own machine, the
   window says so before anything is sent, and the notice afterwards is a warning; it was green, though the email reached
   nobody. Otherwise it is on its way: that it arrived is not known here. An address invited before is an offer to send a new
