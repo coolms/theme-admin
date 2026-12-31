@@ -3899,6 +3899,8 @@ export class MessagesPageComponent implements OnInit, OnDestroy {
                 }
                 this.applyMessages([m]);
                 this.sending.set(false);
+                // The server tells the others of a message, not its sender: the list is read again for its new last line.
+                this.reloadList();
             },
             error: (err: unknown) => {
                 if (fromComposer) {

@@ -76,6 +76,12 @@ describe('Chat -- what moves a conversation in the list', () => {
                         listChannels: () => of([]),
                         fetchOnline: () => of({}),
                         markRead: () => of(null),
+                        postMessage: (id: string, body: string) => {
+                            const row = { ...served.find(c => c.id === id)!, lastMessageAt: NOW, lastMessageMine: true, lastMessagePreview: 'On its way' };
+                            served = [row, ...served.filter(c => c.id !== id)];
+
+                            return of({ id: 'm9', conversationId: id, seq: 4, body, bodyFormat: 'html', createdAt: NOW, senderParticipantId: 'p-u1' });
+                        },
                     } as Record<string, unknown>, { get: (known, name) => known[String(name)] ?? (() => NEVER) }),
                 },
                 { provide: MessagesLiveEventsService, useValue: { watchRoom: () => NEVER, watchUser: () => NEVER, isConnected: signal(false) } },
@@ -162,6 +168,18 @@ describe('Chat -- what moves a conversation in the list', () => {
         expect(order(), 'received').toEqual(['d2', 'd1', 'g1', 'n1']);
         change('n1', { lastMessageAt: NOW, lastMessageMine: true });
         expect(order(), 'sent, its first').toEqual(['n1', 'd2', 'd1', 'g1']);
+    });
+
+    it('a message sent from here: its row says it and comes to the top, with no word from the server', () => {
+        show();
+        const page = fixture.componentInstance;
+        page.select('n1');
+        page.onComposerInput('<p>On its way</p>');
+        page.doSend();
+        fixture.detectChanges();
+        expect(order()).toEqual(['n1', 'd1', 'g1', 'd2']);
+        expect(el().textContent).toContain('You: On its way');
+        expect(el().textContent).not.toContain('No messages yet');
     });
 
     it('the quick panel: the same order, whatever order the server lists in', () => {
