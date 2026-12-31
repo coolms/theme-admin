@@ -32,7 +32,9 @@ describe('where an editor opens', () => {
 
         it('are read once, and a choice is saved over the version read, merged with the other kinds', async () => {
             const read = openings.read();
-            http.expectOne('/api/v1/auth/me/settings/editors').flush({ opening: { sheet: 'window' } }, { headers: { ETag: '"v1"' } });
+            const asked = http.expectOne('/api/v1/auth/me/settings/editors');
+            expect(asked.request.headers.get('Accept'), 'another form loses the keys').toBe('application/json');
+            asked.flush({ opening: { sheet: 'window' } }, { headers: { ETag: '"v1"' } });
             expect(await read).toEqual({ sheet: 'window' });
             expect(await openings.read()).toEqual({ sheet: 'window' });
 

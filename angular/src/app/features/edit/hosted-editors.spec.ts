@@ -1,8 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { CodeEditorComponent } from '@coolms/ui-angular';
 import { DtmplEditorDialogComponent } from '@coolms/dtmpl-angular';
-import { SheetEditorDialogComponent } from '@coolms/sheet-editor-angular';
 import { CoolmsImageEditorHostComponent } from '@coolms/image-editor-angular';
+import { loadSpreadsheetEditor } from '../../shared/spreadsheet-editor';
 import { DesignerEditorDialogComponent } from '../designer/designer-editor-dialog.component';
 import { HOSTED_EDITORS, REDRAWN_ON_MODE } from './edit.page';
 
@@ -14,7 +14,7 @@ describe('the editors the edit page hosts', () => {
     it('are the code, document, spreadsheet and image editors and the designer', () => {
         const hosted = TestBed.inject(HOSTED_EDITORS);
         expect([...hosted]).toEqual([
-            CodeEditorComponent, DtmplEditorDialogComponent, SheetEditorDialogComponent, DesignerEditorDialogComponent,
+            CodeEditorComponent, DtmplEditorDialogComponent, loadSpreadsheetEditor, DesignerEditorDialogComponent,
             CoolmsImageEditorHostComponent,
         ]);
     });

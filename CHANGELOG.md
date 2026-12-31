@@ -12,6 +12,19 @@ major number means here.
   under its group, and its step shows them: a file and a folder are chosen with the usual pickers, the fields of a template
   are listed to be filled from the process, and each result may be saved under a name for the next steps. When a deploy
   refuses a step, the page names it with the reason, and the name opens the step.
+- **In Chat, a message just sent stands in the list of conversations at once**: its words, and its conversation at the top.
+  Until now the list kept what it said before, "No messages yet" for a first message, until the next one arrived.
+- **A page that is gone since an update says so**: in a tab opened before it, a press on a file or on a page fetched on
+  demand did nothing. It says that the page could not be opened and offers a reload, at the address asked for. Nothing
+  reloads by itself, unsaved changes are asked about first, and with no connection nothing is said of an update.
+- **The spreadsheet editor is fetched when a spreadsheet is opened**: the console's first load is 0.31 MB smaller. While a
+  file is read or its editor fetched, the page says that the file is opened.
+- **In Chat, Enter does what the place of the cursor asks for**: in a list it begins the next item and at an empty one
+  ends the list, in a block of code it begins a new line, and anywhere else it sends. Whether the formatting bar is open
+  changes nothing any more. Ctrl+Enter always sends, Shift+Enter always begins a new line.
+- **Chat keeps whether the formatting bar is open**: the choice was often refused, and never read again at the next visit.
+- **Where an editor opens, in a window or in the page, is remembered**: the choice was saved and never read again at the next
+  visit.
 - **Another person signing in gets a page of their own**: where someone was signed in before in the same tab, the console
   is loaded anew. Until now the date formats, the call and the mail settings of the person before stayed until a reload.
 - **Ownership in File System says what it needs**: the names of people and groups are read in an elevated session only, and

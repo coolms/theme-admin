@@ -1,5 +1,5 @@
 import { type ApplicationConfig, APP_INITIALIZER, inject, provideAppInitializer } from '@angular/core';
-import { provideRouter, withEnabledBlockingInitialNavigation } from '@angular/router';
+import { provideRouter, withEnabledBlockingInitialNavigation, withNavigationErrorHandler } from '@angular/router';
 import { provideHttpClient, withInterceptors, withXhr } from '@angular/common/http';
 import { Store } from '@ngxs/store';
 import { provideCoolmsPdf } from '@coolms/pdf-angular';
@@ -15,7 +15,8 @@ import { MembershipsFieldComponent } from './features/identity/memberships-field
 import { provideVfsNodeWatch } from './features/vfs/vfs-node-watch.provider';
 import { provideImageEditorRailMode } from './features/image-editor/image-editor-rail-mode.provider';
 import { provideImageEditorSideWidth } from './features/image-editor/image-editor-side-width.provider';
-import { SHEET_DOCUMENT_MIME, SheetEditorDialogComponent, XLSX_MIME, XLTX_MIME } from '@coolms/sheet-editor-angular';
+import { loadSpreadsheetEditor } from './shared/spreadsheet-editor';
+import { SHEET_DOCUMENT_MIME, XLSX_MIME, XLTX_MIME } from './shared/spreadsheet-formats';
 import { provideDtmplEditors } from '@coolms/dtmpl-angular';
 import { CoolmsImageEditorHostComponent, IMAGE_EDITOR_MIMES } from '@coolms/image-editor-angular';
 import { routes } from './app.routes';
@@ -23,6 +24,7 @@ import { CONSOLE_ENTRIES } from './console.registry';
 import { AUTH_AUDIENCE, AuthState, AppConfigState, CURRENT_SECTION, type CurrentSectionPort, authInterceptor, elevationInterceptor, passwordChangeInterceptor, sectionInterceptor, AppInitService, ComponentRegistry, provideConsole } from '@coolms/core-angular';
 import { clientHeaderInterceptor } from './client-header.interceptor';
 import { provideElevationPrompt } from './shell/elevation-prompt.provider';
+import { pageNotOpened } from './shell/page-not-opened';
 import { providePreferencesNotice } from './shell/preferences-notice.provider';
 import { provideOverlayStacking } from './shell/overlay-stacking.provider';
 import { CallsEndWithTheSession } from './features/rtc/calls-end-with-the-session.service';
@@ -55,11 +57,12 @@ FileEditorRegistry.register('application/xml',  { component: CodeEditorComponent
 // nothing registers, so `application/x-coolms-sheet+json` would otherwise miss
 // every lookup and the Documents library would show "No editor is registered
 // for this template format".
-FileEditorRegistry.register(SHEET_DOCUMENT_MIME, { component: SheetEditorDialogComponent });
+// It is fetched when the first spreadsheet is opened, not with the admin.
+FileEditorRegistry.register(SHEET_DOCUMENT_MIME, { load: loadSpreadsheetEditor });
 // An Office spreadsheet and its template open in the same grid, read and saved in place through the document xlsx
 // endpoints.
-FileEditorRegistry.register(XLSX_MIME, { component: SheetEditorDialogComponent });
-FileEditorRegistry.register(XLTX_MIME, { component: SheetEditorDialogComponent });
+FileEditorRegistry.register(XLSX_MIME, { load: loadSpreadsheetEditor });
+FileEditorRegistry.register(XLTX_MIME, { load: loadSpreadsheetEditor });
 // An image opened at its own address (`/files/.../photo.jpg#edit`) is drawn in the page; File System's double click
 // still opens its dialog.
 for (const mime of IMAGE_EDITOR_MIMES) FileEditorRegistry.register(mime, { component: CoolmsImageEditorHostComponent });
@@ -91,7 +94,8 @@ export const appConfig: ApplicationConfig = {
         // with AppInitService.load(), so RestoreSession's non-null (but expired)
         // accessToken satisfies isAuthenticated and VFS renders before the
         // interceptor has a chance to dispatch Logout.
-        provideRouter(routes, withEnabledBlockingInitialNavigation()),
+        // A page whose part of the admin is gone since an update says so and offers a reload.
+        provideRouter(routes, withEnabledBlockingInitialNavigation(), withNavigationErrorHandler(pageNotOpened)),
         // Floating elements follow their field whichever box scrolls (the main area, a dialog body, a pane).
         provideFloatingScroll(),
         // A dialog belongs to its page: every open dialog closes when the page changes.
