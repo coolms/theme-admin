@@ -9,7 +9,7 @@ major number means here.
 ## Unreleased
 
 - **In Chat, a message just sent stands in the list of conversations at once**: its words, and its conversation at the top.
-  Until now the list kept what it said before, "No messages yet" for a first message, until the next one arrived.
+  Until now the list waited for the server's notice of it, about two seconds.
 - **A page that is gone since an update says so**: in a tab opened before it, a press on a file or on a page fetched on
   demand did nothing. It says that the page could not be opened and offers a reload, at the address asked for. Nothing
   reloads by itself, unsaved changes are asked about first, and with no connection nothing is said of an update.
