@@ -10,7 +10,7 @@ import {
     provideCoolmsEditor,
     provideCoolmsEditorFormField,
 } from '@coolms/editor-angular';
-import { CentrifugoNotificationStreamService, CheckboxFieldWidgetComponent, CodeEditorComponent, DateFieldWidgetComponent, DynamicRecordListComponent, FileEditorRegistry, NOTIFICATION_STREAM, OptionSourceFilterWidgetComponent, provideDataGridFilterWidget, provideDialogsCloseOnNavigation, provideFloatingScroll, provideFieldWidget, TagFieldWidgetComponent, TaxonomyFieldWidgetComponent, TextareaFieldWidgetComponent, TextFieldWidgetComponent } from '@coolms/ui-angular';
+import { CentrifugoNotificationStreamService, CheckboxFieldWidgetComponent, CodeEditorComponent, DateFieldWidgetComponent, DynamicRecordListComponent, FileEditorRegistry, provideEditorPlaces, NOTIFICATION_STREAM, OptionSourceFilterWidgetComponent, provideDataGridFilterWidget, provideDialogsCloseOnNavigation, provideFloatingScroll, provideFieldWidget, TagFieldWidgetComponent, TaxonomyFieldWidgetComponent, TextareaFieldWidgetComponent, TextFieldWidgetComponent } from '@coolms/ui-angular';
 import { MembershipsFieldComponent } from './features/identity/memberships-field.component';
 import { provideVfsNodeWatch } from './features/vfs/vfs-node-watch.provider';
 import { provideImageEditorRailMode } from './features/image-editor/image-editor-rail-mode.provider';
@@ -124,6 +124,11 @@ export const appConfig: ApplicationConfig = {
         provideElevationPrompt(),
         // A refusal to store the person's preferences, shown through core's port as a toast.
         providePreferencesNotice(),
+        // A file opens in its editor where the person left it.
+        provideEditorPlaces(() => {
+            const store = inject(Store);
+            return () => store.selectSnapshot(AuthState.accessToken);
+        }),
         // A signed-out browser closes its own calls: the server ends a 1:1
         // call by telling the OTHER party, and this one never hears it.
         provideAppInitializer(() => inject(CallsEndWithTheSession).start()),

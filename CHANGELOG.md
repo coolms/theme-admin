@@ -8,6 +8,8 @@ major number means here.
 
 ## Unreleased
 
+- **A workbook and a Word file open where you left them**: on the sheet, the cell, the line and the zoom of the last time, for
+  reading as for editing. Each person has a place of their own in a file, and a phone keeps its own beside the wide window.
 - **In Chat, a message just sent stands in the list of conversations at once**: its words, and its conversation at the top.
   Until now the list waited for the server's notice of it, about two seconds.
 - **A page that is gone since an update says so**: in a tab opened before it, a press on a file or on a page fetched on

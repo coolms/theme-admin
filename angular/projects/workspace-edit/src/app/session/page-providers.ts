@@ -2,6 +2,7 @@ import { HttpBackend, provideHttpClient, withInterceptors } from '@angular/commo
 import { InjectionToken, type EnvironmentProviders, type Provider } from '@angular/core';
 import { provideStore } from '@ngxs/store';
 import { AppConfigState } from '@coolms/core-angular';
+import { provideEditorPlaces } from '@coolms/ui-angular';
 import type { Session } from '@coolms/ui-client';
 import { pageSession, type FetchLike } from './page-api';
 import { PageHttpBackend } from './page-http-backend';
@@ -29,5 +30,7 @@ export function providePage(fetchFn: typeof fetch, origin: string): Array<Provid
         // Read without code made from text, which the page's policy refuses.
         provideStore([AppConfigState], { compatibility: { strictContentSecurityPolicy: true } }),
         ...providePageDocumentEditor(),
+        // A file opens where the person left it.
+        provideEditorPlaces(() => () => session.accessToken()),
     ];
 }

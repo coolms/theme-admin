@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { Store } from '@ngxs/store';
 import { AppConfigState, SetAppConfig } from '@coolms/core-angular';
-import { UserCalendarPreferencesService } from '@coolms/ui-angular';
+import { EDITOR_PLACES, UserCalendarPreferencesService } from '@coolms/ui-angular';
 import { kitConfigOf } from './editors-config';
 import { PageHttpBackend } from './page-http-backend';
 import { PAGE_SESSION, providePage } from './page-providers';
@@ -35,6 +35,14 @@ describe('the editors page\'s providers', () => {
         const manifest = store.selectSnapshot(AppConfigState.manifest);
         expect(manifest?.apiBase).toBe('/api/v1');
         expect(manifest?.vfs?.fileContentUrl).toBe('/api/v1/vfs/files/content?path={path}');
+    });
+
+    it('asks for the place a file was left at, at the address of the api', async () => {
+        TestBed.configureTestingModule({ providers: [provideHttpClientTesting()] });
+        const place = TestBed.inject(EDITOR_PLACES).before('the-id', 'wide');
+        const asked = TestBed.inject(HttpTestingController).expectOne('/api/v1/document/place?id=the-id&width=wide');
+        asked.flush({ sheet: 'Costs' });
+        expect(await place).toEqual({ sheet: 'Costs' });
     });
 
     it('gives a hosted editor the date format and the clock of the person\'s own settings', () => {
