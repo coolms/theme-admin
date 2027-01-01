@@ -34,7 +34,7 @@ const ROOTS = [
 
 /** path (relative to the packages directory) -> why the claim is made elsewhere. */
 const REGISTERED_ELSEWHERE = {
-    'ui-angular/src/context-menu/context-menu.component.ts': 'drawn from ContextMenuService, which claims while a menu is set',
+    'core-angular/src/context-menu/context-menu.component.ts': 'drawn from ContextMenuService, which claims while a menu is set',
 };
 
 /** path (relative to the packages directory) -> why its menu or listbox is not floating. */
